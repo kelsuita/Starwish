@@ -44,6 +44,9 @@ import androidx.compose.foundation.background
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.isSystemInDarkTheme
 import androidx.compose.foundation.layout.*
+import androidx.compose.foundation.lazy.LazyColumn
+import androidx.compose.foundation.lazy.items
+import androidx.compose.foundation.lazy.rememberLazyListState
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.ScrollState
 import androidx.compose.foundation.text.BasicText
@@ -1308,6 +1311,10 @@ private fun SavingsApp(
         val sideEnd = maxOf(baseSide, pagePadding.calculateEndPadding(layoutDirection), cutoutEnd)
         // A balance read can start from a goal card, so its status and confirmation are shared by
         // the home page and the accounts page instead of living only where the read used to start.
+        // The lazy lists need to know beforehand whether the panel draws anything: an empty item
+        // would still take its arrangement spacing.
+        val captureStatusShown = candidate != null ||
+            (!webDavActive && request != null && request.expiresAt > System.currentTimeMillis())
         val captureStatus: @Composable () -> Unit = {
             val shown = candidate
             if (shown != null) {
@@ -1339,87 +1346,232 @@ private fun SavingsApp(
                 }
             }
         }
-        Column(Modifier.fillMaxHeight()
+        val pageModifier = Modifier.fillMaxHeight()
             .then(if (wideLayout) Modifier.widthIn(max = 880.dp) else Modifier)
             .fillMaxWidth()
             .align(Alignment.TopCenter)
             .background(pageBackground)
             .overScrollVertical()
             .nestedScroll(contentScrollBehavior.nestedScrollConnection)
-            .verticalScroll(pageScrollState)
-            .padding(start = sideStart, end = sideEnd,
-                top = pagePadding.calculateTopPadding(),
-                bottom = maxOf(padding.calculateBottomPadding(), pagePadding.calculateBottomPadding())),
-            verticalArrangement = Arrangement.spacedBy(12.dp)) {
-            Spacer(Modifier.height(2.dp))
-            when (displayedPage) {
-                0 -> {
-                    // 珍藏馆 keeps the finished wishes out of the active list (and the banner).
-                    val activeGoals = goals.filter { !it.archived }
-                    Overview(activeGoals, accounts, appearance, accent, deviceAccountName,
-                        onOpenVault = { navigate(9) })
-                    captureStatus()
-                    Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceBetween,
-                        verticalAlignment = Alignment.CenterVertically) {
-                        SmallTitle(tr("home.goal_list"), insideMargin = SectionTitlePadding)
-                        OverlayIconDropdownMenu(entry = DropdownEntry(listOf(
-                            DropdownItem(tr("goal.new_goal"), onClick = { editingGoalId = null; goalEditor = true }),
-                            DropdownItem(tr("sort.title"), onClick = { navigate(6) }),
-                        ))) { Icon(MiuixIcons.More, contentDescription = tr("goal.menu"), modifier = Modifier.size(24.dp)) }
-                    }
-                    if (activeGoals.isEmpty()) {
-                        EmptyCard("star", tr("home.first_wish_here"), tr("goal.create_intro"), tr("goal.create_my_goal")) {
-                            editingGoalId = null; goalEditor = true
-                        }
-                    }
-                    val goalCard: @Composable (SavingGoal) -> Unit = { goal ->
-                        GoalCard(goal, accounts,
-                            onEdit = { editingGoalId = goal.id; goalEditor = true },
-                            onDelete = { deletingGoal = goal; deletingGoalVisible = true },
-                            onSync = { updateGoalBalances(goal) },
-                            onArchive = { archivingGoal = goal; archivingVisible = true },
-                            collapseActions = appearance.collapseCardActions,
-                            decimals = appearance.bannerDecimals)
-                    }
-                    if (goalGrid) {
-                        // Wider windows use two card columns; the sort page remains a single
-                        // column because its drag maths is slot based.
-                        activeGoals.chunked(2).forEach { pair ->
-                            Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(12.dp)) {
-                                pair.forEach { goal -> Box(Modifier.weight(1f)) { goalCard(goal) } }
-                                if (pair.size == 1) Spacer(Modifier.weight(1f))
-                            }
-                        }
-                    } else {
-                        activeGoals.forEach { goalCard(it) }
-                    }
-                }
-                9 -> {
-                    val vaultGoals = goals.filter { it.archived }
-                    // While the vault is empty the caption sits under the large title (it is
-                    // drawn by the top bar); the body then stays blank.
-                    if (vaultGoals.isNotEmpty()) {
-                        val vaultCard: @Composable (SavingGoal) -> Unit = { goal ->
+        // The three card pages can hold 100 wishes or 50 accounts, so they build only the rows that
+        // fit on screen. The other pages are short forms, and the sort pages keep the shared
+        // ScrollState because their drag maths is expressed in scroll offsets.
+        if (displayedPage == 0 || displayedPage == 1 || displayedPage == 9) {
+            val listState = key(displayedPage) { rememberLazyListState() }
+            LazyColumn(modifier = pageModifier, state = listState,
+                contentPadding = PaddingValues(start = sideStart, end = sideEnd,
+                    top = pagePadding.calculateTopPadding(),
+                    bottom = maxOf(padding.calculateBottomPadding(), pagePadding.calculateBottomPadding())),
+                verticalArrangement = Arrangement.spacedBy(12.dp)) {
+                item { Spacer(Modifier.height(2.dp)) }
+                when (displayedPage) {
+                    0 -> {
+                        // 珍藏馆 keeps the finished wishes out of the active list (and the banner).
+                        val activeGoals = goals.filter { !it.archived }
+                        val goalCard: @Composable (SavingGoal) -> Unit = { goal ->
                             GoalCard(goal, accounts,
-                                onEdit = { removingGoal = goal; removingVisible = true },
+                                onEdit = { editingGoalId = goal.id; goalEditor = true },
                                 onDelete = { deletingGoal = goal; deletingGoalVisible = true },
-                                onSync = {},
-                                onArchive = {},
+                                onSync = { updateGoalBalances(goal) },
+                                onArchive = { archivingGoal = goal; archivingVisible = true },
                                 collapseActions = appearance.collapseCardActions,
                                 decimals = appearance.bannerDecimals)
                         }
+                        item {
+                            Overview(activeGoals, accounts, appearance, accent, deviceAccountName,
+                                onOpenVault = { navigate(9) })
+                        }
+                        if (captureStatusShown) item { captureStatus() }
+                        item {
+                            Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceBetween,
+                                verticalAlignment = Alignment.CenterVertically) {
+                                SmallTitle(tr("home.goal_list"), insideMargin = SectionTitlePadding)
+                                OverlayIconDropdownMenu(entry = DropdownEntry(listOf(
+                                    DropdownItem(tr("goal.new_goal"), onClick = { editingGoalId = null; goalEditor = true }),
+                                    DropdownItem(tr("sort.title"), onClick = { navigate(6) }),
+                                ))) { Icon(MiuixIcons.More, contentDescription = tr("goal.menu"), modifier = Modifier.size(24.dp)) }
+                            }
+                        }
+                        if (activeGoals.isEmpty()) {
+                            item {
+                                EmptyCard("star", tr("home.first_wish_here"), tr("goal.create_intro"), tr("goal.create_my_goal")) {
+                                    editingGoalId = null; goalEditor = true
+                                }
+                            }
+                        }
                         if (goalGrid) {
-                            vaultGoals.chunked(2).forEach { pair ->
+                            // Wider windows use two card columns; the sort page remains a single
+                            // column because its drag maths is slot based.
+                            items(activeGoals.chunked(2), key = { pair -> pair.first().id }) { pair ->
                                 Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(12.dp)) {
-                                    pair.forEach { goal -> Box(Modifier.weight(1f)) { vaultCard(goal) } }
+                                    pair.forEach { goal -> Box(Modifier.weight(1f)) { goalCard(goal) } }
                                     if (pair.size == 1) Spacer(Modifier.weight(1f))
                                 }
                             }
                         } else {
-                            vaultGoals.forEach { goal -> vaultCard(goal) }
+                            items(activeGoals, key = { it.id }) { goal -> goalCard(goal) }
+                        }
+                    }
+                    9 -> {
+                        val vaultGoals = goals.filter { it.archived }
+                        // While the vault is empty the caption sits under the large title (it is
+                        // drawn by the top bar); the body then stays blank.
+                        if (vaultGoals.isNotEmpty()) {
+                            val vaultCard: @Composable (SavingGoal) -> Unit = { goal ->
+                                GoalCard(goal, accounts,
+                                    onEdit = { removingGoal = goal; removingVisible = true },
+                                    onDelete = { deletingGoal = goal; deletingGoalVisible = true },
+                                    onSync = {},
+                                    onArchive = {},
+                                    collapseActions = appearance.collapseCardActions,
+                                    decimals = appearance.bannerDecimals)
+                            }
+                            if (goalGrid) {
+                                items(vaultGoals.chunked(2), key = { pair -> pair.first().id }) { pair ->
+                                    Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(12.dp)) {
+                                        pair.forEach { goal -> Box(Modifier.weight(1f)) { vaultCard(goal) } }
+                                        if (pair.size == 1) Spacer(Modifier.weight(1f))
+                                    }
+                                }
+                            } else {
+                                items(vaultGoals, key = { it.id }) { goal -> vaultCard(goal) }
+                            }
+                        }
+                    }
+                    else -> {
+                        val accountCard: @Composable (BankAccount) -> Unit = { account ->
+                            // 读取小星余额 / 编辑 / 删除 live here in both layouts; the corner menu only
+                            // decides whether they are rendered inline or folded away.
+                            val readBalance = {
+                                if (webDavActive) {
+                                    if (webDavConnected) {
+                                        readWebDav(listOf(account.id))
+                                    } else beginWebDavRead(listOf(account.id))
+                                } else capture(account)
+                            }
+                            Panel {
+                                Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(12.dp)) {
+                                    IconTile("bank")
+                                    Column(Modifier.weight(1f)) {
+                                        Text(account.name, style = MiuixTheme.textStyles.title4.copy(fontSize = 19.sp), fontWeight = FontWeight.Bold, maxLines = 1,
+                                            overflow = androidx.compose.ui.text.style.TextOverflow.Ellipsis)
+                                        Text(tr(account.source), style = MiuixTheme.textStyles.footnote2, color = MiuixTheme.colorScheme.onSurfaceVariantSummary)
+                                    }
+                                    if (appearance.collapseCardActions) {
+                                        OverlayIconDropdownMenu(
+                                            entry = DropdownEntry(listOf(
+                                                DropdownItem(tr("accessibility.read_balance"), onClick = readBalance),
+                                                DropdownItem(tr("common.edit"), onClick = { editingAccountId = account.id; accountEditor = true }),
+                                                DropdownItem(tr("common.delete"), onClick = { deletingAccount = account; deletingAccountVisible = true }),
+                                            )),
+                                        ) { Icon(MiuixIcons.More, contentDescription = tr("account.menu"), modifier = Modifier.size(20.dp)) }
+                                    }
+                                }
+                                Text("¥ ${Money.format(account.balance)}", style = MiuixTheme.textStyles.title2, fontWeight = FontWeight.Bold)
+                                Text(tr("account.updated_at", timeLabel(account.updatedAt)), style = MiuixTheme.textStyles.footnote1,
+                                    color = MiuixTheme.colorScheme.onSurfaceVariantSummary)
+                                if (!appearance.collapseCardActions) {
+                                    // The read action names the source page, so it is longer than the other
+                                    // two in every language: give it a full row and share the second row.
+                                    TextButton(text = tr("accessibility.read_balance"), onClick = readBalance,
+                                        modifier = Modifier.fillMaxWidth(), colors = primaryTextButtonColors())
+                                    Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(12.dp)) {
+                                        TextButton(text = tr("common.edit"), onClick = { editingAccountId = account.id; accountEditor = true },
+                                            modifier = Modifier.weight(1f))
+                                        TextButton(text = tr("common.delete"), onClick = { deletingAccount = account; deletingAccountVisible = true },
+                                            modifier = Modifier.weight(1f))
+                                    }
+                                }
+                            }
+                        }
+                        if (captureStatusShown) item { captureStatus() }
+                        item {
+                            Panel {
+                                Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(12.dp)) {
+                                    IconTile("link")
+                                    Column(Modifier.weight(1f)) {
+                                        Text(tr("app.xiaoxing"), style = MiuixTheme.textStyles.title4.copy(fontSize = 19.sp), fontWeight = FontWeight.Bold)
+                                        Text(when {
+                                            webDavActive -> tr("account.webdav_read_summary")
+                                            enabled -> tr("accessibility.read_enabled")
+                                            else -> tr("accessibility.enable_read_summary")
+                                        }, style = MiuixTheme.textStyles.footnote2,
+                                            color = MiuixTheme.colorScheme.onSurfaceVariantSummary)
+                                    }
+                                    StatusPill(when {
+                                        webDavActive -> if (webDavConnected) tr("account.webdav_connected")
+                                            else tr("account.webdav_not_connected")
+                                        enabled -> tr("accessibility.granted")
+                                        else -> tr("accessibility.not_granted")
+                                    })
+                                }
+                                if (!webDavActive) {
+                                    Note(tr("accessibility.no_public_api_note"))
+                                    Button(onClick = {
+                                        if (enabled) {
+                                            openReaderSettings()
+                                            notify(tr("accessibility.disable_in_settings"))
+                                        } else {
+                                            disclosure = true
+                                        }
+                                    }, modifier = Modifier.fillMaxWidth(),
+                                        colors = if (enabled) primaryButtonColors()
+                                        else ButtonDefaults.buttonColors()) {
+                                        Text(if (enabled) tr("accessibility.disable_service") else tr("accessibility.set_up_permission"))
+                                    }
+                                } else {
+                                    Button(onClick = { beginWebDavRead() }, modifier = Modifier.fillMaxWidth(),
+                                        colors = primaryButtonColors(), enabled = !webDavBusy) {
+                                        Text(tr("webdav.button"))
+                                    }
+                                    if (webDavConnected) {
+                                        Button(onClick = { readWebDav(chooseAccounts = false) }, modifier = Modifier.fillMaxWidth(), enabled = !webDavBusy) {
+                                            Text(tr("webdav.reread"))
+                                        }
+                                    }
+                                }
+                            }
+                        }
+                        item {
+                            Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceBetween,
+                                verticalAlignment = Alignment.CenterVertically) {
+                                SmallTitle(tr("account.my_accounts"), insideMargin = SectionTitlePadding)
+                                OverlayIconDropdownMenu(entry = DropdownEntry(listOf(
+                                    DropdownItem(tr("account.add"), onClick = { editingAccountId = null; accountEditor = true }),
+                                    DropdownItem(tr("sort.title"), onClick = { navigate(7) }),
+                                ))) { Icon(MiuixIcons.More, contentDescription = tr("account.menu"), modifier = Modifier.size(24.dp)) }
+                            }
+                        }
+                        if (accounts.isEmpty()) {
+                            item {
+                                EmptyCard("bank", tr("goal.connect_first"), tr("account.empty_intro"), tr("account.add_first_account")) {
+                                    editingAccountId = null; accountEditor = true
+                                }
+                            }
+                        }
+                        if (accountGrid) {
+                            items(accounts.chunked(2), key = { pair -> pair.first().id }) { pair ->
+                                Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(12.dp)) {
+                                    pair.forEach { account -> Box(Modifier.weight(1f)) { accountCard(account) } }
+                                    if (pair.size == 1) Spacer(Modifier.weight(1f))
+                                }
+                            }
+                        } else {
+                            items(accounts, key = { it.id }) { account -> accountCard(account) }
                         }
                     }
                 }
+                item { Spacer(Modifier.height(8.dp)) }
+            }
+        } else {
+            Column(pageModifier
+                .verticalScroll(pageScrollState)
+                .padding(start = sideStart, end = sideEnd,
+                    top = pagePadding.calculateTopPadding(),
+                    bottom = maxOf(padding.calculateBottomPadding(), pagePadding.calculateBottomPadding())),
+                verticalArrangement = Arrangement.spacedBy(12.dp)) {
+            Spacer(Modifier.height(2.dp))
+            when (displayedPage) {
                 10 -> {
                     DisposableEffect(vaultSortQueue, vaultSort) {
                         onDispose {
@@ -1435,120 +1587,6 @@ private fun SavingsApp(
                                 onPersist = { ids -> saveManualSort(vaultSort, SortList.VAULT, ids) })
                         }
                     } }
-                }
-                1 -> {
-                    captureStatus()
-                    Panel {
-                        Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(12.dp)) {
-                            IconTile("link")
-                            Column(Modifier.weight(1f)) {
-                                Text(tr("app.xiaoxing"), style = MiuixTheme.textStyles.title4.copy(fontSize = 19.sp), fontWeight = FontWeight.Bold)
-                                Text(when {
-                                    webDavActive -> tr("account.webdav_read_summary")
-                                    enabled -> tr("accessibility.read_enabled")
-                                    else -> tr("accessibility.enable_read_summary")
-                                }, style = MiuixTheme.textStyles.footnote2,
-                                    color = MiuixTheme.colorScheme.onSurfaceVariantSummary)
-                            }
-                            StatusPill(when {
-                                webDavActive -> if (webDavConnected) tr("account.webdav_connected")
-                                    else tr("account.webdav_not_connected")
-                                enabled -> tr("accessibility.granted")
-                                else -> tr("accessibility.not_granted")
-                            })
-                        }
-                        if (!webDavActive) {
-                            Note(tr("accessibility.no_public_api_note"))
-                            Button(onClick = {
-                                if (enabled) {
-                                    openReaderSettings()
-                                    notify(tr("accessibility.disable_in_settings"))
-                                } else {
-                                    disclosure = true
-                                }
-                            }, modifier = Modifier.fillMaxWidth(),
-                                colors = if (enabled) primaryButtonColors()
-                                else ButtonDefaults.buttonColors()) {
-                                Text(if (enabled) tr("accessibility.disable_service") else tr("accessibility.set_up_permission"))
-                            }
-                        } else {
-                            Button(onClick = { beginWebDavRead() }, modifier = Modifier.fillMaxWidth(),
-                                colors = primaryButtonColors(), enabled = !webDavBusy) {
-                                Text(tr("webdav.button"))
-                            }
-                            if (webDavConnected) {
-                                Button(onClick = { readWebDav(chooseAccounts = false) }, modifier = Modifier.fillMaxWidth(), enabled = !webDavBusy) {
-                                    Text(tr("webdav.reread"))
-                                }
-                            }
-                        }
-                    }
-                    Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceBetween,
-                        verticalAlignment = Alignment.CenterVertically) {
-                        SmallTitle(tr("account.my_accounts"), insideMargin = SectionTitlePadding)
-                        OverlayIconDropdownMenu(entry = DropdownEntry(listOf(
-                            DropdownItem(tr("account.add"), onClick = { editingAccountId = null; accountEditor = true }),
-                            DropdownItem(tr("sort.title"), onClick = { navigate(7) }),
-                        ))) { Icon(MiuixIcons.More, contentDescription = tr("account.menu"), modifier = Modifier.size(24.dp)) }
-                    }
-                    if (accounts.isEmpty()) EmptyCard("bank", tr("goal.connect_first"), tr("account.empty_intro"), tr("account.add_first_account")) {
-                        editingAccountId = null; accountEditor = true
-                    }
-                    val accountCard: @Composable (BankAccount) -> Unit = { account ->
-                        // 读取小星余额 / 编辑 / 删除 live here in both layouts; the corner menu only
-                        // decides whether they are rendered inline or folded away.
-                        val readBalance = {
-                            if (webDavActive) {
-                                if (webDavConnected) {
-                                    readWebDav(listOf(account.id))
-                                } else beginWebDavRead(listOf(account.id))
-                            } else capture(account)
-                        }
-                        Panel {
-                            Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(12.dp)) {
-                                IconTile("bank")
-                                Column(Modifier.weight(1f)) {
-                                    Text(account.name, style = MiuixTheme.textStyles.title4.copy(fontSize = 19.sp), fontWeight = FontWeight.Bold, maxLines = 1,
-                                        overflow = androidx.compose.ui.text.style.TextOverflow.Ellipsis)
-                                    Text(tr(account.source), style = MiuixTheme.textStyles.footnote2, color = MiuixTheme.colorScheme.onSurfaceVariantSummary)
-                                }
-                                if (appearance.collapseCardActions) {
-                                    OverlayIconDropdownMenu(
-                                        entry = DropdownEntry(listOf(
-                                            DropdownItem(tr("accessibility.read_balance"), onClick = readBalance),
-                                            DropdownItem(tr("common.edit"), onClick = { editingAccountId = account.id; accountEditor = true }),
-                                            DropdownItem(tr("common.delete"), onClick = { deletingAccount = account; deletingAccountVisible = true }),
-                                        )),
-                                    ) { Icon(MiuixIcons.More, contentDescription = tr("account.menu"), modifier = Modifier.size(20.dp)) }
-                                }
-                            }
-                            Text("¥ ${Money.format(account.balance)}", style = MiuixTheme.textStyles.title2, fontWeight = FontWeight.Bold)
-                            Text(tr("account.updated_at", timeLabel(account.updatedAt)), style = MiuixTheme.textStyles.footnote1,
-                                color = MiuixTheme.colorScheme.onSurfaceVariantSummary)
-                            if (!appearance.collapseCardActions) {
-                                // The read action names the source page, so it is longer than the other
-                                // two in every language: give it a full row and share the second row.
-                                TextButton(text = tr("accessibility.read_balance"), onClick = readBalance,
-                                    modifier = Modifier.fillMaxWidth(), colors = primaryTextButtonColors())
-                                Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(12.dp)) {
-                                    TextButton(text = tr("common.edit"), onClick = { editingAccountId = account.id; accountEditor = true },
-                                        modifier = Modifier.weight(1f))
-                                    TextButton(text = tr("common.delete"), onClick = { deletingAccount = account; deletingAccountVisible = true },
-                                        modifier = Modifier.weight(1f))
-                                }
-                            }
-                        }
-                    }
-                    if (accountGrid) {
-                        accounts.chunked(2).forEach { pair ->
-                            Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(12.dp)) {
-                                pair.forEach { account -> Box(Modifier.weight(1f)) { accountCard(account) } }
-                                if (pair.size == 1) Spacer(Modifier.weight(1f))
-                            }
-                        }
-                    } else {
-                        accounts.forEach { accountCard(it) }
-                    }
                 }
                 6 -> {
                     DisposableEffect(goalSortQueue, goalSort) {
@@ -1862,6 +1900,7 @@ private fun SavingsApp(
                 }
             }
             Spacer(Modifier.height(8.dp))
+        }
         }
         }
         }
