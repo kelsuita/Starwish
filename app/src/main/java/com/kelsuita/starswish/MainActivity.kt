@@ -2322,6 +2322,24 @@ internal fun formatBannerPercent(progress: Float, decimals: Int): String {
     return scaled.toPlainString() + "%"
 }
 
+/**
+ * Reads the animated progress inside the leaf: the parent hands over the state without reading it,
+ * so only this text recomposes while the value counts up.
+ */
+@Composable private fun AnimatedPercentText(progress: State<Float>, decimals: Int, completed: Boolean,
+    style: TextStyle, color: Color) {
+    Text(if (completed) tr("home.completed") else formatBannerPercent(progress.value, decimals),
+        style = style, fontWeight = FontWeight.Bold, color = color)
+}
+
+/** Same idea for the bar: only the bar redraws, the surrounding card keeps its composition. */
+@Composable private fun AnimatedProgressBar(progress: State<Float>, foreground: Color, background: Color,
+    modifier: Modifier = Modifier) {
+    LinearProgressIndicator(progress = progress.value, height = 8.dp, modifier = modifier,
+        colors = ProgressIndicatorDefaults.progressIndicatorColors(
+            foregroundColor = foreground, backgroundColor = background))
+}
+
 @Composable private fun Overview(goals: List<SavingGoal>, accounts: List<BankAccount>, appearance: Appearance,
     accent: Color, deviceAccountName: String?, onOpenVault: () -> Unit) {
     // "Add everything up" replaces the featured wish with the merged progress of every wish.
@@ -2335,8 +2353,11 @@ internal fun formatBannerPercent(progress: Float, decimals: Int): String {
     val rawProgress = if (aggregate) aggregated.progress
         else if (target <= 0L) 0f else (saved.toDouble() / target).toFloat().coerceIn(0f, 1f)
     val completed = target > 0L && saved >= target
-    val progress by animateFloatAsState(rawProgress, tween(650), label = "featured-progress")
-    val percentText = formatBannerPercent(progress, appearance.bannerDecimals)
+    // The animation state is only read inside the two leaves that show it, so the banner body
+    // (card surface, blur, tilt feedback) does not recompose on every frame of the tween.
+    val progress = animateFloatAsState(rawProgress, tween(650), label = "featured-progress")
+    // Semantics and the accessibility description carry the settled value, not a moving one.
+    val percentText = formatBannerPercent(rawProgress, appearance.bannerDecimals)
     val title = when {
         aggregate -> deviceAccountName ?: tr("home.all_wishes")
         featured != null -> featured.title
@@ -2392,12 +2413,10 @@ internal fun formatBannerPercent(progress: Float, decimals: Int): String {
                     Text(if (featured == null && !aggregate) tr("account.add_before_goal") else
                         "¥ ${Money.format(saved)} / ¥ ${Money.format(target)}",
                         style = MiuixTheme.textStyles.footnote1, color = subtle, modifier = Modifier.weight(1f))
-                    Text(if (completed) tr("home.completed") else percentText,
-                        style = MiuixTheme.textStyles.title3, fontWeight = FontWeight.Bold, color = foreground)
+                    AnimatedPercentText(progress, appearance.bannerDecimals, completed,
+                        style = MiuixTheme.textStyles.title3, color = foreground)
                 }
-                LinearProgressIndicator(progress = progress, height = 8.dp,
-                    colors = ProgressIndicatorDefaults.progressIndicatorColors(
-                        foregroundColor = fill, backgroundColor = fill.copy(alpha = .20f)))
+                AnimatedProgressBar(progress, fill, fill.copy(alpha = .20f))
                 if (aggregate || featured != null) {
                     val remaining = (target - saved).coerceAtLeast(0L)
                     val remainingLabel = if (remaining == 0L) tr("goal.achieved")
@@ -2419,10 +2438,14 @@ internal fun formatBannerPercent(progress: Float, decimals: Int): String {
     val accentColor = if (LocalStockPalette.current && isDarkScheme()) MiuixTheme.colorScheme.primaryContainer else color
     // A vault card is a finished wish: it always reads as complete, whatever the balances do.
     val archived = goal.archived
-    val shownProgress = if (archived) 1f else goal.progress(accounts)
-    val completed = goal.target > 0L && goal.saved(accounts) >= goal.target
-    val progress by animateFloatAsState(shownProgress, tween(650), label = "goal-progress")
+    // One saved() call feeds the bar, the percentage and the amount line; progress() would repeat
+    // the same sum two more times on every pass.
     val saved = goal.saved(accounts)
+    val shownProgress = if (archived) 1f
+        else if (goal.target <= 0L) 0f else (saved.toDouble() / goal.target).toFloat().coerceIn(0f, 1f)
+    val completed = goal.target > 0L && saved >= goal.target
+    // Passed down unread so the count-up only recomposes the bar and the percentage text.
+    val progress = animateFloatAsState(shownProgress, tween(650), label = "goal-progress")
     val percentLabel = formatBannerPercent(shownProgress, decimals)
     Panel {
         Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(12.dp)) {
@@ -2477,9 +2500,8 @@ internal fun formatBannerPercent(progress: Float, decimals: Int): String {
         }
         // The bar reports its range itself, so the description only has to name the goal and the
         // exact percentage, including the decimals the user picked.
-        LinearProgressIndicator(progress = progress, height = 8.dp,
-            modifier = Modifier.semantics { contentDescription = tr("home.progress_percent", percentLabel) },
-            colors = ProgressIndicatorDefaults.progressIndicatorColors(foregroundColor = accentColor, backgroundColor = MiuixTheme.colorScheme.secondaryContainer))
+        AnimatedProgressBar(progress, accentColor, MiuixTheme.colorScheme.secondaryContainer,
+            Modifier.semantics { contentDescription = tr("home.progress_percent", percentLabel) })
         if (!collapseActions) {
             // At the target the read shrinks to half a row so 苦尽甘来 can sit beside it; a vault
             // card keeps neither, only the edit / delete pair.
