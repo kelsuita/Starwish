@@ -8,19 +8,25 @@ import kotlinx.serialization.Serializable
 
 object Money {
     const val MAX_CENTS = 99_999_999_999_999L
+    private val PATTERN = Regex("[+-]?\\d{1,12}(\\.\\d{1,2})?")
+    // NumberFormat is mutable and not thread-safe, so each thread formats through its own
+    // instance instead of building a new one per call: format() runs for every visible row.
+    private val FORMAT = ThreadLocal.withInitial {
+        NumberFormat.getNumberInstance(Locale.CHINA).apply {
+            minimumFractionDigits = 2; maximumFractionDigits = 2
+        }
+    }
     fun parse(text: String): Long? {
         val clean = text.trim().replace(",", "").replace("，", "")
             .replace("￥", "").replace("¥", "").removeSuffix("元").trim()
-        if (!Regex("[+-]?\\d{1,12}(\\.\\d{1,2})?").matches(clean)) return null
+        if (!PATTERN.matches(clean)) return null
         return runCatching {
             BigDecimal(clean).movePointRight(2).setScale(0, RoundingMode.UNNECESSARY)
                 .longValueExact().takeIf { it in -MAX_CENTS..MAX_CENTS }
         }.getOrNull()
     }
     fun input(cents: Long): String = BigDecimal.valueOf(cents, 2).toPlainString()
-    fun format(cents: Long): String = NumberFormat.getNumberInstance(Locale.CHINA).apply {
-        minimumFractionDigits = 2; maximumFractionDigits = 2
-    }.format(BigDecimal.valueOf(cents, 2))
+    fun format(cents: Long): String = FORMAT.get().format(BigDecimal.valueOf(cents, 2))
 }
 
 @Serializable

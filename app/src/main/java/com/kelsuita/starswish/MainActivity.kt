@@ -156,12 +156,18 @@ import com.kelsuita.starswish.sync.WebDavPickerAccount
 import com.kelsuita.starswish.sync.XiaoxingBackupDecryptor
 import com.kelsuita.starswish.sync.SyncError
 import java.io.File
+import java.math.BigDecimal
+import java.math.RoundingMode
 import java.text.Collator
 import java.text.SimpleDateFormat
+import java.time.Instant
 import java.time.LocalDate
+import java.time.ZoneId
+import java.time.format.DateTimeFormatter
 import java.util.Date
 import java.util.Locale
 import java.util.UUID
+import java.util.concurrent.ConcurrentHashMap
 import kotlin.math.roundToInt
 import org.json.JSONObject
 import top.yukonga.miuix.kmp.basic.*
@@ -2307,10 +2313,13 @@ private fun SavingsApp(
 }
 
 /** Banner percentage: whole numbers at 0 decimals, otherwise exactly [decimals] places. */
-private fun formatBannerPercent(progress: Float, decimals: Int): String {
+internal fun formatBannerPercent(progress: Float, decimals: Int): String {
     val percent = (progress * 100f).coerceIn(0f, 100f)
-    return if (decimals <= 0) "${percent.toInt()}%"
-    else String.format(Locale.ROOT, "%.${decimals.coerceIn(1, 5)}f%%", percent)
+    if (decimals <= 0) return "${percent.toInt()}%"
+    // BigDecimal rounds the exact binary value half-up, which is what String.format("%.2f") does,
+    // but without parsing a format string on every animation frame.
+    val scaled = BigDecimal(percent.toDouble()).setScale(decimals.coerceIn(1, 5), RoundingMode.HALF_UP)
+    return scaled.toPlainString() + "%"
 }
 
 @Composable private fun Overview(goals: List<SavingGoal>, accounts: List<BankAccount>, appearance: Appearance,
@@ -3119,16 +3128,24 @@ private class SortDragState {
         }
     }
 }
-private fun timeLabel(millis: Long): String = SimpleDateFormat("MM-dd HH:mm", Locale.CHINA).format(Date(millis))
+// DateTimeFormatter is immutable, so one instance per pattern serves every call; the old
+// SimpleDateFormat was rebuilt for every card on every recomposition.
+private val TimeLabelFormat = DateTimeFormatter.ofPattern("MM-dd HH:mm", Locale.CHINA)
+private val AchievedDateFormats = ConcurrentHashMap<String, DateTimeFormatter>()
+private fun timeLabel(millis: Long): String =
+    TimeLabelFormat.format(Instant.ofEpochMilli(millis).atZone(ZoneId.systemDefault()))
 
 /** Achievement day shown on a vault card, written the way the current language writes dates. */
 private fun achievedDate(millis: Long): String {
     val pack = Languages.current.pack
-    val pattern = when (pack) {
-        "zh-CN", "zh-TW" -> "yyyy年MM月dd日"
-        "ja" -> "yyyy年M月d日"
-        else -> "MMM d, yyyy"
+    val format = AchievedDateFormats.computeIfAbsent(pack) { languagePack ->
+        val pattern = when (languagePack) {
+            "zh-CN", "zh-TW" -> "yyyy年MM月dd日"
+            "ja" -> "yyyy年M月d日"
+            else -> "MMM d, yyyy"
+        }
+        val locale = if (languagePack.isEmpty()) Locale.getDefault() else Locale.forLanguageTag(languagePack)
+        DateTimeFormatter.ofPattern(pattern, locale)
     }
-    val locale = if (pack.isEmpty()) Locale.getDefault() else Locale.forLanguageTag(pack)
-    return SimpleDateFormat(pattern, locale).format(Date(millis))
+    return format.format(Instant.ofEpochMilli(millis).atZone(ZoneId.systemDefault()))
 }
