@@ -1,0 +1,389 @@
+package com.kelsuita.starswish.ui
+
+import android.annotation.SuppressLint
+import android.content.ComponentName
+import android.content.Context
+import android.content.Intent
+import android.os.Build
+import android.util.Log
+import android.os.Bundle
+import android.provider.Settings
+import android.window.OnBackInvokedCallback
+import android.window.OnBackInvokedDispatcher
+import androidx.activity.ComponentActivity
+import androidx.activity.compose.BackHandler
+import androidx.activity.compose.setContent
+import androidx.activity.compose.rememberLauncherForActivityResult
+import androidx.activity.result.contract.ActivityResultContracts
+import androidx.navigationevent.NavigationEventInfo
+import androidx.navigationevent.NavigationEventTransitionState
+import androidx.navigationevent.compose.NavigationBackHandler
+import androidx.navigationevent.compose.rememberNavigationEventState
+import androidx.activity.enableEdgeToEdge
+import androidx.core.view.WindowInsetsControllerCompat
+import androidx.compose.animation.AnimatedVisibility
+import androidx.compose.animation.animateContentSize
+import androidx.compose.animation.expandVertically
+import androidx.compose.animation.fadeIn
+import androidx.compose.animation.fadeOut
+import androidx.compose.animation.shrinkVertically
+import androidx.compose.foundation.pager.HorizontalPager
+import androidx.compose.foundation.pager.PagerDefaults
+import androidx.compose.foundation.pager.rememberPagerState
+import androidx.compose.animation.core.animateFloatAsState
+import androidx.compose.animation.core.animate
+import androidx.compose.animation.core.snap
+import androidx.compose.animation.core.tween
+import androidx.compose.foundation.Canvas
+import androidx.compose.foundation.gestures.awaitEachGesture
+import androidx.compose.foundation.gestures.awaitFirstDown
+import androidx.compose.foundation.gestures.detectDragGestures
+import androidx.compose.foundation.gestures.scrollBy
+import androidx.compose.foundation.gestures.waitForUpOrCancellation
+import androidx.compose.foundation.background
+import androidx.compose.foundation.clickable
+import androidx.compose.foundation.isSystemInDarkTheme
+import androidx.compose.foundation.layout.*
+import androidx.compose.foundation.lazy.LazyColumn
+import androidx.compose.foundation.lazy.items
+import androidx.compose.foundation.lazy.rememberLazyListState
+import androidx.compose.foundation.rememberScrollState
+import androidx.compose.foundation.ScrollState
+import androidx.compose.foundation.text.BasicText
+import androidx.compose.foundation.text.KeyboardOptions
+import androidx.compose.foundation.verticalScroll
+import androidx.compose.runtime.*
+import androidx.compose.runtime.saveable.Saver
+import androidx.compose.runtime.saveable.rememberSaveable
+import androidx.compose.ui.Alignment
+import androidx.compose.ui.Modifier
+import androidx.compose.ui.draw.clip
+import androidx.compose.ui.zIndex
+import androidx.compose.ui.geometry.Offset
+import androidx.compose.foundation.shape.GenericShape
+import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.graphics.RectangleShape
+import androidx.compose.ui.graphics.graphicsLayer
+import androidx.compose.ui.graphics.vector.ImageVector
+import top.yukonga.miuix.kmp.blur.BlendColorEntry
+import top.yukonga.miuix.kmp.blur.BlurDefaults
+import top.yukonga.miuix.kmp.blur.isRuntimeShaderSupported
+import top.yukonga.miuix.kmp.blur.layerBackdrop
+import top.yukonga.miuix.kmp.blur.rememberLayerBackdrop
+import top.yukonga.miuix.kmp.blur.textureBlur
+import androidx.compose.ui.hapticfeedback.HapticFeedbackType
+import androidx.compose.ui.input.nestedscroll.nestedScroll
+import androidx.compose.ui.input.pointer.PointerEventPass
+import androidx.compose.ui.input.pointer.pointerInput
+import androidx.compose.ui.layout.onSizeChanged
+import androidx.compose.ui.layout.onGloballyPositioned
+import androidx.compose.ui.layout.positionInWindow
+import androidx.compose.ui.layout.layout
+import androidx.compose.ui.draw.clipToBounds
+import androidx.compose.ui.platform.LocalConfiguration
+import androidx.compose.ui.platform.LocalContext
+import androidx.compose.ui.platform.LocalHapticFeedback
+import androidx.compose.ui.platform.LocalLayoutDirection
+import androidx.compose.ui.semantics.contentDescription
+import androidx.compose.ui.semantics.clearAndSetSemantics
+import androidx.compose.ui.semantics.semantics
+import androidx.compose.ui.semantics.CustomAccessibilityAction
+import androidx.compose.ui.semantics.customActions
+import androidx.compose.ui.semantics.stateDescription
+import androidx.compose.ui.text.font.FontWeight
+import androidx.compose.ui.text.TextStyle
+import androidx.compose.ui.text.input.KeyboardType
+import androidx.compose.ui.text.input.PasswordVisualTransformation
+import androidx.compose.ui.unit.DpSize
+import androidx.compose.ui.unit.dp
+import androidx.compose.ui.unit.sp
+import kotlinx.serialization.Serializable
+import kotlinx.coroutines.CoroutineScope
+import kotlinx.coroutines.Job
+import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.withContext
+import kotlinx.coroutines.CancellationException
+import kotlinx.coroutines.launch
+import kotlinx.coroutines.delay
+import kotlinx.coroutines.sync.Mutex
+import kotlinx.coroutines.sync.withLock
+import top.yukonga.miuix.kmp.utils.PagerNavigationSpringSpec
+import top.yukonga.miuix.kmp.utils.PagerGestureNestedScrollConnection
+import top.yukonga.miuix.kmp.utils.pagerGestureOverride
+import top.yukonga.miuix.kmp.utils.springAnimateToPage
+import top.yukonga.miuix.kmp.utils.overScrollVertical
+import top.yukonga.miuix.kmp.nav.core.NavDisplay
+import top.yukonga.miuix.kmp.nav.core.NavDisplayEffects
+import top.yukonga.miuix.kmp.nav.core.NavKey
+import top.yukonga.miuix.kmp.nav.core.rememberNavBackStack
+import top.yukonga.miuix.kmp.nav.core.rememberNavSystemCornerRadius
+import top.yukonga.miuix.kmp.nav.transition.NavSwipeDirection
+import top.yukonga.miuix.kmp.nav.transition.NavTransitions
+import top.yukonga.miuix.kmp.preference.ArrowPreference
+import top.yukonga.miuix.kmp.preference.SwitchPreference
+import top.yukonga.miuix.kmp.preference.CheckboxPreference
+import top.yukonga.miuix.kmp.preference.RadioButtonPreference
+import top.yukonga.miuix.kmp.preference.OverlayDropdownPreference
+import top.yukonga.miuix.kmp.menu.OverlayIconDropdownMenu
+import top.yukonga.miuix.kmp.overlay.OverlayBottomSheet
+import top.yukonga.miuix.kmp.window.WindowDialog
+import top.yukonga.miuix.kmp.icon.MiuixIcons
+import top.yukonga.miuix.kmp.icon.extended.Back
+import top.yukonga.miuix.kmp.icon.extended.BankCards
+import top.yukonga.miuix.kmp.icon.extended.Close
+import top.yukonga.miuix.kmp.icon.extended.Favorites
+import top.yukonga.miuix.kmp.icon.extended.Home
+import top.yukonga.miuix.kmp.icon.extended.Link
+import top.yukonga.miuix.kmp.icon.extended.More
+import top.yukonga.miuix.kmp.icon.extended.Ok
+import top.yukonga.miuix.kmp.icon.extended.Settings
+import top.yukonga.miuix.kmp.squircle.squircleSurface
+import top.yukonga.miuix.kmp.squircle.isSquircleEnabled
+import top.yukonga.miuix.kmp.squircle.addSquircleRect
+import top.yukonga.miuix.kmp.squircle.squircleClip
+import top.yukonga.miuix.kmp.utils.PressFeedbackType
+import com.kelsuita.starswish.data.*
+import com.kelsuita.starswish.ui.LocalStockPalette
+import com.kelsuita.starswish.ui.isDarkScheme
+import com.kelsuita.starswish.ui.primaryButtonColors
+import com.kelsuita.starswish.ui.primaryTextButtonColors
+import com.kelsuita.starswish.data.fetchHitokoto
+import com.kelsuita.starswish.sync.XiaoxingAccessibilityService
+import com.kelsuita.starswish.sync.WebDavClient
+import com.kelsuita.starswish.sync.WebDavSettings
+import com.kelsuita.starswish.sync.SnapshotBalanceReader
+import com.kelsuita.starswish.sync.WebDavAccountSelection
+import com.kelsuita.starswish.sync.WebDavBalanceChange
+import com.kelsuita.starswish.sync.WebDavImportPlan
+import com.kelsuita.starswish.sync.WebDavPickerAccount
+import com.kelsuita.starswish.sync.XiaoxingBackupDecryptor
+import com.kelsuita.starswish.sync.SyncError
+import java.io.File
+import java.math.BigDecimal
+import java.math.RoundingMode
+import java.text.Collator
+import java.text.SimpleDateFormat
+import java.time.Instant
+import java.time.LocalDate
+import java.time.ZoneId
+import java.time.format.DateTimeFormatter
+import java.util.Date
+import java.util.Locale
+import java.util.UUID
+import java.util.concurrent.ConcurrentHashMap
+import kotlin.math.roundToInt
+import org.json.JSONObject
+import top.yukonga.miuix.kmp.basic.*
+import top.yukonga.miuix.kmp.theme.MiuixTheme
+import top.yukonga.miuix.kmp.theme.LocalContentColor
+import top.yukonga.miuix.kmp.theme.ThemeController
+import top.yukonga.miuix.kmp.theme.ColorSchemeMode
+import top.yukonga.miuix.kmp.theme.ThemeColorSpec
+import top.yukonga.miuix.kmp.theme.ThemePaletteStyle
+
+/** The two editor sheets, the wish form and the account form. */
+
+@Composable fun GoalEditor(
+    show: Boolean,
+    existing: SavingGoal?,
+    accounts: List<BankAccount>,
+    onDismiss: () -> Unit,
+    onDismissFinished: () -> Unit,
+    onSave: (SavingGoal) -> Unit,
+    onAddAccount: () -> Unit,
+) {
+    var title by rememberSaveable(existing?.id) { mutableStateOf(existing?.title.orEmpty()) }
+    var amount by rememberSaveable(existing?.id) { mutableStateOf(existing?.let { Money.input(it.target) }.orEmpty()) }
+    var date by rememberSaveable(existing?.id) { mutableStateOf(existing?.deadline.orEmpty()) }
+    var selected by rememberSaveable(existing?.id) { mutableStateOf(existing?.accountIds?.toList() ?: emptyList<String>()) }
+    var growth by rememberSaveable(existing?.id) { mutableStateOf(existing?.mode == GoalMode.GROWTH) }
+    var titleError by remember { mutableStateOf("") }
+    var amountError by remember { mutableStateOf("") }
+    var dateError by remember { mutableStateOf("") }
+    AppDialog(
+        show = show,
+        title = if (existing == null) tr("goal.new_wish") else tr("goal.edit_wish"),
+        onDismiss = onDismiss,
+        onDismissFinished = onDismissFinished,
+    ) {
+        TextField(value = title, onValueChange = { title = it.take(40); titleError = "" },
+            label = tr("goal.name_placeholder"), singleLine = true,
+            colors = dialogFieldColors(titleError.isNotEmpty()))
+        FieldError(titleError)
+        TextField(value = amount, onValueChange = { amount = it.take(18); amountError = "" }, label = tr("goal.target_amount"), singleLine = true,
+            keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Decimal),
+            colors = dialogFieldColors(amountError.isNotEmpty()))
+        FieldError(amountError)
+        TextField(value = date, onValueChange = { date = it.take(10); dateError = "" }, label = tr("goal.deadline_placeholder"), singleLine = true,
+            keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Ascii),
+            colors = dialogFieldColors(dateError.isNotEmpty()))
+        FieldError(dateError)
+        SmallTitle(text = tr("goal.linked_accounts"), insideMargin = SectionTitlePadding)
+        if (accounts.isEmpty()) {
+            Note(tr("goal.no_accounts"))
+            Button(onClick = onAddAccount, modifier = Modifier.fillMaxWidth()) { Text(tr("account.add_savings")) }
+        } else {
+            Card(Modifier.fillMaxWidth(), colors = sheetCardColors()) {
+                accounts.forEach { account ->
+                    CheckboxPreference(
+                        title = account.name,
+                        summary = "¥ ${Money.format(account.balance)}",
+                        checked = account.id in selected,
+                        onCheckedChange = { isChecked ->
+                            selected = if (isChecked) selected + account.id else selected - account.id
+                        },
+                    )
+                }
+            }
+        }
+        SmallTitle(text = tr("goal.calculation_mode"), insideMargin = SectionTitlePadding)
+        Card(Modifier.fillMaxWidth(), colors = sheetCardColors()) {
+            RadioButtonPreference(
+                title = tr("goal.current_balance"),
+                summary = tr("goal.mode_balance_summary"),
+                selected = !growth,
+                onClick = { growth = false },
+            )
+            RadioButtonPreference(
+                title = tr("goal.start_now"),
+                summary = tr("goal.mode_growth_summary"),
+                selected = growth,
+                onClick = { growth = true },
+            )
+        }
+        Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(12.dp)) {
+            TextButton(text = tr("common.cancel"), onClick = onDismiss, modifier = Modifier.weight(1f))
+            TextButton(text = if (existing == null) tr("goal.start_wish") else tr("common.save_changes"), onClick = {
+                val target = Money.parse(amount)
+                val parsedDate = if (date.isBlank()) null else runCatching { LocalDate.parse(date) }.getOrNull()
+                titleError = if (title.isBlank()) tr("goal.name_empty_error") else ""
+                amountError = if (target == null || target <= 0) tr("goal.error_invalid_amount") else ""
+                dateError = when {
+                    date.isNotBlank() && (parsedDate == null || parsedDate.toString() != date) ->
+                        tr("goal.error_date_format")
+                    parsedDate != null && parsedDate < LocalDate.now() && date != existing?.deadline ->
+                        tr("goal.error_past_date")
+                    else -> ""
+                }
+                if (titleError.isEmpty() && amountError.isEmpty() &&
+                    dateError.isEmpty() && target != null) {
+                    val mode = if (growth) GoalMode.GROWTH else GoalMode.BALANCE
+                    // "Start from now" snapshots each account on its own, so adding an account to an
+                    // existing wish starts that account at today's balance without resetting the
+                    // progress already accumulated on the accounts that were there before.
+                    val now = System.currentTimeMillis()
+                    val previousLinks = existing?.links?.associateBy { it.accountId }.orEmpty()
+                    val keepLinks = existing != null && existing.mode == GoalMode.GROWTH
+                    val links = if (!growth) emptyList() else selected.map { id ->
+                        previousLinks[id]?.takeIf { keepLinks } ?: GoalAccountLink(id, GoalMode.GROWTH,
+                            accounts.first { it.id == id }.balance, now)
+                    }
+                    onSave(SavingGoal(existing?.id ?: UUID.randomUUID().toString(), title.trim(), target,
+                        selected.toSet(), mode, if (growth) links.sumOf { it.baseline } else 0, date,
+                        existing?.colorIndex ?: 0, links = links))
+                }
+            }, modifier = Modifier.weight(1f),
+                colors = primaryTextButtonColors())
+        }
+    }
+}
+
+@Composable fun AccountEditor(
+    show: Boolean,
+    existing: BankAccount?,
+    goals: List<SavingGoal>,
+    onDismiss: () -> Unit,
+    onDismissFinished: () -> Unit,
+    onSave: (BankAccount, List<SavingGoal>, Boolean) -> Unit,
+) {
+    var name by rememberSaveable(existing?.id) { mutableStateOf(existing?.name.orEmpty()) }
+    var balance by rememberSaveable(existing?.id) { mutableStateOf(existing?.let { Money.input(it.balance) }.orEmpty()) }
+    var nameError by remember { mutableStateOf("") }
+    var balanceError by remember { mutableStateOf("") }
+    // Which wishes this account takes part in, kept as a draft until 保存 is pressed.
+    var linkedGoalIds by remember(existing?.id) {
+        mutableStateOf(existing?.let { account ->
+            goals.filter { account.id in it.accountIds }.map { it.id }.toSet()
+        } ?: emptySet())
+    }
+    AppDialog(
+        show = show,
+        title = if (existing == null) tr("account.add_savings") else tr("account.edit"),
+        onDismiss = onDismiss,
+        onDismissFinished = onDismissFinished,
+    ) {
+        TextField(value = name, onValueChange = { name = it.take(40); nameError = "" }, label = tr("account.name_placeholder"), singleLine = true,
+            colors = dialogFieldColors(nameError.isNotEmpty()))
+        FieldError(nameError)
+        TextField(value = balance, onValueChange = { balance = it.take(18); balanceError = "" }, label = tr("account.current_cny_balance"), singleLine = true,
+            keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Decimal),
+            colors = dialogFieldColors(balanceError.isNotEmpty()))
+        FieldError(balanceError)
+        // Existing accounts can be linked from either side; the wish editor shows the mirror
+        // image of this list. Archived wishes are left out: they are no longer editable.
+        val editableGoals = goals.filter { !it.archived }
+        if (existing != null && editableGoals.isNotEmpty()) {
+            SmallTitle(text = tr("account.linked_goals"), insideMargin = SectionTitlePadding)
+            Card(Modifier.fillMaxWidth(), colors = sheetCardColors()) {
+                editableGoals.forEach { goal ->
+                    val isLinked = goal.id in linkedGoalIds
+                    CheckboxPreference(
+                        title = goal.title,
+                        summary = tr("goal.target_amount_line", Money.format(goal.target)),
+                        checked = isLinked,
+                        onCheckedChange = { checked ->
+                            linkedGoalIds = if (checked) linkedGoalIds + goal.id else linkedGoalIds - goal.id
+                        },
+                    )
+                }
+            }
+            Note(tr("account.linked_goals_note"))
+        }
+        Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(12.dp)) {
+            TextButton(text = tr("common.cancel"), onClick = onDismiss, modifier = Modifier.weight(1f))
+            TextButton(text = tr("account.save"), onClick = {
+                // An empty balance means zero: an account can be created before its first
+                // reading, and clearing the field should not block saving.
+                val cents = if (balance.isBlank()) 0L else Money.parse(balance)
+                nameError = if (name.isBlank()) tr("account.error_name_required") else ""
+                balanceError = if (cents == null) tr("account.error_invalid_balance") else ""
+                if (nameError.isEmpty() && balanceError.isEmpty() && cents != null) {
+                    val balanceChanged = existing == null || cents != existing.balance
+                    val account = BankAccount(existing?.id ?: UUID.randomUUID().toString(), name.trim(), cents,
+                        if (balanceChanged) System.currentTimeMillis() else existing.updatedAt,
+                        if (balanceChanged) "account.source_manual" else existing.source)
+                    onSave(account, linkAccountToGoals(account, goals, linkedGoalIds), balance.isBlank())
+                }
+            }, modifier = Modifier.weight(1f), colors = primaryTextButtonColors())
+        }
+    }
+}
+
+/** Card colors that stay visible on a bottom-sheet background in the stock palette. */
+@Composable fun sheetCardColors(): CardColors {
+    val surface = MiuixTheme.colorScheme.surfaceContainer
+    return if (surface != MiuixTheme.colorScheme.background) {
+        CardDefaults.defaultColors()
+    } else {
+        CardDefaults.defaultColors(
+            color = MiuixTheme.colorScheme.secondaryContainer,
+            contentColor = MiuixTheme.colorScheme.onSecondaryContainer,
+        )
+    }
+}
+
+@Composable fun sheetFieldColors(): TextFieldColors = TextFieldDefaults.textFieldColors(
+    backgroundColor = MiuixTheme.colorScheme.background,
+    labelColor = MiuixTheme.colorScheme.onSurfaceVariantSummary,
+    borderColor = MiuixTheme.colorScheme.primary,
+)
+
+@Composable fun dialogFieldColors(invalid: Boolean): TextFieldColors = TextFieldDefaults.textFieldColors(
+    backgroundColor = if (invalid) MiuixTheme.colorScheme.errorContainer else MiuixTheme.colorScheme.secondaryContainer,
+    labelColor = if (invalid) MiuixTheme.colorScheme.onErrorContainer else MiuixTheme.colorScheme.onSecondaryContainer,
+    borderColor = if (invalid) MiuixTheme.colorScheme.error else MiuixTheme.colorScheme.primary,
+)
+
+@Composable fun FieldError(text: String) {
+    if (text.isNotEmpty()) Text(text, style = MiuixTheme.textStyles.footnote1, color = MiuixTheme.colorScheme.error)
+}

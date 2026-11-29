@@ -1,6 +1,7 @@
 package com.kelsuita.starswish
 
 import com.kelsuita.starswish.data.Money
+import com.kelsuita.starswish.ui.formatBannerPercent
 import java.util.Locale
 import org.junit.Assert.assertEquals
 import org.junit.Test
