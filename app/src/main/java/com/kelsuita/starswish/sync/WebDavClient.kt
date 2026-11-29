@@ -25,13 +25,7 @@ internal class WebDavClient(
     private val username: String,
     private val password: String,
 ) {
-    private val http = OkHttpClient.Builder()
-        .connectTimeout(15, TimeUnit.SECONDS)
-        .readTimeout(30, TimeUnit.SECONDS)
-        .callTimeout(2, TimeUnit.MINUTES)
-        .followRedirects(false)
-        .followSslRedirects(false)
-        .build()
+    private val http = sharedHttp
 
     /** Newest `.lch` file in the backup folder, following the server's `rel="next"` pages. */
     suspend fun latestBackup(): WebDavBackup = withContext(Dispatchers.IO) {
@@ -205,13 +199,23 @@ internal class WebDavClient(
         return if (trimmed.endsWith('/')) trimmed else "$trimmed/"
     }
 
-    /** Releases the per-request connection pool and dispatcher threads. */
+    /** Drops this read's idle sockets. The client itself is shared, so nothing is shut down. */
     fun close() {
         runCatching { http.connectionPool.evictAll() }
-        runCatching { http.dispatcher.executorService.shutdown() }
     }
 
     companion object {
+        /**
+         * One client for the whole process: OkHttp owns a connection pool and dispatcher threads,
+         * and rebuilding both for every read threw away the connection the next read would reuse.
+         */
+        private val sharedHttp: OkHttpClient = OkHttpClient.Builder()
+            .connectTimeout(15, TimeUnit.SECONDS)
+            .readTimeout(30, TimeUnit.SECONDS)
+            .callTimeout(2, TimeUnit.MINUTES)
+            .followRedirects(false)
+            .followSslRedirects(false)
+            .build()
         private const val DAV_NS = "DAV:"
         private const val BACKUP_FOLDER = "小星记账备份/"
         private const val XML_MEDIA_TYPE = "text/xml; charset=utf-8"
