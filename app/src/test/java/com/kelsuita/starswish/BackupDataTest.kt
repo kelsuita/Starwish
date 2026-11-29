@@ -115,7 +115,7 @@ class BackupDataTest {
         assertFalse(BackupData.fromJson(json).appearance.collapseCardActions)
     }
 
-    /** 珍藏馆 state rides along: a wish stays archived with the day it was reached. */
+    /** The vault state rides along: a wish stays archived, with the day it was reached. */
     @Test fun vaultStateSurvivesExportAndImport() {
         val original = backup().copy(goals = backup().goals.map {
             it.copy(archived = true, archivedAt = 1764200000000L)

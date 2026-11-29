@@ -21,6 +21,14 @@ class SavingsStore(context: Context) {
     companion object {
         /** Hard cap enforced by [saveAccount]; the WebDAV picker checks it before creating accounts. */
         const val MAX_ACCOUNTS = 50
+        // The activity and the accessibility service each own a store for the same file, so the
+        // parsed lists are cached once per process and whichever instance writes drops them.
+        private val CacheLock = Any()
+        private var accountsCache: List<BankAccount>? = null
+        private var goalsCache: List<SavingGoal>? = null
+
+        private fun invalidateAccounts() { synchronized(CacheLock) { accountsCache = null } }
+        private fun invalidateGoals() { synchronized(CacheLock) { goalsCache = null } }
     }
     private val prefs = context.applicationContext.getSharedPreferences("savings_v1", Context.MODE_PRIVATE)
 
@@ -170,9 +178,14 @@ class SavingsStore(context: Context) {
         else editor.putBoolean("quote_enabled", backup.quoteEnabled)
         if (backup.hitokoto == null) editor.remove("hitokoto") else editor.putString("hitokoto", backup.hitokoto)
         check(editor.commit()) { tr("backup.error_import_save") }
+        invalidateAccounts()
+        invalidateGoals()
     }
 
-    @Synchronized fun accounts(): List<BankAccount> = readArray("accounts").let { array ->
+    @Synchronized fun accounts(): List<BankAccount> = synchronized(CacheLock) {
+        accountsCache ?: parseAccounts().also { accountsCache = it }
+    }
+    private fun parseAccounts(): List<BankAccount> = readArray("accounts").let { array ->
         (0 until array.length()).mapNotNull { i ->
             runCatching {
                 array.getJSONObject(i).let {
@@ -182,7 +195,10 @@ class SavingsStore(context: Context) {
             }.getOrNull()
         }
     }
-    @Synchronized fun goals(): List<SavingGoal> = readArray("goals").let { array ->
+    @Synchronized fun goals(): List<SavingGoal> = synchronized(CacheLock) {
+        goalsCache ?: parseGoals().also { goalsCache = it }
+    }
+    private fun parseGoals(): List<SavingGoal> = readArray("goals").let { array ->
         (0 until array.length()).mapNotNull { i ->
             runCatching {
                 array.getJSONObject(i).let { o ->
@@ -211,13 +227,17 @@ class SavingsStore(context: Context) {
     }
     @Synchronized internal fun applyWebDavPlan(plan: WebDavImportPlan, updatedAt: Long) {
         val updated = plan.updatedAccounts(accounts(), updatedAt)
+        invalidateAccounts()
         prefs.edit().putString("accounts", accountsJson(updated).toString())
             .putBoolean("webdav_connected", true).apply()
     }
     @Synchronized fun saveGoal(goal: SavingGoal) {
         require(goal.title.isNotBlank() && goal.title.length <= 40)
         require(goal.target in 1..Money.MAX_CENTS)
-        require(goal.accountIds.all { id -> accounts().any { it.id == id } })
+        // One parse of the account list serves the whole check; asking accounts() per linked id
+        // re-parsed the stored JSON once for every account the wish uses.
+        val knownIds = accounts().mapTo(HashSet()) { it.id }
+        require(goal.accountIds.all { it in knownIds })
         val existing = goals()
         require(existing.any { it.id == goal.id } || existing.size < 100) { tr("goal.error_max_goals") }
         // Account-level snapshots are only meaningful for "start from now"; drop anything stale so
@@ -225,6 +245,7 @@ class SavingsStore(context: Context) {
         val normalized = goal.copy(links = if (goal.mode == GoalMode.GROWTH)
             goal.links.filter { it.accountId in goal.accountIds }
         else emptyList())
+        invalidateGoals()
         put("goals", JSONArray().apply {
             existing.map { if (it.id == goal.id) normalized.copy(createdAt = it.createdAt) else it }
                 .let { if (existing.any { it.id == goal.id }) it else it + normalized.copy(createdAt = System.currentTimeMillis()) }
@@ -251,6 +272,7 @@ class SavingsStore(context: Context) {
             .putBoolean("goal_missing_accounts_migrated", true)
             .remove("deleted_account_names")
         if (migrated != current) {
+            invalidateGoals()
             editor.putString("goals", JSONArray().apply { migrated.forEach { put(goalJson(it)) } }.toString())
         }
         editor.apply()
@@ -287,11 +309,13 @@ class SavingsStore(context: Context) {
         editor.putString("goals", JSONArray().apply {
             ordered.forEach { put(goalJson(it)) }
         }.toString()).writeSortSettings(list, settings).apply()
+        invalidateGoals()
     }
     @Synchronized fun reorderAccounts(ids: List<String>, settings: SortSettings) {
         val current = accounts()
         require(ids.size == current.size && ids.toSet().size == ids.size && ids.toSet() == current.map { it.id }.toSet())
         val byId = current.associateBy { it.id }
+        invalidateAccounts()
         prefs.edit().putString("accounts", accountsJson(ids.map { byId.getValue(it) }).toString())
             .writeSortSettings(SortList.ACCOUNTS, settings).apply()
     }
@@ -308,6 +332,7 @@ class SavingsStore(context: Context) {
         // A dangling featured id would leave the home banner falling back to the first goal,
         // while settings still highlighted a missing entry.
         if (prefs.getString("featured_goal", "") == id) editor.putString("featured_goal", "")
+        invalidateGoals()
         editor.apply()
     }
     @Synchronized fun deleteAccount(id: String) {
@@ -327,6 +352,8 @@ class SavingsStore(context: Context) {
         }
         if (candidate()?.accountId == id) editor.remove("candidate")
         if (request()?.accountId == id) editor.remove("capture")
+        invalidateAccounts()
+        if (affected.isNotEmpty()) invalidateGoals()
         editor.apply()
     }
     /**
@@ -373,17 +400,22 @@ class SavingsStore(context: Context) {
     @Synchronized fun acceptCandidate() {
         val candidate = candidate() ?: return
         require(candidate.balance in -Money.MAX_CENTS..Money.MAX_CENTS)
-        val account = accounts().firstOrNull { it.id == candidate.accountId } ?: error(tr("account.error_deleted"))
-        val updated = accounts().map {
+        val current = accounts()
+        val account = current.firstOrNull { it.id == candidate.accountId } ?: error(tr("account.error_deleted"))
+        val updated = current.map {
             if (it.id == account.id) it.copy(balance = candidate.balance, updatedAt = candidate.capturedAt,
                 source = "account.source_xiaoxing") else it
         }
+        invalidateAccounts()
         prefs.edit().putString("accounts", accountsJson(updated).toString()).remove("candidate").apply()
     }
     private fun readArray(key: String): JSONArray = runCatching { JSONArray(prefs.getString(key, "[]")) }
         .getOrElse { JSONArray() }
     private fun put(key: String, value: String) { prefs.edit().putString(key, value).apply() }
-    private fun writeAccounts(accounts: List<BankAccount>) = put("accounts", accountsJson(accounts).toString())
+    private fun writeAccounts(accounts: List<BankAccount>) {
+        invalidateAccounts()
+        put("accounts", accountsJson(accounts).toString())
+    }
     private fun accountsJson(accounts: List<BankAccount>) = JSONArray().apply {
         accounts.forEach { put(JSONObject().put("id", it.id).put("name", it.name)
             .put("balance", it.balance).put("updatedAt", it.updatedAt).put("source", it.source)

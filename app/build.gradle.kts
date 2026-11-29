@@ -144,7 +144,7 @@ android {
         // The About page names the branch this build came from.
         buildConfig = true
     }
-    // The G2 branch ships beside the stock Robin 2.2.0 assets, so the packaged APKs carry a G2- prefix.
+    // The G2 branch ships beside the stock APK set, so its packages carry a G2- prefix.
     androidComponents {
         onVariants(selector().all()) { variant ->
             variant.outputs.forEach { output ->

@@ -1,0 +1,461 @@
+package com.kelsuita.starswish.ui
+
+import android.annotation.SuppressLint
+import android.content.ComponentName
+import android.content.Context
+import android.content.Intent
+import android.os.Build
+import android.util.Log
+import android.os.Bundle
+import android.provider.Settings
+import android.window.OnBackInvokedCallback
+import android.window.OnBackInvokedDispatcher
+import androidx.activity.ComponentActivity
+import androidx.activity.compose.BackHandler
+import androidx.activity.compose.setContent
+import androidx.activity.compose.rememberLauncherForActivityResult
+import androidx.activity.result.contract.ActivityResultContracts
+import androidx.navigationevent.NavigationEventInfo
+import androidx.navigationevent.NavigationEventTransitionState
+import androidx.navigationevent.compose.NavigationBackHandler
+import androidx.navigationevent.compose.rememberNavigationEventState
+import androidx.activity.enableEdgeToEdge
+import androidx.core.view.WindowInsetsControllerCompat
+import androidx.compose.animation.AnimatedVisibility
+import androidx.compose.animation.animateContentSize
+import androidx.compose.animation.expandVertically
+import androidx.compose.animation.fadeIn
+import androidx.compose.animation.fadeOut
+import androidx.compose.animation.shrinkVertically
+import androidx.compose.foundation.pager.HorizontalPager
+import androidx.compose.foundation.pager.PagerDefaults
+import androidx.compose.foundation.pager.rememberPagerState
+import androidx.compose.animation.core.animateFloatAsState
+import androidx.compose.animation.core.animate
+import androidx.compose.animation.core.snap
+import androidx.compose.animation.core.tween
+import androidx.compose.foundation.Canvas
+import androidx.compose.foundation.gestures.awaitEachGesture
+import androidx.compose.foundation.gestures.awaitFirstDown
+import androidx.compose.foundation.gestures.detectDragGestures
+import androidx.compose.foundation.gestures.scrollBy
+import androidx.compose.foundation.gestures.waitForUpOrCancellation
+import androidx.compose.foundation.background
+import androidx.compose.foundation.clickable
+import androidx.compose.foundation.isSystemInDarkTheme
+import androidx.compose.foundation.layout.*
+import androidx.compose.foundation.lazy.LazyColumn
+import androidx.compose.foundation.lazy.items
+import androidx.compose.foundation.lazy.rememberLazyListState
+import androidx.compose.foundation.rememberScrollState
+import androidx.compose.foundation.ScrollState
+import androidx.compose.foundation.text.BasicText
+import androidx.compose.foundation.text.KeyboardOptions
+import androidx.compose.foundation.verticalScroll
+import androidx.compose.runtime.*
+import androidx.compose.runtime.saveable.Saver
+import androidx.compose.runtime.saveable.rememberSaveable
+import androidx.compose.ui.Alignment
+import androidx.compose.ui.Modifier
+import androidx.compose.ui.draw.clip
+import androidx.compose.ui.zIndex
+import androidx.compose.ui.geometry.Offset
+import androidx.compose.foundation.shape.GenericShape
+import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.graphics.RectangleShape
+import androidx.compose.ui.graphics.graphicsLayer
+import androidx.compose.ui.graphics.vector.ImageVector
+import top.yukonga.miuix.kmp.blur.BlendColorEntry
+import top.yukonga.miuix.kmp.blur.BlurDefaults
+import top.yukonga.miuix.kmp.blur.isRuntimeShaderSupported
+import top.yukonga.miuix.kmp.blur.layerBackdrop
+import top.yukonga.miuix.kmp.blur.rememberLayerBackdrop
+import top.yukonga.miuix.kmp.blur.textureBlur
+import androidx.compose.ui.hapticfeedback.HapticFeedbackType
+import androidx.compose.ui.input.nestedscroll.nestedScroll
+import androidx.compose.ui.input.pointer.PointerEventPass
+import androidx.compose.ui.input.pointer.pointerInput
+import androidx.compose.ui.layout.onSizeChanged
+import androidx.compose.ui.layout.onGloballyPositioned
+import androidx.compose.ui.layout.positionInWindow
+import androidx.compose.ui.layout.layout
+import androidx.compose.ui.draw.clipToBounds
+import androidx.compose.ui.platform.LocalConfiguration
+import androidx.compose.ui.platform.LocalContext
+import androidx.compose.ui.platform.LocalHapticFeedback
+import androidx.compose.ui.platform.LocalLayoutDirection
+import androidx.compose.ui.semantics.contentDescription
+import androidx.compose.ui.semantics.clearAndSetSemantics
+import androidx.compose.ui.semantics.semantics
+import androidx.compose.ui.semantics.CustomAccessibilityAction
+import androidx.compose.ui.semantics.customActions
+import androidx.compose.ui.semantics.stateDescription
+import androidx.compose.ui.text.font.FontWeight
+import androidx.compose.ui.text.TextStyle
+import androidx.compose.ui.text.input.KeyboardType
+import androidx.compose.ui.text.input.PasswordVisualTransformation
+import androidx.compose.ui.unit.DpSize
+import androidx.compose.ui.unit.dp
+import androidx.compose.ui.unit.sp
+import kotlinx.serialization.Serializable
+import kotlinx.coroutines.CoroutineScope
+import kotlinx.coroutines.Job
+import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.withContext
+import kotlinx.coroutines.CancellationException
+import kotlinx.coroutines.launch
+import kotlinx.coroutines.delay
+import kotlinx.coroutines.sync.Mutex
+import kotlinx.coroutines.sync.withLock
+import top.yukonga.miuix.kmp.utils.PagerNavigationSpringSpec
+import top.yukonga.miuix.kmp.utils.PagerGestureNestedScrollConnection
+import top.yukonga.miuix.kmp.utils.pagerGestureOverride
+import top.yukonga.miuix.kmp.utils.springAnimateToPage
+import top.yukonga.miuix.kmp.utils.overScrollVertical
+import top.yukonga.miuix.kmp.nav.core.NavDisplay
+import top.yukonga.miuix.kmp.nav.core.NavDisplayEffects
+import top.yukonga.miuix.kmp.nav.core.NavKey
+import top.yukonga.miuix.kmp.nav.core.rememberNavBackStack
+import top.yukonga.miuix.kmp.nav.core.rememberNavSystemCornerRadius
+import top.yukonga.miuix.kmp.nav.transition.NavSwipeDirection
+import top.yukonga.miuix.kmp.nav.transition.NavTransitions
+import top.yukonga.miuix.kmp.preference.ArrowPreference
+import top.yukonga.miuix.kmp.preference.SwitchPreference
+import top.yukonga.miuix.kmp.preference.CheckboxPreference
+import top.yukonga.miuix.kmp.preference.RadioButtonPreference
+import top.yukonga.miuix.kmp.preference.OverlayDropdownPreference
+import top.yukonga.miuix.kmp.menu.OverlayIconDropdownMenu
+import top.yukonga.miuix.kmp.overlay.OverlayBottomSheet
+import top.yukonga.miuix.kmp.window.WindowDialog
+import top.yukonga.miuix.kmp.icon.MiuixIcons
+import top.yukonga.miuix.kmp.icon.extended.Back
+import top.yukonga.miuix.kmp.icon.extended.BankCards
+import top.yukonga.miuix.kmp.icon.extended.Close
+import top.yukonga.miuix.kmp.icon.extended.Favorites
+import top.yukonga.miuix.kmp.icon.extended.Home
+import top.yukonga.miuix.kmp.icon.extended.Link
+import top.yukonga.miuix.kmp.icon.extended.More
+import top.yukonga.miuix.kmp.icon.extended.Ok
+import top.yukonga.miuix.kmp.icon.extended.Settings
+import top.yukonga.miuix.kmp.squircle.squircleSurface
+import top.yukonga.miuix.kmp.squircle.isSquircleEnabled
+import top.yukonga.miuix.kmp.squircle.addSquircleRect
+import top.yukonga.miuix.kmp.squircle.squircleClip
+import top.yukonga.miuix.kmp.utils.PressFeedbackType
+import com.kelsuita.starswish.data.*
+import com.kelsuita.starswish.ui.LocalStockPalette
+import com.kelsuita.starswish.ui.isDarkScheme
+import com.kelsuita.starswish.ui.primaryButtonColors
+import com.kelsuita.starswish.ui.primaryTextButtonColors
+import com.kelsuita.starswish.data.fetchHitokoto
+import com.kelsuita.starswish.sync.XiaoxingAccessibilityService
+import com.kelsuita.starswish.sync.WebDavClient
+import com.kelsuita.starswish.sync.WebDavSettings
+import com.kelsuita.starswish.sync.SnapshotBalanceReader
+import com.kelsuita.starswish.sync.WebDavAccountSelection
+import com.kelsuita.starswish.sync.WebDavBalanceChange
+import com.kelsuita.starswish.sync.WebDavImportPlan
+import com.kelsuita.starswish.sync.WebDavPickerAccount
+import com.kelsuita.starswish.sync.XiaoxingBackupDecryptor
+import com.kelsuita.starswish.sync.SyncError
+import java.io.File
+import java.math.BigDecimal
+import java.math.RoundingMode
+import java.text.Collator
+import java.text.SimpleDateFormat
+import java.time.Instant
+import java.time.LocalDate
+import java.time.ZoneId
+import java.time.format.DateTimeFormatter
+import java.util.Date
+import java.util.Locale
+import java.util.UUID
+import java.util.concurrent.ConcurrentHashMap
+import kotlin.math.roundToInt
+import org.json.JSONObject
+import top.yukonga.miuix.kmp.basic.*
+import top.yukonga.miuix.kmp.theme.MiuixTheme
+import top.yukonga.miuix.kmp.theme.LocalContentColor
+import top.yukonga.miuix.kmp.theme.ThemeController
+import top.yukonga.miuix.kmp.theme.ColorSchemeMode
+import top.yukonga.miuix.kmp.theme.ThemeColorSpec
+import top.yukonga.miuix.kmp.theme.ThemePaletteStyle
+import com.kelsuita.starswish.ui.G2Card
+import com.kelsuita.starswish.ui.G2Button
+import com.kelsuita.starswish.ui.G2TextButton
+
+// Cards sit 16dp inside the page edge, so a 16dp title inset keeps section headings one grid step
+// to their right, like the Miuix settings examples. Shared so every page uses the same gutter.
+internal val SectionTitlePadding = PaddingValues(start = 16.dp, top = 8.dp, bottom = 8.dp)
+
+/**
+ * The read-only card surfaces: the banner, the wish card and the small pieces they are built
+ * from (section headings, status pill, icon tile, empty state, help step).
+ */
+
+/**
+ * Reads the animated progress inside the leaf: the parent hands over the state without reading it,
+ * so only this text recomposes while the value counts up.
+ */
+@Composable fun AnimatedPercentText(progress: State<Float>, decimals: Int, completed: Boolean,
+    style: TextStyle, color: Color) {
+    Text(if (completed) tr("home.completed") else formatBannerPercent(progress.value, decimals),
+        style = style, fontWeight = FontWeight.Bold, color = color)
+}
+
+/** Same idea for the bar: only the bar redraws, the surrounding card keeps its composition. */
+@Composable fun AnimatedProgressBar(progress: State<Float>, foreground: Color, background: Color,
+    modifier: Modifier = Modifier) {
+    LinearProgressIndicator(progress = progress.value, height = 8.dp, modifier = modifier,
+        colors = ProgressIndicatorDefaults.progressIndicatorColors(
+            foregroundColor = foreground, backgroundColor = background))
+}
+
+@Composable fun Overview(goals: List<SavingGoal>, accounts: List<BankAccount>, appearance: Appearance,
+    accent: Color, deviceAccountName: String?, onOpenVault: () -> Unit) {
+    // "Add everything up" replaces the featured wish with the merged progress of every wish.
+    // It needs at least one wish, otherwise the empty-state banner stays as it is.
+    val aggregate = appearance.bannerAllGoals && goals.isNotEmpty()
+    val featured = if (aggregate) null
+        else goals.firstOrNull { it.id == appearance.featuredGoalId } ?: goals.firstOrNull()
+    val aggregated = remember(goals, accounts) { BannerAggregate.result(goals, accounts) }
+    val saved = if (aggregate) aggregated.saved else featured?.saved(accounts) ?: 0L
+    val target = if (aggregate) aggregated.target else featured?.target ?: 0L
+    val rawProgress = if (aggregate) aggregated.progress
+        else if (target <= 0L) 0f else (saved.toDouble() / target).toFloat().coerceIn(0f, 1f)
+    val completed = target > 0L && saved >= target
+    // The animation state is only read inside the two leaves that show it, so the banner body
+    // (card surface, blur, tilt feedback) does not recompose on every frame of the tween.
+    val progress = animateFloatAsState(rawProgress, tween(650), label = "featured-progress")
+    // Semantics and the accessibility description carry the settled value, not a moving one.
+    val percentText = formatBannerPercent(rawProgress, appearance.bannerDecimals)
+    val title = when {
+        aggregate -> deviceAccountName ?: tr("home.all_wishes")
+        featured != null -> featured.title
+        else -> tr("home.empty_create_goal")
+    }
+    // The caption names what the banner covers, following the normal wish banner's caption + title
+    // pair. In aggregate mode the title is the phone account when Android exposes one, so the
+    // caption keeps saying "all wishes"; when the title itself has to fall back to "all wishes",
+    // the caption names the aggregation instead of repeating the title.
+    val label = when {
+        !aggregate -> tr("home.current_wish")
+        title == tr("home.all_wishes") -> tr("home.banner_total")
+        else -> tr("home.all_wishes")
+    }
+    val status = appearance.bannerStyle == 0
+    val foreground = if (status) MiuixTheme.colorScheme.onPrimaryContainer else MiuixTheme.colorScheme.onPrimary
+    val subtle = foreground.copy(alpha = if (status) .7f else .82f)
+    val base = if (status) MiuixTheme.colorScheme.primaryContainer else accent
+    val fill = if (status) MiuixTheme.colorScheme.onPrimaryContainer else MiuixTheme.colorScheme.onPrimary
+    G2Card(
+        modifier = Modifier.fillMaxWidth()
+            .clearAndSetSemantics {
+                contentDescription = tr("home.banner_description", title,
+                    if (completed) tr("home.completed") else percentText)
+                // A long press has no visual affordance, so offer it as an explicit action too.
+                customActions = listOf(CustomAccessibilityAction(tr("vault.title")) {
+                    onOpenVault()
+                    true
+                })
+            },
+        cornerRadius = 20.dp,
+        insideMargin = PaddingValues(0.dp),
+        colors = CardDefaults.defaultColors(color = base),
+        pressFeedbackType = PressFeedbackType.Tilt,
+        showIndication = false,
+        onLongPress = onOpenVault,
+    ) {
+        Box(Modifier.fillMaxWidth()) {
+            Box(Modifier.align(Alignment.TopEnd).padding(18.dp)) {
+                if (completed) Text("🎉", fontSize = 44.sp)
+                else Symbol("star", foreground.copy(alpha = .22f), Modifier.size(44.dp))
+            }
+            Column(Modifier.fillMaxWidth().padding(20.dp), verticalArrangement = Arrangement.spacedBy(6.dp)) {
+                // The caption line is part of the header in every mode, so the banner keeps the same
+                // height whether it shows one wish or the aggregate and switching targets never
+                // reflows the page.
+                if (label != title) Text(label, style = MiuixTheme.textStyles.footnote1, color = subtle)
+                Text(title, style = MiuixTheme.textStyles.title2,
+                    fontWeight = FontWeight.Bold, color = foreground, maxLines = 2,
+                    overflow = androidx.compose.ui.text.style.TextOverflow.Ellipsis)
+                Spacer(Modifier.height(10.dp))
+                Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.Bottom, horizontalArrangement = Arrangement.SpaceBetween) {
+                    Text(if (featured == null && !aggregate) tr("account.add_before_goal") else
+                        "¥ ${Money.format(saved)} / ¥ ${Money.format(target)}",
+                        style = MiuixTheme.textStyles.footnote1, color = subtle, modifier = Modifier.weight(1f))
+                    AnimatedPercentText(progress, appearance.bannerDecimals, completed,
+                        style = MiuixTheme.textStyles.title3, color = foreground)
+                }
+                AnimatedProgressBar(progress, fill, fill.copy(alpha = .20f))
+                if (aggregate || featured != null) {
+                    val remaining = (target - saved).coerceAtLeast(0L)
+                    val remainingLabel = if (remaining == 0L) tr("goal.achieved")
+                        else tr("goal.remaining_amount", Money.format(remaining))
+                    // Only a single wish has a deadline to show; the aggregate covers all of them.
+                    Text(if (featured != null && featured.deadline.isNotBlank())
+                        tr("format.title_dot_detail", remainingLabel, featured.deadline) else remainingLabel,
+                        color = subtle, style = MiuixTheme.textStyles.footnote2, maxLines = 1)
+                }
+            }
+        }
+    }
+}
+
+@Composable fun GoalCard(goal: SavingGoal, accounts: List<BankAccount>, onEdit: () -> Unit, onDelete: () -> Unit, onSync: () -> Unit, onArchive: () -> Unit, collapseActions: Boolean, decimals: Int) {
+    val color = MiuixTheme.colorScheme.primary
+    // On the stock palette in dark mode the card accent moves to the container tint so the bar and
+    // the percentage read as accents on the dark surface instead of the heavier primary.
+    val accentColor = if (LocalStockPalette.current && isDarkScheme()) MiuixTheme.colorScheme.primaryContainer else color
+    // A vault card is a finished wish: it always reads as complete, whatever the balances do.
+    val archived = goal.archived
+    // One saved() call feeds the bar, the percentage and the amount line; progress() would repeat
+    // the same sum two more times on every pass.
+    val saved = goal.saved(accounts)
+    val shownProgress = if (archived) 1f
+        else if (goal.target <= 0L) 0f else (saved.toDouble() / goal.target).toFloat().coerceIn(0f, 1f)
+    val completed = goal.target > 0L && saved >= goal.target
+    // Passed down unread so the count-up only recomposes the bar and the percentage text.
+    val progress = animateFloatAsState(shownProgress, tween(650), label = "goal-progress")
+    val percentLabel = formatBannerPercent(shownProgress, decimals)
+    Panel {
+        Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(12.dp)) {
+            IconTile("star")
+            Column(Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(2.dp)) {
+                Text(goal.title, style = MiuixTheme.textStyles.title4.copy(fontSize = 19.sp), fontWeight = FontWeight.Bold, maxLines = 1,
+                    overflow = androidx.compose.ui.text.style.TextOverflow.Ellipsis)
+                Text(when {
+                    // A vault card reports when it got there instead of how it is measured.
+                    archived && goal.archivedAt > 0L -> tr("goal.achieved_on", achievedDate(goal.archivedAt))
+                    goal.mode == GoalMode.BALANCE -> tr("goal.mode_balance")
+                    else -> tr("goal.count_from_creation")
+                }, style = MiuixTheme.textStyles.footnote2, color = MiuixTheme.colorScheme.onSurfaceVariantSummary)
+            }
+            // Collapsed cards hand the corner to the menu and drop the chip entirely, 已达成
+            // included: the vault is what marks a finished wish there.
+            if (!collapseActions) {
+                StatusPill(if (completed || archived) tr("goal.completed") else tr("goal.in_progress"))
+            }
+            if (collapseActions) {
+                // 苦尽甘来 comes first: a finished wish is about to leave this list, so its one
+                // meaningful action should not sit under the routine ones.
+                val actions = buildList {
+                    if (!archived && completed) add(DropdownItem(tr("goal.bittersweet"), onClick = onArchive))
+                    if (!archived) add(DropdownItem(tr("account.update_balance"), onClick = onSync,
+                        enabled = goal.accountIds.isNotEmpty()))
+                    add(DropdownItem(tr("common.edit"), onClick = onEdit))
+                    add(DropdownItem(tr("common.delete"), onClick = onDelete))
+                }
+                OverlayIconDropdownMenu(
+                    entry = DropdownEntry(actions),
+                    modifier = Modifier.padding(start = 4.dp),
+                ) { Icon(MiuixIcons.More, contentDescription = tr("goal.menu"), modifier = Modifier.size(20.dp)) }
+            }
+        }
+        Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceBetween, verticalAlignment = Alignment.Bottom) {
+            Column(verticalArrangement = Arrangement.spacedBy(2.dp)) {
+                // A vault card reports the wish itself: the amount reads as its target, so the
+                // 「目标 ¥…」 line underneath would only repeat the same number.
+                Text("¥ ${Money.format(if (archived) goal.target else saved)}",
+                    style = MiuixTheme.textStyles.title2, fontWeight = FontWeight.Bold)
+                if (!archived) {
+                    // Without an account there is no target to compare against, so the line explains
+                    // the missing link instead of showing an amount nothing feeds.
+                    Text(if (goal.accountIds.isEmpty()) tr("goal.no_accounts")
+                            else tr("goal.target_amount_line", Money.format(goal.target)),
+                        style = MiuixTheme.textStyles.footnote1,
+                        color = MiuixTheme.colorScheme.onSurfaceVariantSummary)
+                }
+            }
+            Text(percentLabel, style = MiuixTheme.textStyles.title3, fontWeight = FontWeight.Bold, color = accentColor)
+        }
+        // The bar reports its range itself, so the description only has to name the goal and the
+        // exact percentage, including the decimals the user picked.
+        AnimatedProgressBar(progress, accentColor, MiuixTheme.colorScheme.secondaryContainer,
+            Modifier.semantics { contentDescription = tr("home.progress_percent", percentLabel) })
+        if (!collapseActions) {
+            // At the target the read shrinks to half a row so 苦尽甘来 can sit beside it; a vault
+            // card keeps neither, only the edit / delete pair.
+            when {
+                archived -> Unit
+                completed -> Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(12.dp)) {
+                    G2TextButton(text = tr("account.update_balance"), onClick = onSync, modifier = Modifier.weight(1f),
+                        colors = primaryTextButtonColors())
+                    G2TextButton(text = tr("goal.bittersweet"), onClick = onArchive, modifier = Modifier.weight(1f),
+                        colors = primaryTextButtonColors())
+                }
+                else -> G2TextButton(text = tr("account.update_balance"), onClick = onSync,
+                    modifier = Modifier.fillMaxWidth(), colors = primaryTextButtonColors(),
+                    enabled = goal.accountIds.isNotEmpty())
+            }
+            Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(12.dp)) {
+                G2TextButton(text = tr("common.edit"), onClick = onEdit, modifier = Modifier.weight(1f))
+                G2TextButton(text = tr("common.delete"), onClick = onDelete, modifier = Modifier.weight(1f))
+            }
+        }
+    }
+}
+
+@Composable fun Panel(content: @Composable ColumnScope.() -> Unit) {
+    G2Card(Modifier.fillMaxWidth().animateContentSize(),
+        insideMargin = PaddingValues(16.dp)) {
+        Column(verticalArrangement = Arrangement.spacedBy(12.dp), content = content)
+    }
+}
+
+@Composable fun Note(text: String) {
+    Text(text, style = MiuixTheme.textStyles.body2, color = MiuixTheme.colorScheme.onSurfaceVariantSummary)
+}
+
+/**
+ * Status chip and icon block colours, following Miuix's colour roles: [tertiaryContainer] is the
+ * spec's light accent wash and [onTertiaryContainer] its accent-coloured text (light #EAF2FF on
+ * #3482FF, dark #2B3B54 on #4788FF) — a soft tint with accent content, not a heavy filled block.
+ */
+
+@Composable fun statusChipBackground(): Color =
+    if (LocalStockPalette.current) MiuixTheme.colorScheme.tertiaryContainer
+    else MiuixTheme.colorScheme.primaryContainer
+
+@Composable fun statusChipContent(): Color =
+    if (LocalStockPalette.current) MiuixTheme.colorScheme.onTertiaryContainer
+    else MiuixTheme.colorScheme.onPrimaryContainer
+
+/** Small status pill. Miuix has no chip component, so keep it on the theme container roles. */
+@Composable fun StatusPill(text: String) {
+    Box(Modifier.squircleSurface(color = statusChipBackground(), cornerRadius = 8.dp)
+        .padding(horizontal = 9.dp, vertical = 5.dp)) {
+        Text(text, style = MiuixTheme.textStyles.footnote2,
+            color = statusChipContent(), fontWeight = FontWeight.Medium)
+    }
+}
+
+@Composable fun IconTile(kind: String) {
+    Box(Modifier.size(44.dp).squircleSurface(color = statusChipBackground(), cornerRadius = 15.dp),
+        contentAlignment = Alignment.Center) {
+        Symbol(kind, statusChipContent(), Modifier.size(24.dp))
+    }
+}
+
+@Composable fun EmptyCard(kind: String, title: String, body: String, action: String, onClick: () -> Unit) {
+    Panel {
+        Column(Modifier.fillMaxWidth().padding(vertical = 14.dp), horizontalAlignment = Alignment.CenterHorizontally,
+            verticalArrangement = Arrangement.spacedBy(16.dp)) {
+            IconTile(kind)
+            Text(title, style = MiuixTheme.textStyles.title3, fontWeight = FontWeight.Bold)
+            Text(body, style = MiuixTheme.textStyles.body2, textAlign = androidx.compose.ui.text.style.TextAlign.Center,
+                color = MiuixTheme.colorScheme.onSurfaceVariantSummary)
+            G2Button(onClick = onClick, colors = primaryButtonColors()) { Text(action) }
+        }
+    }
+}
+
+@Composable fun HelpStep(number: String, title: String, body: String) {
+    Row(horizontalArrangement = Arrangement.spacedBy(12.dp)) {
+        StatusPill(number)
+        Column(verticalArrangement = Arrangement.spacedBy(5.dp)) {
+            Text(title, style = MiuixTheme.textStyles.body1, fontWeight = FontWeight.Medium)
+            Note(body)
+        }
+    }
+}

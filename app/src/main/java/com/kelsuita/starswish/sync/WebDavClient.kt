@@ -25,13 +25,7 @@ internal class WebDavClient(
     private val username: String,
     private val password: String,
 ) {
-    private val http = OkHttpClient.Builder()
-        .connectTimeout(15, TimeUnit.SECONDS)
-        .readTimeout(30, TimeUnit.SECONDS)
-        .callTimeout(2, TimeUnit.MINUTES)
-        .followRedirects(false)
-        .followSslRedirects(false)
-        .build()
+    private val http = sharedHttp
 
     /** Newest `.lch` file in the backup folder, following the server's `rel="next"` pages. */
     suspend fun latestBackup(): WebDavBackup = withContext(Dispatchers.IO) {
@@ -156,9 +150,12 @@ internal class WebDavClient(
         ?.takeIf { it.isNotBlank() }
 
     /** `status` looks like `HTTP/1.1 200 OK`; accept only a 2xx code. */
-    private fun isSuccessStatus(status: String?): Boolean = status
-        ?.let { Regex("\\s(\\d{3})\\s").find(it)?.groupValues?.get(1)?.toIntOrNull() }
-        ?.let { it in 200..299 } ?: false
+    private fun isSuccessStatus(status: String?): Boolean {
+        // Parsed by hand: this runs once per propstat, and compiling the regex each time was the
+        // only allocation in the loop.
+        val code = status?.trim()?.split(' ', limit = 3)?.getOrNull(1)?.toIntOrNull() ?: return false
+        return code in 200..299
+    }
 
     private fun authorization() = "Basic " + Base64.getEncoder()
         .encodeToString("$username:$password".toByteArray(Charsets.UTF_8))
@@ -202,13 +199,23 @@ internal class WebDavClient(
         return if (trimmed.endsWith('/')) trimmed else "$trimmed/"
     }
 
-    /** Releases the per-request connection pool and dispatcher threads. */
+    /** Drops this read's idle sockets. The client itself is shared, so nothing is shut down. */
     fun close() {
         runCatching { http.connectionPool.evictAll() }
-        runCatching { http.dispatcher.executorService.shutdown() }
     }
 
     companion object {
+        /**
+         * One client for the whole process: OkHttp owns a connection pool and dispatcher threads,
+         * and rebuilding both for every read threw away the connection the next read would reuse.
+         */
+        private val sharedHttp: OkHttpClient = OkHttpClient.Builder()
+            .connectTimeout(15, TimeUnit.SECONDS)
+            .readTimeout(30, TimeUnit.SECONDS)
+            .callTimeout(2, TimeUnit.MINUTES)
+            .followRedirects(false)
+            .followSslRedirects(false)
+            .build()
         private const val DAV_NS = "DAV:"
         private const val BACKUP_FOLDER = "小星记账备份/"
         private const val XML_MEDIA_TYPE = "text/xml; charset=utf-8"
@@ -221,13 +228,15 @@ internal class WebDavClient(
 
 internal object XiaoxingBackupDecryptor {
     private const val PASSWORD = "EuIDl^FFs29x1sw@"
+    /** The single database entry a Xiaoxing backup carries. */
+    private const val DATABASE_ENTRY_NAME = "v4.0.8_db2"
     // The whole database is loaded into memory by the LMDB reader, so keep this well below
     // typical phone heap limits. Real Xiaoxing backups are a few megabytes.
     private const val MAX_DATABASE_BYTES = 64L * 1024 * 1024
 
     fun decrypt(archive: File, destination: File): File {
         val zip = ZipFile(archive, PASSWORD.toCharArray())
-        val entry = zip.fileHeaders.singleOrNull { !it.isDirectory && it.fileName.matches(Regex("v4\\.0\\.8_db2")) }
+        val entry = zip.fileHeaders.singleOrNull { !it.isDirectory && it.fileName == DATABASE_ENTRY_NAME }
             ?: throw SyncError("webdav.error_version")
         if (entry.uncompressedSize !in 1..MAX_DATABASE_BYTES) throw SyncError("webdav.error_download")
         zip.extractFile(entry, requireNotNull(destination.parentFile).absolutePath, destination.name)

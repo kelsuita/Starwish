@@ -4,7 +4,6 @@ import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.withContext
 import java.io.File
 import java.nio.ByteBuffer
-import java.nio.ByteOrder
 import java.nio.charset.CodingErrorAction
 import java.nio.charset.StandardCharsets
 
@@ -46,12 +45,6 @@ internal object SnapshotBalanceReader {
                 Table(data, element + Constants.u32(data, element).toInt())
             }
         }.orEmpty()
-        fun bytes(slot: Int): ByteArray? = field(slot)?.let { p ->
-            val target = p + Constants.u32(data, p).toInt()
-            val size = Constants.u32(data, target).toInt()
-            require(size in 0..Constants.MAX_FIELD_BYTES && target + 4L + size <= data.size)
-            data.copyOfRange(target + 4, target + 4 + size)
-        }
     }
 
     suspend fun read(database: File): List<SnapshotAccountBalance> = withContext(Dispatchers.IO) {
@@ -147,7 +140,10 @@ internal object SnapshotBalanceReader {
         7 -> table.field(slot)?.let { Float.fromBits(Constants.i32(bytes, it)) } ?: 0f
         8 -> table.field(slot)?.let { Double.fromBits(Constants.i64(bytes, it)) } ?: 0.0
         9 -> table.string(slot)
-        23 -> table.bytes(slot)?.joinToString("") { "%02x".format(it) }
+        // A byte array is never consumed here, and hex-encoding a blob up to the 16 MB field cap
+        // would build a string several times that size one formatted byte at a time, so it is
+        // skipped like the other unused types.
+        23 -> null
         // Relations and other ObjectBox-only types are irrelevant here; skipping them keeps a
         // backup readable when the schema grows a property this reader does not consume.
         else -> null
@@ -169,11 +165,16 @@ internal object SnapshotBalanceReader {
 
     private object Constants {
         const val MAX_DATABASE_BYTES = 64L * 1024 * 1024
-        const val MAX_FIELD_BYTES = 16 * 1024 * 1024
         fun u16(b: ByteArray, p: Int) = (b[p].toInt() and 255) or ((b[p + 1].toInt() and 255) shl 8)
         fun u32(b: ByteArray, p: Int) = (u16(b, p).toLong() or (u16(b, p + 2).toLong() shl 16))
         fun i32(b: ByteArray, p: Int) = u32(b, p).toInt()
-        fun i64(b: ByteArray, p: Int) = ByteBuffer.wrap(b, p, 8).order(ByteOrder.LITTLE_ENDIAN).long
+        // Assembled byte by byte: one import reads tens of thousands of properties, and a
+        // ByteBuffer wrapper per call is a fresh allocation each time.
+        fun i64(b: ByteArray, p: Int): Long {
+            var value = 0L
+            for (index in 7 downTo 0) value = (value shl 8) or (b[p + index].toLong() and 255)
+            return value
+        }
         fun u32be(b: ByteArray, p: Int = 0) = ((b[p].toLong() and 255) shl 24) or ((b[p + 1].toLong() and 255) shl 16) or
             ((b[p + 2].toLong() and 255) shl 8) or (b[p + 3].toLong() and 255)
         fun u64be(b: ByteArray) = b.fold(0L) { acc, byte -> (acc shl 8) or (byte.toLong() and 255) }
