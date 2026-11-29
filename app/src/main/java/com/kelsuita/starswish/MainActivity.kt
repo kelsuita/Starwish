@@ -231,7 +231,9 @@ class MainActivity : ComponentActivity() {
         // The language lives outside the appearance snapshot: every screen reads it through
         // Languages.tr while composing, so updating it here repaints without a restart.
         Languages.set(AppLanguage.entries[store.language()])
-        // Upgrade goal links before the banner or cards read the stored wishes.
+        // Upgrade goal links before the banner or cards read the stored wishes. This stays on the
+        // main thread on purpose: the UI must not read goals before the migration finishes, and
+        // after the first launch the two flag reads make it a no-op.
         store.migrateGoalLinks()
         setContent {
             val appearance = remember(revision) { store.appearance() }
