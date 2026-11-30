@@ -67,7 +67,7 @@ import androidx.compose.ui.graphics.graphicsLayer
 import androidx.compose.ui.graphics.vector.ImageVector
 import top.yukonga.miuix.kmp.blur.BlendColorEntry
 import top.yukonga.miuix.kmp.blur.BlurDefaults
-import top.yukonga.miuix.kmp.blur.isRuntimeShaderSupported
+import top.yukonga.miuix.kmp.material.isRuntimeShaderSupported
 import top.yukonga.miuix.kmp.blur.layerBackdrop
 import top.yukonga.miuix.kmp.blur.rememberLayerBackdrop
 import top.yukonga.miuix.kmp.blur.textureBlur
@@ -127,16 +127,13 @@ import top.yukonga.miuix.kmp.preference.OverlayDropdownPreference
 import top.yukonga.miuix.kmp.menu.OverlayIconDropdownMenu
 import top.yukonga.miuix.kmp.overlay.OverlayBottomSheet
 import top.yukonga.miuix.kmp.window.WindowDialog
-import top.yukonga.miuix.kmp.icon.MiuixIcons
-import top.yukonga.miuix.kmp.icon.extended.Back
-import top.yukonga.miuix.kmp.icon.extended.BankCards
-import top.yukonga.miuix.kmp.icon.extended.Close
-import top.yukonga.miuix.kmp.icon.extended.Favorites
-import top.yukonga.miuix.kmp.icon.extended.Home
-import top.yukonga.miuix.kmp.icon.extended.Link
-import top.yukonga.miuix.kmp.icon.extended.More
-import top.yukonga.miuix.kmp.icon.extended.Ok
-import top.yukonga.miuix.kmp.icon.extended.Settings
+import com.kelsuita.starswish.ui.iconBack
+import com.kelsuita.starswish.ui.iconBankCards
+import com.kelsuita.starswish.ui.iconClose
+import com.kelsuita.starswish.ui.iconHome
+import com.kelsuita.starswish.ui.iconMore
+import com.kelsuita.starswish.ui.iconOk
+import com.kelsuita.starswish.ui.iconSettings
 import top.yukonga.miuix.kmp.squircle.squircleSurface
 import top.yukonga.miuix.kmp.squircle.isSquircleEnabled
 import top.yukonga.miuix.kmp.squircle.addSquircleRect
@@ -234,7 +231,7 @@ private fun monetSeedColor(context: Context): Color? {
 }
 @Serializable
 private data class AppRoute(val page: Int) : NavKey
-private val NavIcons = listOf(MiuixIcons.Home, MiuixIcons.BankCards, MiuixIcons.Settings)
+private val NavIcons = listOf(iconHome, iconBankCards, iconSettings)
 /** All transient notices share one short, consistent Snackbar duration. */
 private val NoticeDuration = SnackbarDuration.Custom(durationMillis = 2000)
 // A full backup can approach the Bundle transaction limit. Persist the pending import across
@@ -341,6 +338,7 @@ private fun SavingsApp(
     val context = LocalContext.current
     val backStack = rememberNavBackStack<AppRoute>(AppRoute(0))
     val pagerState = rememberPagerState(pageCount = { 3 })
+    val pagerFlingBehavior = PagerDefaults.flingBehavior(pagerState, snapAnimationSpec = PagerNavigationSpringSpec)
     val scope = rememberCoroutineScope()
     // Serialize sorting writes and keep list serialization off the UI thread.
     val sortCommitLock = remember { Mutex() }
@@ -1308,18 +1306,18 @@ private fun SavingsApp(
                         ))
                         OverlayIconDropdownMenu(entries = listOfNotNull(sortEntry, orderEntry.takeIf { it.items.isNotEmpty() }),
                             collapseOnSelection = true) {
-                            Icon(MiuixIcons.More, contentDescription = tr("sort.menu"), modifier = Modifier.size(24.dp))
+                            Icon(iconMore, contentDescription = tr("sort.menu"), modifier = Modifier.size(24.dp))
                         }
                     }
                     if (displayedPage == 9) {
                         OverlayIconDropdownMenu(entry = DropdownEntry(listOf(
                             DropdownItem(tr("sort.title"), onClick = { navigate(10) }),
-                        ))) { Icon(MiuixIcons.More, contentDescription = tr("vault.menu"), modifier = Modifier.size(24.dp)) }
+                        ))) { Icon(iconMore, contentDescription = tr("vault.menu"), modifier = Modifier.size(24.dp)) }
                     }
                 },
                 navigationIcon = {
                     if (displayedPage >= 3) IconButton(onClick = { popRoute() }) {
-                        Icon(MiuixIcons.Back, contentDescription = if (displayedPage == 6 || displayedPage == 9) tr("common.back_to_goals")
+                        Icon(iconBack, contentDescription = if (displayedPage == 6 || displayedPage == 9) tr("common.back_to_goals")
         else if (displayedPage == 10) tr("vault.back")
                             else if (displayedPage == 7) tr("common.back_to_accounts") else tr("common.back_to_settings"))
                     }
@@ -1418,7 +1416,7 @@ private fun SavingsApp(
                                 OverlayIconDropdownMenu(entry = DropdownEntry(listOf(
                                     DropdownItem(tr("goal.new_goal"), onClick = { editingGoalId = null; goalEditor = true }),
                                     DropdownItem(tr("sort.title"), onClick = { navigate(6) }),
-                                ))) { Icon(MiuixIcons.More, contentDescription = tr("goal.menu"), modifier = Modifier.size(24.dp)) }
+                                ))) { Icon(iconMore, contentDescription = tr("goal.menu"), modifier = Modifier.size(24.dp)) }
                             }
                         }
                         if (activeGoals.isEmpty()) {
@@ -1493,7 +1491,7 @@ private fun SavingsApp(
                                                 DropdownItem(tr("common.edit"), onClick = { editingAccountId = account.id; accountEditor = true }),
                                                 DropdownItem(tr("common.delete"), onClick = { deletingAccount = account; deletingAccountVisible = true }),
                                             )),
-                                        ) { Icon(MiuixIcons.More, contentDescription = tr("account.menu"), modifier = Modifier.size(20.dp)) }
+                                        ) { Icon(iconMore, contentDescription = tr("account.menu"), modifier = Modifier.size(20.dp)) }
                                     }
                                 }
                                 Text("¥ ${Money.format(account.balance)}", style = MiuixTheme.textStyles.title2, fontWeight = FontWeight.Bold)
@@ -1568,7 +1566,7 @@ private fun SavingsApp(
                                 OverlayIconDropdownMenu(entry = DropdownEntry(listOf(
                                     DropdownItem(tr("account.add"), onClick = { editingAccountId = null; accountEditor = true }),
                                     DropdownItem(tr("sort.title"), onClick = { navigate(7) }),
-                                ))) { Icon(MiuixIcons.More, contentDescription = tr("account.menu"), modifier = Modifier.size(24.dp)) }
+                                ))) { Icon(iconMore, contentDescription = tr("account.menu"), modifier = Modifier.size(24.dp)) }
                             }
                         }
                         if (accounts.isEmpty()) {
@@ -1774,7 +1772,7 @@ private fun SavingsApp(
                         title = tr("settings.banner_decimals"),
                         startAction = {
                             IconButton(onClick = { bannerDecimalsSheet = false }) {
-                                Icon(MiuixIcons.Close, contentDescription = tr("common.cancel"),
+                                Icon(iconClose, contentDescription = tr("common.cancel"),
                                     tint = MiuixTheme.colorScheme.onBackground)
                             }
                         },
@@ -1783,7 +1781,7 @@ private fun SavingsApp(
                                 mutate { store.saveAppearance(store.appearance().copy(bannerDecimals = bannerDecimalsDraft)) }
                                 bannerDecimalsSheet = false
                             }) {
-                                Icon(MiuixIcons.Ok, contentDescription = tr("common.confirm"),
+                                Icon(iconOk, contentDescription = tr("common.confirm"),
                                     tint = MiuixTheme.colorScheme.onBackground)
                             }
                         },
@@ -1945,10 +1943,10 @@ private fun SavingsApp(
                 if (route.page >= 3) pageContent(route.page)
                 else HorizontalPager(
                     state = pagerState,
-                    modifier = Modifier.fillMaxSize().pagerGestureOverride(pagerState),
+                    modifier = Modifier.fillMaxSize().pagerGestureOverride(pagerState, pagerFlingBehavior),
                     userScrollEnabled = false,
                     pageNestedScrollConnection = PagerGestureNestedScrollConnection,
-                    flingBehavior = PagerDefaults.flingBehavior(pagerState, snapAnimationSpec = PagerNavigationSpringSpec),
+                    flingBehavior = pagerFlingBehavior,
                     verticalAlignment = Alignment.Top,
                     beyondViewportPageCount = 0,
                 ) { displayedPage -> pageContent(displayedPage) }
@@ -1957,8 +1955,8 @@ private fun SavingsApp(
         OverlayBottomSheet(
             show = webDavSheet,
             title = tr("webdav.title"),
-            startAction = { IconButton(onClick = { webDavSheet = false }) { Icon(MiuixIcons.Close, contentDescription = tr("common.cancel"), tint = MiuixTheme.colorScheme.onBackground) } },
-            endAction = { IconButton(onClick = { readWebDav() }, enabled = !webDavBusy) { Icon(MiuixIcons.Ok, contentDescription = tr("common.confirm"), tint = MiuixTheme.colorScheme.onBackground) } },
+            startAction = { IconButton(onClick = { webDavSheet = false }) { Icon(iconClose, contentDescription = tr("common.cancel"), tint = MiuixTheme.colorScheme.onBackground) } },
+            endAction = { IconButton(onClick = { readWebDav() }, enabled = !webDavBusy) { Icon(iconOk, contentDescription = tr("common.confirm"), tint = MiuixTheme.colorScheme.onBackground) } },
             onDismissRequest = { if (!webDavBusy) webDavSheet = false },
             onDismissFinished = {
                 val picker = pendingWebDavPicker
@@ -2003,11 +2001,11 @@ private fun SavingsApp(
         OverlayBottomSheet(
             show = webDavPickerVisible,
             title = tr("webdav.picker_title"),
-            startAction = { IconButton(onClick = { webDavPickerVisible = false }) { Icon(MiuixIcons.Close, contentDescription = tr("common.cancel"), tint = MiuixTheme.colorScheme.onBackground) } },
+            startAction = { IconButton(onClick = { webDavPickerVisible = false }) { Icon(iconClose, contentDescription = tr("common.cancel"), tint = MiuixTheme.colorScheme.onBackground) } },
             endAction = {
                 IconButton(onClick = { confirmWebDavPicker() },
                     enabled = webDavPicker.any { it.note == null && it.id in webDavPickerSelection }) {
-                    Icon(MiuixIcons.Ok, contentDescription = tr("common.confirm"), tint = MiuixTheme.colorScheme.onBackground)
+                    Icon(iconOk, contentDescription = tr("common.confirm"), tint = MiuixTheme.colorScheme.onBackground)
                 }
             },
             onDismissRequest = { webDavPickerVisible = false },
@@ -2051,8 +2049,8 @@ private fun SavingsApp(
         OverlayBottomSheet(
             show = webDavChangesVisible,
             title = tr("webdav.confirm_title"),
-            startAction = { IconButton(onClick = { closeWebDavChanges() }) { Icon(MiuixIcons.Close, contentDescription = tr("common.cancel"), tint = MiuixTheme.colorScheme.onBackground) } },
-            endAction = { IconButton(onClick = { confirmWebDavChanges() }) { Icon(MiuixIcons.Ok, contentDescription = tr("common.confirm"), tint = MiuixTheme.colorScheme.onBackground) } },
+            startAction = { IconButton(onClick = { closeWebDavChanges() }) { Icon(iconClose, contentDescription = tr("common.cancel"), tint = MiuixTheme.colorScheme.onBackground) } },
+            endAction = { IconButton(onClick = { confirmWebDavChanges() }) { Icon(iconOk, contentDescription = tr("common.confirm"), tint = MiuixTheme.colorScheme.onBackground) } },
             onDismissRequest = { closeWebDavChanges() },
             onDismissFinished = { webDavPlan = null },
             insideMargin = DpSize(24.dp, 48.dp),

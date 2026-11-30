@@ -1,0 +1,29 @@
+// Copyright 2026, compose-miuix-ui contributors
+// SPDX-License-Identifier: Apache-2.0
+
+package com.kelsuita.starswish.ui
+
+import androidx.compose.ui.graphics.vector.ImageVector
+import top.yukonga.miuix.kmp.icon.MiuixIcons
+import top.yukonga.miuix.kmp.icon.symbol.Back
+import top.yukonga.miuix.kmp.icon.symbol.BankCards
+import top.yukonga.miuix.kmp.icon.symbol.Close1
+import top.yukonga.miuix.kmp.icon.symbol.Favorites
+import top.yukonga.miuix.kmp.icon.symbol.HomeScreen
+import top.yukonga.miuix.kmp.icon.symbol.Link
+import top.yukonga.miuix.kmp.icon.symbol.More
+import top.yukonga.miuix.kmp.icon.symbol.Ok
+import top.yukonga.miuix.kmp.icon.symbol.Settings
+import top.yukonga.miuix.kmp.symbol.toImageVector
+
+// Miuix 0.9.5 moved the icon set to variable symbols; materialise each one once so a
+// recomposition does not rebuild the vector outline.
+internal val iconBack: ImageVector by lazy { MiuixIcons.Symbol.Back.toImageVector() }
+internal val iconBankCards: ImageVector by lazy { MiuixIcons.Symbol.BankCards.toImageVector() }
+internal val iconClose: ImageVector by lazy { MiuixIcons.Symbol.Close1.toImageVector() }
+internal val iconFavorites: ImageVector by lazy { MiuixIcons.Symbol.Favorites.toImageVector() }
+internal val iconHome: ImageVector by lazy { MiuixIcons.Symbol.HomeScreen.toImageVector() }
+internal val iconLink: ImageVector by lazy { MiuixIcons.Symbol.Link.toImageVector() }
+internal val iconMore: ImageVector by lazy { MiuixIcons.Symbol.More.toImageVector() }
+internal val iconOk: ImageVector by lazy { MiuixIcons.Symbol.Ok.toImageVector() }
+internal val iconSettings: ImageVector by lazy { MiuixIcons.Symbol.Settings.toImageVector() }

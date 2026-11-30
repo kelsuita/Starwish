@@ -122,6 +122,7 @@ androidComponents {
 android {
     namespace = "com.kelsuita.starswish"
     compileSdk = 37
+    compileSdkMinor = 2
     defaultConfig {
         applicationId = "com.kelsuita.starswish"
         minSdk = 26
@@ -179,10 +180,12 @@ dependencies {
     implementation("androidx.compose.foundation:foundation:1.12.1")
     implementation("androidx.compose.ui:ui:1.12.1")
     implementation("androidx.compose.ui:ui-tooling-preview:1.12.1")
-    implementation("top.yukonga.miuix.kmp:miuix-ui:0.9.4")
-    implementation("top.yukonga.miuix.kmp:miuix-preference:0.9.4")
-    implementation("top.yukonga.miuix.kmp:miuix-nav:0.9.4")
-    implementation("top.yukonga.miuix.kmp:miuix-blur:0.9.4")
-    implementation("top.yukonga.miuix.kmp:miuix-icons:0.9.4")
+    // Miuix 0.9.5 dropped the legacy miuix-icons module in favour of miuix-icons-symbol
+    // (icons moved to MiuixIcons.Symbol.*).
+    implementation("top.yukonga.miuix.kmp:miuix-ui:0.9.5-rc03")
+    implementation("top.yukonga.miuix.kmp:miuix-preference:0.9.5-rc03")
+    implementation("top.yukonga.miuix.kmp:miuix-nav:0.9.5-rc03")
+    implementation("top.yukonga.miuix.kmp:miuix-blur:0.9.5-rc03")
+    implementation("top.yukonga.miuix.kmp:miuix-icons-symbol:0.9.5-rc03")
     testImplementation("junit:junit:4.13.2")
 }
