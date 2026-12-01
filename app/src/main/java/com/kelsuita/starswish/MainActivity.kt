@@ -1231,7 +1231,7 @@ private fun SavingsApp(
                     scrollBehavior = contentScrollBehavior,
                     titlePadding = barTitlePadding,
                     bottomContent = {
-                        if (displayedPage == 1 || displayedPage == 2 || displayedPage == 9) {
+                        if (displayedPage == 1 || displayedPage == 9) {
                             // Unlike TopAppBar.subtitle, this caption does not reappear below the small title.
                             // On wide windows the bar spans the whole pane, so centre the caption on the
                             // same 880dp column as the cards to keep its left edge aligned with them.
@@ -1247,15 +1247,10 @@ private fun SavingsApp(
                                         val side = if (wideLayout) barTitlePadding else TopAppBarDefaults.TitlePadding
                                         val caption = when {
                                             displayedPage == 9 -> if (goals.none { it.archived }) tr("vault.empty") else null
-                                            displayedPage == 2 && quoteShown ->
-                                                if (quoteLoading) tr("settings.quote_loading") else hitokoto ?: tr("settings.quote_loading")
                                             else -> null
                                         }
                                         if (caption != null) Text(caption,
                                             modifier = Modifier.fillMaxWidth()
-                                                .then(if (displayedPage == 2) Modifier.clickable(enabled = !quoteLoading) {
-                                                    scope.launch { loadQuote() }
-                                                } else Modifier)
                                                 .padding(start = side, end = side, bottom = 8.dp),
                                             style = MiuixTheme.textStyles.body2,
                                             color = MiuixTheme.colorScheme.onSurfaceVariantSummary)
@@ -1650,6 +1645,22 @@ private fun SavingsApp(
                     } }
                 }
                 2 -> {
+                    if (quoteShown) {
+                        Card(
+                            Modifier.fillMaxWidth(),
+                            cornerRadius = 20.dp,
+                            insideMargin = PaddingValues(horizontal = 16.dp, vertical = 14.dp),
+                            onClick = if (quoteLoading) null else { { scope.launch { loadQuote() } } },
+                        ) {
+                            Text(
+                                text = if (quoteLoading) tr("settings.quote_loading")
+                                    else hitokoto ?: tr("settings.quote_loading"),
+                                modifier = Modifier.fillMaxWidth(),
+                                style = MiuixTheme.textStyles.body2,
+                                color = MiuixTheme.colorScheme.onSurfaceContainer,
+                            )
+                        }
+                    }
                     SmallTitle(text = tr("settings.language"), insideMargin = SectionTitlePadding)
                     Card(Modifier.fillMaxWidth()) {
                         OverlayDropdownPreference(title = tr("settings.language"),
