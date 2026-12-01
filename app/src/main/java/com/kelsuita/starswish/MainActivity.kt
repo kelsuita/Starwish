@@ -148,6 +148,8 @@ import com.kelsuita.starswish.ui.iconHome
 import com.kelsuita.starswish.ui.LocalMoreMenu
 import com.kelsuita.starswish.ui.MoreMenu
 import com.kelsuita.starswish.ui.MoreMenuHost
+import com.kelsuita.starswish.ui.DialogAction
+import top.yukonga.miuix.kmp.glass.GlassDialogButtonRole
 import com.kelsuita.starswish.ui.isMiuixWideWindow
 import com.kelsuita.starswish.ui.MoreMenuState
 import com.kelsuita.starswish.ui.iconOk
@@ -2142,9 +2144,9 @@ private fun SavingsApp(
                     Note(tr("backup.created_at", date))
                 }
                 Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(12.dp)) {
-                    TextButton(text = tr("common.cancel"), onClick = { importVisible = false },
+                    DialogAction(text = tr("common.cancel"), onClick = { importVisible = false },
                         enabled = !backupBusy, modifier = Modifier.weight(1f))
-                    TextButton(text = tr("backup.confirm_import"), onClick = {
+                    DialogAction(text = tr("backup.confirm_import"), onClick = {
                         scope.launch {
                             backupBusy = true
                             try {
@@ -2171,7 +2173,7 @@ private fun SavingsApp(
                             } finally { backupBusy = false }
                         }
                     }, enabled = !backupBusy, modifier = Modifier.weight(1f),
-                        colors = primaryTextButtonColors())
+                        role = GlassDialogButtonRole.Primary)
                 }
             }
         }
@@ -2232,11 +2234,11 @@ private fun SavingsApp(
             Note(tr("accessibility.permission_summary"))
             Note(tr("accessibility.privacy_detail"))
             Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(12.dp)) {
-                TextButton(text = tr("common.not_now"), onClick = { disclosure = false }, modifier = Modifier.weight(1f))
-                TextButton(text = tr("accessibility.learn_and_open_settings"), onClick = {
+                DialogAction(text = tr("common.not_now"), onClick = { disclosure = false }, modifier = Modifier.weight(1f))
+                DialogAction(text = tr("accessibility.learn_and_open_settings"), onClick = {
                     disclosure = false
                     openReaderSettings()
-                }, modifier = Modifier.weight(1f), colors = primaryTextButtonColors())
+                }, modifier = Modifier.weight(1f), role = GlassDialogButtonRole.Primary)
             }
         }
     }
@@ -2254,16 +2256,16 @@ private fun SavingsApp(
                     fontWeight = FontWeight.Bold)
                 Note(if (webDavActive) tr("goal.bittersweet_webdav") else tr("goal.bittersweet_local"))
                 Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(12.dp)) {
-                    TextButton(text = tr("common.cancel"), onClick = { archivingVisible = false },
+                    DialogAction(text = tr("common.cancel"), onClick = { archivingVisible = false },
                         modifier = Modifier.weight(1f))
-                    TextButton(text = tr("goal.cheer"), onClick = {
+                    DialogAction(text = tr("goal.cheer"), onClick = {
                         if (mutate {
                                 store.saveGoal(goal.copy(archived = true, archivedAt = System.currentTimeMillis()))
                             }) {
                             archivingVisible = false
                             if (webDavActive) vaultRefreshRequest++
                         }
-                    }, modifier = Modifier.weight(1f), colors = primaryTextButtonColors())
+                    }, modifier = Modifier.weight(1f), role = GlassDialogButtonRole.Primary)
                 }
             }
         }
@@ -2282,9 +2284,9 @@ private fun SavingsApp(
             ) {
                 Note(tr("vault.remove_message", goal.title))
                 Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(12.dp)) {
-                    TextButton(text = tr("common.cancel"), onClick = { removingVisible = false },
+                    DialogAction(text = tr("common.cancel"), onClick = { removingVisible = false },
                         modifier = Modifier.weight(1f))
-                    TextButton(text = tr("vault.remove_title"), onClick = {
+                    DialogAction(text = tr("vault.remove_title"), onClick = {
                         val missingIds = goal.accountIds.filter { id -> accounts.none { it.id == id } }
                         val legacyNames = store.deletedAccountNames(missingIds)
                         val deletedNames = goal.deletedLinkedAccounts + missingIds.associateWith { id ->
@@ -2299,7 +2301,7 @@ private fun SavingsApp(
                             restoringMissingAccounts = deletedNames
                             removingVisible = false
                         }
-                    }, modifier = Modifier.weight(1f), colors = primaryTextButtonColors())
+                    }, modifier = Modifier.weight(1f), role = GlassDialogButtonRole.Primary)
                 }
             }
         }
@@ -2314,9 +2316,9 @@ private fun SavingsApp(
             ) {
                 Note(tr("vault.restore_missing_message", restoringMissingAccounts.values.joinToString("、")))
                 Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(12.dp)) {
-                    TextButton(text = tr("common.cancel"), onClick = { restoringMissingVisible = false },
+                    DialogAction(text = tr("common.cancel"), onClick = { restoringMissingVisible = false },
                         modifier = Modifier.weight(1f))
-                    TextButton(text = tr("vault.restore_confirm"), onClick = {
+                    DialogAction(text = tr("vault.restore_confirm"), onClick = {
                         // Only legacy links still need to be detached.
                         val ids = restoringMissingAccounts.keys.intersect(goal.accountIds)
                         val restored = restoreGoalFromVault(goal, ids)
@@ -2327,7 +2329,7 @@ private fun SavingsApp(
                         if (mutate { store.saveGoal(restored); store.forgetDeletedAccountNames(ids - stillLinked) }) {
                             restoringMissingVisible = false
                         }
-                    }, modifier = Modifier.weight(1f), colors = primaryTextButtonColors())
+                    }, modifier = Modifier.weight(1f), role = GlassDialogButtonRole.Primary)
                 }
             }
         }
@@ -2342,13 +2344,12 @@ private fun SavingsApp(
             ) {
                 Note(tr("goal.delete_message", goal.title))
                 Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(12.dp)) {
-                    TextButton(text = tr("common.cancel"), onClick = { deletingGoalVisible = false },
+                    DialogAction(text = tr("common.cancel"), onClick = { deletingGoalVisible = false },
                         modifier = Modifier.weight(1f))
-                    TextButton(text = tr("common.delete"), onClick = {
+                    DialogAction(text = tr("common.delete"), onClick = {
                         if (mutate { store.deleteGoal(goal.id) }) deletingGoalVisible = false
                     }, modifier = Modifier.weight(1f),
-                        colors = ButtonDefaults.textButtonColors(color = MiuixTheme.colorScheme.error,
-                            textColor = MiuixTheme.colorScheme.onError))
+                        role = GlassDialogButtonRole.Destructive)
                 }
             }
         }
@@ -2373,9 +2374,9 @@ private fun SavingsApp(
                 val linkedCount = goals.count { account.id in it.accountIds }
                 Note(tr("account.delete_plain_message", account.name))
                 Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(12.dp)) {
-                    TextButton(text = tr("common.cancel"), onClick = { deletingAccountVisible = false },
+                    DialogAction(text = tr("common.cancel"), onClick = { deletingAccountVisible = false },
                         modifier = Modifier.weight(1f))
-                    TextButton(text = tr("common.delete"), onClick = {
+                    DialogAction(text = tr("common.delete"), onClick = {
                         if (linkedCount > 0) {
                             accountDeletePending = true
                             deletingAccountVisible = false
@@ -2383,8 +2384,7 @@ private fun SavingsApp(
                             deletingAccountVisible = false
                         }
                     }, modifier = Modifier.weight(1f),
-                        colors = ButtonDefaults.textButtonColors(color = MiuixTheme.colorScheme.error,
-                            textColor = MiuixTheme.colorScheme.onError))
+                        role = GlassDialogButtonRole.Destructive)
                 }
             }
         }
@@ -2402,13 +2402,12 @@ private fun SavingsApp(
             ) {
                 Note(tr("account.delete_linked_message", account.name, linkedCount))
                 Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(12.dp)) {
-                    TextButton(text = tr("common.cancel"), onClick = { accountDeleteStep2 = false },
+                    DialogAction(text = tr("common.cancel"), onClick = { accountDeleteStep2 = false },
                         modifier = Modifier.weight(1f))
-                    TextButton(text = tr("account.delete_confirm_label"), onClick = {
+                    DialogAction(text = tr("account.delete_confirm_label"), onClick = {
                         if (mutate { store.deleteAccount(account.id) }) accountDeleteStep2 = false
                     }, modifier = Modifier.weight(1f),
-                        colors = ButtonDefaults.textButtonColors(color = MiuixTheme.colorScheme.error,
-                            textColor = MiuixTheme.colorScheme.onError))
+                        role = GlassDialogButtonRole.Destructive)
                 }
             }
         }

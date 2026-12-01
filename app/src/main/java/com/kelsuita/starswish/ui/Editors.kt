@@ -1,6 +1,7 @@
 package com.kelsuita.starswish.ui
 
 import androidx.compose.foundation.text.input.InputTransformation
+import top.yukonga.miuix.kmp.glass.GlassDialogButtonRole
 import androidx.compose.foundation.text.input.TextFieldLineLimits
 import androidx.compose.foundation.text.input.maxLengthTrim
 import androidx.compose.foundation.text.input.rememberTextFieldState
@@ -254,8 +255,8 @@ import top.yukonga.miuix.kmp.theme.ThemePaletteStyle
             )
         }
         Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(12.dp)) {
-            TextButton(text = tr("common.cancel"), onClick = onDismiss, modifier = Modifier.weight(1f))
-            TextButton(text = if (existing == null) tr("goal.start_wish") else tr("common.save_changes"), onClick = {
+            DialogAction(text = tr("common.cancel"), onClick = onDismiss, modifier = Modifier.weight(1f))
+            DialogAction(text = if (existing == null) tr("goal.start_wish") else tr("common.save_changes"), onClick = {
                 val title = titleState.text.toString()
                 val amount = amountState.text.toString()
                 val date = dateState.text.toString()
@@ -288,7 +289,7 @@ import top.yukonga.miuix.kmp.theme.ThemePaletteStyle
                         existing?.colorIndex ?: 0, links = links))
                 }
             }, modifier = Modifier.weight(1f),
-                colors = primaryTextButtonColors())
+                role = GlassDialogButtonRole.Primary)
         }
     }
 }
@@ -347,8 +348,8 @@ import top.yukonga.miuix.kmp.theme.ThemePaletteStyle
             Note(tr("account.linked_goals_note"))
         }
         Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(12.dp)) {
-            TextButton(text = tr("common.cancel"), onClick = onDismiss, modifier = Modifier.weight(1f))
-            TextButton(text = tr("account.save"), onClick = {
+            DialogAction(text = tr("common.cancel"), onClick = onDismiss, modifier = Modifier.weight(1f))
+            DialogAction(text = tr("account.save"), onClick = {
                 val name = nameState.text.toString()
                 val balance = balanceState.text.toString()
                 // An empty balance means zero: an account can be created before its first
@@ -363,7 +364,7 @@ import top.yukonga.miuix.kmp.theme.ThemePaletteStyle
                         if (balanceChanged) "account.source_manual" else existing.source)
                     onSave(account, linkAccountToGoals(account, goals, linkedGoalIds), balance.isBlank())
                 }
-            }, modifier = Modifier.weight(1f), colors = primaryTextButtonColors())
+            }, modifier = Modifier.weight(1f), role = GlassDialogButtonRole.Primary)
         }
     }
 }

@@ -1,5 +1,8 @@
 package com.kelsuita.starswish.ui
 
+import top.yukonga.miuix.kmp.glass.GlassDialogButton
+import top.yukonga.miuix.kmp.glass.GlassDialogButtonRole
+
 import android.annotation.SuppressLint
 import android.content.ComponentName
 import android.content.Context
@@ -186,6 +189,19 @@ import top.yukonga.miuix.kmp.theme.ThemePaletteStyle
 }
 
 internal val LocalModalBackdrop = staticCompositionLocalOf<Backdrop?> { null }
+
+@Composable
+internal fun DialogAction(
+    text: String,
+    onClick: () -> Unit,
+    modifier: Modifier = Modifier,
+    enabled: Boolean = true,
+    role: GlassDialogButtonRole = GlassDialogButtonRole.Normal,
+) {
+    GlassDialogButton(onClick = onClick, modifier = modifier, enabled = enabled, role = role) {
+        Text(text)
+    }
+}
 
 @Composable fun AppDialog(
     show: Boolean,
