@@ -134,13 +134,15 @@ import top.yukonga.miuix.kmp.preference.SwitchPreference
 import top.yukonga.miuix.kmp.preference.CheckboxPreference
 import top.yukonga.miuix.kmp.preference.RadioButtonPreference
 import top.yukonga.miuix.kmp.preference.OverlayDropdownPreference
-import top.yukonga.miuix.kmp.menu.OverlayIconDropdownMenu
 import com.kelsuita.starswish.ui.iconBack
 import com.kelsuita.starswish.ui.LocalModalBackdrop
 import com.kelsuita.starswish.ui.iconBankCards
 import com.kelsuita.starswish.ui.iconClose
 import com.kelsuita.starswish.ui.iconHome
-import com.kelsuita.starswish.ui.iconMore
+import com.kelsuita.starswish.ui.LocalMoreMenu
+import com.kelsuita.starswish.ui.MoreMenu
+import com.kelsuita.starswish.ui.MoreMenuHost
+import com.kelsuita.starswish.ui.MoreMenuState
 import com.kelsuita.starswish.ui.iconOk
 import com.kelsuita.starswish.ui.iconSettings
 import top.yukonga.miuix.kmp.squircle.squircleSurface
@@ -1086,8 +1088,10 @@ private fun SavingsApp(
     } else selectedTab
     val blurActive = appearance.blurEnabled && android.os.Build.VERSION.SDK_INT >= 33 && isRuntimeShaderSupported()
     val modalBackdrop = if (blurActive) rememberLayerBackdrop() else null
+    val moreMenuState = remember { MoreMenuState() }
     Scaffold(containerColor = pageBackground, contentWindowInsets = WindowInsets(0, 0, 0, 0)) {
-    CompositionLocalProvider(LocalModalBackdrop provides modalBackdrop) {
+    CompositionLocalProvider(LocalModalBackdrop provides modalBackdrop, LocalMoreMenu provides moreMenuState) {
+    Box(Modifier.fillMaxSize()) menuLayer@{
     Row(Modifier.fillMaxSize().then(if (modalBackdrop != null) Modifier.layerBackdrop(modalBackdrop) else Modifier)) {
     if (wideLayout && !useFloatingNav) {
         NavigationRail(
@@ -1310,15 +1314,18 @@ private fun SavingsApp(
                                 DropdownItem(tr("sort.custom"), onClick = { restoreManualOrder(list) })
                             },
                         ))
-                        OverlayIconDropdownMenu(entries = listOfNotNull(sortEntry, orderEntry.takeIf { it.items.isNotEmpty() }),
-                            collapseOnSelection = true) {
-                            Icon(iconMore, contentDescription = tr("sort.menu"), modifier = Modifier.size(24.dp))
-                        }
+                        MoreMenu(
+                            description = tr("sort.menu"),
+                            entries = listOfNotNull(sortEntry, orderEntry.takeIf { it.items.isNotEmpty() }),
+                            glassButton = true,
+                        )
                     }
                     if (displayedPage == 9) {
-                        OverlayIconDropdownMenu(entry = DropdownEntry(listOf(
-                            DropdownItem(tr("sort.title"), onClick = { navigate(10) }),
-                        ))) { Icon(iconMore, contentDescription = tr("vault.menu"), modifier = Modifier.size(24.dp)) }
+                        MoreMenu(
+                            description = tr("vault.menu"),
+                            entries = listOf(DropdownEntry(listOf(DropdownItem(tr("sort.title"), onClick = { navigate(10) })))),
+                            glassButton = true,
+                        )
                     }
                 },
                 navigationIcon = {
@@ -1418,10 +1425,10 @@ private fun SavingsApp(
                             Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceBetween,
                                 verticalAlignment = Alignment.CenterVertically) {
                                 SmallTitle(tr("home.goal_list"), insideMargin = SectionTitlePadding)
-                                OverlayIconDropdownMenu(entry = DropdownEntry(listOf(
+                                MoreMenu(description = tr("goal.menu"), entries = listOf(DropdownEntry(listOf(
                                     DropdownItem(tr("goal.new_goal"), onClick = { editingGoalId = null; goalEditor = true }),
                                     DropdownItem(tr("sort.title"), onClick = { navigate(6) }),
-                                ))) { Icon(iconMore, contentDescription = tr("goal.menu"), modifier = Modifier.size(24.dp)) }
+                                ))))
                             }
                         }
                         if (activeGoals.isEmpty()) {
@@ -1490,13 +1497,15 @@ private fun SavingsApp(
                                         Text(tr(account.source), style = MiuixTheme.textStyles.footnote2, color = MiuixTheme.colorScheme.onSurfaceVariantSummary)
                                     }
                                     if (appearance.collapseCardActions) {
-                                        OverlayIconDropdownMenu(
-                                            entry = DropdownEntry(listOf(
+                                        MoreMenu(
+                                            description = tr("account.menu"),
+                                            iconSize = 20.dp,
+                                            entries = listOf(DropdownEntry(listOf(
                                                 DropdownItem(tr("accessibility.read_balance"), onClick = readBalance),
                                                 DropdownItem(tr("common.edit"), onClick = { editingAccountId = account.id; accountEditor = true }),
                                                 DropdownItem(tr("common.delete"), onClick = { deletingAccount = account; deletingAccountVisible = true }),
-                                            )),
-                                        ) { Icon(iconMore, contentDescription = tr("account.menu"), modifier = Modifier.size(20.dp)) }
+                                            ))),
+                                        )
                                     }
                                 }
                                 Text("¥ ${Money.format(account.balance)}", style = MiuixTheme.textStyles.title2, fontWeight = FontWeight.Bold)
@@ -1568,10 +1577,10 @@ private fun SavingsApp(
                             Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceBetween,
                                 verticalAlignment = Alignment.CenterVertically) {
                                 SmallTitle(tr("account.my_accounts"), insideMargin = SectionTitlePadding)
-                                OverlayIconDropdownMenu(entry = DropdownEntry(listOf(
+                                MoreMenu(description = tr("account.menu"), entries = listOf(DropdownEntry(listOf(
                                     DropdownItem(tr("account.add"), onClick = { editingAccountId = null; accountEditor = true }),
                                     DropdownItem(tr("sort.title"), onClick = { navigate(7) }),
-                                ))) { Icon(iconMore, contentDescription = tr("account.menu"), modifier = Modifier.size(24.dp)) }
+                                ))))
                             }
                         }
                         if (accounts.isEmpty()) {
@@ -2095,6 +2104,8 @@ private fun SavingsApp(
     }
     }
     }
+    }
+    this@menuLayer.MoreMenuHost(moreMenuState, modalBackdrop)
     DialogHost(importVisible) { finished ->
         pendingBackup?.let { backup ->
             AppDialog(

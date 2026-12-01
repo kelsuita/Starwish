@@ -124,7 +124,6 @@ import top.yukonga.miuix.kmp.preference.SwitchPreference
 import top.yukonga.miuix.kmp.preference.CheckboxPreference
 import top.yukonga.miuix.kmp.preference.RadioButtonPreference
 import top.yukonga.miuix.kmp.preference.OverlayDropdownPreference
-import top.yukonga.miuix.kmp.menu.OverlayIconDropdownMenu
 import top.yukonga.miuix.kmp.overlay.OverlayBottomSheet
 import top.yukonga.miuix.kmp.window.WindowDialog
 import top.yukonga.miuix.kmp.squircle.squircleSurface
@@ -337,10 +336,12 @@ internal val SectionTitlePadding = PaddingValues(start = 16.dp, top = 8.dp, bott
                     add(DropdownItem(tr("common.edit"), onClick = onEdit))
                     add(DropdownItem(tr("common.delete"), onClick = onDelete))
                 }
-                OverlayIconDropdownMenu(
-                    entry = DropdownEntry(actions),
+                MoreMenu(
+                    description = tr("goal.menu"),
+                    entries = listOf(DropdownEntry(actions)),
                     modifier = Modifier.padding(start = 4.dp),
-                ) { Icon(iconMore, contentDescription = tr("goal.menu"), modifier = Modifier.size(20.dp)) }
+                    iconSize = 20.dp,
+                )
             }
         }
         Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceBetween, verticalAlignment = Alignment.Bottom) {
