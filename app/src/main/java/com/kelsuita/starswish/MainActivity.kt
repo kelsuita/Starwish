@@ -206,6 +206,7 @@ import com.kelsuita.starswish.ui.Overview
 import com.kelsuita.starswish.ui.Panel
 import com.kelsuita.starswish.ui.SectionTitlePadding
 import com.kelsuita.starswish.ui.SortCard
+import com.kelsuita.starswish.ui.ThemeModePicker
 import com.kelsuita.starswish.ui.SortDragState
 import com.kelsuita.starswish.ui.SortPageState
 import com.kelsuita.starswish.ui.SortSnapshot
@@ -1704,11 +1705,13 @@ private fun SavingsApp(
                     }
                 }
                 4 -> {
+                    ThemeModePicker(
+                        dark = dark,
+                        followSystem = appearance.themeMode == 0,
+                        onSelectMode = { value -> mutate { store.saveAppearance(store.appearance().copy(themeMode = value)) } },
+                    )
                     SmallTitle(text = tr("settings.theme"), insideMargin = SectionTitlePadding)
                     Card(Modifier.fillMaxWidth(), cornerRadius = 20.dp) {
-                        OverlayDropdownPreference(title = tr("theme.mode"), summary = tr("theme.choose_mode"),
-                            items = listOf(tr("settings.follow_system"), tr("theme.light"), tr("theme.dark")), selectedIndex = appearance.themeMode,
-                            onSelectedIndexChange = { value -> mutate { store.saveAppearance(store.appearance().copy(themeMode = value)) } })
                         SwitchPreference(title = tr("theme.pure_black"), summary = tr("theme.pure_black_summary"),
                             checked = appearance.pureBlackBackground,
                             onCheckedChange = { value -> mutate { store.saveAppearance(store.appearance().copy(pureBlackBackground = value)) } })
