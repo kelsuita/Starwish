@@ -105,7 +105,7 @@ class SavingsStore(context: Context) {
         prefs.getBoolean("blur_enabled", false),
         prefs.getBoolean("pure_black_background", false),
         prefs.getBoolean("floating_nav_bar", false),
-        prefs.getInt("floating_nav_bar_style", 0).coerceIn(0, 1),
+        prefs.getInt("floating_nav_bar_style", 0).coerceIn(0, 2),
         prefs.getBoolean("predictive_back_enabled", true),
         prefs.getInt("banner_decimals", 0).coerceIn(0, 5),
         prefs.getBoolean("banner_all_goals", false),
@@ -113,7 +113,7 @@ class SavingsStore(context: Context) {
     )
     fun saveAppearance(value: Appearance) {
         require(value.themeMode in 0..2 && value.accentIndex in 0..5 && value.bannerStyle in 0..1 &&
-            value.paletteStyle in 0..8 && value.colorSpec in 0..1 && value.floatingNavBarStyle in 0..1 &&
+            value.paletteStyle in 0..8 && value.colorSpec in 0..1 && value.floatingNavBarStyle in 0..2 &&
             value.bannerDecimals in 0..5)
         prefs.edit().putInt("theme_mode", value.themeMode)
             .putInt("accent_choice", value.accentIndex)

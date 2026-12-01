@@ -408,6 +408,8 @@ private fun SavingsApp(
     val landscape = configuration.screenWidthDp > configuration.screenHeightDp
     val useFloatingNav = appearance.floatingNavBar
     val useGlassBar = useFloatingNav && appearance.floatingNavBarStyle == 1
+    val useIosBar = useFloatingNav && appearance.floatingNavBarStyle == 2
+    var iosBarBlurRadius by remember(store) { mutableIntStateOf(store.iosBarBlurRadius()) }
     val useGlassRail = wideLayout && useGlassBar
     val expandedNavigation = configuration.screenWidthDp >= 1200
     val railState = rememberNavigationRailState(
@@ -1241,6 +1243,15 @@ private fun SavingsApp(
                                 colors = NavigationBarDefaults.navigationBarItemColors(selectedContentColor = navSelectedColor))
                         }
                     }
+                    useIosBar -> IosLiquidGlassNavigationBar(
+                        items = navItems,
+                        selectedIndex = navIndex,
+                        onItemClick = { navigate(it) },
+                        backdrop = bottomBackdrop,
+                        isBlurActive = bottomBackdrop != null,
+                        isDark = dark,
+                        barBlurRadiusPx = iosBarBlurRadius.toFloat(),
+                    )
                     else -> GlassNavigationBar(
                         items = navItems.map { (label, icon) -> GlassNavigationItem(icon, label, label) },
                         selectedIndex = navIndex,
@@ -1798,7 +1809,7 @@ private fun SavingsApp(
                         AnimatedVisibility(visible = appearance.floatingNavBar) {
                             Column {
                                 GlassDropdownPreference(backdrop = modalBackdrop, title = tr("settings.floating_bar_style"),
-                                    items = listOf(tr("theme.nav_style_miuix"), tr("theme.nav_style_ios")),
+                                    items = listOf(tr("theme.nav_style_miuix"), tr("theme.nav_style_glass"), tr("theme.nav_style_ios")),
                                     selectedIndex = appearance.floatingNavBarStyle,
                                     onSelectedIndexChange = { value -> mutate { store.saveAppearance(store.appearance().copy(floatingNavBarStyle = value)) } })
                             }
@@ -1989,6 +2000,13 @@ private fun SavingsApp(
                                 checked = webDavMode,
                                 onCheckedChange = { value -> mutate { store.setWebDavBalanceEnabled(value) } })
                         }
+                        SmallTitle(text = tr("settings.developer_interface"), insideMargin = SectionTitlePadding)
+                        IosBarBlurPreference(
+                            enabled = useIosBar && !wideLayout && blurActive,
+                            radius = iosBarBlurRadius,
+                            onRadiusChange = { iosBarBlurRadius = it },
+                            onRadiusChangeFinished = { store.setIosBarBlurRadius(iosBarBlurRadius) },
+                        )
                     }
                 }
             }
@@ -2215,6 +2233,7 @@ private fun SavingsApp(
                                     accountSortQueue.revision++
                                 }
                                 sortDataVersion++
+                                iosBarBlurRadius = store.iosBarBlurRadius()
                                 hitokoto = backup.hitokoto
                                 quoteChoice = backup.quoteEnabled
                                 Languages.set(AppLanguage.entries[backup.language])
