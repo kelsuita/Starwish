@@ -1317,17 +1317,15 @@ private fun SavingsApp(
                             Box(Modifier.fillMaxWidth(), contentAlignment = Alignment.TopCenter) {
                                 Box(Modifier.then(if (wideLayout) Modifier.widthIn(max = 880.dp) else Modifier)
                                     .fillMaxWidth()) {
-                                    Box(Modifier.layout { measurable, constraints ->
-                                        val placeable = measurable.measure(constraints)
-                                            val quoteScrollFraction = if (displayedPage == 2) {
-                                                pageScrollState.value.toFloat() / quoteCollapseDistancePx
-                                            } else 0f
-                                            val scrollFraction = maxOf(
-                                                contentScrollBehavior.state.collapsedFraction,
-                                                quoteScrollFraction,
-                                            ).coerceIn(0f, 1f)
-                                            val height = (placeable.height * (1f - scrollFraction)).toInt()
-                                            layout(placeable.width, height) { placeable.placeRelative(0, 0) }
+                                        Box(Modifier.layout { measurable, constraints ->
+                                            val placeable = measurable.measure(constraints)
+                                            val scrollFraction = if (displayedPage == 2) {
+                                                (pageScrollState.value / quoteCollapseDistancePx).coerceIn(0f, 1f)
+                                            } else {
+                                                contentScrollBehavior.state.collapsedFraction.coerceIn(0f, 1f)
+                                            }
+                                            val visibleHeight = (placeable.height * (1f - scrollFraction)).toInt()
+                                            layout(placeable.width, visibleHeight) { placeable.placeRelative(0, 0) }
                                         }.clipToBounds()) {
                                         val side = if (wideLayout) barTitlePadding else TopAppBarDefaults.TitlePadding
                                         val caption = when {
