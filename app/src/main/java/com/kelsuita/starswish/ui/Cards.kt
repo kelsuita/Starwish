@@ -163,7 +163,7 @@ import java.util.concurrent.ConcurrentHashMap
 import kotlin.math.roundToInt
 import org.json.JSONObject
 import top.yukonga.miuix.kmp.basic.*
-import top.yukonga.miuix.kmp.glass.GlassCard
+import top.yukonga.miuix.kmp.basic.Card
 import top.yukonga.miuix.kmp.theme.MiuixTheme
 import top.yukonga.miuix.kmp.theme.LocalContentColor
 import top.yukonga.miuix.kmp.theme.ThemeController
@@ -238,7 +238,7 @@ internal val SectionTitlePadding = PaddingValues(start = 16.dp, top = 8.dp, bott
     val subtle = foreground.copy(alpha = if (status) .7f else .82f)
     val base = if (status) MiuixTheme.colorScheme.primaryContainer else accent
     val fill = if (status) MiuixTheme.colorScheme.onPrimaryContainer else MiuixTheme.colorScheme.onPrimary
-    GlassCard(
+    Card(
         modifier = Modifier.fillMaxWidth()
             .clearAndSetSemantics {
                 contentDescription = tr("home.banner_description", title,
@@ -392,7 +392,7 @@ internal val SectionTitlePadding = PaddingValues(start = 16.dp, top = 8.dp, bott
 }
 
 @Composable fun Panel(content: @Composable ColumnScope.() -> Unit) {
-    GlassCard(Modifier.fillMaxWidth().animateContentSize(),
+    Card(Modifier.fillMaxWidth().animateContentSize(),
         cornerRadius = CardDefaults.CornerRadius,
         insideMargin = PaddingValues(16.dp)) {
         Column(verticalArrangement = Arrangement.spacedBy(12.dp), content = content)

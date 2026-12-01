@@ -74,6 +74,7 @@ import top.yukonga.miuix.kmp.blur.rememberLayerBackdrop
 import top.yukonga.miuix.kmp.blur.textureBlur
 import top.yukonga.miuix.kmp.glass.GlassBottomSheet
 import top.yukonga.miuix.kmp.glass.GlassCard
+import top.yukonga.miuix.kmp.basic.Card
 import top.yukonga.miuix.kmp.glass.GlassTextField
 import top.yukonga.miuix.kmp.glass.GlassIconButton
 import top.yukonga.miuix.kmp.glass.GlassNavigationBar
@@ -1663,7 +1664,7 @@ private fun SavingsApp(
                 }
                 2 -> {
                     SmallTitle(text = tr("settings.language"), insideMargin = SectionTitlePadding)
-                    GlassCard(Modifier.fillMaxWidth()) {
+                    Card(Modifier.fillMaxWidth(), cornerRadius = 20.dp) {
                         OverlayDropdownPreference(title = tr("settings.language"),
                             summary = if (Languages.choice == AppLanguage.FollowSystem)
                                 tr("settings.follow_system_language", Languages.current.nativeName)
@@ -1678,7 +1679,7 @@ private fun SavingsApp(
                             } })
                     }
                     SmallTitle(text = tr("settings.appearance"), insideMargin = SectionTitlePadding)
-                    GlassCard(Modifier.fillMaxWidth()) {
+                    Card(Modifier.fillMaxWidth(), cornerRadius = 20.dp) {
                         ArrowPreference(title = tr("theme.title"), summary = tr("settings.theme_summary"), onClick = { navigate(4) })
                         if (Languages.current.isChinese) {
                             SwitchPreference(title = tr("settings.quote_enable"), summary = tr("settings.quote_summary"),
@@ -1690,11 +1691,11 @@ private fun SavingsApp(
                         }
                     }
                     SmallTitle(text = tr("settings.backup"), insideMargin = SectionTitlePadding)
-                    GlassCard(Modifier.fillMaxWidth()) {
+                    Card(Modifier.fillMaxWidth(), cornerRadius = 20.dp) {
                         ArrowPreference(title = tr("settings.import_export"), summary = tr("settings.import_export_summary"), onClick = { navigate(5) })
                     }
                     SmallTitle(text = tr("settings.app"), insideMargin = SectionTitlePadding)
-                    GlassCard(Modifier.fillMaxWidth()) {
+                    Card(Modifier.fillMaxWidth(), cornerRadius = 20.dp) {
                         ArrowPreference(title = tr("about.title"), summary = tr("about.help_and_privacy"), onClick = { navigate(3) })
                         if (developerMode) {
                             ArrowPreference(title = tr("settings.developer_options"),
@@ -1704,7 +1705,7 @@ private fun SavingsApp(
                 }
                 4 -> {
                     SmallTitle(text = tr("settings.theme"), insideMargin = SectionTitlePadding)
-                    GlassCard(Modifier.fillMaxWidth()) {
+                    Card(Modifier.fillMaxWidth(), cornerRadius = 20.dp) {
                         OverlayDropdownPreference(title = tr("theme.mode"), summary = tr("theme.choose_mode"),
                             items = listOf(tr("settings.follow_system"), tr("theme.light"), tr("theme.dark")), selectedIndex = appearance.themeMode,
                             onSelectedIndexChange = { value -> mutate { store.saveAppearance(store.appearance().copy(themeMode = value)) } })
@@ -1748,7 +1749,7 @@ private fun SavingsApp(
                         }
                     }
                     SmallTitle(text = tr("nav.home"), insideMargin = SectionTitlePadding)
-                    GlassCard(Modifier.fillMaxWidth()) {
+                    Card(Modifier.fillMaxWidth(), cornerRadius = 20.dp) {
                         OverlayDropdownPreference(title = tr("home.banner"), items = listOf(tr("theme.light"), tr("theme.dark")),
                             selectedIndex = appearance.bannerStyle,
                             onSelectedIndexChange = { value -> mutate { store.saveAppearance(store.appearance().copy(bannerStyle = value)) } })
@@ -1848,7 +1849,7 @@ private fun SavingsApp(
                     }
                 }
                 5 -> {
-                    GlassCard(Modifier.fillMaxWidth()) {
+                    Card(Modifier.fillMaxWidth(), cornerRadius = 20.dp) {
                         ArrowPreference(title = tr("backup.export"), summary = tr("backup.export_summary"),
                             enabled = !backupBusy, onClick = {
                                 exportLauncher.launch("starswish-backup-${SimpleDateFormat("yyyyMMdd-HHmmss", Locale.ROOT).format(Date())}.json")
@@ -1876,7 +1877,7 @@ private fun SavingsApp(
                         Text("$versionName  /  ${tr("about.made_by_kelsuita")}",
                             style = MiuixTheme.textStyles.footnote1, color = MiuixTheme.colorScheme.onSurfaceVariantSummary)
                     }
-                    GlassCard(Modifier.fillMaxWidth()) {
+                    Card(Modifier.fillMaxWidth(), cornerRadius = 20.dp) {
                         ArrowPreference(title = tr("about.github_link"), summary = tr("about.project_note"), onClick = {
                             context.startActivity(Intent(Intent.ACTION_VIEW, android.net.Uri.parse("https://github.com/kelsuita/Starwish")))
                         })
@@ -1915,7 +1916,7 @@ private fun SavingsApp(
                     }, modifier = Modifier.fillMaxWidth()) { Text(tr("about.xiaoxing_docs")) }
                 }
                 8 -> {
-                    GlassCard(Modifier.fillMaxWidth()) {
+                    Card(Modifier.fillMaxWidth(), cornerRadius = 20.dp) {
                         SwitchPreference(title = tr("settings.developer_options"),
                             summary = tr("settings.developer_options_summary"),
                             checked = developerMode,
@@ -1923,7 +1924,7 @@ private fun SavingsApp(
                     }
                     if (developerMode) {
                         SmallTitle(text = tr("settings.developer_accounts"), insideMargin = SectionTitlePadding)
-                        GlassCard(Modifier.fillMaxWidth()) {
+                        Card(Modifier.fillMaxWidth(), cornerRadius = 20.dp) {
                             SwitchPreference(title = tr("settings.webdav_balance"),
                                 summary = tr("settings.webdav_balance_summary"),
                                 checked = webDavMode,

@@ -164,7 +164,7 @@ import java.util.concurrent.ConcurrentHashMap
 import kotlin.math.roundToInt
 import org.json.JSONObject
 import top.yukonga.miuix.kmp.basic.*
-import top.yukonga.miuix.kmp.glass.GlassCard
+import top.yukonga.miuix.kmp.basic.Card
 import top.yukonga.miuix.kmp.theme.MiuixTheme
 import top.yukonga.miuix.kmp.theme.LocalContentColor
 import top.yukonga.miuix.kmp.theme.ThemeController
@@ -409,7 +409,7 @@ class SortDragState {
         }
     }
 
-    GlassCard(Modifier.fillMaxWidth().zIndex(when {
+    Card(Modifier.fillMaxWidth().zIndex(when {
         dragActive -> 2f
         shiftTarget != 0f -> 1f
         else -> 0f
