@@ -1260,13 +1260,29 @@ private fun SavingsApp(
             val pageContent: @Composable (Int) -> Unit = { displayedPage ->
         val backdrop = backdrops[if (route.page < 3) displayedPage else 0]
         val contentScrollBehavior = MiuixScrollBehavior()
+        val topBarScrollState = contentScrollBehavior.state
+        val usesLazyList = displayedPage == 0 || displayedPage == 1 || displayedPage == 9
+        val listState = if (usesLazyList) key(displayedPage) { rememberLazyListState() } else null
         val pageScrollState = key(displayedPage) { rememberScrollState() }
+        val hasTopBarMenu = displayedPage in 6..7 || displayedPage in 9..10
+        val contentUnderTopBar by remember(listState, pageScrollState, topBarScrollState, hasTopBarMenu) {
+            derivedStateOf {
+                val scrolled = listState?.canScrollBackward ?: pageScrollState.canScrollBackward
+                // Short vault and sort lists can collapse the header without scrolling any rows.
+                scrolled || topBarScrollState.overscrollOffset < -1f ||
+                    (hasTopBarMenu && topBarScrollState.collapsedFraction > 0f)
+            }
+        }
+        val onOverscrollChanged: (Float) -> Unit = remember(topBarScrollState) {
+            { topBarScrollState.overscrollOffset = it }
+        }
         var viewportTop by remember { mutableFloatStateOf(0f) }
         var viewportHeight by remember { mutableFloatStateOf(0f) }
         Scaffold(topBar = {
                 GlassTopAppBar(
                     title = when (displayedPage) { 0 -> tr("app.name"); 1 -> tr("account.title"); 2 -> tr("settings.title"); 4 -> tr("theme.title"); 5 -> tr("settings.import_export"); 6 -> tr("sort.goals_title"); 7 -> tr("sort.accounts_title"); 8 -> tr("settings.developer_options"); 9 -> tr("vault.title"); 10 -> tr("vault.sort_title"); else -> tr("about.title") },
                     backdrop = backdrop,
+                    isContentScrolled = contentUnderTopBar,
                     progressiveBlur = backdrop != null,
                     bandBrush = GlassTopAppBarDefaults.bandBrush(pageBackground),
                     scrollBehavior = contentScrollBehavior,
@@ -1355,6 +1371,7 @@ private fun SavingsApp(
                             description = tr("sort.menu"),
                             entries = listOfNotNull(sortEntry, orderEntry.takeIf { it.items.isNotEmpty() }),
                             glassButton = true,
+                            floating = contentUnderTopBar,
                         )
                     }
                     if (displayedPage == 9) {
@@ -1362,6 +1379,7 @@ private fun SavingsApp(
                             description = tr("vault.menu"),
                             entries = listOf(DropdownEntry(listOf(DropdownItem(tr("sort.title"), onClick = { navigate(10) })))),
                             glassButton = true,
+                            floating = contentUnderTopBar,
                         )
                     }
                 },
@@ -1427,13 +1445,12 @@ private fun SavingsApp(
             .fillMaxWidth()
             .align(Alignment.TopCenter)
             .background(pageBackground)
-            .overScrollVertical()
+            .overScrollVertical(onOffsetChanged = onOverscrollChanged)
             .nestedScroll(contentScrollBehavior.nestedScrollConnection)
         // The three card pages can hold 100 wishes or 50 accounts, so they build only the rows that
         // fit on screen. The other pages are short forms, and the sort pages keep the shared
         // ScrollState because their drag maths is expressed in scroll offsets.
-        if (displayedPage == 0 || displayedPage == 1 || displayedPage == 9) {
-            val listState = key(displayedPage) { rememberLazyListState() }
+        if (listState != null) {
             LazyColumn(modifier = pageModifier, state = listState,
                 contentPadding = PaddingValues(start = sideStart, end = sideEnd,
                     top = pagePadding.calculateTopPadding(),
