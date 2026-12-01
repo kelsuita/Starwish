@@ -2128,31 +2128,37 @@ private fun SavingsApp(
             insideMargin = DpSize(24.dp, 48.dp),
         ) { innerPadding ->
             val plan = webDavPlan
-            // The card's bottom edge sits 48dp above the screen bottom (sheet inside margin).
-            GlassCard(Modifier.fillMaxWidth().heightIn(max = 480.dp)) {
-                Column(Modifier.verticalScroll(rememberScrollState()).padding(innerPadding).padding(16.dp),
-                    verticalArrangement = Arrangement.spacedBy(12.dp)) {
-                    if (plan == null || (plan.changes.isEmpty() && plan.additions.isEmpty())) {
-                        Text(tr("webdav.no_changes"))
-                    }
-                    plan?.changes?.forEach { change ->
-                        Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(12.dp),
-                            verticalAlignment = Alignment.CenterVertically) {
-                            Text(change.name, style = MiuixTheme.textStyles.body1, maxLines = 1,
-                                overflow = androidx.compose.ui.text.style.TextOverflow.Ellipsis,
-                                modifier = Modifier.weight(1f))
-                            Text("¥ ${Money.format(change.before)} → ¥ ${Money.format(change.after)}",
-                                style = MiuixTheme.textStyles.body1, fontWeight = FontWeight.Bold)
+            Column(
+                Modifier.fillMaxWidth().heightIn(max = 480.dp)
+                    .verticalScroll(rememberScrollState()).padding(innerPadding),
+            ) {
+                GlassCard(Modifier.fillMaxWidth()) {
+                    Column(
+                        Modifier.padding(16.dp),
+                        verticalArrangement = Arrangement.spacedBy(12.dp),
+                    ) {
+                        if (plan == null || (plan.changes.isEmpty() && plan.additions.isEmpty())) {
+                            Text(tr("webdav.no_changes"))
                         }
-                    }
-                    plan?.additions?.forEach { addition ->
-                        Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(12.dp),
-                            verticalAlignment = Alignment.CenterVertically) {
-                            Text(addition.name, style = MiuixTheme.textStyles.body1, maxLines = 1,
-                                overflow = androidx.compose.ui.text.style.TextOverflow.Ellipsis,
-                                modifier = Modifier.weight(1f))
-                            Text("${tr("webdav.new_account")} ¥ ${Money.format(addition.cents)}",
-                                style = MiuixTheme.textStyles.body1, fontWeight = FontWeight.Bold)
+                        plan?.changes?.forEach { change ->
+                            Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(12.dp),
+                                verticalAlignment = Alignment.CenterVertically) {
+                                Text(change.name, style = MiuixTheme.textStyles.body1, maxLines = 1,
+                                    overflow = androidx.compose.ui.text.style.TextOverflow.Ellipsis,
+                                    modifier = Modifier.weight(1f))
+                                Text("¥ ${Money.format(change.before)} → ¥ ${Money.format(change.after)}",
+                                    style = MiuixTheme.textStyles.body1, fontWeight = FontWeight.Bold)
+                            }
+                        }
+                        plan?.additions?.forEach { addition ->
+                            Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(12.dp),
+                                verticalAlignment = Alignment.CenterVertically) {
+                                Text(addition.name, style = MiuixTheme.textStyles.body1, maxLines = 1,
+                                    overflow = androidx.compose.ui.text.style.TextOverflow.Ellipsis,
+                                    modifier = Modifier.weight(1f))
+                                Text("${tr("webdav.new_account")} ¥ ${Money.format(addition.cents)}",
+                                    style = MiuixTheme.textStyles.body1, fontWeight = FontWeight.Bold)
+                            }
                         }
                     }
                 }
