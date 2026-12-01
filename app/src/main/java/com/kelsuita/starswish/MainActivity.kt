@@ -104,7 +104,11 @@ import androidx.compose.ui.semantics.stateDescription
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.TextStyle
 import androidx.compose.ui.text.input.KeyboardType
-import androidx.compose.ui.text.input.PasswordVisualTransformation
+import androidx.compose.foundation.text.input.InputTransformation
+import androidx.compose.foundation.text.input.TextFieldLineLimits
+import androidx.compose.foundation.text.input.TextFieldState
+import androidx.compose.foundation.text.input.rememberTextFieldState
+import androidx.compose.foundation.text.input.setTextAndPlaceCursorAtEnd
 import androidx.compose.ui.unit.DpSize
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
@@ -450,9 +454,9 @@ private fun SavingsApp(
     var vaultRefreshRequest by rememberSaveable { mutableStateOf(0L) }
     var vaultRefreshHandled by rememberSaveable { mutableStateOf(0L) }
     var vaultRefreshInConfirmation by remember { mutableStateOf<Long?>(null) }
-    var webDavUrl by rememberSaveable { mutableStateOf("") }
-    var webDavAccount by rememberSaveable { mutableStateOf("") }
-    var webDavPassword by rememberSaveable { mutableStateOf("") }
+    val webDavUrl = rememberTextFieldState()
+    val webDavAccount = rememberTextFieldState()
+    val webDavPassword = remember { TextFieldState() }
     // True once the user edits the password field. Used to keep the stored "connected" flag
     // only when the credentials really changed, and to avoid overwriting typing during a
     // background decrypt.
@@ -810,10 +814,10 @@ private fun SavingsApp(
             return
         }
         webDavAccountIds = accountIds
-        webDavUrl = store.webDavUrl()
-        webDavAccount = store.webDavAccount()
+        webDavUrl.setTextAndPlaceCursorAtEnd(store.webDavUrl())
+        webDavAccount.setTextAndPlaceCursorAtEnd(store.webDavAccount())
         webDavPasswordEdited = false
-        webDavPassword = ""
+        webDavPassword.setTextAndPlaceCursorAtEnd("")
         webDavSheet = true
         // Decrypting touches the keystore, so keep it off the UI thread. The sheet opens with an
         // empty password and fills in as soon as the stored secret is available.
@@ -822,7 +826,7 @@ private fun SavingsApp(
                 runCatching { WebDavSettings.decryptPassword(store.encryptedWebDavPassword()) }
             }
             stored.exceptionOrNull()?.let { notify(it.message ?: tr("common.operation_failed")) }
-            if (!webDavPasswordEdited) webDavPassword = stored.getOrDefault("")
+            if (!webDavPasswordEdited) webDavPassword.setTextAndPlaceCursorAtEnd(stored.getOrDefault(""))
         }
     }
     fun presentWebDavPicker(options: List<WebDavPickerAccount>) {
@@ -872,16 +876,16 @@ private fun SavingsApp(
         val requested = if (saveCredentials) webDavAccountIds else accountIds
         // Only a real credential edit should invalidate the stored "connected" state.
         val credentialsEdited = saveCredentials && (webDavPasswordEdited ||
-            webDavUrl.trim() != store.webDavUrl() || webDavAccount.trim() != store.webDavAccount())
+            webDavUrl.text.toString().trim() != store.webDavUrl() || webDavAccount.text.toString().trim() != store.webDavAccount())
         webDavBusy = true
         if (!saveCredentials && vaultRequest == null) notify(tr("webdav.reading_toast"))
         scope.launch {
             val temp = File(context.cacheDir, "webdav-${UUID.randomUUID()}").apply { mkdirs() }
             var client: WebDavClient? = null
             try {
-                val url = if (saveCredentials) webDavUrl else store.webDavUrl()
-                val username = if (saveCredentials) webDavAccount else store.webDavAccount()
-                val password = if (saveCredentials) webDavPassword
+                val url = if (saveCredentials) webDavUrl.text.toString() else store.webDavUrl()
+                val username = if (saveCredentials) webDavAccount.text.toString() else store.webDavAccount()
+                val password = if (saveCredentials) webDavPassword.text.toString()
                     else withContext(Dispatchers.IO) { WebDavSettings.decryptPassword(store.encryptedWebDavPassword()) }
                 if (username.isBlank() || password.isBlank()) throw SyncError("webdav.error_credentials")
                 val webdav = WebDavClient(url, username, password)
@@ -2003,12 +2007,15 @@ private fun SavingsApp(
                 ) {
                     Column(Modifier.padding(start = 16.dp, end = 16.dp, top = 12.dp, bottom = 16.dp),
                         verticalArrangement = Arrangement.spacedBy(12.dp)) {
-                        GlassTextField(value = webDavUrl, onValueChange = { webDavUrl = it }, label = tr("webdav.url"),
-                            singleLine = true, keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Uri))
-                        GlassTextField(value = webDavAccount, onValueChange = { webDavAccount = it }, label = tr("webdav.account"),
-                            singleLine = true, keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Ascii))
-                        GlassTextField(value = webDavPassword, onValueChange = { webDavPassword = it; webDavPasswordEdited = true }, label = tr("webdav.password"),
-                            visualTransformation = PasswordVisualTransformation(), singleLine = true)
+                        GlassTextField(state = webDavUrl, label = tr("webdav.url"),
+                            lineLimits = TextFieldLineLimits.SingleLine, keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Uri))
+                        GlassTextField(state = webDavAccount, label = tr("webdav.account"),
+                            lineLimits = TextFieldLineLimits.SingleLine, keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Ascii))
+                        GlassTextField(state = webDavPassword, label = tr("webdav.password"),
+                            inputTransformation = InputTransformation { if (changes.changeCount > 0) webDavPasswordEdited = true },
+                            outputTransformation = { replace(0, length, "•".repeat(length)) },
+                            keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Password),
+                            lineLimits = TextFieldLineLimits.SingleLine)
                     }
                 }
                 if (webDavBusy) Text(tr("webdav.reading"), color = MiuixTheme.colorScheme.onSurfaceVariantSummary,

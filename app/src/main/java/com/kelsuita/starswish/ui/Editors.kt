@@ -1,5 +1,12 @@
 package com.kelsuita.starswish.ui
 
+import androidx.compose.foundation.text.input.InputTransformation
+import androidx.compose.foundation.text.input.TextFieldLineLimits
+import androidx.compose.foundation.text.input.maxLength
+import androidx.compose.foundation.text.input.rememberTextFieldState
+import androidx.compose.foundation.text.input.then
+import androidx.compose.runtime.key
+
 import android.annotation.SuppressLint
 import android.content.ComponentName
 import android.content.Context
@@ -185,9 +192,9 @@ import top.yukonga.miuix.kmp.theme.ThemePaletteStyle
     onSave: (SavingGoal) -> Unit,
     onAddAccount: () -> Unit,
 ) {
-    var title by rememberSaveable(existing?.id) { mutableStateOf(existing?.title.orEmpty()) }
-    var amount by rememberSaveable(existing?.id) { mutableStateOf(existing?.let { Money.input(it.target) }.orEmpty()) }
-    var date by rememberSaveable(existing?.id) { mutableStateOf(existing?.deadline.orEmpty()) }
+    val titleState = key(existing?.id) { rememberTextFieldState(existing?.title.orEmpty()) }
+    val amountState = key(existing?.id) { rememberTextFieldState(existing?.let { Money.input(it.target) }.orEmpty()) }
+    val dateState = key(existing?.id) { rememberTextFieldState(existing?.deadline.orEmpty()) }
     var selected by rememberSaveable(existing?.id) { mutableStateOf(existing?.accountIds?.toList() ?: emptyList<String>()) }
     var growth by rememberSaveable(existing?.id) { mutableStateOf(existing?.mode == GoalMode.GROWTH) }
     var titleError by remember { mutableStateOf("") }
@@ -199,15 +206,17 @@ import top.yukonga.miuix.kmp.theme.ThemePaletteStyle
         onDismiss = onDismiss,
         onDismissFinished = onDismissFinished,
     ) {
-        GlassTextField(value = title, onValueChange = { title = it.take(40); titleError = "" },
-            label = tr("goal.name_placeholder"), singleLine = true,
+        GlassTextField(state = titleState, inputTransformation = InputTransformation.maxLength(40).then { titleError = "" },
+            label = tr("goal.name_placeholder"), lineLimits = TextFieldLineLimits.SingleLine,
             colors = dialogFieldColors(titleError.isNotEmpty()))
         FieldError(titleError)
-        GlassTextField(value = amount, onValueChange = { amount = it.take(18); amountError = "" }, label = tr("goal.target_amount"), singleLine = true,
+        GlassTextField(state = amountState, inputTransformation = InputTransformation.maxLength(18).then { amountError = "" },
+            label = tr("goal.target_amount"), lineLimits = TextFieldLineLimits.SingleLine,
             keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Decimal),
             colors = dialogFieldColors(amountError.isNotEmpty()))
         FieldError(amountError)
-        GlassTextField(value = date, onValueChange = { date = it.take(10); dateError = "" }, label = tr("goal.deadline_placeholder"), singleLine = true,
+        GlassTextField(state = dateState, inputTransformation = InputTransformation.maxLength(10).then { dateError = "" },
+            label = tr("goal.deadline_placeholder"), lineLimits = TextFieldLineLimits.SingleLine,
             keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Ascii),
             colors = dialogFieldColors(dateError.isNotEmpty()))
         FieldError(dateError)
@@ -247,6 +256,9 @@ import top.yukonga.miuix.kmp.theme.ThemePaletteStyle
         Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(12.dp)) {
             TextButton(text = tr("common.cancel"), onClick = onDismiss, modifier = Modifier.weight(1f))
             TextButton(text = if (existing == null) tr("goal.start_wish") else tr("common.save_changes"), onClick = {
+                val title = titleState.text.toString()
+                val amount = amountState.text.toString()
+                val date = dateState.text.toString()
                 val target = Money.parse(amount)
                 val parsedDate = if (date.isBlank()) null else runCatching { LocalDate.parse(date) }.getOrNull()
                 titleError = if (title.isBlank()) tr("goal.name_empty_error") else ""
@@ -289,8 +301,8 @@ import top.yukonga.miuix.kmp.theme.ThemePaletteStyle
     onDismissFinished: () -> Unit,
     onSave: (BankAccount, List<SavingGoal>, Boolean) -> Unit,
 ) {
-    var name by rememberSaveable(existing?.id) { mutableStateOf(existing?.name.orEmpty()) }
-    var balance by rememberSaveable(existing?.id) { mutableStateOf(existing?.let { Money.input(it.balance) }.orEmpty()) }
+    val nameState = key(existing?.id) { rememberTextFieldState(existing?.name.orEmpty()) }
+    val balanceState = key(existing?.id) { rememberTextFieldState(existing?.let { Money.input(it.balance) }.orEmpty()) }
     var nameError by remember { mutableStateOf("") }
     var balanceError by remember { mutableStateOf("") }
     // Which wishes this account takes part in, kept as a draft until 保存 is pressed.
@@ -305,10 +317,12 @@ import top.yukonga.miuix.kmp.theme.ThemePaletteStyle
         onDismiss = onDismiss,
         onDismissFinished = onDismissFinished,
     ) {
-        GlassTextField(value = name, onValueChange = { name = it.take(40); nameError = "" }, label = tr("account.name_placeholder"), singleLine = true,
+        GlassTextField(state = nameState, inputTransformation = InputTransformation.maxLength(40).then { nameError = "" },
+            label = tr("account.name_placeholder"), lineLimits = TextFieldLineLimits.SingleLine,
             colors = dialogFieldColors(nameError.isNotEmpty()))
         FieldError(nameError)
-        GlassTextField(value = balance, onValueChange = { balance = it.take(18); balanceError = "" }, label = tr("account.current_cny_balance"), singleLine = true,
+        GlassTextField(state = balanceState, inputTransformation = InputTransformation.maxLength(18).then { balanceError = "" },
+            label = tr("account.current_cny_balance"), lineLimits = TextFieldLineLimits.SingleLine,
             keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Decimal),
             colors = dialogFieldColors(balanceError.isNotEmpty()))
         FieldError(balanceError)
@@ -335,6 +349,8 @@ import top.yukonga.miuix.kmp.theme.ThemePaletteStyle
         Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(12.dp)) {
             TextButton(text = tr("common.cancel"), onClick = onDismiss, modifier = Modifier.weight(1f))
             TextButton(text = tr("account.save"), onClick = {
+                val name = nameState.text.toString()
+                val balance = balanceState.text.toString()
                 // An empty balance means zero: an account can be created before its first
                 // reading, and clearing the field should not block saving.
                 val cents = if (balance.isBlank()) 0L else Money.parse(balance)

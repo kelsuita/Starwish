@@ -1,5 +1,10 @@
 package com.kelsuita.starswish
 
+import androidx.compose.foundation.text.input.InputTransformation
+import androidx.compose.foundation.text.input.TextFieldLineLimits
+import androidx.compose.foundation.text.input.rememberTextFieldState
+import androidx.compose.foundation.text.input.setTextAndPlaceCursorAtEnd
+
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
@@ -41,7 +46,7 @@ internal fun IosBarBlurPreference(
     val valueText = "$radius/${IOS_BAR_BLUR_MAX_PX}f"
     var showDialog by rememberSaveable { mutableStateOf(false) }
     var holdDown by rememberSaveable { mutableStateOf(false) }
-    var input by rememberSaveable { mutableStateOf("") }
+    val input = rememberTextFieldState()
 
     Card(Modifier.fillMaxWidth()) {
         if (enabled) {
@@ -55,7 +60,7 @@ internal fun IosBarBlurPreference(
                 onValueChange = { onRadiusChange(it.roundToInt()) },
                 onValueChangeFinished = onRadiusChangeFinished,
                 onClick = {
-                    input = radius.toString()
+                    input.setTextAndPlaceCursorAtEnd(radius.toString())
                     holdDown = true
                     showDialog = true
                 },
@@ -85,16 +90,17 @@ internal fun IosBarBlurPreference(
         onDismissFinished = { holdDown = false },
     ) {
         GlassTextField(
-            value = input,
-            onValueChange = { text ->
-                val digits = text.mapNotNull { it.digitToIntOrNull() }.joinToString("")
-                input = if (digits.isEmpty()) "" else {
+            state = input,
+            inputTransformation = InputTransformation {
+                val digits = asCharSequence().mapNotNull { it.digitToIntOrNull() }.joinToString("")
+                val normalized = if (digits.isEmpty()) "" else {
                     (digits.toIntOrNull() ?: IOS_BAR_BLUR_MAX_PX)
                         .coerceAtMost(IOS_BAR_BLUR_MAX_PX).toString()
                 }
+                if (normalized != asCharSequence().toString()) replace(0, length, normalized)
             },
             modifier = Modifier.fillMaxWidth().padding(bottom = 16.dp),
-            singleLine = true,
+            lineLimits = TextFieldLineLimits.SingleLine,
             keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Number),
         )
         Row(horizontalArrangement = Arrangement.SpaceBetween) {
@@ -107,7 +113,7 @@ internal fun IosBarBlurPreference(
             TextButton(
                 text = tr("common.confirm"),
                 onClick = {
-                    onRadiusChange(input.toIntOrNull() ?: IOS_BAR_BLUR_DEFAULT_PX)
+                    onRadiusChange(input.text.toString().toIntOrNull() ?: IOS_BAR_BLUR_DEFAULT_PX)
                     onRadiusChangeFinished()
                     showDialog = false
                 },
