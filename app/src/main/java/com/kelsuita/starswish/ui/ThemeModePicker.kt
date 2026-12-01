@@ -35,13 +35,16 @@ import top.yukonga.miuix.kmp.squircle.squircleClip
 import top.yukonga.miuix.kmp.theme.MiuixTheme
 
 @Composable
-internal fun ThemeModePicker(dark: Boolean, followSystem: Boolean, onSelectMode: (Int) -> Unit) {
+internal fun isMiuixWideWindow(): Boolean {
     val windowSize = LocalWindowInfo.current.containerSize
     val windowWidth = with(LocalDensity.current) { windowSize.width.toDp() }
     // Match the Miuix demo's shouldShowSplitPane window breakpoints.
-    val wide = windowWidth >= 840.dp ||
+    return windowWidth >= 840.dp ||
         (windowWidth >= 600.dp && windowSize.height < windowSize.width * 1.2f)
+}
 
+@Composable
+internal fun ThemeModePicker(dark: Boolean, followSystem: Boolean, wide: Boolean, onSelectMode: (Int) -> Unit) {
     Column(verticalArrangement = Arrangement.spacedBy(12.dp)) {
         Row(
             modifier = Modifier.fillMaxWidth().selectableGroup(),

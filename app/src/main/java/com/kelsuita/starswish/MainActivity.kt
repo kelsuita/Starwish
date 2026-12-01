@@ -143,6 +143,7 @@ import com.kelsuita.starswish.ui.iconHome
 import com.kelsuita.starswish.ui.LocalMoreMenu
 import com.kelsuita.starswish.ui.MoreMenu
 import com.kelsuita.starswish.ui.MoreMenuHost
+import com.kelsuita.starswish.ui.isMiuixWideWindow
 import com.kelsuita.starswish.ui.MoreMenuState
 import com.kelsuita.starswish.ui.iconOk
 import com.kelsuita.starswish.ui.iconSettings
@@ -375,7 +376,7 @@ private fun SavingsApp(
     // bottom bar, landscape phones and tablets switch to a side rail, and the widest windows
     // expand the rail. Content stays centred instead of stretching across a large window.
     val configuration = LocalConfiguration.current
-    val wideLayout = configuration.screenWidthDp >= 600
+    val wideLayout = isMiuixWideWindow()
     val landscape = configuration.screenWidthDp > configuration.screenHeightDp
     val useFloatingNav = appearance.floatingNavBar
     val useGlassBar = useFloatingNav && appearance.floatingNavBarStyle == 1
@@ -1706,6 +1707,7 @@ private fun SavingsApp(
                 }
                 4 -> {
                     ThemeModePicker(
+                        wide = wideLayout,
                         dark = dark,
                         followSystem = appearance.themeMode == 0,
                         onSelectMode = { value -> mutate { store.saveAppearance(store.appearance().copy(themeMode = value)) } },
