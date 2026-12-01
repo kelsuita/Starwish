@@ -367,7 +367,10 @@ internal val SectionTitlePadding = PaddingValues(start = 16.dp, top = 8.dp, bott
                         color = MiuixTheme.colorScheme.onSurfaceVariantSummary)
                 }
             }
-            Text(percentLabel, style = MiuixTheme.textStyles.title3, fontWeight = FontWeight.Bold, color = accentColor)
+            // Same count-up as the banner: the label reads the animation state, so a balance change
+            // ticks the percentage and the bar together instead of snapping the number.
+            AnimatedPercentText(progress, decimals, false,
+                style = MiuixTheme.textStyles.title3, color = accentColor)
         }
         // The bar reports its range itself, so the description only has to name the goal and the
         // exact percentage, including the decimals the user picked.
