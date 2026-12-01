@@ -183,6 +183,9 @@ import top.yukonga.miuix.kmp.theme.ThemePaletteStyle
 import com.kelsuita.starswish.ui.G2Card
 import com.kelsuita.starswish.ui.G2Button
 import com.kelsuita.starswish.ui.G2TextButton
+import com.kelsuita.starswish.R
+import androidx.compose.foundation.Image
+import androidx.compose.ui.res.painterResource
 
 // Cards sit 16dp inside the page edge, so a 16dp title inset keeps section headings one grid step
 // to their right, like the Miuix settings examples. Shared so every page uses the same gutter.
@@ -436,6 +439,16 @@ internal val SectionTitlePadding = PaddingValues(start = 16.dp, top = 8.dp, bott
     Box(Modifier.size(44.dp).squircleSurface(color = statusChipBackground(), cornerRadius = 10.dp),
         contentAlignment = Alignment.Center) {
         Symbol(kind, statusChipContent(), Modifier.size(24.dp))
+    }
+}
+
+/** The Xiaoxing Ledger card carries Xiaoxing's own launcher leaf instead of a generic link symbol. */
+@Composable fun XiaoxingIconTile() {
+    Box(Modifier.size(44.dp).squircleSurface(color = statusChipBackground(), cornerRadius = 10.dp),
+        contentAlignment = Alignment.Center) {
+        // The leaf fills 41% of the launcher canvas, so draw the vector larger to land a ~24dp glyph.
+        Image(painterResource(R.drawable.ic_xiaoxing_leaf), contentDescription = null,
+            modifier = Modifier.size(58.dp))
     }
 }
 

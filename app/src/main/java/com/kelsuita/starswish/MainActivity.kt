@@ -191,6 +191,7 @@ import com.kelsuita.starswish.ui.GoalCard
 import com.kelsuita.starswish.ui.GoalEditor
 import com.kelsuita.starswish.ui.HelpStep
 import com.kelsuita.starswish.ui.IconTile
+import com.kelsuita.starswish.ui.XiaoxingIconTile
 import com.kelsuita.starswish.ui.Note
 import com.kelsuita.starswish.ui.Overview
 import com.kelsuita.starswish.ui.Panel
@@ -1519,7 +1520,7 @@ private fun SavingsApp(
                         item {
                             Panel {
                                 Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(12.dp)) {
-                                    IconTile("link")
+                                    XiaoxingIconTile()
                                     Column(Modifier.weight(1f)) {
                                         Text(tr("app.xiaoxing"), style = MiuixTheme.textStyles.title4.copy(fontSize = 19.sp), fontWeight = FontWeight.Bold)
                                         Text(when {
