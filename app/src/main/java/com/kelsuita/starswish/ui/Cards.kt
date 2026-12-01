@@ -445,13 +445,15 @@ internal val SectionTitlePadding = PaddingValues(start = 16.dp, top = 8.dp, bott
     }
 }
 
-/** The Xiaoxing Ledger card carries Xiaoxing's own launcher leaf instead of a generic link symbol. */
+/** The Xiaoxing Ledger card carries Xiaoxing's own leaf instead of a generic link symbol. */
 @Composable fun XiaoxingIconTile() {
     Box(Modifier.size(44.dp).squircleSurface(color = statusChipBackground(), cornerRadius = 10.dp),
         contentAlignment = Alignment.Center) {
-        // The leaf fills 41% of the launcher canvas, so draw the vector larger to land a ~24dp glyph.
-        Image(painterResource(R.drawable.ic_xiaoxing_leaf), contentDescription = null,
-            modifier = Modifier.size(58.dp))
+        // Single-colour glyph tinted with the same content colour as Symbol(). Miuix draws its
+        // 24dp icons with a 2dp inset, so the leaf's ink lands on the same 20dp box instead of
+        // filling the whole tile like the brand mark did.
+        Icon(painterResource(R.drawable.ic_xiaoxing_monochrome), contentDescription = null,
+            modifier = Modifier.size(20.dp), tint = statusChipContent())
     }
 }
 
