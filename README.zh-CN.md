@@ -4,7 +4,7 @@
 
 > 把想买的东西写下来，看着它一点点变成现实。
 
-一个用 Kotlin + Jetpack Compose 写的 Android 攒钱目标应用。界面基于 **MIUIX 0.9.4**，参考了 HyperOS 的设置页与大标题交互：整页横向切换、上滑折叠标题、跟随强调色推导的完整色板，以及可选的背景模糊。
+一个用 Kotlin + Jetpack Compose 写的 Android 攒钱目标应用。界面基于 **Miuix 0.9.5-rc03**，参考了 HyperOS 的设置页与大标题交互：整页横向切换、上滑折叠标题、跟随强调色推导的完整色板，以及可选的背景模糊。
 
 [下载安装](https://github.com/kelsuita/Starwish/releases/latest) · [反馈问题](https://github.com/kelsuita/Starwish/issues) · [爱发电捐助](https://afdian.com/a/kelsuita)
 

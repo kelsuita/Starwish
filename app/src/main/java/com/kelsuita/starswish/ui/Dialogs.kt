@@ -126,7 +126,8 @@ import top.yukonga.miuix.kmp.preference.RadioButtonPreference
 import top.yukonga.miuix.kmp.preference.OverlayDropdownPreference
 import top.yukonga.miuix.kmp.menu.OverlayIconDropdownMenu
 import top.yukonga.miuix.kmp.overlay.OverlayBottomSheet
-import top.yukonga.miuix.kmp.window.WindowDialog
+import top.yukonga.miuix.kmp.blur.Backdrop
+import top.yukonga.miuix.kmp.glass.GlassDialog
 import top.yukonga.miuix.kmp.squircle.squircleSurface
 import top.yukonga.miuix.kmp.squircle.isSquircleEnabled
 import top.yukonga.miuix.kmp.squircle.addSquircleRect
@@ -184,6 +185,8 @@ import top.yukonga.miuix.kmp.theme.ThemePaletteStyle
     if (mounted) content { mounted = false }
 }
 
+internal val LocalModalBackdrop = staticCompositionLocalOf<Backdrop?> { null }
+
 @Composable fun AppDialog(
     show: Boolean,
     title: String,
@@ -191,14 +194,15 @@ import top.yukonga.miuix.kmp.theme.ThemePaletteStyle
     onDismissFinished: () -> Unit,
     content: @Composable ColumnScope.() -> Unit,
 ) {
-    WindowDialog(
+    GlassDialog(
+        backdrop = LocalModalBackdrop.current,
         show = show,
         title = title,
         onDismissRequest = onDismiss,
         onDismissFinished = onDismissFinished,
     ) {
         // Dialogs are bottom-attached on phones, so keep long forms scrollable instead of letting
-        // them grow past the IME. WindowDialog supplies the 24dp inside margin itself.
+        // them grow past the IME.
         Column(Modifier.fillMaxWidth().heightIn(max = 560.dp).verticalScroll(rememberScrollState()),
             verticalArrangement = Arrangement.spacedBy(16.dp)) {
             content()

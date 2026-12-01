@@ -23,11 +23,12 @@ import top.yukonga.miuix.kmp.basic.ButtonDefaults
 import top.yukonga.miuix.kmp.basic.Card
 import top.yukonga.miuix.kmp.basic.Text
 import top.yukonga.miuix.kmp.basic.TextButton
-import top.yukonga.miuix.kmp.basic.TextField
+import top.yukonga.miuix.kmp.glass.GlassTextField
 import top.yukonga.miuix.kmp.preference.ArrowPreference
 import top.yukonga.miuix.kmp.preference.SliderPreference
 import top.yukonga.miuix.kmp.theme.MiuixTheme
-import top.yukonga.miuix.kmp.window.WindowDialog
+import top.yukonga.miuix.kmp.glass.GlassDialog
+import com.kelsuita.starswish.ui.LocalModalBackdrop
 
 @Composable
 internal fun IosBarBlurPreference(
@@ -75,14 +76,15 @@ internal fun IosBarBlurPreference(
             )
         }
     }
-    WindowDialog(
+    GlassDialog(
+        backdrop = LocalModalBackdrop.current,
         show = enabled && showDialog,
         title = tr("settings.ios_bar_blur_adjust"),
         summary = tr("settings.ios_bar_blur_input_hint"),
         onDismissRequest = { showDialog = false },
         onDismissFinished = { holdDown = false },
     ) {
-        TextField(
+        GlassTextField(
             value = input,
             onValueChange = { text ->
                 val digits = text.mapNotNull { it.digitToIntOrNull() }.joinToString("")

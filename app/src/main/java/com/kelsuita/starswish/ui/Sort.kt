@@ -164,6 +164,8 @@ import java.util.concurrent.ConcurrentHashMap
 import kotlin.math.roundToInt
 import org.json.JSONObject
 import top.yukonga.miuix.kmp.basic.*
+import top.yukonga.miuix.kmp.glass.GlassCard
+import top.yukonga.miuix.kmp.glass.GlassCardDefaults
 import top.yukonga.miuix.kmp.theme.MiuixTheme
 import top.yukonga.miuix.kmp.theme.LocalContentColor
 import top.yukonga.miuix.kmp.theme.ThemeController
@@ -309,7 +311,7 @@ class SortDragState {
 ) {
     val color = MiuixTheme.colorScheme.onSurfaceVariantActions
     val density = androidx.compose.ui.platform.LocalDensity.current
-    val cornerRadius = CardDefaults.CornerRadius
+    val cornerRadius = GlassCardDefaults.CornerRadius
     val cornerRadiusPx = with(density) { cornerRadius.toPx() }
     val squircleEnabled = isSquircleEnabled()
     val cardShape = remember(cornerRadiusPx, squircleEnabled) {
@@ -408,7 +410,7 @@ class SortDragState {
         }
     }
 
-    Card(Modifier.fillMaxWidth().zIndex(when {
+    GlassCard(Modifier.fillMaxWidth().zIndex(when {
         dragActive -> 2f
         shiftTarget != 0f -> 1f
         else -> 0f

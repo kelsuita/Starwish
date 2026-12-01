@@ -187,5 +187,6 @@ dependencies {
     implementation("top.yukonga.miuix.kmp:miuix-nav:0.9.5-rc03")
     implementation("top.yukonga.miuix.kmp:miuix-blur:0.9.5-rc03")
     implementation("top.yukonga.miuix.kmp:miuix-icons-symbol:0.9.5-rc03")
+    implementation("top.yukonga.miuix.kmp:miuix-glass:0.9.5-rc03")
     testImplementation("junit:junit:4.13.2")
 }

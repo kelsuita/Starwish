@@ -53,6 +53,7 @@ import androidx.compose.foundation.text.BasicText
 import androidx.compose.foundation.text.KeyboardOptions
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.runtime.*
+import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.runtime.saveable.Saver
 import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.ui.Alignment
@@ -71,6 +72,15 @@ import top.yukonga.miuix.kmp.material.isRuntimeShaderSupported
 import top.yukonga.miuix.kmp.blur.layerBackdrop
 import top.yukonga.miuix.kmp.blur.rememberLayerBackdrop
 import top.yukonga.miuix.kmp.blur.textureBlur
+import top.yukonga.miuix.kmp.glass.GlassBottomSheet
+import top.yukonga.miuix.kmp.glass.GlassCard
+import top.yukonga.miuix.kmp.glass.GlassTextField
+import top.yukonga.miuix.kmp.glass.GlassIconButton
+import top.yukonga.miuix.kmp.glass.GlassNavigationBar
+import top.yukonga.miuix.kmp.glass.GlassNavigationBarDefaults
+import top.yukonga.miuix.kmp.glass.GlassNavigationItem
+import top.yukonga.miuix.kmp.glass.GlassTopAppBar
+import top.yukonga.miuix.kmp.glass.GlassTopAppBarDefaults
 import androidx.compose.ui.hapticfeedback.HapticFeedbackType
 import androidx.compose.ui.input.nestedscroll.nestedScroll
 import androidx.compose.ui.input.pointer.PointerEventPass
@@ -125,9 +135,8 @@ import top.yukonga.miuix.kmp.preference.CheckboxPreference
 import top.yukonga.miuix.kmp.preference.RadioButtonPreference
 import top.yukonga.miuix.kmp.preference.OverlayDropdownPreference
 import top.yukonga.miuix.kmp.menu.OverlayIconDropdownMenu
-import top.yukonga.miuix.kmp.overlay.OverlayBottomSheet
-import top.yukonga.miuix.kmp.window.WindowDialog
 import com.kelsuita.starswish.ui.iconBack
+import com.kelsuita.starswish.ui.LocalModalBackdrop
 import com.kelsuita.starswish.ui.iconBankCards
 import com.kelsuita.starswish.ui.iconClose
 import com.kelsuita.starswish.ui.iconHome
@@ -201,10 +210,7 @@ import com.kelsuita.starswish.ui.SortWriteQueue
 import com.kelsuita.starswish.ui.StatusPill
 import com.kelsuita.starswish.ui.Symbol
 import com.kelsuita.starswish.ui.achievedDate
-import com.kelsuita.starswish.ui.dialogFieldColors
 import com.kelsuita.starswish.ui.formatBannerPercent
-import com.kelsuita.starswish.ui.sheetCardColors
-import com.kelsuita.starswish.ui.sheetFieldColors
 import com.kelsuita.starswish.ui.timeLabel
 
 private val Blue = Color(0xFF3975F6)
@@ -368,7 +374,7 @@ private fun SavingsApp(
     val wideLayout = configuration.screenWidthDp >= 600
     val landscape = configuration.screenWidthDp > configuration.screenHeightDp
     val useFloatingNav = appearance.floatingNavBar
-    val useIosBar = useFloatingNav && appearance.floatingNavBarStyle == 1
+    val useGlassBar = useFloatingNav && appearance.floatingNavBarStyle == 1
     var iosBarBlurRadius by remember(store) { mutableIntStateOf(store.iosBarBlurRadius()) }
     val expandedNavigation = configuration.screenWidthDp >= 1000
     // Use the expandable rail overload so Miuix supplies its own toggle button. The width only
@@ -1078,7 +1084,11 @@ private fun SavingsApp(
         10 -> 0
         else -> 2
     } else selectedTab
-    Row(Modifier.fillMaxSize()) {
+    val blurActive = appearance.blurEnabled && android.os.Build.VERSION.SDK_INT >= 33 && isRuntimeShaderSupported()
+    val modalBackdrop = if (blurActive) rememberLayerBackdrop() else null
+    Scaffold(containerColor = pageBackground, contentWindowInsets = WindowInsets(0, 0, 0, 0)) {
+    CompositionLocalProvider(LocalModalBackdrop provides modalBackdrop) {
+    Row(Modifier.fillMaxSize().then(if (modalBackdrop != null) Modifier.layerBackdrop(modalBackdrop) else Modifier)) {
     if (wideLayout && !useFloatingNav) {
         NavigationRail(
             state = railState,
@@ -1142,7 +1152,6 @@ private fun SavingsApp(
         val columnStart = ((paneWidth - 880.dp) * 0.5f).coerceAtLeast(0.dp) + maxOf(32.dp, cutoutStart)
         val barTitlePadding = if (wideLayout) (columnStart - cutoutStart).coerceAtLeast(0.dp)
         else TopAppBarDefaults.TitlePadding
-        val blurActive = appearance.blurEnabled && android.os.Build.VERSION.SDK_INT >= 33 && isRuntimeShaderSupported()
         // A LayerBackdrop has one recording owner. Pager neighbours must not overwrite it.
         val backdrops = List(if (route.page < 3) 3 else 1) {
             if (blurActive) rememberLayerBackdrop {
@@ -1156,11 +1165,11 @@ private fun SavingsApp(
             drawRect(pageBackground)
             drawContent()
         } else null
-        val barColor = if (blurActive) Color.Transparent else pageBackground
         // The stock palette's primary is Miuix blue. In the default theme the selected tab stays
         // neutral instead, so the bottom bar matches the rest of the chrome (this reads as black in
         // the light theme and white in the dark one). Other accents keep colouring the selection.
         val navSelectedColor = if (appearance.accentIndex == 0) MiuixTheme.colorScheme.onBackground else accent
+        val barColor = if (bottomBackdrop != null) Color.Transparent else pageBackground
         Scaffold(
           bottomBar = {
             // Phones show the bar on the three tab pages only. A wide window normally uses the
@@ -1192,16 +1201,16 @@ private fun SavingsApp(
                                 colors = NavigationBarDefaults.navigationBarItemColors(selectedContentColor = navSelectedColor))
                         }
                     }
-                    // The iOS-like bar lives in the entry's bottomBar, just like the Miuix
-                    // floating bar, so it participates in predictive-back scene transitions.
-                    else -> IosLiquidGlassNavigationBar(
-                        items = navItems,
+                    else -> GlassNavigationBar(
+                        items = navItems.map { (label, icon) -> GlassNavigationItem(icon, label, label) },
                         selectedIndex = navIndex,
-                        onItemClick = { navigate(it) },
+                        onSelect = { navigate(it) },
                         backdrop = bottomBackdrop,
-                        isBlurActive = blurActive,
-                        isDark = dark,
-                        barBlurRadiusPx = iosBarBlurRadius.toFloat(),
+                        selectedColor = navSelectedColor,
+                        material = GlassNavigationBarDefaults.material().copy(
+                            blurRadius = with(LocalDensity.current) { iosBarBlurRadius.toDp() },
+                        ),
+                        modifier = Modifier.padding(horizontal = 20.dp, vertical = 8.dp).fillMaxWidth(),
                     )
                 }
             }
@@ -1218,16 +1227,13 @@ private fun SavingsApp(
         var viewportTop by remember { mutableFloatStateOf(0f) }
         var viewportHeight by remember { mutableFloatStateOf(0f) }
         Scaffold(topBar = {
-            Box(Modifier.fillMaxWidth()
-                .then(if (backdrop != null) Modifier.textureBlur(backdrop, RectangleShape, BlurDefaults.BlurRadius,
-                    colors = BlurDefaults.blurColors(blendColors = listOf(BlendColorEntry(pageBackground.copy(alpha = .8f))))) else Modifier)
-                .background(if (backdrop != null) Color.Transparent else pageBackground)) {
-                TopAppBar(
+                GlassTopAppBar(
                     title = when (displayedPage) { 0 -> tr("app.name"); 1 -> tr("account.title"); 2 -> tr("settings.title"); 4 -> tr("theme.title"); 5 -> tr("settings.import_export"); 6 -> tr("sort.goals_title"); 7 -> tr("sort.accounts_title"); 8 -> tr("settings.developer_options"); 9 -> tr("vault.title"); 10 -> tr("vault.sort_title"); else -> tr("about.title") },
-                    subtitle = "",
-                    color = barColor,
+                    backdrop = backdrop,
+                    progressiveBlur = backdrop != null,
+                    bandBrush = GlassTopAppBarDefaults.bandBrush(pageBackground),
                     scrollBehavior = contentScrollBehavior,
-                    titlePadding = barTitlePadding,
+                    contentModifier = Modifier.padding(horizontal = (barTitlePadding - TopAppBarDefaults.TitlePadding).coerceAtLeast(0.dp)),
                     bottomContent = {
                         if (displayedPage == 1 || displayedPage == 2 || displayedPage == 9) {
                             // Unlike TopAppBar.subtitle, this caption does not reappear below the small title.
@@ -1316,13 +1322,12 @@ private fun SavingsApp(
                     }
                 },
                 navigationIcon = {
-                    if (displayedPage >= 3) IconButton(onClick = { popRoute() }) {
+                    if (displayedPage >= 3) GlassIconButton(onClick = { popRoute() }) {
                         Icon(iconBack, contentDescription = if (displayedPage == 6 || displayedPage == 9) tr("common.back_to_goals")
         else if (displayedPage == 10) tr("vault.back")
                             else if (displayedPage == 7) tr("common.back_to_accounts") else tr("common.back_to_settings"))
                     }
                 })
-            }
         }, containerColor = pageBackground) { pagePadding ->
         Box(Modifier.fillMaxSize().onGloballyPositioned {
             viewportTop = it.positionInWindow().y
@@ -1649,7 +1654,7 @@ private fun SavingsApp(
                 }
                 2 -> {
                     SmallTitle(text = tr("settings.language"), insideMargin = SectionTitlePadding)
-                    Card(Modifier.fillMaxWidth()) {
+                    GlassCard(Modifier.fillMaxWidth()) {
                         OverlayDropdownPreference(title = tr("settings.language"),
                             summary = if (Languages.choice == AppLanguage.FollowSystem)
                                 tr("settings.follow_system_language", Languages.current.nativeName)
@@ -1664,7 +1669,7 @@ private fun SavingsApp(
                             } })
                     }
                     SmallTitle(text = tr("settings.appearance"), insideMargin = SectionTitlePadding)
-                    Card(Modifier.fillMaxWidth()) {
+                    GlassCard(Modifier.fillMaxWidth()) {
                         ArrowPreference(title = tr("theme.title"), summary = tr("settings.theme_summary"), onClick = { navigate(4) })
                         if (Languages.current.isChinese) {
                             SwitchPreference(title = tr("settings.quote_enable"), summary = tr("settings.quote_summary"),
@@ -1676,11 +1681,11 @@ private fun SavingsApp(
                         }
                     }
                     SmallTitle(text = tr("settings.backup"), insideMargin = SectionTitlePadding)
-                    Card(Modifier.fillMaxWidth()) {
+                    GlassCard(Modifier.fillMaxWidth()) {
                         ArrowPreference(title = tr("settings.import_export"), summary = tr("settings.import_export_summary"), onClick = { navigate(5) })
                     }
                     SmallTitle(text = tr("settings.app"), insideMargin = SectionTitlePadding)
-                    Card(Modifier.fillMaxWidth()) {
+                    GlassCard(Modifier.fillMaxWidth()) {
                         ArrowPreference(title = tr("about.title"), summary = tr("about.help_and_privacy"), onClick = { navigate(3) })
                         if (developerMode) {
                             ArrowPreference(title = tr("settings.developer_options"),
@@ -1690,7 +1695,7 @@ private fun SavingsApp(
                 }
                 4 -> {
                     SmallTitle(text = tr("settings.theme"), insideMargin = SectionTitlePadding)
-                    Card(Modifier.fillMaxWidth()) {
+                    GlassCard(Modifier.fillMaxWidth()) {
                         OverlayDropdownPreference(title = tr("theme.mode"), summary = tr("theme.choose_mode"),
                             items = listOf(tr("settings.follow_system"), tr("theme.light"), tr("theme.dark")), selectedIndex = appearance.themeMode,
                             onSelectedIndexChange = { value -> mutate { store.saveAppearance(store.appearance().copy(themeMode = value)) } })
@@ -1734,7 +1739,7 @@ private fun SavingsApp(
                         }
                     }
                     SmallTitle(text = tr("nav.home"), insideMargin = SectionTitlePadding)
-                    Card(Modifier.fillMaxWidth()) {
+                    GlassCard(Modifier.fillMaxWidth()) {
                         OverlayDropdownPreference(title = tr("home.banner"), items = listOf(tr("theme.light"), tr("theme.dark")),
                             selectedIndex = appearance.bannerStyle,
                             onSelectedIndexChange = { value -> mutate { store.saveAppearance(store.appearance().copy(bannerStyle = value)) } })
@@ -1767,7 +1772,8 @@ private fun SavingsApp(
                             checked = appearance.predictiveBackEnabled,
                             onCheckedChange = { value -> mutate { store.saveAppearance(store.appearance().copy(predictiveBackEnabled = value)) } })
                     }
-                    OverlayBottomSheet(
+                    GlassBottomSheet(
+                        backdrop = modalBackdrop,
                         show = bannerDecimalsSheet,
                         title = tr("settings.banner_decimals"),
                         startAction = {
@@ -1788,9 +1794,7 @@ private fun SavingsApp(
                         onDismissRequest = { bannerDecimalsSheet = false },
                         insideMargin = DpSize(24.dp, 48.dp),
                     ) {
-                        // The sheet paints itself with colorScheme.background. The stock palette sets
-                        // surfaceContainer to that same color, so use [sheetCardColors] here too.
-                        Card(Modifier.fillMaxWidth(), colors = sheetCardColors()) {
+                        GlassCard(Modifier.fillMaxWidth()) {
                             Column(Modifier.padding(16.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
                                 Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceBetween,
                                     verticalAlignment = Alignment.CenterVertically) {
@@ -1835,7 +1839,7 @@ private fun SavingsApp(
                     }
                 }
                 5 -> {
-                    Card(Modifier.fillMaxWidth()) {
+                    GlassCard(Modifier.fillMaxWidth()) {
                         ArrowPreference(title = tr("backup.export"), summary = tr("backup.export_summary"),
                             enabled = !backupBusy, onClick = {
                                 exportLauncher.launch("starswish-backup-${SimpleDateFormat("yyyyMMdd-HHmmss", Locale.ROOT).format(Date())}.json")
@@ -1863,7 +1867,7 @@ private fun SavingsApp(
                         Text("$versionName  /  ${tr("about.made_by_kelsuita")}",
                             style = MiuixTheme.textStyles.footnote1, color = MiuixTheme.colorScheme.onSurfaceVariantSummary)
                     }
-                    Card(Modifier.fillMaxWidth()) {
+                    GlassCard(Modifier.fillMaxWidth()) {
                         ArrowPreference(title = tr("about.github_link"), summary = tr("about.project_note"), onClick = {
                             context.startActivity(Intent(Intent.ACTION_VIEW, android.net.Uri.parse("https://github.com/kelsuita/Starwish")))
                         })
@@ -1902,7 +1906,7 @@ private fun SavingsApp(
                     }, modifier = Modifier.fillMaxWidth()) { Text(tr("about.xiaoxing_docs")) }
                 }
                 8 -> {
-                    Card(Modifier.fillMaxWidth()) {
+                    GlassCard(Modifier.fillMaxWidth()) {
                         SwitchPreference(title = tr("settings.developer_options"),
                             summary = tr("settings.developer_options_summary"),
                             checked = developerMode,
@@ -1910,7 +1914,7 @@ private fun SavingsApp(
                     }
                     if (developerMode) {
                         SmallTitle(text = tr("settings.developer_accounts"), insideMargin = SectionTitlePadding)
-                        Card(Modifier.fillMaxWidth()) {
+                        GlassCard(Modifier.fillMaxWidth()) {
                             SwitchPreference(title = tr("settings.webdav_balance"),
                                 summary = tr("settings.webdav_balance_summary"),
                                 checked = webDavMode,
@@ -1918,7 +1922,7 @@ private fun SavingsApp(
                         }
                         SmallTitle(text = tr("settings.developer_interface"), insideMargin = SectionTitlePadding)
                         IosBarBlurPreference(
-                            enabled = useIosBar,
+                            enabled = useGlassBar && blurActive,
                             radius = iosBarBlurRadius,
                             onRadiusChange = { iosBarBlurRadius = it },
                             onRadiusChangeFinished = { store.setIosBarBlurRadius(iosBarBlurRadius) },
@@ -1952,7 +1956,8 @@ private fun SavingsApp(
                 ) { displayedPage -> pageContent(displayedPage) }
             }
         }
-        OverlayBottomSheet(
+        GlassBottomSheet(
+            backdrop = modalBackdrop,
             show = webDavSheet,
             title = tr("webdav.title"),
             startAction = { IconButton(onClick = { webDavSheet = false }) { Icon(iconClose, contentDescription = tr("common.cancel"), tint = MiuixTheme.colorScheme.onBackground) } },
@@ -1974,7 +1979,7 @@ private fun SavingsApp(
         ) {
             Column(Modifier.fillMaxWidth()) {
                 SmallTitle(text = tr("webdav.account_config"), insideMargin = SectionTitlePadding)
-                Card(
+                GlassCard(
                     Modifier.fillMaxWidth(),
                     colors = CardDefaults.defaultColors(
                         color = MiuixTheme.colorScheme.surfaceContainerHigh,
@@ -1983,22 +1988,20 @@ private fun SavingsApp(
                 ) {
                     Column(Modifier.padding(start = 16.dp, end = 16.dp, top = 12.dp, bottom = 16.dp),
                         verticalArrangement = Arrangement.spacedBy(12.dp)) {
-                        TextField(value = webDavUrl, onValueChange = { webDavUrl = it }, label = tr("webdav.url"),
-                            singleLine = true, keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Uri),
-                            colors = sheetFieldColors())
-                        TextField(value = webDavAccount, onValueChange = { webDavAccount = it }, label = tr("webdav.account"),
-                            singleLine = true, keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Ascii),
-                            colors = sheetFieldColors())
-                        TextField(value = webDavPassword, onValueChange = { webDavPassword = it; webDavPasswordEdited = true }, label = tr("webdav.password"),
-                            visualTransformation = PasswordVisualTransformation(), singleLine = true,
-                            colors = sheetFieldColors())
+                        GlassTextField(value = webDavUrl, onValueChange = { webDavUrl = it }, label = tr("webdav.url"),
+                            singleLine = true, keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Uri))
+                        GlassTextField(value = webDavAccount, onValueChange = { webDavAccount = it }, label = tr("webdav.account"),
+                            singleLine = true, keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Ascii))
+                        GlassTextField(value = webDavPassword, onValueChange = { webDavPassword = it; webDavPasswordEdited = true }, label = tr("webdav.password"),
+                            visualTransformation = PasswordVisualTransformation(), singleLine = true)
                     }
                 }
                 if (webDavBusy) Text(tr("webdav.reading"), color = MiuixTheme.colorScheme.onSurfaceVariantSummary,
                     modifier = Modifier.padding(horizontal = 16.dp))
             }
         }
-        OverlayBottomSheet(
+        GlassBottomSheet(
+            backdrop = modalBackdrop,
             show = webDavPickerVisible,
             title = tr("webdav.picker_title"),
             startAction = { IconButton(onClick = { webDavPickerVisible = false }) { Icon(iconClose, contentDescription = tr("common.cancel"), tint = MiuixTheme.colorScheme.onBackground) } },
@@ -2020,7 +2023,7 @@ private fun SavingsApp(
                 Text(tr("webdav.picker_summary"), modifier = Modifier.padding(horizontal = 16.dp),
                     style = MiuixTheme.textStyles.footnote1,
                     color = MiuixTheme.colorScheme.onSurfaceVariantSummary)
-                Card(Modifier.fillMaxWidth(), colors = sheetCardColors()) {
+                GlassCard(Modifier.fillMaxWidth()) {
                     val remainingSlots = webDavPickerRemainingSlots()
                     webDavPicker.forEach { option ->
                         val note = WebDavAccountSelection.selectionNote(option, webDavPickerSelection, remainingSlots)
@@ -2046,7 +2049,8 @@ private fun SavingsApp(
                 }
             }
         }
-        OverlayBottomSheet(
+        GlassBottomSheet(
+            backdrop = modalBackdrop,
             show = webDavChangesVisible,
             title = tr("webdav.confirm_title"),
             startAction = { IconButton(onClick = { closeWebDavChanges() }) { Icon(iconClose, contentDescription = tr("common.cancel"), tint = MiuixTheme.colorScheme.onBackground) } },
@@ -2057,7 +2061,7 @@ private fun SavingsApp(
         ) {
             val plan = webDavPlan
             // The card's bottom edge sits 48dp above the screen bottom (sheet inside margin).
-            Card(Modifier.fillMaxWidth().heightIn(max = 480.dp), colors = sheetCardColors()) {
+            GlassCard(Modifier.fillMaxWidth().heightIn(max = 480.dp)) {
                 Column(Modifier.padding(16.dp).verticalScroll(rememberScrollState()),
                     verticalArrangement = Arrangement.spacedBy(12.dp)) {
                     if (plan == null || (plan.changes.isEmpty() && plan.additions.isEmpty())) {
@@ -2377,5 +2381,7 @@ private fun SavingsApp(
             }
         }
     }
+}
+}
 }
 }

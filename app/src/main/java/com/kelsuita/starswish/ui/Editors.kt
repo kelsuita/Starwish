@@ -53,6 +53,9 @@ import androidx.compose.foundation.text.BasicText
 import androidx.compose.foundation.text.KeyboardOptions
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.runtime.*
+import top.yukonga.miuix.kmp.glass.GlassCard
+import top.yukonga.miuix.kmp.glass.GlassTextField
+import top.yukonga.miuix.kmp.glass.GlassTextFieldDefaults
 import androidx.compose.runtime.saveable.Saver
 import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.ui.Alignment
@@ -196,15 +199,15 @@ import top.yukonga.miuix.kmp.theme.ThemePaletteStyle
         onDismiss = onDismiss,
         onDismissFinished = onDismissFinished,
     ) {
-        TextField(value = title, onValueChange = { title = it.take(40); titleError = "" },
+        GlassTextField(value = title, onValueChange = { title = it.take(40); titleError = "" },
             label = tr("goal.name_placeholder"), singleLine = true,
             colors = dialogFieldColors(titleError.isNotEmpty()))
         FieldError(titleError)
-        TextField(value = amount, onValueChange = { amount = it.take(18); amountError = "" }, label = tr("goal.target_amount"), singleLine = true,
+        GlassTextField(value = amount, onValueChange = { amount = it.take(18); amountError = "" }, label = tr("goal.target_amount"), singleLine = true,
             keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Decimal),
             colors = dialogFieldColors(amountError.isNotEmpty()))
         FieldError(amountError)
-        TextField(value = date, onValueChange = { date = it.take(10); dateError = "" }, label = tr("goal.deadline_placeholder"), singleLine = true,
+        GlassTextField(value = date, onValueChange = { date = it.take(10); dateError = "" }, label = tr("goal.deadline_placeholder"), singleLine = true,
             keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Ascii),
             colors = dialogFieldColors(dateError.isNotEmpty()))
         FieldError(dateError)
@@ -213,7 +216,7 @@ import top.yukonga.miuix.kmp.theme.ThemePaletteStyle
             Note(tr("goal.no_accounts"))
             Button(onClick = onAddAccount, modifier = Modifier.fillMaxWidth()) { Text(tr("account.add_savings")) }
         } else {
-            Card(Modifier.fillMaxWidth(), colors = sheetCardColors()) {
+            GlassCard(Modifier.fillMaxWidth()) {
                 accounts.forEach { account ->
                     CheckboxPreference(
                         title = account.name,
@@ -227,7 +230,7 @@ import top.yukonga.miuix.kmp.theme.ThemePaletteStyle
             }
         }
         SmallTitle(text = tr("goal.calculation_mode"), insideMargin = SectionTitlePadding)
-        Card(Modifier.fillMaxWidth(), colors = sheetCardColors()) {
+        GlassCard(Modifier.fillMaxWidth()) {
             RadioButtonPreference(
                 title = tr("goal.current_balance"),
                 summary = tr("goal.mode_balance_summary"),
@@ -302,10 +305,10 @@ import top.yukonga.miuix.kmp.theme.ThemePaletteStyle
         onDismiss = onDismiss,
         onDismissFinished = onDismissFinished,
     ) {
-        TextField(value = name, onValueChange = { name = it.take(40); nameError = "" }, label = tr("account.name_placeholder"), singleLine = true,
+        GlassTextField(value = name, onValueChange = { name = it.take(40); nameError = "" }, label = tr("account.name_placeholder"), singleLine = true,
             colors = dialogFieldColors(nameError.isNotEmpty()))
         FieldError(nameError)
-        TextField(value = balance, onValueChange = { balance = it.take(18); balanceError = "" }, label = tr("account.current_cny_balance"), singleLine = true,
+        GlassTextField(value = balance, onValueChange = { balance = it.take(18); balanceError = "" }, label = tr("account.current_cny_balance"), singleLine = true,
             keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Decimal),
             colors = dialogFieldColors(balanceError.isNotEmpty()))
         FieldError(balanceError)
@@ -314,7 +317,7 @@ import top.yukonga.miuix.kmp.theme.ThemePaletteStyle
         val editableGoals = goals.filter { !it.archived }
         if (existing != null && editableGoals.isNotEmpty()) {
             SmallTitle(text = tr("account.linked_goals"), insideMargin = SectionTitlePadding)
-            Card(Modifier.fillMaxWidth(), colors = sheetCardColors()) {
+            GlassCard(Modifier.fillMaxWidth()) {
                 editableGoals.forEach { goal ->
                     val isLinked = goal.id in linkedGoalIds
                     CheckboxPreference(
@@ -349,30 +352,13 @@ import top.yukonga.miuix.kmp.theme.ThemePaletteStyle
     }
 }
 
-/** Card colors that stay visible on a bottom-sheet background in the stock palette. */
-@Composable fun sheetCardColors(): CardColors {
-    val surface = MiuixTheme.colorScheme.surfaceContainer
-    return if (surface != MiuixTheme.colorScheme.background) {
-        CardDefaults.defaultColors()
-    } else {
-        CardDefaults.defaultColors(
-            color = MiuixTheme.colorScheme.secondaryContainer,
-            contentColor = MiuixTheme.colorScheme.onSecondaryContainer,
-        )
-    }
-}
-
-@Composable fun sheetFieldColors(): TextFieldColors = TextFieldDefaults.textFieldColors(
-    backgroundColor = MiuixTheme.colorScheme.background,
-    labelColor = MiuixTheme.colorScheme.onSurfaceVariantSummary,
-    borderColor = MiuixTheme.colorScheme.primary,
-)
-
-@Composable fun dialogFieldColors(invalid: Boolean): TextFieldColors = TextFieldDefaults.textFieldColors(
-    backgroundColor = if (invalid) MiuixTheme.colorScheme.errorContainer else MiuixTheme.colorScheme.secondaryContainer,
-    labelColor = if (invalid) MiuixTheme.colorScheme.onErrorContainer else MiuixTheme.colorScheme.onSecondaryContainer,
-    borderColor = if (invalid) MiuixTheme.colorScheme.error else MiuixTheme.colorScheme.primary,
-)
+@Composable fun dialogFieldColors(invalid: Boolean): TextFieldColors = if (invalid) {
+    GlassTextFieldDefaults.textFieldColors(
+        backgroundColor = MiuixTheme.colorScheme.errorContainer,
+        labelColor = MiuixTheme.colorScheme.onErrorContainer,
+        borderColor = MiuixTheme.colorScheme.error,
+    )
+} else GlassTextFieldDefaults.textFieldColors()
 
 @Composable fun FieldError(text: String) {
     if (text.isNotEmpty()) Text(text, style = MiuixTheme.textStyles.footnote1, color = MiuixTheme.colorScheme.error)

@@ -4,7 +4,7 @@
 
 > 欲しいものを書き留めて、少しずつ現実になっていくのを見守ろう。
 
-Kotlin + Jetpack Compose で作られた Android の貯蓄目標アプリです。UI は **MIUIX 0.9.4** をベースに、HyperOS の設定画面とラージタイトルの操作感を参考にしています。ページ全体の横スワイプ、スクロールで折りたたまれるタイトル、アクセントカラーから導出されるフルカラーパレット、任意の背景ぼかしなどを備えています。
+Kotlin + Jetpack Compose で作られた Android の貯蓄目標アプリです。UI は **Miuix 0.9.5-rc03** をベースに、HyperOS の設定画面とラージタイトルの操作感を参考にしています。ページ全体の横スワイプ、スクロールで折りたたまれるタイトル、アクセントカラーから導出されるフルカラーパレット、任意の背景ぼかしなどを備えています。
 
 [ダウンロード](https://github.com/kelsuita/Starwish/releases/latest) · [問題を報告](https://github.com/kelsuita/Starwish/issues) · [愛発電で支援](https://afdian.com/a/kelsuita)
 
