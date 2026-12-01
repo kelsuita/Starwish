@@ -431,7 +431,9 @@ internal val SectionTitlePadding = PaddingValues(start = 16.dp, top = 8.dp, bott
 }
 
 @Composable fun IconTile(kind: String) {
-    Box(Modifier.size(44.dp).squircleSurface(color = statusChipBackground(), cornerRadius = 15.dp),
+    // 44dp tile with a 10dp radius: the squircle tile (10dp × 1.5) stays well under half the side,
+    // so it reads as a G2 rounded square instead of clamping into a circle.
+    Box(Modifier.size(44.dp).squircleSurface(color = statusChipBackground(), cornerRadius = 10.dp),
         contentAlignment = Alignment.Center) {
         Symbol(kind, statusChipContent(), Modifier.size(24.dp))
     }
