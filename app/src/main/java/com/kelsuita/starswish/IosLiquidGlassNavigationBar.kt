@@ -75,6 +75,7 @@ import androidx.compose.ui.semantics.selected
 import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextOverflow
+import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.LayoutDirection
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
@@ -114,6 +115,10 @@ import kotlin.math.sign
 import kotlin.math.sin
 
 private val LocalIosTabScale = staticCompositionLocalOf { { 1f } }
+
+// Cap the capsule on wider windows and leave 28 dp on each side on narrow ones.
+internal fun floatingGlassBarWidth(availableWidth: Dp): Dp =
+    (availableWidth - 56.dp).coerceIn(0.dp, 300.dp)
 
 private val iosIndicatorSpecular = EdgeStroke(
     width = 1.dp,
@@ -398,10 +403,7 @@ internal fun IosLiquidGlassNavigationBar(
         modifier = modifier.fillMaxWidth(),
         contentAlignment = Alignment.Center,
     ) {
-        // Keep the horizontal bar the same width in portrait and landscape. The 56dp allowance
-        // keeps a small side margin on narrow phones, while the cap prevents a wide bar on
-        // landscape/tablet screens.
-        val surfaceWidth = minOf(maxWidth - 56.dp, 300.dp).coerceAtLeast(0.dp)
+        val surfaceWidth = floatingGlassBarWidth(maxWidth)
         Box(
             modifier = Modifier
                 .padding(bottom = bottomPaddingValue)

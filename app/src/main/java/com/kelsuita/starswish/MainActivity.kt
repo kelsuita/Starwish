@@ -1252,14 +1252,19 @@ private fun SavingsApp(
                         isDark = dark,
                         barBlurRadiusPx = iosBarBlurRadius.toFloat(),
                     )
-                    else -> GlassNavigationBar(
-                        items = navItems.map { (label, icon) -> GlassNavigationItem(icon, label, label) },
-                        selectedIndex = navIndex,
-                        onSelect = { navigate(it) },
-                        backdrop = bottomBackdrop,
-                        selectedColor = navSelectedColor,
-                        modifier = Modifier.fillMaxWidth().padding(horizontal = 24.dp),
-                    )
+                    else -> BoxWithConstraints(
+                        modifier = Modifier.fillMaxWidth(),
+                        contentAlignment = Alignment.Center,
+                    ) {
+                        GlassNavigationBar(
+                            items = navItems.map { (label, icon) -> GlassNavigationItem(icon, label, label) },
+                            selectedIndex = navIndex,
+                            onSelect = { navigate(it) },
+                            backdrop = bottomBackdrop,
+                            selectedColor = navSelectedColor,
+                            modifier = Modifier.width(floatingGlassBarWidth(maxWidth)),
+                        )
+                    }
                 }
             }
           },
