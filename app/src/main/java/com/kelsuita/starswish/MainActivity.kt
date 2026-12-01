@@ -150,6 +150,8 @@ import com.kelsuita.starswish.ui.MoreMenu
 import com.kelsuita.starswish.ui.MoreMenuHost
 import com.kelsuita.starswish.ui.DialogAction
 import top.yukonga.miuix.kmp.glass.GlassDialogButtonRole
+import top.yukonga.miuix.kmp.glass.GlassDropdownPreference
+import top.yukonga.miuix.kmp.glass.GlassIconButton
 import com.kelsuita.starswish.ui.isMiuixWideWindow
 import com.kelsuita.starswish.ui.MoreMenuState
 import com.kelsuita.starswish.ui.iconOk
@@ -1730,7 +1732,7 @@ private fun SavingsApp(
                             enabled = android.os.Build.VERSION.SDK_INT >= 33,
                             checked = appearance.blurEnabled,
                             onCheckedChange = { value -> mutate { store.saveAppearance(store.appearance().copy(blurEnabled = value)) } })
-                        OverlayDropdownPreference(title = tr("theme.accent"), summary = tr("theme.choose_accent"),
+                        GlassDropdownPreference(backdrop = modalBackdrop, title = tr("theme.accent"), summary = tr("theme.choose_accent"),
                             items = listOf(tr("theme.palette_default"), tr("theme.monet"), tr("theme.color_blue"), tr("theme.color_green"), tr("theme.color_orange"), tr("theme.color_purple")),
                             selectedIndex = appearance.accentIndex,
                             onSelectedIndexChange = { value -> mutate { store.saveAppearance(store.appearance().copy(accentIndex = value)) } })
@@ -1740,11 +1742,11 @@ private fun SavingsApp(
                             exit = shrinkVertically(shrinkTowards = Alignment.Top) + fadeOut(),
                         ) {
                             Column {
-                                OverlayDropdownPreference(title = tr("theme.palette_style"), summary = tr("theme.monet_summary"),
+                                GlassDropdownPreference(backdrop = modalBackdrop, title = tr("theme.palette_style"), summary = tr("theme.monet_summary"),
                                     enabled = appearance.accentIndex >= 2 || (appearance.accentIndex == 1 && monetSeed != null),
                                     items = ThemePaletteStyle.entries.map { it.name }, selectedIndex = appearance.paletteStyle,
                                     onSelectedIndexChange = { value -> mutate { store.saveAppearance(store.appearance().copy(paletteStyle = value)) } })
-                                OverlayDropdownPreference(title = tr("theme.color_spec"), summary = tr("theme.material3_palette"),
+                                GlassDropdownPreference(backdrop = modalBackdrop, title = tr("theme.color_spec"), summary = tr("theme.material3_palette"),
                                     enabled = appearance.accentIndex >= 2 || (appearance.accentIndex == 1 && monetSeed != null),
                                     items = listOf("2021", "2025"), selectedIndex = appearance.colorSpec,
                                     onSelectedIndexChange = { value -> mutate { store.saveAppearance(store.appearance().copy(colorSpec = value)) } })
@@ -1755,7 +1757,7 @@ private fun SavingsApp(
                             onCheckedChange = { value -> mutate { store.saveAppearance(store.appearance().copy(floatingNavBar = value)) } })
                         AnimatedVisibility(visible = appearance.floatingNavBar) {
                             Column {
-                                OverlayDropdownPreference(title = tr("settings.floating_bar_style"),
+                                GlassDropdownPreference(backdrop = modalBackdrop, title = tr("settings.floating_bar_style"),
                                     items = listOf(tr("theme.nav_style_miuix"), tr("theme.nav_style_ios")),
                                     selectedIndex = appearance.floatingNavBarStyle,
                                     onSelectedIndexChange = { value -> mutate { store.saveAppearance(store.appearance().copy(floatingNavBarStyle = value)) } })
@@ -1764,7 +1766,7 @@ private fun SavingsApp(
                     }
                     SmallTitle(text = tr("nav.home"), insideMargin = SectionTitlePadding)
                     Card(Modifier.fillMaxWidth(), cornerRadius = 20.dp) {
-                        OverlayDropdownPreference(title = tr("home.banner"), items = listOf(tr("theme.light"), tr("theme.dark")),
+                        GlassDropdownPreference(backdrop = modalBackdrop, title = tr("home.banner"), items = listOf(tr("theme.light"), tr("theme.dark")),
                             selectedIndex = appearance.bannerStyle,
                             onSelectedIndexChange = { value -> mutate { store.saveAppearance(store.appearance().copy(bannerStyle = value)) } })
                         ArrowPreference(title = tr("settings.banner_decimals"),
@@ -1775,7 +1777,7 @@ private fun SavingsApp(
                             })
                         // Keep the entry visible while the aggregate is on even if every wish was
                         // deleted; otherwise the user would have no way back to 自动选择.
-                        if (goals.any { !it.archived } || appearance.bannerAllGoals) OverlayDropdownPreference(title = tr("home.banner_goal"),
+                        if (goals.any { !it.archived } || appearance.bannerAllGoals) GlassDropdownPreference(backdrop = modalBackdrop, title = tr("home.banner_goal"),
                             items = listOf(tr("theme.auto"), tr("theme.all_goals")) + goals.filter { !it.archived }.map { it.title },
                             selectedIndex = when {
                                 appearance.bannerAllGoals -> 1
