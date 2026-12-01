@@ -1125,7 +1125,8 @@ private fun SavingsApp(
     } else selectedTab
     val blurActive = appearance.blurEnabled && android.os.Build.VERSION.SDK_INT >= 33 && isRuntimeShaderSupported()
     val modalBackdrop = if (blurActive) rememberLayerBackdrop() else null
-    val railBackdrop = if (blurActive && useGlassRail) rememberLayerBackdrop() else null
+    // The pane leaves empty space behind the expanded rail. Record the page color there too.
+    val railBackdrop = if (blurActive && useGlassRail) rememberLayerBackdrop(backgroundColor = pageBackground) else null
     val moreMenuState = remember { MoreMenuState() }
     Scaffold(containerColor = pageBackground, contentWindowInsets = WindowInsets(0, 0, 0, 0)) {
     CompositionLocalProvider(LocalModalBackdrop provides modalBackdrop, LocalMoreMenu provides moreMenuState) {
@@ -1166,8 +1167,6 @@ private fun SavingsApp(
     // The pane width is measured (rather than derived from the rail constants) so the title can
     // line up with the centred content column even when system insets widen the rail.
     val paneWidth = maxWidth
-    // Export the complete pane once, then draw the glass bar as an overlay sibling. Keeping the
-    // bar outside the exported layer is what lets it sample the page underneath without recursion.
     Box(
         Modifier.fillMaxSize(),
     ) {
