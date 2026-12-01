@@ -250,7 +250,7 @@ internal val SectionTitlePadding = PaddingValues(start = 16.dp, top = 8.dp, bott
                     true
                 })
             },
-        cornerRadius = 28.dp,
+        cornerRadius = 20.dp,
         insideMargin = PaddingValues(0.dp),
         colors = CardDefaults.defaultColors(color = base),
         pressFeedbackType = PressFeedbackType.Tilt,
@@ -262,7 +262,7 @@ internal val SectionTitlePadding = PaddingValues(start = 16.dp, top = 8.dp, bott
                 if (completed) Text("🎉", fontSize = 44.sp)
                 else Symbol("star", foreground.copy(alpha = .22f), Modifier.size(44.dp))
             }
-            Column(Modifier.fillMaxWidth().padding(24.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
+            Column(Modifier.fillMaxWidth().padding(20.dp), verticalArrangement = Arrangement.spacedBy(6.dp)) {
                 // The caption line is part of the header in every mode, so the banner keeps the same
                 // height whether it shows one wish or the aggregate and switching targets never
                 // reflows the page.
@@ -270,13 +270,15 @@ internal val SectionTitlePadding = PaddingValues(start = 16.dp, top = 8.dp, bott
                 Text(title, style = MiuixTheme.textStyles.title2,
                     fontWeight = FontWeight.Bold, color = foreground, maxLines = 2,
                     overflow = androidx.compose.ui.text.style.TextOverflow.Ellipsis)
-                Spacer(Modifier.height(8.dp))
-                AnimatedPercentText(progress, appearance.bannerDecimals, completed,
-                    style = MiuixTheme.textStyles.title1, color = foreground)
+                Spacer(Modifier.height(10.dp))
+                Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.Bottom, horizontalArrangement = Arrangement.SpaceBetween) {
+                    Text(if (featured == null && !aggregate) tr("account.add_before_goal") else
+                        "¥ ${Money.format(saved)} / ¥ ${Money.format(target)}",
+                        style = MiuixTheme.textStyles.footnote1, color = subtle, modifier = Modifier.weight(1f))
+                    AnimatedPercentText(progress, appearance.bannerDecimals, completed,
+                        style = MiuixTheme.textStyles.title3, color = foreground)
+                }
                 AnimatedProgressBar(progress, fill, fill.copy(alpha = .20f))
-                Text(if (featured == null && !aggregate) tr("account.add_before_goal") else
-                    "¥ ${Money.format(saved)} / ¥ ${Money.format(target)}",
-                    style = MiuixTheme.textStyles.footnote1, color = subtle)
                 if (aggregate || featured != null) {
                     val remaining = (target - saved).coerceAtLeast(0L)
                     val remainingLabel = if (remaining == 0L) tr("goal.achieved")
@@ -311,7 +313,7 @@ internal val SectionTitlePadding = PaddingValues(start = 16.dp, top = 8.dp, bott
         Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(12.dp)) {
             IconTile("star")
             Column(Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(2.dp)) {
-                Text(goal.title, style = MiuixTheme.textStyles.title4, fontWeight = FontWeight.Bold, maxLines = 1,
+                Text(goal.title, style = MiuixTheme.textStyles.title4.copy(fontSize = 19.sp), fontWeight = FontWeight.Bold, maxLines = 1,
                     overflow = androidx.compose.ui.text.style.TextOverflow.Ellipsis)
                 Text(when {
                     // A vault card reports when it got there instead of how it is measured.
@@ -341,8 +343,8 @@ internal val SectionTitlePadding = PaddingValues(start = 16.dp, top = 8.dp, bott
                 ) { Icon(iconMore, contentDescription = tr("goal.menu"), modifier = Modifier.size(20.dp)) }
             }
         }
-        Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(12.dp), verticalAlignment = Alignment.Bottom) {
-            Column(Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(4.dp)) {
+        Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceBetween, verticalAlignment = Alignment.Bottom) {
+            Column(verticalArrangement = Arrangement.spacedBy(2.dp)) {
                 // A vault card reports the wish itself: the amount reads as its target, so the
                 // 「目标 ¥…」 line underneath would only repeat the same number.
                 Text("¥ ${Money.format(if (archived) goal.target else saved)}",
@@ -390,7 +392,7 @@ internal val SectionTitlePadding = PaddingValues(start = 16.dp, top = 8.dp, bott
 
 @Composable fun Panel(content: @Composable ColumnScope.() -> Unit) {
     GlassCard(Modifier.fillMaxWidth().animateContentSize(),
-        cornerRadius = 24.dp,
+        cornerRadius = CardDefaults.CornerRadius,
         insideMargin = PaddingValues(16.dp)) {
         Column(verticalArrangement = Arrangement.spacedBy(12.dp), content = content)
     }
