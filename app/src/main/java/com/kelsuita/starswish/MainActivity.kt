@@ -53,7 +53,6 @@ import androidx.compose.foundation.text.BasicText
 import androidx.compose.foundation.text.KeyboardOptions
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.runtime.*
-import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.runtime.saveable.Saver
 import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.ui.Alignment
@@ -78,7 +77,6 @@ import top.yukonga.miuix.kmp.basic.Card
 import top.yukonga.miuix.kmp.glass.GlassTextField
 import top.yukonga.miuix.kmp.glass.GlassIconButton
 import top.yukonga.miuix.kmp.glass.GlassNavigationBar
-import top.yukonga.miuix.kmp.glass.GlassNavigationBarDefaults
 import top.yukonga.miuix.kmp.glass.GlassNavigationItem
 import top.yukonga.miuix.kmp.glass.GlassTopAppBar
 import top.yukonga.miuix.kmp.glass.GlassTopAppBarDefaults
@@ -384,7 +382,6 @@ private fun SavingsApp(
     val landscape = configuration.screenWidthDp > configuration.screenHeightDp
     val useFloatingNav = appearance.floatingNavBar
     val useGlassBar = useFloatingNav && appearance.floatingNavBarStyle == 1
-    var iosBarBlurRadius by remember(store) { mutableIntStateOf(store.iosBarBlurRadius()) }
     val expandedNavigation = configuration.screenWidthDp >= 1000
     // Use the expandable rail overload so Miuix supplies its own toggle button. The width only
     // supplies the initial state; afterwards the user owns it and it survives rotation.
@@ -1218,10 +1215,7 @@ private fun SavingsApp(
                         onSelect = { navigate(it) },
                         backdrop = bottomBackdrop,
                         selectedColor = navSelectedColor,
-                        material = GlassNavigationBarDefaults.material().copy(
-                            blurRadius = with(LocalDensity.current) { iosBarBlurRadius.toDp() },
-                        ),
-                        modifier = Modifier.padding(horizontal = 20.dp, vertical = 8.dp).fillMaxWidth(),
+                        modifier = Modifier.fillMaxWidth().padding(horizontal = 24.dp),
                     )
                 }
             }
@@ -1939,13 +1933,6 @@ private fun SavingsApp(
                                 checked = webDavMode,
                                 onCheckedChange = { value -> mutate { store.setWebDavBalanceEnabled(value) } })
                         }
-                        SmallTitle(text = tr("settings.developer_interface"), insideMargin = SectionTitlePadding)
-                        IosBarBlurPreference(
-                            enabled = useGlassBar && blurActive,
-                            radius = iosBarBlurRadius,
-                            onRadiusChange = { iosBarBlurRadius = it },
-                            onRadiusChangeFinished = { store.setIosBarBlurRadius(iosBarBlurRadius) },
-                        )
                     }
                 }
             }
@@ -2150,7 +2137,6 @@ private fun SavingsApp(
                                     accountSortQueue.revision++
                                 }
                                 sortDataVersion++
-                                iosBarBlurRadius = store.iosBarBlurRadius()
                                 hitokoto = backup.hitokoto
                                 quoteChoice = backup.quoteEnabled
                                 Languages.set(AppLanguage.entries[backup.language])
