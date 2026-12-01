@@ -5,8 +5,8 @@ package com.kelsuita.starswish.ui
 
 import androidx.compose.ui.graphics.vector.ImageVector
 import top.yukonga.miuix.kmp.icon.MiuixIcons
-import top.yukonga.miuix.kmp.icon.symbol.Back
 import top.yukonga.miuix.kmp.icon.symbol.BankCards
+import top.yukonga.miuix.kmp.icon.symbol.ChevronBackward
 import top.yukonga.miuix.kmp.icon.symbol.Close1
 import top.yukonga.miuix.kmp.icon.symbol.Favorites
 import top.yukonga.miuix.kmp.icon.symbol.HomeScreen
@@ -18,7 +18,7 @@ import top.yukonga.miuix.kmp.symbol.toImageVector
 
 // Miuix 0.9.5 moved the icon set to variable symbols; materialise each one once so a
 // recomposition does not rebuild the vector outline.
-internal val iconBack: ImageVector by lazy { MiuixIcons.Symbol.Back.toImageVector() }
+internal val iconBack: ImageVector by lazy { MiuixIcons.Symbol.ChevronBackward.toImageVector() }
 internal val iconBankCards: ImageVector by lazy { MiuixIcons.Symbol.BankCards.toImageVector() }
 internal val iconClose: ImageVector by lazy { MiuixIcons.Symbol.Close1.toImageVector() }
 internal val iconFavorites: ImageVector by lazy { MiuixIcons.Symbol.Favorites.toImageVector() }

@@ -57,6 +57,7 @@ import androidx.compose.runtime.saveable.Saver
 import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.zIndex
 import androidx.compose.ui.geometry.Offset
@@ -1277,6 +1278,7 @@ private fun SavingsApp(
         val backdrop = backdrops[if (route.page < 3) displayedPage else 0]
         val contentScrollBehavior = MiuixScrollBehavior()
         val topBarScrollState = contentScrollBehavior.state
+        val quoteCollapseDistancePx = with(LocalDensity.current) { 48.dp.toPx() }
         val usesLazyList = displayedPage == 0 || displayedPage == 1 || displayedPage == 9
         val listState = if (usesLazyList) key(displayedPage) { rememberLazyListState() } else null
         val pageScrollState = key(displayedPage) { rememberScrollState() }
@@ -1317,10 +1319,16 @@ private fun SavingsApp(
                                     .fillMaxWidth()) {
                                     Box(Modifier.layout { measurable, constraints ->
                                         val placeable = measurable.measure(constraints)
-                                        val visibleHeight = (placeable.height *
-                                            (1f - contentScrollBehavior.state.collapsedFraction).coerceIn(0f, 1f)).toInt()
-                                        layout(placeable.width, visibleHeight) { placeable.placeRelative(0, 0) }
-                                    }.clipToBounds()) {
+                                            val quoteScrollFraction = if (displayedPage == 2) {
+                                                pageScrollState.value.toFloat() / quoteCollapseDistancePx
+                                            } else 0f
+                                            val scrollFraction = maxOf(
+                                                contentScrollBehavior.state.collapsedFraction,
+                                                quoteScrollFraction,
+                                            ).coerceIn(0f, 1f)
+                                            val height = (placeable.height * (1f - scrollFraction)).toInt()
+                                            layout(placeable.width, height) { placeable.placeRelative(0, 0) }
+                                        }.clipToBounds()) {
                                         val side = if (wideLayout) barTitlePadding else TopAppBarDefaults.TitlePadding
                                         val caption = when {
                                             displayedPage == 9 -> if (goals.none { it.archived }) tr("vault.empty") else null
@@ -1334,6 +1342,7 @@ private fun SavingsApp(
                                                     scope.launch { loadQuote() }
                                                 } else Modifier)
                                                 .padding(start = side, end = side, bottom = 8.dp),
+                                            maxLines = 2,
                                             style = MiuixTheme.textStyles.body2,
                                             color = MiuixTheme.colorScheme.onSurfaceVariantSummary)
                                     }
@@ -1403,7 +1412,8 @@ private fun SavingsApp(
                     if (displayedPage >= 3) GlassIconButton(onClick = { popRoute() }) {
                         Icon(iconBack, contentDescription = if (displayedPage == 6 || displayedPage == 9) tr("common.back_to_goals")
         else if (displayedPage == 10) tr("vault.back")
-                            else if (displayedPage == 7) tr("common.back_to_accounts") else tr("common.back_to_settings"))
+                            else if (displayedPage == 7) tr("common.back_to_accounts") else tr("common.back_to_settings"),
+                            modifier = Modifier.size(28.dp))
                     }
                 })
         }, containerColor = pageBackground) { pagePadding ->
