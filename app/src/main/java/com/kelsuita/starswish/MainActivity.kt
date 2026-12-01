@@ -110,6 +110,7 @@ import androidx.compose.foundation.text.input.TextFieldLineLimits
 import androidx.compose.foundation.text.input.TextFieldState
 import androidx.compose.foundation.text.input.rememberTextFieldState
 import androidx.compose.foundation.text.input.setTextAndPlaceCursorAtEnd
+import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.DpSize
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
@@ -1269,6 +1270,10 @@ private fun SavingsApp(
                     progressiveBlur = backdrop != null,
                     bandBrush = GlassTopAppBarDefaults.bandBrush(pageBackground),
                     scrollBehavior = contentScrollBehavior,
+                    titleAlpha = { if (useGlassRail) glassRailState.progress else 1f },
+                    centerObstructionStart = if (useGlassRail && !glassRailState.expanded && glassRailState.collapsedWidth > 0.dp) {
+                        glassRailState.collapsedStart
+                    } else Dp.Unspecified,
                     contentModifier = Modifier.padding(horizontal = (barTitlePadding - TopAppBarDefaults.TitlePadding).coerceAtLeast(0.dp)),
                     bottomContent = {
                         if (displayedPage == 1 || displayedPage == 2 || displayedPage == 9) {
