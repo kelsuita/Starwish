@@ -126,8 +126,8 @@ android {
         applicationId = "com.kelsuita.starswish"
         minSdk = 26
         targetSdk = 37
-        versionCode = 33
-        versionName = "Jade 2.3.2"
+        versionCode = 34
+        versionName = "Gallagher 2.3.7"
         testInstrumentationRunner = "androidx.test.runner.AndroidJUnitRunner"
         buildConfigField("String", "BUILD_CHANNEL", "\"$buildChannel\"")
     }
