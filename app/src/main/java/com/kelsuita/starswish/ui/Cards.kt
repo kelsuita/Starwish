@@ -446,9 +446,10 @@ internal val SectionTitlePadding = PaddingValues(start = 16.dp, top = 8.dp, bott
         contentAlignment = Alignment.Center) {
         // Single-colour glyph tinted with the same content colour as Symbol(). Miuix draws its
         // 24dp icons with a 2dp inset, so the leaf's ink lands on the same 20dp box instead of
-        // filling the whole tile like the brand mark did.
+        // filling the whole tile like the brand mark did. A square glyph reads heavier than a
+        // wide one at equal width, so it is drawn one dp smaller.
         Icon(painterResource(R.drawable.ic_xiaoxing_monochrome), contentDescription = null,
-            modifier = Modifier.size(20.dp), tint = statusChipContent())
+            modifier = Modifier.size(19.dp), tint = statusChipContent())
     }
 }
 
