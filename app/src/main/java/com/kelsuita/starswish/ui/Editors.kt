@@ -2,7 +2,7 @@ package com.kelsuita.starswish.ui
 
 import androidx.compose.foundation.text.input.InputTransformation
 import androidx.compose.foundation.text.input.TextFieldLineLimits
-import androidx.compose.foundation.text.input.maxLength
+import androidx.compose.foundation.text.input.maxLengthTrim
 import androidx.compose.foundation.text.input.rememberTextFieldState
 import androidx.compose.foundation.text.input.then
 import androidx.compose.runtime.key
@@ -206,16 +206,16 @@ import top.yukonga.miuix.kmp.theme.ThemePaletteStyle
         onDismiss = onDismiss,
         onDismissFinished = onDismissFinished,
     ) {
-        GlassTextField(state = titleState, inputTransformation = InputTransformation.maxLength(40).then { titleError = "" },
+        GlassTextField(state = titleState, inputTransformation = InputTransformation.maxLengthTrim(40).then { titleError = "" },
             label = tr("goal.name_placeholder"), lineLimits = TextFieldLineLimits.SingleLine,
             colors = dialogFieldColors(titleError.isNotEmpty()))
         FieldError(titleError)
-        GlassTextField(state = amountState, inputTransformation = InputTransformation.maxLength(18).then { amountError = "" },
+        GlassTextField(state = amountState, inputTransformation = InputTransformation.maxLengthTrim(18).then { amountError = "" },
             label = tr("goal.target_amount"), lineLimits = TextFieldLineLimits.SingleLine,
             keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Decimal),
             colors = dialogFieldColors(amountError.isNotEmpty()))
         FieldError(amountError)
-        GlassTextField(state = dateState, inputTransformation = InputTransformation.maxLength(10).then { dateError = "" },
+        GlassTextField(state = dateState, inputTransformation = InputTransformation.maxLengthTrim(10).then { dateError = "" },
             label = tr("goal.deadline_placeholder"), lineLimits = TextFieldLineLimits.SingleLine,
             keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Ascii),
             colors = dialogFieldColors(dateError.isNotEmpty()))
@@ -317,11 +317,11 @@ import top.yukonga.miuix.kmp.theme.ThemePaletteStyle
         onDismiss = onDismiss,
         onDismissFinished = onDismissFinished,
     ) {
-        GlassTextField(state = nameState, inputTransformation = InputTransformation.maxLength(40).then { nameError = "" },
+        GlassTextField(state = nameState, inputTransformation = InputTransformation.maxLengthTrim(40).then { nameError = "" },
             label = tr("account.name_placeholder"), lineLimits = TextFieldLineLimits.SingleLine,
             colors = dialogFieldColors(nameError.isNotEmpty()))
         FieldError(nameError)
-        GlassTextField(state = balanceState, inputTransformation = InputTransformation.maxLength(18).then { balanceError = "" },
+        GlassTextField(state = balanceState, inputTransformation = InputTransformation.maxLengthTrim(18).then { balanceError = "" },
             label = tr("account.current_cny_balance"), lineLimits = TextFieldLineLimits.SingleLine,
             keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Decimal),
             colors = dialogFieldColors(balanceError.isNotEmpty()))
