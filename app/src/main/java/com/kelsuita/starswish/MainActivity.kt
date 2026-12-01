@@ -139,7 +139,6 @@ import top.yukonga.miuix.kmp.preference.ArrowPreference
 import top.yukonga.miuix.kmp.preference.SwitchPreference
 import top.yukonga.miuix.kmp.preference.CheckboxPreference
 import top.yukonga.miuix.kmp.preference.RadioButtonPreference
-import top.yukonga.miuix.kmp.preference.OverlayDropdownPreference
 import com.kelsuita.starswish.ui.iconBack
 import com.kelsuita.starswish.ui.LocalModalBackdrop
 import com.kelsuita.starswish.ui.iconBankCards
@@ -345,6 +344,25 @@ class MainActivity : ComponentActivity() {
     }
 }
 
+@Composable
+private fun SheetAction(
+    icon: ImageVector,
+    description: String,
+    enabled: Boolean = true,
+    onClick: () -> Unit,
+) {
+    if (enabled) {
+        GlassIconButton(onClick = onClick) {
+            Icon(icon, contentDescription = description, tint = MiuixTheme.colorScheme.onSurface)
+        }
+    } else {
+        // The rc03 glass icon button does not expose an enabled parameter.
+        IconButton(onClick = onClick, enabled = false) {
+            Icon(icon, contentDescription = description, tint = MiuixTheme.colorScheme.onSurface.copy(alpha = 0.38f))
+        }
+    }
+}
+
 @SuppressLint("NewApi")
 @Composable
 private fun SavingsApp(
@@ -456,7 +474,7 @@ private fun SavingsApp(
     var editingAccountId by rememberSaveable { mutableStateOf<String?>(null) }
     var accountEditor by rememberSaveable { mutableStateOf(false) }
     var disclosure by rememberSaveable { mutableStateOf(false) }
-    var webDavSheet by rememberSaveable { mutableStateOf(false) }
+    var webDavSheet by remember { mutableStateOf(false) }
     var webDavBusy by remember { mutableStateOf(false) }
     // Keep the request pending across Activity recreation until it gets a terminal result.
     var vaultRefreshRequest by rememberSaveable { mutableStateOf(0L) }
@@ -1678,7 +1696,7 @@ private fun SavingsApp(
                 2 -> {
                     SmallTitle(text = tr("settings.language"), insideMargin = SectionTitlePadding)
                     Card(Modifier.fillMaxWidth(), cornerRadius = 20.dp) {
-                        OverlayDropdownPreference(title = tr("settings.language"),
+                        GlassDropdownPreference(backdrop = modalBackdrop, title = tr("settings.language"),
                             summary = if (Languages.choice == AppLanguage.FollowSystem)
                                 tr("settings.follow_system_language", Languages.current.nativeName)
                             else tr("settings.choose_language"),
@@ -1800,16 +1818,17 @@ private fun SavingsApp(
                     }
                     GlassBottomSheet(
                         backdrop = modalBackdrop,
+                        progressiveBlur = true,
                         show = bannerDecimalsSheet,
                         title = tr("settings.banner_decimals"),
                         startAction = {
-                            IconButton(onClick = { bannerDecimalsSheet = false }) {
+                            GlassIconButton(onClick = { bannerDecimalsSheet = false }) {
                                 Icon(iconClose, contentDescription = tr("common.cancel"),
                                     tint = MiuixTheme.colorScheme.onBackground)
                             }
                         },
                         endAction = {
-                            IconButton(onClick = {
+                            GlassIconButton(onClick = {
                                 mutate { store.saveAppearance(store.appearance().copy(bannerDecimals = bannerDecimalsDraft)) }
                                 bannerDecimalsSheet = false
                             }) {
@@ -1819,7 +1838,8 @@ private fun SavingsApp(
                         },
                         onDismissRequest = { bannerDecimalsSheet = false },
                         insideMargin = DpSize(24.dp, 48.dp),
-                    ) {
+                    ) { innerPadding ->
+                        Box(Modifier.fillMaxWidth().verticalScroll(rememberScrollState()).padding(innerPadding)) {
                         GlassCard(Modifier.fillMaxWidth()) {
                             Column(Modifier.padding(16.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
                                 Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceBetween,
@@ -1861,6 +1881,7 @@ private fun SavingsApp(
                                     hapticEffect = SliderDefaults.SliderHapticEffect.None,
                                 )
                             }
+                        }
                         }
                     }
                 }
@@ -1977,10 +1998,11 @@ private fun SavingsApp(
         }
         GlassBottomSheet(
             backdrop = modalBackdrop,
+            progressiveBlur = true,
             show = webDavSheet,
             title = tr("webdav.title"),
-            startAction = { IconButton(onClick = { webDavSheet = false }) { Icon(iconClose, contentDescription = tr("common.cancel"), tint = MiuixTheme.colorScheme.onBackground) } },
-            endAction = { IconButton(onClick = { readWebDav() }, enabled = !webDavBusy) { Icon(iconOk, contentDescription = tr("common.confirm"), tint = MiuixTheme.colorScheme.onBackground) } },
+            startAction = { SheetAction(iconClose, tr("common.cancel")) { webDavSheet = false } },
+            endAction = { SheetAction(iconOk, tr("common.confirm"), enabled = !webDavBusy) { readWebDav() } },
             onDismissRequest = { if (!webDavBusy) webDavSheet = false },
             onDismissFinished = {
                 val picker = pendingWebDavPicker
@@ -1995,8 +2017,8 @@ private fun SavingsApp(
                 }
             },
             insideMargin = DpSize(24.dp, 48.dp),
-        ) {
-            Column(Modifier.fillMaxWidth()) {
+        ) { innerPadding ->
+            Column(Modifier.fillMaxWidth().verticalScroll(rememberScrollState()).padding(innerPadding)) {
                 SmallTitle(text = tr("webdav.account_config"), insideMargin = SectionTitlePadding)
                 GlassCard(
                     Modifier.fillMaxWidth(),
@@ -2024,13 +2046,14 @@ private fun SavingsApp(
         }
         GlassBottomSheet(
             backdrop = modalBackdrop,
+            progressiveBlur = true,
             show = webDavPickerVisible,
             title = tr("webdav.picker_title"),
-            startAction = { IconButton(onClick = { webDavPickerVisible = false }) { Icon(iconClose, contentDescription = tr("common.cancel"), tint = MiuixTheme.colorScheme.onBackground) } },
+            startAction = { SheetAction(iconClose, tr("common.cancel")) { webDavPickerVisible = false } },
             endAction = {
-                IconButton(onClick = { confirmWebDavPicker() },
+                SheetAction(iconOk, tr("common.confirm"),
                     enabled = webDavPicker.any { it.note == null && it.id in webDavPickerSelection }) {
-                    Icon(iconOk, contentDescription = tr("common.confirm"), tint = MiuixTheme.colorScheme.onBackground)
+                    confirmWebDavPicker()
                 }
             },
             onDismissRequest = { webDavPickerVisible = false },
@@ -2039,8 +2062,8 @@ private fun SavingsApp(
                 webDavPickerSelection = emptySet()
             },
             insideMargin = DpSize(24.dp, 48.dp),
-        ) {
-            Column(Modifier.fillMaxWidth().heightIn(max = 480.dp).verticalScroll(rememberScrollState()),
+        ) { innerPadding ->
+            Column(Modifier.fillMaxWidth().heightIn(max = 480.dp).verticalScroll(rememberScrollState()).padding(innerPadding),
                 verticalArrangement = Arrangement.spacedBy(12.dp)) {
                 Text(tr("webdav.picker_summary"), modifier = Modifier.padding(horizontal = 16.dp),
                     style = MiuixTheme.textStyles.footnote1,
@@ -2073,18 +2096,19 @@ private fun SavingsApp(
         }
         GlassBottomSheet(
             backdrop = modalBackdrop,
+            progressiveBlur = true,
             show = webDavChangesVisible,
             title = tr("webdav.confirm_title"),
-            startAction = { IconButton(onClick = { closeWebDavChanges() }) { Icon(iconClose, contentDescription = tr("common.cancel"), tint = MiuixTheme.colorScheme.onBackground) } },
-            endAction = { IconButton(onClick = { confirmWebDavChanges() }) { Icon(iconOk, contentDescription = tr("common.confirm"), tint = MiuixTheme.colorScheme.onBackground) } },
+            startAction = { SheetAction(iconClose, tr("common.cancel")) { closeWebDavChanges() } },
+            endAction = { SheetAction(iconOk, tr("common.confirm")) { confirmWebDavChanges() } },
             onDismissRequest = { closeWebDavChanges() },
             onDismissFinished = { webDavPlan = null },
             insideMargin = DpSize(24.dp, 48.dp),
-        ) {
+        ) { innerPadding ->
             val plan = webDavPlan
             // The card's bottom edge sits 48dp above the screen bottom (sheet inside margin).
             GlassCard(Modifier.fillMaxWidth().heightIn(max = 480.dp)) {
-                Column(Modifier.padding(16.dp).verticalScroll(rememberScrollState()),
+                Column(Modifier.verticalScroll(rememberScrollState()).padding(innerPadding).padding(16.dp),
                     verticalArrangement = Arrangement.spacedBy(12.dp)) {
                     if (plan == null || (plan.changes.isEmpty() && plan.additions.isEmpty())) {
                         Text(tr("webdav.no_changes"))
