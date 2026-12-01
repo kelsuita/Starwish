@@ -77,6 +77,9 @@ import top.yukonga.miuix.kmp.basic.Card
 import top.yukonga.miuix.kmp.glass.GlassTextField
 import top.yukonga.miuix.kmp.glass.GlassIconButton
 import top.yukonga.miuix.kmp.glass.GlassNavigationBar
+import top.yukonga.miuix.kmp.glass.GlassNavigationRail
+import top.yukonga.miuix.kmp.glass.GlassNavigationRailDefaults
+import top.yukonga.miuix.kmp.glass.rememberGlassNavigationRailState
 import top.yukonga.miuix.kmp.glass.GlassNavigationItem
 import top.yukonga.miuix.kmp.glass.GlassTopAppBar
 import top.yukonga.miuix.kmp.glass.GlassTopAppBarDefaults
@@ -382,12 +385,16 @@ private fun SavingsApp(
     val landscape = configuration.screenWidthDp > configuration.screenHeightDp
     val useFloatingNav = appearance.floatingNavBar
     val useGlassBar = useFloatingNav && appearance.floatingNavBarStyle == 1
-    val expandedNavigation = configuration.screenWidthDp >= 1000
-    // Use the expandable rail overload so Miuix supplies its own toggle button. The width only
-    // supplies the initial state; afterwards the user owns it and it survives rotation.
+    val useGlassRail = wideLayout && useGlassBar
+    val expandedNavigation = configuration.screenWidthDp >= 1200
     val railState = rememberNavigationRailState(
         initialValue = if (expandedNavigation) NavigationRailValue.Expanded else NavigationRailValue.Collapsed,
     )
+    val glassRailState = rememberGlassNavigationRailState(initialExpanded = expandedNavigation)
+    LaunchedEffect(expandedNavigation) {
+        if (expandedNavigation) railState.expand() else railState.collapse()
+        glassRailState.expanded = expandedNavigation
+    }
     val goalGrid = configuration.screenWidthDp >= 840
     // Landscape phones stay below the tablet breakpoint but are still wide enough for two
     // account columns, so the account grid also opens up when the window is short and wide.
@@ -1092,12 +1099,14 @@ private fun SavingsApp(
     } else selectedTab
     val blurActive = appearance.blurEnabled && android.os.Build.VERSION.SDK_INT >= 33 && isRuntimeShaderSupported()
     val modalBackdrop = if (blurActive) rememberLayerBackdrop() else null
+    val railBackdrop = if (blurActive && useGlassRail) rememberLayerBackdrop() else null
     val moreMenuState = remember { MoreMenuState() }
     Scaffold(containerColor = pageBackground, contentWindowInsets = WindowInsets(0, 0, 0, 0)) {
     CompositionLocalProvider(LocalModalBackdrop provides modalBackdrop, LocalMoreMenu provides moreMenuState) {
     Box(Modifier.fillMaxSize()) menuLayer@{
-    Row(Modifier.fillMaxSize().then(if (modalBackdrop != null) Modifier.layerBackdrop(modalBackdrop) else Modifier)) {
-    if (wideLayout && !useFloatingNav) {
+    Box(Modifier.fillMaxSize().then(if (modalBackdrop != null) Modifier.layerBackdrop(modalBackdrop) else Modifier)) {
+    Row(Modifier.fillMaxSize().then(if (railBackdrop != null) Modifier.layerBackdrop(railBackdrop) else Modifier)) {
+    if (wideLayout && !useGlassRail) {
         NavigationRail(
             state = railState,
             color = pageBackground,
@@ -1120,6 +1129,9 @@ private fun SavingsApp(
         // sibling before NavDisplay, so an unclipped outgoing entry would paint over the rail and
         // leave a ghost there until the next full redraw.
         modifier = Modifier.weight(1f).fillMaxHeight()
+            .padding(start = if (useGlassRail) {
+                (GlassNavigationRailDefaults.Margin + GlassNavigationRailDefaults.ExpandedWidth) * glassRailState.progress
+            } else 0.dp)
             // Nothing else paints the pane, so give it the page colour; the top bar and the
             // scrolling content apply their own display-cutout insets.
             .background(pageBackground)
@@ -1169,7 +1181,7 @@ private fun SavingsApp(
         }
         // The bottom bar samples the pager's stable parent, not an individual page.
         // A page's layer can be detached during tab animation or a rapid second tap.
-        val bottomBackdrop = if (blurActive && (route.page < 3 || (wideLayout && useFloatingNav))) rememberLayerBackdrop {
+        val bottomBackdrop = if (blurActive && !wideLayout && route.page < 3) rememberLayerBackdrop {
             drawRect(pageBackground)
             drawContent()
         } else null
@@ -1180,14 +1192,11 @@ private fun SavingsApp(
         val barColor = if (bottomBackdrop != null) Color.Transparent else pageBackground
         Scaffold(
           bottomBar = {
-            // Phones show the bar on the three tab pages only. A wide window normally uses the
-            // rail, but the floating bar replaces it and therefore stays visible on secondary
-            // pages as well, mapping the selection back to the owning tab like the rail does.
-            val showBottomBar = if (wideLayout) useFloatingNav else page < 3
+            val showBottomBar = !wideLayout && page < 3
             if (showBottomBar) {
                 val navItems = listOf(tr("nav.home") to NavIcons[0], tr("account.title") to NavIcons[1],
                     tr("settings.title") to NavIcons[2])
-                val navIndex = if (wideLayout) railPage else page
+                val navIndex = page
                 when {
                     !useFloatingNav -> Box(Modifier.fillMaxWidth()
                         .then(if (bottomBackdrop != null) Modifier.textureBlur(bottomBackdrop, RectangleShape, BlurDefaults.BlurRadius,
@@ -2103,6 +2112,19 @@ private fun SavingsApp(
       }
     }
     }
+    }
+    }
+    if (useGlassRail) {
+        val navItems = listOf(tr("nav.home"), tr("account.title"), tr("settings.title"))
+        GlassNavigationRail(
+            items = navItems.mapIndexed { index, label -> GlassNavigationItem(NavIcons[index], label, label) },
+            selectedIndex = railPage,
+            onSelect = { navigate(it) },
+            backdrop = railBackdrop,
+            state = glassRailState,
+            expandContentDescription = tr("nav.expand"),
+            collapseContentDescription = tr("nav.collapse"),
+        )
     }
     }
     this@menuLayer.MoreMenuHost(moreMenuState, modalBackdrop)
