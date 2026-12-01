@@ -34,7 +34,7 @@ background sync, no transaction history is read, and nothing is confirmed on you
 
 ## Download
 
-Current release: [Starwish Jade 2.3.2](https://github.com/kelsuita/Starwish/releases/tag/v2.3.2)
+Current release: [Starwish Gallagher 2.3.7](https://github.com/kelsuita/Starwish/releases/tag/v2.3.7)
 
 - `app-universal-release.apk`: universal package, choose this if you are unsure about the ABI
 - `app-armeabi-v7a-release.apk`: 32-bit ARM devices
