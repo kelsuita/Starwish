@@ -16,6 +16,8 @@ import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.geometry.Size
 import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.platform.LocalDensity
+import androidx.compose.ui.platform.LocalWindowInfo
 import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.semantics.role
 import androidx.compose.ui.semantics.selected
@@ -34,14 +36,20 @@ import top.yukonga.miuix.kmp.theme.MiuixTheme
 
 @Composable
 internal fun ThemeModePicker(dark: Boolean, followSystem: Boolean, onSelectMode: (Int) -> Unit) {
+    val windowSize = LocalWindowInfo.current.containerSize
+    val windowWidth = with(LocalDensity.current) { windowSize.width.toDp() }
+    // Match the Miuix demo's shouldShowSplitPane window breakpoints.
+    val wide = windowWidth >= 840.dp ||
+        (windowWidth >= 600.dp && windowSize.height < windowSize.width * 1.2f)
+
     Column(verticalArrangement = Arrangement.spacedBy(12.dp)) {
         Row(
             modifier = Modifier.fillMaxWidth().selectableGroup(),
             horizontalArrangement = Arrangement.spacedBy(4.dp),
         ) {
-            ThemeModePreview(tr("theme.light"), dark = false, isSelected = !dark,
+            ThemeModePreview(tr("theme.light"), dark = false, wide = wide, isSelected = !dark,
                 onClick = { onSelectMode(1) }, modifier = Modifier.weight(1f))
-            ThemeModePreview(tr("theme.dark"), dark = true, isSelected = dark,
+            ThemeModePreview(tr("theme.dark"), dark = true, wide = wide, isSelected = dark,
                 onClick = { onSelectMode(2) }, modifier = Modifier.weight(1f))
         }
         Card(Modifier.fillMaxWidth()) {
@@ -58,6 +66,7 @@ internal fun ThemeModePicker(dark: Boolean, followSystem: Boolean, onSelectMode:
 private fun ThemeModePreview(
     title: String,
     dark: Boolean,
+    wide: Boolean,
     isSelected: Boolean,
     onClick: () -> Unit,
     modifier: Modifier,
@@ -77,20 +86,26 @@ private fun ThemeModePreview(
             Modifier.fillMaxWidth()
                 .squircleBorder(3.dp, if (isSelected) colors.primary else Color.Transparent, 26.dp)
                 .padding(6.dp)
-                .aspectRatio(2f)
+                .aspectRatio(if (wide) 2f else 1f)
                 .squircleClip(20.dp),
         ) {
             drawRect(ThemePreviewGradient)
             val panelColor = if (dark) Color.Black.copy(alpha = 0.2f) else Color.White.copy(alpha = 0.2f)
             val lineColor = if (dark) Color.White.copy(alpha = 0.35f) else Color(0x99285ABC)
+            val illustrationWidth = size.width * if (wide) 0.7f else 1f
+            val start = (size.width - illustrationWidth) / 2f
+            val unitX = illustrationWidth / 680f
+            val unitY = size.height / 680f
+            val cornerUnit = minOf(unitX, unitY)
+            val lineX = start + 112f * unitX
             for (row in 0..1) {
-                val top = size.height * (0.218f + 0.306f * row)
-                drawRoundRect(panelColor, Offset(size.width * 0.2f, top),
-                    Size(size.width * 0.6f, size.height * 0.26f), CornerRadius(size.height * 0.065f))
-                drawRoundRect(lineColor, Offset(size.width * 0.265f, top + size.height * 0.077f),
-                    Size(size.width * 0.473f, size.height * 0.035f), CornerRadius(size.height * 0.018f))
-                drawRoundRect(lineColor, Offset(size.width * 0.265f, top + size.height * 0.147f),
-                    Size(size.width * 0.321f, size.height * 0.035f), CornerRadius(size.height * 0.018f))
+                val top = (148f + 208f * row) * unitY
+                drawRoundRect(panelColor, Offset(start + 48f * unitX, top),
+                    Size(584f * unitX, 176f * unitY), CornerRadius(44f * cornerUnit))
+                drawRoundRect(lineColor, Offset(lineX, top + 52f * unitY),
+                    Size(460f * unitX, 24f * unitY), CornerRadius(12f * cornerUnit))
+                drawRoundRect(lineColor, Offset(lineX, top + 100f * unitY),
+                    Size(312f * unitX, 24f * unitY), CornerRadius(12f * cornerUnit))
             }
         }
         Text(
