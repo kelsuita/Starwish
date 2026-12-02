@@ -221,6 +221,8 @@
   "settings.quote_enable": "启用一言",
   "settings.quote_loading": "一言加载中…",
   "settings.quote_summary": "中文玩家特调",
+  "settings.quote_refreshing": "正在换一句…",
+  "settings.quote_failed": "换一句失败，点击重试",
   "settings.quote_unavailable": "一言暂时不可用，点击重试",
   "settings.theme": "主题",
   "settings.theme_summary": "主题、强调色、首页样式与模糊效果",

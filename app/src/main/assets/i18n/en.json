@@ -221,6 +221,8 @@
   "settings.quote_enable": "Enable quote",
   "settings.quote_loading": "Loading quote…",
   "settings.quote_summary": "Tuned for Chinese readers",
+  "settings.quote_refreshing": "Fetching a new quote…",
+  "settings.quote_failed": "Couldn't fetch a quote. Tap to retry.",
   "settings.quote_unavailable": "Quote unavailable. Tap to retry.",
   "settings.theme": "Theme",
   "settings.theme_summary": "Theme, accent, home style and blur",
