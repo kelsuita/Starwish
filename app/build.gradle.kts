@@ -17,11 +17,17 @@ val releaseSigning = Properties().apply {
     if (releaseSigningFile.exists()) releaseSigningFile.inputStream().use { load(it) }
 }
 
-/** The branch this build was taken from, surfaced on the About page as 渠道. */
+/** The branch this build was taken from, surfaced in the developer options. */
 val buildChannel: String = providers.exec {
     commandLine("git", "rev-parse", "--abbrev-ref", "HEAD")
     isIgnoreExitValue = true
 }.standardOutput.asText.map { it.trim().ifEmpty { "main" } }.orElse("main").get()
+
+/** The commit this build was taken from, surfaced in the developer options. */
+val buildCommit: String = providers.exec {
+    commandLine("git", "rev-parse", "--short", "HEAD")
+    isIgnoreExitValue = true
+}.standardOutput.asText.map { it.trim().ifEmpty { "unknown" } }.orElse("unknown").get()
 
 /**
  * The language packs are the single source of truth, but Android reads the app name and the
@@ -130,6 +136,7 @@ android {
         versionName = "Gallagher 2.3.7"
         testInstrumentationRunner = "androidx.test.runner.AndroidJUnitRunner"
         buildConfigField("String", "BUILD_CHANNEL", "\"$buildChannel\"")
+        buildConfigField("String", "BUILD_COMMIT", "\"$buildCommit\"")
     }
     splits {
         abi {
@@ -141,7 +148,7 @@ android {
     }
     buildFeatures {
         compose = true
-        // The About page names the branch this build came from.
+        // The developer options name the branch and commit this build came from.
         buildConfig = true
     }
     compileOptions {
