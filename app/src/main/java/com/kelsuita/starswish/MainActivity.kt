@@ -62,10 +62,12 @@ import androidx.compose.ui.draw.clip
 import androidx.compose.ui.zIndex
 import androidx.compose.ui.geometry.Offset
 import androidx.compose.foundation.shape.GenericShape
+import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.RectangleShape
 import androidx.compose.ui.graphics.graphicsLayer
 import androidx.compose.ui.graphics.vector.ImageVector
+import top.yukonga.miuix.kmp.blur.Backdrop
 import top.yukonga.miuix.kmp.blur.BlendColorEntry
 import top.yukonga.miuix.kmp.blur.BlurDefaults
 import top.yukonga.miuix.kmp.material.isRuntimeShaderSupported
@@ -1309,7 +1311,9 @@ private fun SavingsApp(
         var viewportTop by remember { mutableFloatStateOf(0f) }
         var viewportHeight by remember { mutableFloatStateOf(0f) }
         Scaffold(topBar = {
-                GlassTopAppBar(
+                StarwishTopAppBar(
+                    glass = blurActive,
+                    pageBackground = pageBackground,
                     title = when (displayedPage) { 0 -> tr("app.name"); 1 -> tr("account.title"); 2 -> tr("settings.title"); 4 -> tr("theme.title"); 5 -> tr("settings.import_export"); 6 -> tr("sort.goals_title"); 7 -> tr("sort.accounts_title"); 8 -> tr("settings.developer_options"); 9 -> tr("vault.title"); 10 -> tr("vault.sort_title"); else -> tr("about.title") },
                     backdrop = backdrop,
                     isContentScrolled = contentUnderTopBar,
@@ -1403,25 +1407,29 @@ private fun SavingsApp(
                         MoreMenu(
                             description = tr("sort.menu"),
                             entries = listOfNotNull(sortEntry, orderEntry.takeIf { it.items.isNotEmpty() }),
-                            glassButton = true,
-                            floating = contentUnderTopBar,
+                            glassButton = blurActive,
+                            floating = blurActive && contentUnderTopBar,
                         )
                     }
                     if (displayedPage == 9) {
                         MoreMenu(
                             description = tr("vault.menu"),
                             entries = listOf(DropdownEntry(listOf(DropdownItem(tr("sort.title"), onClick = { navigate(10) })))),
-                            glassButton = true,
-                            floating = contentUnderTopBar,
+                            glassButton = blurActive,
+                            floating = blurActive && contentUnderTopBar,
                         )
                     }
                 },
                 navigationIcon = {
-                    if (displayedPage >= 3) GlassIconButton(onClick = { popRoute() }) {
-                        Icon(iconBack, contentDescription = if (displayedPage == 6 || displayedPage == 9) tr("common.back_to_goals")
-        else if (displayedPage == 10) tr("vault.back")
-                            else if (displayedPage == 7) tr("common.back_to_accounts") else tr("common.back_to_settings"),
-                            modifier = Modifier.size(28.dp))
+                    if (displayedPage >= 3) {
+                        val backDescription = if (displayedPage == 6 || displayedPage == 9) tr("common.back_to_goals")
+                            else if (displayedPage == 10) tr("vault.back")
+                            else if (displayedPage == 7) tr("common.back_to_accounts") else tr("common.back_to_settings")
+                        val backContent: @Composable () -> Unit = {
+                            Icon(iconBack, contentDescription = backDescription, modifier = Modifier.size(28.dp))
+                        }
+                        if (blurActive) GlassIconButton(onClick = { popRoute() }, content = backContent)
+                        else IconButton(onClick = { popRoute() }, content = backContent)
                     }
                 })
         }, containerColor = pageBackground) { pagePadding ->
@@ -2557,4 +2565,58 @@ private fun SavingsApp(
 }
 }
 }
+}
+
+/**
+ * The page top bar in either of Miuix 0.9.5's two official styles. [glass] selects the OS4 glass
+ * bar; otherwise the origin style is used, which is the plain [TopAppBar] branch of the demo's
+ * AdaptiveTopAppBar: the page colour painted behind a transparent bar, the same scroll behavior
+ * and the same obstruction wiring. The glass band only reads with blur behind it, so turning
+ * blur off falls back to the origin bar instead of showing a flat glass surface.
+ */
+@Composable
+private fun StarwishTopAppBar(
+    title: String,
+    glass: Boolean,
+    pageBackground: Color,
+    backdrop: Backdrop?,
+    isContentScrolled: Boolean,
+    progressiveBlur: Boolean,
+    bandBrush: Brush,
+    scrollBehavior: ScrollBehavior,
+    titleAlpha: () -> Float,
+    centerObstructionStart: Dp,
+    contentModifier: Modifier,
+    navigationIcon: @Composable () -> Unit,
+    actions: @Composable RowScope.() -> Unit,
+    bottomContent: @Composable () -> Unit,
+) {
+    if (glass) {
+        GlassTopAppBar(
+            title = title,
+            backdrop = backdrop,
+            isContentScrolled = isContentScrolled,
+            progressiveBlur = progressiveBlur,
+            bandBrush = bandBrush,
+            scrollBehavior = scrollBehavior,
+            titleAlpha = titleAlpha,
+            centerObstructionStart = centerObstructionStart,
+            contentModifier = contentModifier,
+            navigationIcon = navigationIcon,
+            actions = actions,
+            bottomContent = bottomContent,
+        )
+    } else {
+        TopAppBar(
+            title = title,
+            modifier = Modifier.background(pageBackground).then(contentModifier),
+            expandable = true,
+            color = Color.Transparent,
+            scrollBehavior = scrollBehavior,
+            centerObstructionStart = centerObstructionStart,
+            navigationIcon = navigationIcon,
+            actions = actions,
+            bottomContent = bottomContent,
+        )
+    }
 }
