@@ -398,10 +398,14 @@ private fun SavingsApp(
     val quoteEnabled = quoteChoice ?: Languages.current.isChinese
     val quoteShown = Languages.current.isChinese && quoteEnabled
     var quoteLoading by remember { mutableStateOf(false) }
+    // A failed refresh keeps the sentence the user is already reading and reports the failure
+    // inside the card instead of silently leaving the old text on screen.
+    var quoteError by remember { mutableStateOf(false) }
     // Fetches only when there is nothing cached; a manual tap refreshes regardless. Language
     // switches and the switch itself must not replace content the user is already reading.
     suspend fun loadQuote() {
         quoteLoading = true
+        quoteError = false
         try {
             val fetched = fetchHitokoto()
             if (fetched != null) {
@@ -411,6 +415,8 @@ private fun SavingsApp(
                 // Keep the failure in memory only: the next launch should retry instead of
                 // treating an error message as saved content (and exporting it in backups).
                 hitokoto = tr("settings.quote_unavailable")
+            } else {
+                quoteError = true
             }
         } finally {
             quoteLoading = false
@@ -1649,19 +1655,32 @@ private fun SavingsApp(
                 }
                 2 -> {
                     if (quoteShown) {
-                        Card(
+                        // Tapping refreshes the quote, so the card carries Miuix's own press
+                        // feedback (Card defaults to none) and says what it is doing: the
+                        // sentence being read stays put while the new one loads, and a failed
+                        // refresh is reported instead of looking like the tap did nothing.
+                        G2Card(
                             Modifier.fillMaxWidth(),
-                            cornerRadius = 20.dp,
-                            insideMargin = PaddingValues(horizontal = 16.dp, vertical = 14.dp),
+                            pressFeedbackType = PressFeedbackType.Sink,
+                            showIndication = true,
                             onClick = if (quoteLoading) null else { { scope.launch { loadQuote() } } },
                         ) {
                             Text(
-                                text = if (quoteLoading) tr("settings.quote_loading")
-                                    else hitokoto ?: tr("settings.quote_loading"),
+                                text = hitokoto ?: tr("settings.quote_loading"),
                                 modifier = Modifier.fillMaxWidth(),
                                 style = MiuixTheme.textStyles.body2,
                                 color = MiuixTheme.colorScheme.onSurfaceContainer,
                             )
+                            if (quoteLoading || quoteError) {
+                                Text(
+                                    text = if (quoteLoading) tr("settings.quote_refreshing")
+                                        else tr("settings.quote_failed"),
+                                    modifier = Modifier.fillMaxWidth().padding(top = 6.dp),
+                                    style = MiuixTheme.textStyles.footnote2,
+                                    color = if (quoteLoading) MiuixTheme.colorScheme.onSurfaceVariantSummary
+                                        else MiuixTheme.colorScheme.error,
+                                )
+                            }
                         }
                     }
                     SmallTitle(text = tr("settings.language"), insideMargin = SectionTitlePadding)

@@ -221,6 +221,8 @@
   "settings.quote_enable": "一言を有効にする",
   "settings.quote_loading": "一言を読み込み中…",
   "settings.quote_summary": "中国語ユーザー向けに調整",
+  "settings.quote_refreshing": "新しい一言を取得中…",
+  "settings.quote_failed": "取得に失敗しました。タップで再試行",
   "settings.quote_unavailable": "一言を利用できません。タップして再試行。",
   "settings.theme": "テーマ",
   "settings.theme_summary": "テーマ、アクセント、ホームスタイル、ぼかし",
