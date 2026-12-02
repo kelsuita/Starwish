@@ -1156,9 +1156,6 @@ private fun SavingsApp(
         // sibling before NavDisplay, so an unclipped outgoing entry would paint over the rail and
         // leave a ghost there until the next full redraw.
         modifier = Modifier.weight(1f).fillMaxHeight()
-            .padding(start = if (useGlassRail) {
-                (GlassNavigationRailDefaults.Margin + GlassNavigationRailDefaults.ExpandedWidth) * glassRailState.progress
-            } else 0.dp)
             // Nothing else paints the pane, so give it the page colour; the top bar and the
             // scrolling content apply their own display-cutout insets.
             .background(pageBackground)
@@ -1167,6 +1164,14 @@ private fun SavingsApp(
     // The pane width is measured (rather than derived from the rail constants) so the title can
     // line up with the centred content column even when system insets widen the rail.
     val paneWidth = maxWidth
+    // A glass rail overlays the page instead of taking a column of its own, exactly like Miuix's
+    // AppPageInsets: the pane keeps the full width so backgrounds, scrolling and page transitions
+    // stay edge-to-edge, and the rail's width becomes a content inset instead.
+    val railInset = if (useGlassRail) {
+        (GlassNavigationRailDefaults.Margin + GlassNavigationRailDefaults.ExpandedWidth) * glassRailState.progress
+    } else 0.dp
+    // The part of the pane that is left for content once the overlaid rail is discounted.
+    val contentPaneWidth = (paneWidth - railInset).coerceAtLeast(0.dp)
     Box(
         Modifier.fillMaxSize(),
     ) {
@@ -1194,7 +1199,7 @@ private fun SavingsApp(
         val cutoutInsets = WindowInsets.displayCutout.asPaddingValues()
         val cutoutStart = cutoutInsets.calculateStartPadding(layoutDirection)
         val cutoutEnd = cutoutInsets.calculateEndPadding(layoutDirection)
-        val columnStart = ((paneWidth - 880.dp) * 0.5f).coerceAtLeast(0.dp) + maxOf(32.dp, cutoutStart)
+        val columnStart = ((contentPaneWidth - 880.dp) * 0.5f).coerceAtLeast(0.dp) + maxOf(32.dp, cutoutStart)
         val barTitlePadding = if (wideLayout) (columnStart - cutoutStart).coerceAtLeast(0.dp)
         else TopAppBarDefaults.TitlePadding
         // A LayerBackdrop has one recording owner. Pager neighbours must not overwrite it.
@@ -1306,7 +1311,14 @@ private fun SavingsApp(
                     centerObstructionStart = if (useGlassRail && !glassRailState.expanded && glassRailState.collapsedWidth > 0.dp) {
                         glassRailState.collapsedStart
                     } else Dp.Unspecified,
-                    contentModifier = Modifier.padding(horizontal = (barTitlePadding - TopAppBarDefaults.TitlePadding).coerceAtLeast(0.dp)),
+                    // The bar spans the whole pane, so its content clears an expanded glass rail the
+                    // same way the page content does: the start gutter grows by the overlay width
+                    // while the end gutter stays put, which keeps the title centred on the space
+                    // left beside the rail (Miuix's AdaptiveTopAppBar insets its bar content too).
+                    contentModifier = Modifier.padding(
+                        start = railInset + (barTitlePadding - TopAppBarDefaults.TitlePadding).coerceAtLeast(0.dp),
+                        end = (barTitlePadding - TopAppBarDefaults.TitlePadding).coerceAtLeast(0.dp),
+                    ),
                     bottomContent = {
                         if (displayedPage == 1 || displayedPage == 9) {
                             // Unlike TopAppBar.subtitle, this caption does not reappear below the small title.
@@ -1414,8 +1426,14 @@ private fun SavingsApp(
         // base margin, the scaffold inset and the cutout: the cutout is then applied exactly once
         // and the content never slides under the camera.
         val baseSide = if (wideLayout) 32.dp else 16.dp
-        val sideStart = maxOf(baseSide, pagePadding.calculateStartPadding(layoutDirection), cutoutStart)
-        val sideEnd = maxOf(baseSide, pagePadding.calculateEndPadding(layoutDirection), cutoutEnd)
+        // The page itself stays edge-to-edge so it can scroll and slide past an expanded glass
+        // rail; the centred 880dp column is produced by this padding instead of by narrowing the
+        // scrollable, which keeps the cards exactly where they sat when the rail took a column.
+        val columnGutter = ((contentPaneWidth - 880.dp) * 0.5f).coerceAtLeast(0.dp)
+        val sideStart = railInset + columnGutter +
+            maxOf(baseSide, pagePadding.calculateStartPadding(layoutDirection), cutoutStart)
+        val sideEnd = columnGutter +
+            maxOf(baseSide, pagePadding.calculateEndPadding(layoutDirection), cutoutEnd)
         // A balance read can start from a goal card, so its status and confirmation are shared by
         // the home page and the accounts page instead of living only where the read used to start.
         // The lazy lists need to know beforehand whether the panel draws anything: an empty item
@@ -1453,10 +1471,9 @@ private fun SavingsApp(
                 }
             }
         }
-        val pageModifier = Modifier.fillMaxHeight()
-            .then(if (wideLayout) Modifier.widthIn(max = 880.dp) else Modifier)
-            .fillMaxWidth()
-            .align(Alignment.TopCenter)
+        // Full pane width: the glass rail is an overlay, so the scrollable must be able to run
+        // under it. sideStart/sideEnd carry the rail inset and the wide column centring.
+        val pageModifier = Modifier.fillMaxSize()
             .background(pageBackground)
             .overScrollVertical(onOffsetChanged = onOverscrollChanged)
             .nestedScroll(contentScrollBehavior.nestedScrollConnection)
