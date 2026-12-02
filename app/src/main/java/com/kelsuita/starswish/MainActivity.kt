@@ -1902,14 +1902,6 @@ private fun SavingsApp(
                         ArrowPreference(title = tr("about.github_link"), summary = tr("about.project_note"), onClick = {
                             context.startActivity(Intent(Intent.ACTION_VIEW, android.net.Uri.parse("https://github.com/kelsuita/Starwish")))
                         })
-                        // Informational only: which branch this copy was built from.
-                        BasicComponent(
-                            title = tr("about.channel"),
-                            endActions = {
-                                Text(BuildConfig.BUILD_CHANNEL, style = MiuixTheme.textStyles.body2,
-                                    color = MiuixTheme.colorScheme.onSurfaceVariantSummary)
-                            },
-                        )
                         ArrowPreference(title = tr("about.donate"), summary = tr("about.donate_summary"), onClick = {
                             context.startActivity(Intent(Intent.ACTION_VIEW, android.net.Uri.parse("https://afdian.com/a/kelsuita")))
                         })
@@ -1958,6 +1950,24 @@ private fun SavingsApp(
                             onRadiusChange = { iosBarBlurRadius = it },
                             onRadiusChangeFinished = { store.setIosBarBlurRadius(iosBarBlurRadius) },
                         )
+                        SmallTitle(text = tr("settings.developer_more_info"), insideMargin = SectionTitlePadding)
+                        G2Card(Modifier.fillMaxWidth()) {
+                            // Informational only: which branch and commit this copy was built from.
+                            BasicComponent(
+                                title = tr("settings.developer_branch"),
+                                endActions = {
+                                    Text(BuildConfig.BUILD_CHANNEL, style = MiuixTheme.textStyles.body2,
+                                        color = MiuixTheme.colorScheme.onSurfaceVariantSummary)
+                                },
+                            )
+                            BasicComponent(
+                                title = tr("settings.developer_commit"),
+                                endActions = {
+                                    Text(BuildConfig.BUILD_COMMIT, style = MiuixTheme.textStyles.body2,
+                                        color = MiuixTheme.colorScheme.onSurfaceVariantSummary)
+                                },
+                            )
+                        }
                     }
                 }
             }
