@@ -1060,19 +1060,28 @@ private fun SavingsApp(
     // Pager destinations share a single root route. Register their back handler above NavDisplay
     // so the entry's own navigation-event bridge cannot take priority over it.
     val pagerBackState = rememberNavigationEventState(NavigationEventInfo.None)
-    val pagerBackEnabled = backStack.size == 1 && selectedTab != 0 &&
-        !goalEditor && !accountEditor && !disclosure &&
-        !deletingGoalVisible && !deletingAccountVisible && !importVisible && !bannerDecimalsSheet &&
-        !archivingVisible && !removingVisible && !restoringMissingVisible && !accountDeleteStep2
+    val backDialogsOpen = goalEditor || accountEditor || disclosure ||
+        deletingGoalVisible || deletingAccountVisible || importVisible || bannerDecimalsSheet ||
+        archivingVisible || removingVisible || restoringMissingVisible || accountDeleteStep2
+    // The root route is the only place where back can leave the app. Take back whenever the stack
+    // holds just that route, and decide from the settled page instead of the pager's target page:
+    // an interrupted spring leaves the target pointing elsewhere, which used to turn "back from
+    // home" into an in-app jump. The exit is explicit so no stale handler can swallow it.
+    val rootBackEnabled = backStack.size == 1 && !backDialogsOpen
+    val pagerBackEnabled = rootBackEnabled && pagerState.settledPage != 0
+    val rootBackActivity = context as? ComponentActivity
+    fun handleRootBack() {
+        if (pagerState.settledPage != 0) navigate(0) else rootBackActivity?.finish()
+    }
     if (appearance.predictiveBackEnabled) {
         NavigationBackHandler(
             state = pagerBackState,
-            isBackEnabled = pagerBackEnabled,
-            onBackCompleted = { navigate(0) },
+            isBackEnabled = rootBackEnabled,
+            onBackCompleted = { handleRootBack() },
         )
     } else {
         // Keep normal back navigation while opting out of the predictive transition.
-        BackHandler(enabled = pagerBackEnabled) { navigate(0) }
+        BackHandler(enabled = rootBackEnabled) { handleRootBack() }
     }
     val pagerBackInProgress = pagerBackState.transitionState as? NavigationEventTransitionState.InProgress
     val backProgress = if (appearance.predictiveBackEnabled && pagerBackEnabled) {
@@ -1085,26 +1094,20 @@ private fun SavingsApp(
     // handlers; the pager root uses BackHandler below on older APIs.
     val blockPredictive = !appearance.predictiveBackEnabled &&
         Build.VERSION.SDK_INT >= Build.VERSION_CODES.TIRAMISU &&
-        !goalEditor && !accountEditor && !disclosure &&
-        !deletingGoalVisible && !deletingAccountVisible && !importVisible && !bannerDecimalsSheet &&
-        !accountDeleteStep2
+        !backDialogsOpen
     if (blockPredictive) {
-        val activity = context as? ComponentActivity
-        DisposableEffect(activity, backStack.size, selectedTab, goalEditor, accountEditor, disclosure,
-            deletingGoalVisible, deletingAccountVisible, importVisible, archivingVisible, removingVisible,
-            restoringMissingVisible, accountDeleteStep2) {
+        DisposableEffect(rootBackActivity, backStack.size, pagerState.settledPage, backDialogsOpen) {
             val callback = OnBackInvokedCallback {
                 when {
                     backStack.size > 1 -> popRoute()
-                    selectedTab != 0 -> navigate(0)
-                    else -> activity?.finish()
+                    else -> handleRootBack()
                 }
             }
-            activity?.onBackInvokedDispatcher?.registerOnBackInvokedCallback(
+            rootBackActivity?.onBackInvokedDispatcher?.registerOnBackInvokedCallback(
                 OnBackInvokedDispatcher.PRIORITY_OVERLAY, callback,
             )
             onDispose {
-                activity?.onBackInvokedDispatcher?.unregisterOnBackInvokedCallback(callback)
+                rootBackActivity?.onBackInvokedDispatcher?.unregisterOnBackInvokedCallback(callback)
             }
         }
     }
