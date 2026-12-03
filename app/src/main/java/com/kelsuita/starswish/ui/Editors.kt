@@ -391,6 +391,8 @@ private fun CurrencyPreference(currency: String, title: String, enabled: Boolean
     // Read-only selector: reuse the glass text field's fill and corner radius so it sits in the
     // form as a field, without becoming an input.
     val fieldBackground = GlassTextFieldDefaults.textFieldColors().backgroundColor
+    // Menu entries read "人民币 CNY"; the code is still what gets stored.
+    val labels = SavingsCurrencies.map { currencyLabel(it) }
     Box(
         Modifier
             .fillMaxWidth()
@@ -401,7 +403,7 @@ private fun CurrencyPreference(currency: String, title: String, enabled: Boolean
     ) {
         GlassDropdownPreference(
             title = title,
-            items = SavingsCurrencies,
+            items = labels,
             selectedIndex = SavingsCurrencies.indexOf(currency),
             onSelectedIndexChange = { onSelect(SavingsCurrencies[it]) },
             backdrop = LocalModalBackdrop.current,
