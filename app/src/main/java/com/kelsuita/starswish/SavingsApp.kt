@@ -610,7 +610,7 @@ internal fun SavingsApp(
      */
     fun updateGoalBalances(goal: SavingGoal) {
         val linked = store.accounts().filter { it.id in goal.accountIds }
-        val ids = linked.filter { it.currency == CNY }.map { it.id }
+        val ids = linked.filter { webDavActive || it.currency == CNY }.map { it.id }
         // Never let a leftover accessibility queue from an earlier read bleed into this one.
         captureQueue = emptyList()
         captureTotal = 0

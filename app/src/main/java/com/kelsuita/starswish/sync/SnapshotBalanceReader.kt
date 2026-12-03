@@ -1,16 +1,20 @@
 package com.kelsuita.starswish.sync
 
+import com.kelsuita.starswish.data.CNY
+import com.kelsuita.starswish.data.SavingsCurrencies
+import com.kelsuita.starswish.data.currencyDigits
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.withContext
 import java.io.File
 import java.nio.ByteBuffer
 import java.nio.charset.CodingErrorAction
 import java.nio.charset.StandardCharsets
+import java.util.Locale
 
 internal data class SnapshotAccountBalance(
     val id: Long,
     val name: String,
-    val currency: Int,
+    val currency: String?,
     val cents: Long,
     val deleted: Boolean,
 )
@@ -59,23 +63,35 @@ internal object SnapshotBalanceReader {
         val cycleRows = cycles?.let { readRows(entries, it) }.orEmpty()
         if (cycleRows.isNotEmpty()) throw SyncError("webdav.error_cycles")
         val accountRows = readRows(entries, accounts)
-        val accountIds = accountRows.associate { row ->
-            val id = (row["id"] as? Number)?.toLong() ?: error("账户 ID 缺失")
-            id to true
+        val currencies = entities.values.singleOrNull { it.name == "CurrencyEntity" }
+            ?.let { readRows(entries, it) }.orEmpty().associate { row ->
+                val id = (row["id"] as Number).toLong()
+                val code = (row["code"] as? String)?.trim()?.uppercase(Locale.ROOT)
+                id to code?.takeIf { it in SavingsCurrencies }
+            }
+        val currencyById = accountRows.associate { row ->
+            val id = (row["id"] as Number).toLong()
+            val currencyId = (row["currency"] as? Number)?.toLong() ?: 0L
+            id to if (currencyId == 0L) CNY else currencies[currencyId]
         }
-        val centsById = accountIds.keys.associateWith { 0L }.toMutableMap()
+        val centsById = currencyById.keys.associateWith { 0L }.toMutableMap()
+        fun applyAmount(id: Long, raw: Any?, sign: Int) {
+            if (id == 0L) return
+            check(id in currencyById) { "明细指向不存在的账户 $id" }
+            val currency = currencyById[id] ?: return
+            centsById[id] = Math.addExact(centsById.getValue(id), Math.multiplyExact(amountCents(raw, currency), sign.toLong()))
+        }
         for (row in readRows(entries, details)) {
             if (row["isDelete"] == true || row["isPre"] == true) continue
             val type = (row["detailType"] as? Number)?.toInt() ?: error("明细类型缺失")
             val source = (row["accountId"] as? Number)?.toLong() ?: 0L
             val destination = (row["account2Id"] as? Number)?.toLong() ?: 0L
-            val amount = amountCents(row["accountAmount"])
             when (type) {
-                1, 4 -> add(centsById, source, amount)
-                0 -> add(centsById, source, -amount)
+                1, 4 -> applyAmount(source, row["accountAmount"], 1)
+                0 -> applyAmount(source, row["accountAmount"], -1)
                 2, 3 -> {
-                    add(centsById, source, -amount)
-                    add(centsById, destination, amountCents(row["accountAmount2"]))
+                    applyAmount(source, row["accountAmount"], -1)
+                    applyAmount(destination, row["accountAmount2"], 1)
                 }
                 else -> error("未支持的明细类型 $type，已停止同步")
             }
@@ -85,8 +101,7 @@ internal object SnapshotBalanceReader {
             val id = (row["id"] as Number).toLong()
             val name = (row["name"] as? String)?.takeIf(String::isNotBlank)
                 ?: error("账户名称缺失")
-            val currency = (row["currency"] as? Number)?.toInt() ?: 0
-            SnapshotAccountBalance(id, name, currency, centsById[id] ?: error("账户明细关联不一致"), false)
+            SnapshotAccountBalance(id, name, currencyById[id], centsById.getValue(id), false)
         }
     }
 
@@ -149,18 +164,13 @@ internal object SnapshotBalanceReader {
         else -> null
     }
 
-    private fun amountCents(raw: Any?): Long {
+    private fun amountCents(raw: Any?, currency: String): Long {
         val number = when (raw) {
             is Number -> raw.toString().toBigDecimal()
             is String -> raw.toBigDecimalOrNull() ?: error("金额数据无效")
             else -> error("金额字段缺失")
         }
-        return number.movePointRight(2).setScale(0, java.math.RoundingMode.HALF_UP).longValueExact()
-    }
-
-    private fun add(balances: MutableMap<Long, Long>, id: Long, amount: Long) {
-        if (id == 0L) return
-        balances[id] = Math.addExact(balances[id] ?: error("明细指向不存在的账户 $id"), amount)
+        return number.movePointRight(currencyDigits(currency)).setScale(0, java.math.RoundingMode.HALF_UP).longValueExact()
     }
 
     private object Constants {

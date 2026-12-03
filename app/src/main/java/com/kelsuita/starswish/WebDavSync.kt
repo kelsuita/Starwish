@@ -232,10 +232,6 @@ internal class WebDavSync(
                 if (current.isEmpty()) throw SyncError("webdav.error_empty_accounts")
                 var matched = 0
                 val changes = current.mapNotNull { account ->
-                    if (account.currency != CNY) {
-                        if (requested.size == 1) throw SyncError("webdav.error_currency", account.name)
-                        return@mapNotNull null
-                    }
                     val matches = balances.filter { it.name == account.name }
                     // A full re-read keeps accounts the backup does not contain; a read narrowed
                     // to a single account reports the missing match instead. A goal reads several
@@ -248,10 +244,10 @@ internal class WebDavSync(
                         throw SyncError("webdav.error_match", account.name)
                     }
                     val match = matches.single()
-                    if (match.currency != 0) throw SyncError("webdav.error_currency", account.name)
+                    if (match.currency != account.currency) throw SyncError("webdav.error_currency", account.name)
                     matched++
                     if (match.cents == account.balance) null
-                    else WebDavBalanceChange(account.id, account.name, account.balance, match.cents)
+                    else WebDavBalanceChange(account.id, account.name, account.balance, match.cents, account.currency)
                 }
                 if (matched == 0) throw SyncError("webdav.error_empty_accounts")
                 // Balance writes and the first successful sync require explicit confirmation.
@@ -397,13 +393,13 @@ internal class WebDavSync(
                     val remainingSlots = webDavPickerRemainingSlots(accountCount)
                     webDavPicker.forEach { option ->
                         val note = WebDavAccountSelection.selectionNote(option, webDavPickerSelection, remainingSlots)
-                        val amount = Money.display(option.cents, CNY)
+                        val amount = option.currency?.let { Money.display(option.cents, it) }
                         CheckboxPreference(
                             title = option.name,
                             summary = when {
-                                note != null -> "$amount · ${tr(note)}"
+                                note != null -> listOfNotNull(amount, tr(note)).joinToString(" · ")
                                 option.creates -> "$amount · ${tr("webdav.picker_create")}"
-                                else -> amount
+                                else -> amount.orEmpty()
                             },
                             checked = option.id in webDavPickerSelection,
                             enabled = note == null,
@@ -449,7 +445,7 @@ internal class WebDavSync(
                                 Text(change.name, style = MiuixTheme.textStyles.body1, maxLines = 1,
                                     overflow = androidx.compose.ui.text.style.TextOverflow.Ellipsis,
                                     modifier = Modifier.weight(1f))
-                                Text("${Money.display(change.before, CNY)} → ${Money.display(change.after, CNY)}",
+                                Text("${Money.display(change.before, change.currency)} → ${Money.display(change.after, change.currency)}",
                                     style = MiuixTheme.textStyles.body1, fontWeight = FontWeight.Bold)
                             }
                         }
@@ -459,7 +455,7 @@ internal class WebDavSync(
                                 Text(addition.name, style = MiuixTheme.textStyles.body1, maxLines = 1,
                                     overflow = androidx.compose.ui.text.style.TextOverflow.Ellipsis,
                                     modifier = Modifier.weight(1f))
-                                Text("${tr("webdav.new_account")} ${Money.display(addition.cents, CNY)}",
+                                Text("${tr("webdav.new_account")} ${Money.display(addition.cents, addition.currency)}",
                                     style = MiuixTheme.textStyles.body1, fontWeight = FontWeight.Bold)
                             }
                         }

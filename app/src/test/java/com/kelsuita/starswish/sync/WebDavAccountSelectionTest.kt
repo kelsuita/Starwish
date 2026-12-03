@@ -1,12 +1,13 @@
 package com.kelsuita.starswish.sync
 
 import com.kelsuita.starswish.data.BankAccount
+import com.kelsuita.starswish.data.CNY
 import org.junit.Assert.*
 import org.junit.Test
 
 class WebDavAccountSelectionTest {
     private fun local(name: String, balance: Long, id: String = name) = BankAccount(id, name, balance, 0)
-    private fun backup(id: Long, name: String, cents: Long, currency: Int = 0, deleted: Boolean = false) =
+    private fun backup(id: Long, name: String, cents: Long, currency: String? = CNY, deleted: Boolean = false) =
         SnapshotAccountBalance(id, name, currency, cents, deleted)
     private fun option(options: List<WebDavPickerAccount>, name: String) = options.single { it.name == name }
 
@@ -22,7 +23,7 @@ class WebDavAccountSelectionTest {
         val options = WebDavAccountSelection.options(
             listOf(
                 backup(1, "招商储蓄", 100),
-                backup(2, "外币", 100, currency = 1),
+                backup(2, "未知币种", 0, currency = null),
                 backup(3, "本地没有", 300),
                 backup(4, "重名", 100),
                 backup(5, "已删除", 100, deleted = true),
@@ -32,10 +33,32 @@ class WebDavAccountSelectionTest {
         assertEquals(4, options.size)
         assertNull(option(options, "招商储蓄").note)
         assertFalse(option(options, "招商储蓄").creates)
-        assertEquals("webdav.picker_currency", option(options, "外币").note)
+        assertEquals("webdav.picker_currency", option(options, "未知币种").note)
         assertNull(option(options, "本地没有").note)
         assertTrue(option(options, "本地没有").creates)
         assertEquals("webdav.picker_duplicate", option(options, "重名").note)
+    }
+
+    @Test fun steamIsCreatedAndUpdatedInItsBackupCurrency() {
+        val balances = listOf(backup(1, "Steam", 1299, currency = "USD"))
+        val options = WebDavAccountSelection.options(balances, emptyList())
+        assertNull(options.single().note)
+        assertTrue(WebDavAccountSelection.defaultSelection(options).isEmpty())
+        val plan = WebDavAccountSelection.plan(options, setOf(1L), emptyList())
+        val steam = plan.updatedAccounts(emptyList(), 10) { "steam" }.single()
+        assertEquals("USD", steam.currency)
+        assertEquals(1299L, steam.balance)
+
+        val existing = listOf(steam.copy(balance = 800))
+        val updateOptions = WebDavAccountSelection.options(balances, existing)
+        val update = WebDavAccountSelection.plan(updateOptions, WebDavAccountSelection.defaultSelection(updateOptions), existing)
+        assertEquals(1299L, update.updatedAccounts(existing, 20).single().balance)
+
+        val mismatch = WebDavAccountSelection.options(balances, listOf(steam.copy(currency = CNY)))
+        assertEquals("webdav.picker_currency_mismatch", mismatch.single().note)
+        assertThrows(IllegalArgumentException::class.java) {
+            update.updatedAccounts(listOf(existing.single().copy(currency = CNY)), 20)
+        }
     }
 
     @Test fun planCreatesMissingAccountsAndUpdatesSelectedBalances() {

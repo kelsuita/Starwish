@@ -3,6 +3,7 @@ package com.kelsuita.starswish.sync
 import com.kelsuita.starswish.data.BankAccount
 import com.kelsuita.starswish.data.CNY
 import com.kelsuita.starswish.data.Money
+import com.kelsuita.starswish.data.SavingsCurrencies
 import com.kelsuita.starswish.data.SavingsStore
 import com.kelsuita.starswish.data.tr
 import java.util.UUID
@@ -19,13 +20,14 @@ internal data class WebDavPickerAccount(
     val cents: Long,
     val note: String?,
     val creates: Boolean = false,
+    val currency: String? = CNY,
 )
 
 /** One local account whose balance will be replaced. */
-internal data class WebDavBalanceChange(val accountId: String, val name: String, val before: Long, val after: Long)
+internal data class WebDavBalanceChange(val accountId: String, val name: String, val before: Long, val after: Long, val currency: String = CNY)
 
 /** One local account created from a backup account that has no same-name counterpart. */
-internal data class WebDavAddition(val name: String, val cents: Long)
+internal data class WebDavAddition(val name: String, val cents: Long, val currency: String = CNY)
 
 /** Everything the confirmation sheet shows and the import applies. */
 internal data class WebDavImportPlan(
@@ -43,7 +45,7 @@ internal data class WebDavImportPlan(
         val nameCounts = accounts.groupingBy { it.name }.eachCount()
         changes.forEach { change ->
             val account = existing[change.accountId]
-            require(account != null && account.currency == CNY && account.name == change.name && account.balance == change.before &&
+            require(account != null && account.currency == change.currency && account.name == change.name && account.balance == change.before &&
                 nameCounts[change.name] == 1) {
                 tr("common.save_failed")
             }
@@ -55,6 +57,7 @@ internal data class WebDavImportPlan(
         val names = accounts.map { it.name }.toMutableSet()
         additions.forEach { addition ->
             require(addition.name.isNotBlank() && addition.name.length <= 40)
+            require(addition.currency in SavingsCurrencies)
             require(addition.cents in -Money.MAX_CENTS..Money.MAX_CENTS)
             require(names.add(addition.name)) { tr("account.error_name_exists") }
         }
@@ -63,7 +66,7 @@ internal data class WebDavImportPlan(
             if (change == null) account else account.copy(balance = change.after, updatedAt = now,
                 source = "account.source_webdav")
         } + additions.map { addition ->
-            BankAccount(newId(), addition.name, addition.cents, now, "account.source_webdav", now)
+            BankAccount(newId(), addition.name, addition.cents, now, "account.source_webdav", now, addition.currency)
         }
     }
 }
@@ -82,23 +85,23 @@ internal object WebDavAccountSelection {
      * stay unticked by default so a read only touches accounts that already exist locally.
      */
     fun options(balances: List<SnapshotAccountBalance>, localAccounts: List<BankAccount>): List<WebDavPickerAccount> {
-        val localCounts = localAccounts.groupingBy { it.name }.eachCount()
-        val foreignNames = localAccounts.filter { it.currency != CNY }.map { it.name }.toSet()
+        val localsByName = localAccounts.groupBy { it.name }
         val remoteCounts = balances.filterNot { it.deleted }.groupingBy { it.name }.eachCount()
         // Locale-aware so Chinese account names sort the way the system lists them.
         val byName = java.text.Collator.getInstance()
         return balances.filter { !it.deleted }
             .sortedWith(Comparator { left, right -> byName.compare(left.name, right.name) })
             .map { account ->
-                val creates = account.isCreatable(localCounts)
+                val local = localsByName[account.name].orEmpty()
                 val note = when {
-                    account.currency != 0 || account.name in foreignNames -> "webdav.picker_currency"
                     account.name.isBlank() || account.name.length > MAX_NAME_LENGTH -> "webdav.picker_name"
-                    (localCounts[account.name] ?: 0) > 1 || (remoteCounts[account.name] ?: 0) > 1 -> "webdav.picker_duplicate"
+                    local.size > 1 || (remoteCounts[account.name] ?: 0) > 1 -> "webdav.picker_duplicate"
+                    account.currency == null -> "webdav.picker_currency"
+                    local.any { it.currency != account.currency } -> "webdav.picker_currency_mismatch"
                     account.cents !in -Money.MAX_CENTS..Money.MAX_CENTS -> "webdav.picker_balance"
                     else -> null
                 }
-                WebDavPickerAccount(account.id, account.name, account.cents, note, creates && note == null)
+                WebDavPickerAccount(account.id, account.name, account.cents, note, local.isEmpty() && note == null, account.currency)
             }
     }
 
@@ -125,14 +128,12 @@ internal object WebDavAccountSelection {
             changes = selected.filterNot { it.creates }.mapNotNull { option ->
                 val account = localAccounts.singleOrNull { it.name == option.name }
                     ?: throw SyncError("webdav.error_match", option.name)
-                if (account.currency != CNY) throw SyncError("webdav.error_currency", account.name)
+                if (account.currency != option.currency) throw SyncError("webdav.error_currency", account.name)
                 if (account.balance == option.cents) null
-                else WebDavBalanceChange(account.id, account.name, account.balance, option.cents)
+                else WebDavBalanceChange(account.id, account.name, account.balance, option.cents, account.currency)
             },
-            additions = additions.map { WebDavAddition(it.name, it.cents) },
+            additions = additions.map { WebDavAddition(it.name, it.cents, requireNotNull(it.currency)) },
         )
     }
 
-    private fun SnapshotAccountBalance.isCreatable(localCounts: Map<String, Int>) =
-        !deleted && currency == 0 && name.isNotBlank() && name.length <= MAX_NAME_LENGTH && name !in localCounts
 }
