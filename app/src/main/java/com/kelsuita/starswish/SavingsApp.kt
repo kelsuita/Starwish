@@ -1064,7 +1064,7 @@ internal fun SavingsApp(
                             } else disclosure = true
                         },
                         onConnectWebDav = { webDav.beginWebDavRead() },
-                        onRereadWebDav = { webDav.readWebDav(chooseAccounts = false) },
+                        onRereadWebDav = { webDav.readWebDav() },
                         onOpenSort = { navigate(7) },
                         onAdd = { editingAccountId = null; accountEditor = true },
                         onEdit = { editingAccountId = it.id; accountEditor = true },
