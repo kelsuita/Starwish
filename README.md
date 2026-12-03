@@ -5,7 +5,7 @@
 > Write down what you want to buy, and watch it slowly come true.
 
 An Android savings-goal app built with Kotlin and Jetpack Compose. The interface is based on
-**Miuix 0.9.5-rc03** and borrows the large-title and settings-page language of HyperOS: whole-page
+**Miuix 0.9.5-rc04** and borrows the large-title and settings-page language of HyperOS: whole-page
 horizontal paging, a title that collapses while scrolling, a full color scheme derived from the
 accent color, and optional background blur.
 
