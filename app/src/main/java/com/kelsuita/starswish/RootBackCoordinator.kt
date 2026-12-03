@@ -1,0 +1,72 @@
+package com.kelsuita.starswish
+
+import android.os.Build
+import android.window.OnBackInvokedCallback
+import android.window.OnBackInvokedDispatcher
+import androidx.activity.ComponentActivity
+import androidx.activity.compose.BackHandler
+import androidx.compose.foundation.layout.WindowInsets
+import androidx.compose.foundation.layout.ime
+import androidx.compose.foundation.pager.PagerState
+import androidx.compose.runtime.Composable
+import androidx.compose.runtime.DisposableEffect
+import androidx.compose.runtime.getValue
+import androidx.compose.runtime.rememberUpdatedState
+import androidx.compose.ui.platform.LocalDensity
+import androidx.navigationevent.NavigationEventInfo
+import androidx.navigationevent.compose.NavigationBackHandler
+import androidx.navigationevent.compose.rememberNavigationEventState
+import com.kelsuita.starswish.data.Appearance
+
+/** Register in the app shell, above NavDisplay, so its root entry leaves tab back to the pager. */
+@Composable
+internal fun RootBackCoordinator(
+    activity: ComponentActivity?,
+    appearance: Appearance,
+    backStackSize: Int,
+    backDialogsOpen: Boolean,
+    visibleTab: Int,
+    pagerState: PagerState,
+    menuOpen: Boolean,
+    onReturnHome: () -> Unit,
+    onPopRoute: () -> Unit,
+) {
+    val pagerBackState = rememberNavigationEventState(NavigationEventInfo.None)
+    val rootBackEnabled = backStackSize == 1 && !backDialogsOpen
+    fun handleRootBack() {
+        if (pagerState.settledPage != 0 || pagerState.targetPage != 0) onReturnHome()
+        else activity?.finish()
+    }
+
+    if (appearance.predictiveBackEnabled) {
+        NavigationBackHandler(
+            state = pagerBackState,
+            isBackEnabled = rootBackEnabled && visibleTab != 0,
+            onBackCompleted = onReturnHome,
+        )
+    } else {
+        BackHandler(enabled = rootBackEnabled) { handleRootBack() }
+    }
+
+    // An unanimated platform callback also opts the NavDisplay routes out of predictive back.
+    if (!appearance.predictiveBackEnabled && !backDialogsOpen && activity != null &&
+        Build.VERSION.SDK_INT >= Build.VERSION_CODES.TIRAMISU
+    ) {
+        val onBack by rememberUpdatedState<() -> Unit> {
+            if (backStackSize > 1) onPopRoute() else handleRootBack()
+        }
+        DisposableEffect(activity, backStackSize, pagerState.settledPage) {
+            val dispatcher = activity.onBackInvokedDispatcher
+            val callback = OnBackInvokedCallback { onBack() }
+            dispatcher.registerOnBackInvokedCallback(OnBackInvokedDispatcher.PRIORITY_OVERLAY, callback)
+            onDispose { dispatcher.unregisterOnBackInvokedCallback(callback) }
+        }
+    }
+
+    if (appearance.predictiveBackEnabled && appearance.predictiveBackFix &&
+        activity != null && Build.VERSION.SDK_INT >= 34 && !backDialogsOpen &&
+        (backStackSize > 1 || menuOpen) && WindowInsets.ime.getBottom(LocalDensity.current) == 0
+    ) {
+        StarwishBackPreview(activity)
+    }
+}
