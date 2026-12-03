@@ -16,6 +16,7 @@ import androidx.activity.compose.setContent
 import androidx.activity.compose.rememberLauncherForActivityResult
 import androidx.activity.result.contract.ActivityResultContracts
 import androidx.navigationevent.NavigationEventInfo
+import androidx.navigationevent.NavigationEvent
 import androidx.navigationevent.NavigationEventTransitionState
 import androidx.navigationevent.compose.NavigationBackHandler
 import androidx.navigationevent.compose.rememberNavigationEventState
@@ -1142,6 +1143,13 @@ private fun SavingsApp(
     // The pane leaves empty space behind the expanded rail. Record the page color there too.
     val railBackdrop = if (blurActive && useGlassRail) rememberLayerBackdrop(backgroundColor = pageBackground) else null
     val moreMenuState = remember { MoreMenuState() }
+    val useBackFix = appearance.predictiveBackEnabled && appearance.predictiveBackFix && Build.VERSION.SDK_INT >= 34
+    if (useBackFix && rootBackActivity != null && !backDialogsOpen &&
+        (pagerBackEnabled || backStack.size > 1 || moreMenuState.show) &&
+        WindowInsets.ime.getBottom(LocalDensity.current) == 0
+    ) {
+        StarwishBackPreview(rootBackActivity)
+    }
     Scaffold(containerColor = pageBackground, contentWindowInsets = WindowInsets(0, 0, 0, 0)) {
     CompositionLocalProvider(LocalModalBackdrop provides modalBackdrop, LocalMoreMenu provides moreMenuState) {
     Box(Modifier.fillMaxSize()) menuLayer@{
@@ -1918,6 +1926,11 @@ private fun SavingsApp(
                         SwitchPreference(title = tr("settings.predictive_back"), summary = tr("settings.predictive_back_summary"),
                             checked = appearance.predictiveBackEnabled,
                             onCheckedChange = { value -> mutate { store.saveAppearance(store.appearance().copy(predictiveBackEnabled = value)) } })
+                        if (appearance.predictiveBackEnabled && Build.VERSION.SDK_INT >= 34) {
+                            SwitchPreference(title = tr("settings.predictive_back_fix"), summary = tr("settings.predictive_back_fix_summary"),
+                                checked = appearance.predictiveBackFix,
+                                onCheckedChange = { value -> mutate { store.saveAppearance(store.appearance().copy(predictiveBackFix = value)) } })
+                        }
                     }
                     GlassBottomSheet(
                         backdrop = modalBackdrop,
@@ -2098,9 +2111,10 @@ private fun SavingsApp(
         }
         Box(Modifier.fillMaxSize()
             .then(if (route.page < 3 && selectedTab != 0) Modifier.graphicsLayer {
-                translationX = size.width * 0.06f * backProgress
-                scaleX = 1f - 0.04f * backProgress
-                scaleY = 1f - 0.04f * backProgress
+                translationX = size.width * (if (useBackFix) 0.32f else 0.06f) * backProgress *
+                    (if (useBackFix && pagerBackInProgress?.latestEvent?.swipeEdge == NavigationEvent.EDGE_RIGHT) -1 else 1)
+                scaleX = 1f - (if (useBackFix) 0.12f else 0.04f) * backProgress
+                scaleY = scaleX
             } else Modifier)) {
         Box(Modifier.fillMaxSize()
             .then(if (bottomBackdrop != null) Modifier.layerBackdrop(bottomBackdrop) else Modifier)) {
