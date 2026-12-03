@@ -1029,7 +1029,7 @@ internal fun SavingsApp(
                         captureStatus = captureStatus,
                         // Same entry as the accounts page's 重新读取 WebDAV 数据 button: it only needs
                         // WebDAV to be enabled, not an already confirmed connection.
-                        onRefresh = if (webDavActive) ({ webDav.readWebDav() }) else null,
+                        onRefresh = if (webDavActive) ({ webDav.readWebDav(chooseAccounts = false) }) else null,
                         refreshBusy = webDav.busy,
                         rates = rates,
                         rateStatus = rateSnapshot?.let {
@@ -1068,7 +1068,9 @@ internal fun SavingsApp(
                             } else disclosure = true
                         },
                         onConnectWebDav = { webDav.beginWebDavRead() },
-                        onRereadWebDav = { webDav.readWebDav() },
+                        // A reread refreshes the accounts already on the phone and asks for
+                        // confirmation; picking accounts (including new ones) stays with 通过 WebDAV 读取.
+                        onRereadWebDav = { webDav.readWebDav(chooseAccounts = false) },
                         onOpenSort = { navigate(7) },
                         onAdd = { editingAccountId = null; accountEditor = true },
                         onEdit = { editingAccountId = it.id; accountEditor = true },
