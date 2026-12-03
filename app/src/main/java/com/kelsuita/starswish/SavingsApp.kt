@@ -1027,6 +1027,10 @@ internal fun SavingsApp(
                         goalGrid = goalGrid,
                         captureStatusShown = captureStatusShown,
                         captureStatus = captureStatus,
+                        // Same entry as the accounts page's 重新读取 WebDAV 数据 button: it only needs
+                        // WebDAV to be enabled, not an already confirmed connection.
+                        onRefresh = if (webDavActive) ({ webDav.readWebDav() }) else null,
+                        refreshBusy = webDav.busy,
                         rates = rates,
                         rateStatus = rateSnapshot?.let {
                             tr(if (rateError || it.nextUpdate <= System.currentTimeMillis() / 1000)

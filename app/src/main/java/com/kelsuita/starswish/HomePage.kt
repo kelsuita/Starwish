@@ -15,6 +15,7 @@ import com.kelsuita.starswish.ui.EmptyCard
 import com.kelsuita.starswish.ui.GoalCard
 import com.kelsuita.starswish.ui.Overview
 import com.kelsuita.starswish.ui.SectionTitlePadding
+import com.kelsuita.starswish.ui.iconRefresh
 
 internal fun LazyListScope.homePageItems(
     goals: List<SavingGoal>,
@@ -27,6 +28,8 @@ internal fun LazyListScope.homePageItems(
     goalGrid: Boolean,
     captureStatusShown: Boolean,
     captureStatus: @Composable () -> Unit,
+    onRefresh: (() -> Unit)?,
+    refreshBusy: Boolean,
     onOpenVault: () -> Unit,
     onOpenSort: () -> Unit,
     onAdd: () -> Unit,
@@ -55,10 +58,18 @@ internal fun LazyListScope.homePageItems(
         Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceBetween,
             verticalAlignment = Alignment.CenterVertically) {
             SmallTitle(tr("home.goal_list"), insideMargin = SectionTitlePadding)
-            MoreMenu(description = tr("goal.menu"), entries = listOf(DropdownEntry(listOf(
-                DropdownItem(tr("goal.new_goal"), onClick = { onAdd() }),
-                DropdownItem(tr("sort.title"), onClick = onOpenSort),
-            ))))
+            Row(verticalAlignment = Alignment.CenterVertically) {
+                if (onRefresh != null) {
+                    // Same action as the accounts page's 重新读取 WebDAV 数据 button.
+                    IconButton(onClick = onRefresh, enabled = !refreshBusy) {
+                        Icon(iconRefresh, contentDescription = tr("webdav.reread"), modifier = Modifier.size(24.dp))
+                    }
+                }
+                MoreMenu(description = tr("goal.menu"), entries = listOf(DropdownEntry(listOf(
+                    DropdownItem(tr("goal.new_goal"), onClick = { onAdd() }),
+                    DropdownItem(tr("sort.title"), onClick = onOpenSort),
+                ))))
+            }
         }
     }
     if (activeGoals.isEmpty()) {

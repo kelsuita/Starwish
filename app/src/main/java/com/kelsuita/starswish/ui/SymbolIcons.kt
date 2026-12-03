@@ -13,6 +13,7 @@ import top.yukonga.miuix.kmp.icon.symbol.HomeScreen
 import top.yukonga.miuix.kmp.icon.symbol.Link
 import top.yukonga.miuix.kmp.icon.symbol.More
 import top.yukonga.miuix.kmp.icon.symbol.Ok
+import top.yukonga.miuix.kmp.icon.symbol.Refresh
 import top.yukonga.miuix.kmp.icon.symbol.Settings
 import top.yukonga.miuix.kmp.symbol.toImageVector
 
@@ -26,4 +27,5 @@ internal val iconHome: ImageVector by lazy { MiuixIcons.Symbol.HomeScreen.toImag
 internal val iconLink: ImageVector by lazy { MiuixIcons.Symbol.Link.toImageVector() }
 internal val iconMore: ImageVector by lazy { MiuixIcons.Symbol.More.toImageVector() }
 internal val iconOk: ImageVector by lazy { MiuixIcons.Symbol.Ok.toImageVector() }
+internal val iconRefresh: ImageVector by lazy { MiuixIcons.Symbol.Refresh.toImageVector() }
 internal val iconSettings: ImageVector by lazy { MiuixIcons.Symbol.Settings.toImageVector() }
