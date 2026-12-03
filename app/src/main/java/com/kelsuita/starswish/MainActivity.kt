@@ -1065,10 +1065,8 @@ private fun SavingsApp(
     val backDialogsOpen = goalEditor || accountEditor || disclosure ||
         deletingGoalVisible || deletingAccountVisible || importVisible || bannerDecimalsSheet ||
         archivingVisible || removingVisible || restoringMissingVisible || accountDeleteStep2
-    // The root route is the only place where back can leave the app. Take back whenever the stack
-    // holds just that route, and decide from the settled page instead of the pager's target page:
-    // an interrupted spring leaves the target pointing elsewhere, which used to turn "back from
-    // home" into an in-app jump. The exit is explicit so no stale handler can swallow it.
+    // At home, leave predictive back to Android so it can preview the launcher. Use the settled
+    // tab for in-app back: an interrupted pager animation can still point at another target.
     val rootBackEnabled = backStack.size == 1 && !backDialogsOpen
     val pagerBackEnabled = rootBackEnabled && pagerState.settledPage != 0
     val rootBackActivity = context as? ComponentActivity
@@ -1078,8 +1076,8 @@ private fun SavingsApp(
     if (appearance.predictiveBackEnabled) {
         NavigationBackHandler(
             state = pagerBackState,
-            isBackEnabled = rootBackEnabled,
-            onBackCompleted = { handleRootBack() },
+            isBackEnabled = pagerBackEnabled,
+            onBackCompleted = { navigate(0) },
         )
     } else {
         // Keep normal back navigation while opting out of the predictive transition.
