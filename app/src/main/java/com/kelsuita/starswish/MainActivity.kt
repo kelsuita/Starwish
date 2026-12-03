@@ -1068,10 +1068,15 @@ private fun SavingsApp(
     // At home, leave predictive back to Android so it can preview the launcher. Use the settled
     // tab for in-app back: an interrupted pager animation can still point at another target.
     val rootBackEnabled = backStack.size == 1 && !backDialogsOpen
-    val pagerBackEnabled = rootBackEnabled && pagerState.settledPage != 0
+    // The pager renders targetPage as the selected tab while its spring is still settling.
+    // Include that target so a back gesture started during the transition is not handed to Android
+    // as an app-exit gesture while the settings/accounts page is already visible.
+    val pagerBackEnabled = rootBackEnabled &&
+        (pagerState.settledPage != 0 || pagerState.targetPage != 0)
     val rootBackActivity = context as? ComponentActivity
     fun handleRootBack() {
-        if (pagerState.settledPage != 0) navigate(0) else rootBackActivity?.finish()
+        if (pagerState.settledPage != 0 || pagerState.targetPage != 0) navigate(0)
+        else rootBackActivity?.finish()
     }
     if (appearance.predictiveBackEnabled) {
         NavigationBackHandler(
