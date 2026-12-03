@@ -16,13 +16,12 @@ import androidx.activity.compose.setContent
 import androidx.activity.compose.rememberLauncherForActivityResult
 import androidx.activity.result.contract.ActivityResultContracts
 import androidx.navigationevent.NavigationEventInfo
-import androidx.navigationevent.NavigationEvent
-import androidx.navigationevent.NavigationEventTransitionState
 import androidx.navigationevent.compose.NavigationBackHandler
 import androidx.navigationevent.compose.rememberNavigationEventState
 import androidx.activity.enableEdgeToEdge
 import androidx.core.view.WindowInsetsControllerCompat
 import androidx.compose.animation.AnimatedVisibility
+import androidx.compose.animation.CapturedAnimatedVisibility
 import androidx.compose.animation.animateContentSize
 import androidx.compose.animation.expandVertically
 import androidx.compose.animation.fadeIn
@@ -66,7 +65,6 @@ import androidx.compose.foundation.shape.GenericShape
 import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.RectangleShape
-import androidx.compose.ui.graphics.graphicsLayer
 import androidx.compose.ui.graphics.vector.ImageVector
 import top.yukonga.miuix.kmp.blur.Backdrop
 import top.yukonga.miuix.kmp.blur.BlendColorEntry
@@ -403,7 +401,8 @@ private fun SavingsApp(
     val accountSortQueue = remember { SortWriteQueue(scope) }
     val vaultSortQueue = remember { SortWriteQueue(scope) }
     var navigationJob by remember { mutableStateOf<Job?>(null) }
-    val selectedTab = pagerState.targetPage
+    var requestedTab by remember { mutableStateOf<Int?>(null) }
+    val selectedTab = requestedTab ?: pagerState.targetPage
     // Compact/medium/expanded breakpoints follow the Miuix adaptive shell: phones keep the
     // bottom bar, landscape phones and tablets switch to a side rail, and the widest windows
     // expand the rail. Content stays centred instead of stretching across a large window.
@@ -476,7 +475,14 @@ private fun SavingsApp(
         else {
             while (backStack.size > 1) backStack.removeLastOrNull()
             navigationJob?.cancel()
-            navigationJob = scope.launch { pagerState.springAnimateToPage(page) }
+            requestedTab = page
+            navigationJob = scope.launch {
+                try {
+                    pagerState.springAnimateToPage(page)
+                } finally {
+                    if (navigationJob === coroutineContext[Job]) requestedTab = null
+                }
+            }
         }
     }
     fun popRoute() {
@@ -1066,14 +1072,8 @@ private fun SavingsApp(
     val backDialogsOpen = goalEditor || accountEditor || disclosure ||
         deletingGoalVisible || deletingAccountVisible || importVisible || bannerDecimalsSheet ||
         archivingVisible || removingVisible || restoringMissingVisible || accountDeleteStep2
-    // At home, leave predictive back to Android so it can preview the launcher. Use the settled
-    // tab for in-app back: an interrupted pager animation can still point at another target.
     val rootBackEnabled = backStack.size == 1 && !backDialogsOpen
-    // The pager renders targetPage as the selected tab while its spring is still settling.
-    // Include that target so a back gesture started during the transition is not handed to Android
-    // as an app-exit gesture while the settings/accounts page is already visible.
-    val pagerBackEnabled = rootBackEnabled &&
-        (pagerState.settledPage != 0 || pagerState.targetPage != 0)
+    val pagerBackEnabled = rootBackEnabled && selectedTab != 0
     val rootBackActivity = context as? ComponentActivity
     fun handleRootBack() {
         if (pagerState.settledPage != 0 || pagerState.targetPage != 0) navigate(0)
@@ -1089,10 +1089,6 @@ private fun SavingsApp(
         // Keep normal back navigation while opting out of the predictive transition.
         BackHandler(enabled = rootBackEnabled) { handleRootBack() }
     }
-    val pagerBackInProgress = pagerBackState.transitionState as? NavigationEventTransitionState.InProgress
-    val backProgress = if (appearance.predictiveBackEnabled && pagerBackEnabled) {
-        pagerBackInProgress?.latestEvent?.progress ?: 0f
-    } else 0f
 
     // NavDisplay has its own predictive handler for pushed routes, and the activity can animate
     // to home as well. When the preference is off, take over back with a plain high-priority
@@ -1145,7 +1141,7 @@ private fun SavingsApp(
     val moreMenuState = remember { MoreMenuState() }
     val useBackFix = appearance.predictiveBackEnabled && appearance.predictiveBackFix && Build.VERSION.SDK_INT >= 34
     if (useBackFix && rootBackActivity != null && !backDialogsOpen &&
-        (pagerBackEnabled || backStack.size > 1 || moreMenuState.show) &&
+        (backStack.size > 1 || moreMenuState.show) &&
         WindowInsets.ime.getBottom(LocalDensity.current) == 0
     ) {
         StarwishBackPreview(rootBackActivity)
@@ -1926,7 +1922,11 @@ private fun SavingsApp(
                         SwitchPreference(title = tr("settings.predictive_back"), summary = tr("settings.predictive_back_summary"),
                             checked = appearance.predictiveBackEnabled,
                             onCheckedChange = { value -> mutate { store.saveAppearance(store.appearance().copy(predictiveBackEnabled = value)) } })
-                        if (appearance.predictiveBackEnabled && Build.VERSION.SDK_INT >= 34) {
+                        CapturedAnimatedVisibility(
+                            visible = appearance.predictiveBackEnabled && Build.VERSION.SDK_INT >= 34,
+                            enter = fadeIn() + expandVertically(),
+                            exit = fadeOut() + shrinkVertically(),
+                        ) {
                             SwitchPreference(title = tr("settings.predictive_back_fix"), summary = tr("settings.predictive_back_fix_summary"),
                                 checked = appearance.predictiveBackFix,
                                 onCheckedChange = { value -> mutate { store.saveAppearance(store.appearance().copy(predictiveBackFix = value)) } })
@@ -2109,13 +2109,7 @@ private fun SavingsApp(
         }
         }
         }
-        Box(Modifier.fillMaxSize()
-            .then(if (route.page < 3 && selectedTab != 0) Modifier.graphicsLayer {
-                translationX = size.width * (if (useBackFix) 0.32f else 0.06f) * backProgress *
-                    (if (useBackFix && pagerBackInProgress?.latestEvent?.swipeEdge == NavigationEvent.EDGE_RIGHT) -1 else 1)
-                scaleX = 1f - (if (useBackFix) 0.12f else 0.04f) * backProgress
-                scaleY = scaleX
-            } else Modifier)) {
+        Box(Modifier.fillMaxSize()) {
         Box(Modifier.fillMaxSize()
             .then(if (bottomBackdrop != null) Modifier.layerBackdrop(bottomBackdrop) else Modifier)) {
                 if (route.page >= 3) pageContent(route.page)

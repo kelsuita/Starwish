@@ -20,6 +20,7 @@ internal fun StarwishBackPreview(activity: ComponentActivity) {
         val input = DirectNavigationEventInput()
         dispatcher.addInput(input)
         var active = false
+        var receivingProgress = false
         var animation: ValueAnimator? = null
         fun cancel() {
             animation?.cancel()
@@ -32,12 +33,21 @@ internal fun StarwishBackPreview(activity: ComponentActivity) {
                 fun frame(progress: Float) = NavigationEvent(swipeEdge = event.swipeEdge,
                     touchX = event.touchX, touchY = event.touchY, progress = progress)
                 active = true
+                receivingProgress = false
                 input.backStarted(frame(0f))
                 animation = ValueAnimator.ofFloat(0f, 0.42f).apply {
                     duration = 220
                     addUpdateListener { input.backProgressed(frame(it.animatedValue as Float)) }
                     start()
                 }
+            }
+
+            override fun onBackProgressed(event: BackEvent) {
+                if (!active || (!receivingProgress && event.progress == 0f)) return
+                receivingProgress = true
+                animation?.cancel()
+                input.backProgressed(NavigationEvent(swipeEdge = event.swipeEdge,
+                    touchX = event.touchX, touchY = event.touchY, progress = event.progress))
             }
 
             override fun onBackCancelled() = cancel()
