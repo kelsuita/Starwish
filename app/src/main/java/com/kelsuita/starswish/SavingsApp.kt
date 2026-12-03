@@ -1,108 +1,53 @@
 package com.kelsuita.starswish
 
 import android.annotation.SuppressLint
-import android.content.Intent
-import android.os.Build
-import android.util.Log
 import androidx.activity.ComponentActivity
 import androidx.activity.compose.rememberLauncherForActivityResult
 import androidx.activity.result.contract.ActivityResultContracts
-import androidx.compose.animation.AnimatedVisibility
-import androidx.compose.animation.CapturedAnimatedVisibility
-import androidx.compose.animation.animateContentSize
-import androidx.compose.animation.expandVertically
-import androidx.compose.animation.fadeIn
-import androidx.compose.animation.fadeOut
-import androidx.compose.animation.shrinkVertically
 import androidx.compose.foundation.pager.HorizontalPager
 import androidx.compose.foundation.pager.PagerDefaults
 import androidx.compose.foundation.pager.rememberPagerState
-import androidx.compose.animation.core.animateFloatAsState
-import androidx.compose.animation.core.animate
-import androidx.compose.animation.core.snap
-import androidx.compose.animation.core.tween
-import androidx.compose.foundation.Canvas
-import androidx.compose.foundation.gestures.awaitEachGesture
-import androidx.compose.foundation.gestures.awaitFirstDown
-import androidx.compose.foundation.gestures.detectDragGestures
-import androidx.compose.foundation.gestures.scrollBy
-import androidx.compose.foundation.gestures.waitForUpOrCancellation
 import androidx.compose.foundation.background
-import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.*
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.items
 import androidx.compose.foundation.lazy.rememberLazyListState
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.ScrollState
-import androidx.compose.foundation.text.BasicText
-import androidx.compose.foundation.text.KeyboardOptions
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.runtime.*
 import androidx.compose.runtime.saveable.Saver
 import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
-import androidx.compose.ui.draw.clip
-import androidx.compose.ui.zIndex
-import androidx.compose.ui.geometry.Offset
-import androidx.compose.foundation.shape.GenericShape
-import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.RectangleShape
-import androidx.compose.ui.graphics.vector.ImageVector
-import top.yukonga.miuix.kmp.blur.Backdrop
 import top.yukonga.miuix.kmp.blur.BlendColorEntry
 import top.yukonga.miuix.kmp.blur.BlurDefaults
 import top.yukonga.miuix.kmp.material.isRuntimeShaderSupported
 import top.yukonga.miuix.kmp.blur.layerBackdrop
 import top.yukonga.miuix.kmp.blur.rememberLayerBackdrop
 import top.yukonga.miuix.kmp.blur.textureBlur
-import top.yukonga.miuix.kmp.glass.GlassBottomSheet
-import top.yukonga.miuix.kmp.glass.GlassCard
-import top.yukonga.miuix.kmp.basic.Card
-import top.yukonga.miuix.kmp.glass.GlassTextField
 import top.yukonga.miuix.kmp.glass.GlassIconButton
 import top.yukonga.miuix.kmp.glass.GlassNavigationBar
 import top.yukonga.miuix.kmp.glass.GlassNavigationRail
 import top.yukonga.miuix.kmp.glass.GlassNavigationRailDefaults
 import top.yukonga.miuix.kmp.glass.rememberGlassNavigationRailState
 import top.yukonga.miuix.kmp.glass.GlassNavigationItem
-import top.yukonga.miuix.kmp.glass.GlassTopAppBar
 import top.yukonga.miuix.kmp.glass.GlassTopAppBarDefaults
-import androidx.compose.ui.hapticfeedback.HapticFeedbackType
 import androidx.compose.ui.input.nestedscroll.nestedScroll
-import androidx.compose.ui.input.pointer.PointerEventPass
-import androidx.compose.ui.input.pointer.pointerInput
-import androidx.compose.ui.layout.onSizeChanged
 import androidx.compose.ui.layout.onGloballyPositioned
 import androidx.compose.ui.layout.positionInWindow
 import androidx.compose.ui.layout.layout
 import androidx.compose.ui.draw.clipToBounds
 import androidx.compose.ui.platform.LocalConfiguration
 import androidx.compose.ui.platform.LocalContext
-import androidx.compose.ui.platform.LocalHapticFeedback
 import androidx.compose.ui.platform.LocalLayoutDirection
 import androidx.compose.ui.semantics.contentDescription
-import androidx.compose.ui.semantics.clearAndSetSemantics
-import androidx.compose.ui.semantics.semantics
-import androidx.compose.ui.semantics.CustomAccessibilityAction
-import androidx.compose.ui.semantics.customActions
-import androidx.compose.ui.semantics.stateDescription
 import androidx.compose.ui.text.font.FontWeight
-import androidx.compose.ui.text.TextStyle
-import androidx.compose.ui.text.input.KeyboardType
-import androidx.compose.foundation.text.input.InputTransformation
-import androidx.compose.foundation.text.input.TextFieldLineLimits
-import androidx.compose.foundation.text.input.TextFieldState
-import androidx.compose.foundation.text.input.rememberTextFieldState
-import androidx.compose.foundation.text.input.setTextAndPlaceCursorAtEnd
 import androidx.compose.ui.unit.Dp
-import androidx.compose.ui.unit.DpSize
 import androidx.compose.ui.unit.dp
-import androidx.compose.ui.unit.sp
 import kotlinx.serialization.Serializable
-import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Job
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.withContext
@@ -123,89 +68,35 @@ import top.yukonga.miuix.kmp.nav.core.rememberNavBackStack
 import top.yukonga.miuix.kmp.nav.core.rememberNavSystemCornerRadius
 import top.yukonga.miuix.kmp.nav.transition.NavSwipeDirection
 import top.yukonga.miuix.kmp.nav.transition.NavTransitions
-import top.yukonga.miuix.kmp.preference.ArrowPreference
-import top.yukonga.miuix.kmp.preference.SwitchPreference
-import top.yukonga.miuix.kmp.preference.CheckboxPreference
-import top.yukonga.miuix.kmp.preference.RadioButtonPreference
 import com.kelsuita.starswish.ui.iconBack
 import com.kelsuita.starswish.ui.LocalModalBackdrop
 import com.kelsuita.starswish.ui.iconBankCards
-import com.kelsuita.starswish.ui.iconClose
 import com.kelsuita.starswish.ui.iconHome
 import com.kelsuita.starswish.ui.LocalMoreMenu
 import com.kelsuita.starswish.ui.MoreMenu
 import com.kelsuita.starswish.ui.MoreMenuHost
 import com.kelsuita.starswish.ui.DialogAction
 import top.yukonga.miuix.kmp.glass.GlassDialogButtonRole
-import top.yukonga.miuix.kmp.glass.GlassDropdownPreference
 import top.yukonga.miuix.kmp.glass.GlassIconButton
 import com.kelsuita.starswish.ui.isMiuixWideWindow
 import com.kelsuita.starswish.ui.MoreMenuState
-import com.kelsuita.starswish.ui.iconOk
 import com.kelsuita.starswish.ui.iconSettings
-import top.yukonga.miuix.kmp.squircle.squircleSurface
-import top.yukonga.miuix.kmp.squircle.isSquircleEnabled
-import top.yukonga.miuix.kmp.squircle.addSquircleRect
-import top.yukonga.miuix.kmp.squircle.squircleClip
-import top.yukonga.miuix.kmp.utils.PressFeedbackType
 import com.kelsuita.starswish.data.*
-import com.kelsuita.starswish.ui.isDarkScheme
-import com.kelsuita.starswish.ui.primaryButtonColors
-import com.kelsuita.starswish.ui.primaryTextButtonColors
 import com.kelsuita.starswish.data.fetchHitokoto
-import com.kelsuita.starswish.sync.WebDavClient
-import com.kelsuita.starswish.sync.WebDavSettings
-import com.kelsuita.starswish.sync.SnapshotBalanceReader
-import com.kelsuita.starswish.sync.WebDavAccountSelection
-import com.kelsuita.starswish.sync.WebDavBalanceChange
-import com.kelsuita.starswish.sync.WebDavImportPlan
-import com.kelsuita.starswish.sync.WebDavPickerAccount
-import com.kelsuita.starswish.sync.XiaoxingBackupDecryptor
-import com.kelsuita.starswish.sync.SyncError
-import java.io.File
-import java.math.BigDecimal
-import java.math.RoundingMode
 import java.text.Collator
 import java.text.SimpleDateFormat
-import java.time.Instant
-import java.time.LocalDate
-import java.time.ZoneId
-import java.time.format.DateTimeFormatter
 import java.util.Date
 import java.util.Locale
-import java.util.UUID
-import java.util.concurrent.ConcurrentHashMap
-import kotlin.math.roundToInt
 import top.yukonga.miuix.kmp.basic.*
 import top.yukonga.miuix.kmp.theme.MiuixTheme
-import top.yukonga.miuix.kmp.theme.ThemePaletteStyle
 import com.kelsuita.starswish.ui.AccountEditor
-import com.kelsuita.starswish.ui.AnimatedPercentText
-import com.kelsuita.starswish.ui.AnimatedProgressBar
 import com.kelsuita.starswish.ui.AppDialog
 import com.kelsuita.starswish.ui.DialogHost
-import com.kelsuita.starswish.ui.EmptyCard
-import com.kelsuita.starswish.ui.FieldError
-import com.kelsuita.starswish.ui.GoalCard
 import com.kelsuita.starswish.ui.GoalEditor
-import com.kelsuita.starswish.ui.HelpStep
-import com.kelsuita.starswish.ui.IconTile
-import com.kelsuita.starswish.ui.XiaoxingIconTile
 import com.kelsuita.starswish.ui.Note
-import com.kelsuita.starswish.ui.Overview
-import com.kelsuita.starswish.ui.Panel
-import com.kelsuita.starswish.ui.SectionTitlePadding
-import com.kelsuita.starswish.ui.SortCard
-import com.kelsuita.starswish.ui.ThemeModePicker
-import com.kelsuita.starswish.ui.SortDragState
 import com.kelsuita.starswish.ui.SortPageState
 import com.kelsuita.starswish.ui.SortSnapshot
 import com.kelsuita.starswish.ui.SortWriteQueue
-import com.kelsuita.starswish.ui.StatusPill
-import com.kelsuita.starswish.ui.Symbol
-import com.kelsuita.starswish.ui.achievedDate
-import com.kelsuita.starswish.ui.formatBannerPercent
-import com.kelsuita.starswish.ui.timeLabel
 
 @Serializable
 private data class AppRoute(val page: Int) : NavKey
@@ -219,25 +110,6 @@ private val PendingBackupSaver = Saver<String?, String>(
     save = { json -> json?.takeIf { it.length <= PENDING_BACKUP_SAVE_LIMIT } },
     restore = { it },
 )
-
-@Composable
-private fun SheetAction(
-    icon: ImageVector,
-    description: String,
-    enabled: Boolean = true,
-    onClick: () -> Unit,
-) {
-    if (enabled) {
-        GlassIconButton(onClick = onClick) {
-            Icon(icon, contentDescription = description, tint = MiuixTheme.colorScheme.onSurface)
-        }
-    } else {
-        // The rc03 glass icon button does not expose an enabled parameter.
-        IconButton(onClick = onClick, enabled = false) {
-            Icon(icon, contentDescription = description, tint = MiuixTheme.colorScheme.onSurface.copy(alpha = 0.38f))
-        }
-    }
-}
 
 @SuppressLint("NewApi")
 @Composable
@@ -366,35 +238,6 @@ internal fun SavingsApp(
     var editingAccountId by rememberSaveable { mutableStateOf<String?>(null) }
     var accountEditor by rememberSaveable { mutableStateOf(false) }
     var disclosure by rememberSaveable { mutableStateOf(false) }
-    var webDavSheet by remember { mutableStateOf(false) }
-    var webDavBusy by remember { mutableStateOf(false) }
-    // Keep the request pending across Activity recreation until it gets a terminal result.
-    var vaultRefreshRequest by rememberSaveable { mutableStateOf(0L) }
-    var vaultRefreshHandled by rememberSaveable { mutableStateOf(0L) }
-    var vaultRefreshInConfirmation by remember { mutableStateOf<Long?>(null) }
-    val webDavUrl = rememberTextFieldState()
-    val webDavAccount = rememberTextFieldState()
-    val webDavPassword = remember { TextFieldState() }
-    // True once the user edits the password field. Used to keep the stored "connected" flag
-    // only when the credentials really changed, and to avoid overwriting typing during a
-    // background decrypt.
-    var webDavPasswordEdited by remember { mutableStateOf(false) }
-    // Accounts the pending read is limited to; empty means the whole backup. A goal card fills
-    // it with that goal's linked accounts so the read touches nothing else.
-    var webDavAccountIds by rememberSaveable { mutableStateOf(emptyList<String>()) }
-    var webDavPlan by remember { mutableStateOf<WebDavImportPlan?>(null) }
-    var webDavChangesVisible by remember { mutableStateOf(false) }
-    // Kept aside until the credential sheet has finished hiding: stacking two bottom sheets
-    // leaves the outgoing one visible behind the confirmation and both disappear on drag.
-    var pendingWebDavPlan by remember { mutableStateOf<WebDavImportPlan?>(null) }
-    // The account picker opens only for the panel buttons, which have no target local account:
-    // it lists the accounts found in the backup after the connection succeeds.
-    var webDavPicker by remember { mutableStateOf<List<WebDavPickerAccount>>(emptyList()) }
-    var webDavPickerVisible by remember { mutableStateOf(false) }
-    var webDavPickerSelection by remember { mutableStateOf<Set<Long>>(emptySet()) }
-    // Same reason as [pendingWebDavPlan]: the picker must wait for the credentials sheet to
-    // finish hiding before it can animate in.
-    var pendingWebDavPicker by remember { mutableStateOf<List<WebDavPickerAccount>?>(null) }
     // The goal sheet can request the account sheet; open it only after the goal sheet is gone.
     var openAccountAfterGoal by remember { mutableStateOf(false) }
     var aboutIconTaps by rememberSaveable { mutableIntStateOf(0) }
@@ -423,12 +266,11 @@ internal fun SavingsApp(
     var importVisible by rememberSaveable { mutableStateOf(false) }
     // The banner decimal count is edited in a sheet, so the draft only hits storage on confirm.
     var bannerDecimalsSheet by remember { mutableStateOf(false) }
-    var bannerDecimalsDraft by remember { mutableIntStateOf(0) }
+    val bannerDecimalsDraft = remember { mutableIntStateOf(0) }
     // Account ids a goal card still has to read through the accessibility service, in order. The
     // queue keeps 「更新余额」 on the goal card instead of sending the user to the accounts page.
     var captureQueue by rememberSaveable { mutableStateOf(emptyList<String>()) }
     var captureTotal by rememberSaveable { mutableIntStateOf(0) }
-    val hapticFeedback = LocalHapticFeedback.current
     val pendingBackup = remember(pendingBackupJson) {
         pendingBackupJson?.let { runCatching { BackupData.fromJson(it) }.getOrNull() }
     }
@@ -506,6 +348,7 @@ internal fun SavingsApp(
     }
     fun mutate(block: () -> Unit): Boolean = runCatching { block(); refresh(); true }
         .getOrElse { notify(it.message ?: tr("common.operation_failed")); false }
+    val webDav = rememberWebDavSync(store, scope, refresh, ::notify, ::mutate)
     fun invalidateSortUndo() {
         sortUndoJob?.cancel()
         sortUndoJob = null
@@ -722,183 +565,7 @@ internal fun SavingsApp(
         captureQueue = emptyList()
         captureTotal = 0
     }
-    fun webDavReadBlocked(): Boolean = webDavBusy || webDavChangesVisible || webDavPickerVisible ||
-        webDavPlan != null || webDavPicker.isNotEmpty() || pendingWebDavPlan != null || pendingWebDavPicker != null
-
-    fun beginWebDavRead(accountIds: List<String> = emptyList()) {
-        if (!store.developerModeEnabled() || !store.webDavBalanceEnabled()) return
-        if (webDavReadBlocked()) {
-            notify(tr("webdav.finish_current_read"))
-            return
-        }
-        webDavAccountIds = accountIds
-        webDavUrl.setTextAndPlaceCursorAtEnd(store.webDavUrl())
-        webDavAccount.setTextAndPlaceCursorAtEnd(store.webDavAccount())
-        webDavPasswordEdited = false
-        webDavPassword.setTextAndPlaceCursorAtEnd("")
-        webDavSheet = true
-        // Decrypting touches the keystore, so keep it off the UI thread. The sheet opens with an
-        // empty password and fills in as soon as the stored secret is available.
-        scope.launch {
-            val stored = withContext(Dispatchers.IO) {
-                runCatching { WebDavSettings.decryptPassword(store.encryptedWebDavPassword()) }
-            }
-            stored.exceptionOrNull()?.let { notify(it.message ?: tr("common.operation_failed")) }
-            if (!webDavPasswordEdited) webDavPassword.setTextAndPlaceCursorAtEnd(stored.getOrDefault(""))
-        }
-    }
-    fun presentWebDavPicker(options: List<WebDavPickerAccount>) {
-        webDavPicker = options
-        webDavPickerSelection = WebDavAccountSelection.defaultSelection(options)
-        webDavPickerVisible = true
-    }
-    /** Applies a plan in one store mutation; returns false when the store rejected it. */
-    fun applyWebDavPlan(plan: WebDavImportPlan): Boolean {
-        val now = System.currentTimeMillis()
-        val applied = mutate { store.applyWebDavPlan(plan, now) }
-        if (applied) notify(when {
-            plan.changes.isEmpty() && plan.additions.isEmpty() -> tr("webdav.no_changes")
-            plan.additions.isEmpty() -> tr("webdav.success", plan.changes.size)
-            else -> tr("webdav.success_with_new", plan.changes.size, plan.additions.size)
-        })
-        return applied
-    }
-    /** The picker is the last step of a panel read, so the chosen plan is applied right away. */
-    fun confirmWebDavPicker() {
-        if (!webDavPickerVisible) return
-        val selected = webDavPicker.filter { it.note == null && it.id in webDavPickerSelection }
-        if (selected.isEmpty()) return
-        val plan = try {
-            WebDavAccountSelection.plan(webDavPicker, webDavPickerSelection, store.accounts())
-        } catch (error: IllegalArgumentException) {
-            notify(error.message ?: tr("common.save_failed"))
-            return
-        } catch (error: SyncError) {
-            notify(error.arg?.let { tr(error.key, it) } ?: tr(error.key))
-            return
-        }
-        if (!applyWebDavPlan(plan)) return
-        webDavPickerVisible = false
-    }
-    fun readWebDav(
-        accountIds: List<String> = emptyList(),
-        chooseAccounts: Boolean = true,
-        vaultRequest: Long? = null,
-    ) {
-        if (!store.developerModeEnabled() || !store.webDavBalanceEnabled()) return
-        if (webDavReadBlocked()) {
-            if (vaultRequest == null) notify(tr("webdav.finish_current_read"))
-            return
-        }
-        val saveCredentials = webDavSheet
-        val requested = if (saveCredentials) webDavAccountIds else accountIds
-        // Only a real credential edit should invalidate the stored "connected" state.
-        val credentialsEdited = saveCredentials && (webDavPasswordEdited ||
-            webDavUrl.text.toString().trim() != store.webDavUrl() || webDavAccount.text.toString().trim() != store.webDavAccount())
-        webDavBusy = true
-        if (!saveCredentials && vaultRequest == null) notify(tr("webdav.reading_toast"))
-        scope.launch {
-            val temp = File(context.cacheDir, "webdav-${UUID.randomUUID()}").apply { mkdirs() }
-            var client: WebDavClient? = null
-            try {
-                val url = if (saveCredentials) webDavUrl.text.toString() else store.webDavUrl()
-                val username = if (saveCredentials) webDavAccount.text.toString() else store.webDavAccount()
-                val password = if (saveCredentials) webDavPassword.text.toString()
-                    else withContext(Dispatchers.IO) { WebDavSettings.decryptPassword(store.encryptedWebDavPassword()) }
-                if (username.isBlank() || password.isBlank()) throw SyncError("webdav.error_credentials")
-                val webdav = WebDavClient(url, username, password)
-                client = webdav
-                val backup = webdav.latestBackup()
-                val archive = File(temp, "backup.lch")
-                val database = File(temp, "snapshot.mdb")
-                withContext(Dispatchers.IO) { webdav.download(backup, archive) }
-                withContext(Dispatchers.IO) { XiaoxingBackupDecryptor.decrypt(archive, database) }
-                val balances = SnapshotBalanceReader.read(database)
-                if (saveCredentials) withContext(Dispatchers.IO) {
-                    store.saveWebDavSettings(url, username, WebDavSettings.encryptPassword(password), credentialsEdited)
-                }
-                if (requested.isEmpty() && chooseAccounts) {
-                    // Connecting from the panel lets the user choose which of the backup's
-                    // accounts to take before computing the changes.
-                    val options = WebDavAccountSelection.options(balances, store.accounts())
-                    if (options.none { it.note == null }) throw SyncError("webdav.error_empty_accounts")
-                    val fromCredentialsSheet = webDavSheet
-                    webDavSheet = false
-                    webDavAccountIds = emptyList()
-                    if (fromCredentialsSheet) {
-                        // Wait for the credential sheet's hide animation, then reveal the picker.
-                        pendingWebDavPicker = options
-                    } else presentWebDavPicker(options)
-                    return@launch
-                }
-                val localAccounts = store.accounts()
-                val localNameCounts = localAccounts.groupingBy { it.name }.eachCount()
-                val current = if (requested.isEmpty()) localAccounts else localAccounts.filter { it.id in requested }
-                if (current.isEmpty()) throw SyncError("webdav.error_empty_accounts")
-                var matched = 0
-                val changes = current.mapNotNull { account ->
-                    val matches = balances.filter { it.name == account.name }
-                    // A full re-read keeps accounts the backup does not contain; a read narrowed
-                    // to a single account reports the missing match instead. A goal reads several
-                    // accounts at once, so an account missing from the backup is simply skipped.
-                    if (matches.isEmpty()) {
-                        if (requested.size == 1) throw SyncError("webdav.error_empty_accounts")
-                        return@mapNotNull null
-                    }
-                    if (matches.size != 1 || localNameCounts[account.name] != 1) {
-                        throw SyncError("webdav.error_match", account.name)
-                    }
-                    val match = matches.single()
-                    if (match.currency != 0) throw SyncError("webdav.error_currency", account.name)
-                    matched++
-                    if (match.cents == account.balance) null
-                    else WebDavBalanceChange(account.id, account.name, account.balance, match.cents)
-                }
-                if (matched == 0) throw SyncError("webdav.error_empty_accounts")
-                // Balance writes and the first successful sync require explicit confirmation.
-                refresh()
-                val fromCredentialsSheet = webDavSheet
-                webDavSheet = false
-                webDavAccountIds = emptyList()
-                if (fromCredentialsSheet) {
-                    // Wait for the credential sheet's hide animation, then reveal the confirmation.
-                    pendingWebDavPlan = WebDavImportPlan(changes, emptyList())
-                } else {
-                    webDavPlan = WebDavImportPlan(changes, emptyList())
-                    vaultRefreshInConfirmation = vaultRequest
-                    webDavChangesVisible = true
-                }
-            } catch (error: Exception) {
-                if (error is CancellationException) throw error
-                if (vaultRequest != null) vaultRefreshHandled = vaultRequest
-                Log.w("StarwishWebDav", "WebDAV balance import failed", error)
-                if (error is SyncError && error.key == "webdav.error_auth") {
-                    // Rejected credentials must not keep showing as a working connection.
-                    runCatching { store.markWebDavDisconnected() }
-                    refresh()
-                }
-                val message = if (error is SyncError) error.arg?.let { tr(error.key, it) } ?: tr(error.key)
-                    else tr("webdav.error_read")
-                notify(message)
-            } finally {
-                client?.close()
-                temp.deleteRecursively()
-                webDavBusy = false
-            }
-        }
-    }
-
-    // Several archives before the next read can share one full refresh.
-    val vaultRefreshBlocked = archivingGoal != null || webDavSheet || webDavReadBlocked()
-    LaunchedEffect(vaultRefreshRequest, vaultRefreshHandled, vaultRefreshBlocked, webDavActive) {
-        if (vaultRefreshRequest == vaultRefreshHandled) return@LaunchedEffect
-        if (!webDavActive) {
-            vaultRefreshHandled = vaultRefreshRequest
-        } else if (!vaultRefreshBlocked) {
-            if (store.accounts().isEmpty()) vaultRefreshHandled = vaultRefreshRequest
-            else readWebDav(chooseAccounts = false, vaultRequest = vaultRefreshRequest)
-        }
-    }
+    webDav.VaultRefresh(webDavActive, archivingGoal != null)
     /**
      * Refreshes the balances of the accounts linked to [goal] from the same source the account
      * page uses, without leaving the page: the WebDAV backup when it is on, the reader otherwise.
@@ -914,27 +581,14 @@ internal fun SavingsApp(
         }
         if (webDavActive) {
             if (webDavConnected) {
-                readWebDav(ids)
-            } else beginWebDavRead(ids)
+                webDav.readWebDav(ids)
+            } else webDav.beginWebDavRead(ids)
         } else {
             captureTotal = ids.size
             captureQueue = ids
             startNextCapture()
         }
     }
-    fun closeWebDavChanges() {
-        vaultRefreshInConfirmation?.let { vaultRefreshHandled = it }
-        vaultRefreshInConfirmation = null
-        webDavChangesVisible = false
-    }
-    fun confirmWebDavChanges() {
-        if (!webDavChangesVisible) return
-        val plan = webDavPlan ?: return
-        if (applyWebDavPlan(plan)) closeWebDavChanges()
-    }
-
-    fun webDavPickerRemainingSlots(): Int = WebDavAccountSelection.newAccountSlots(accounts.size) -
-        webDavPicker.count { it.creates && it.id in webDavPickerSelection }
     val accent = MiuixTheme.colorScheme.primary
     // Grouped cards use surfaceContainer; surface keeps their boundary visible in
     // the stock palette too (background and surfaceContainer are both white).
@@ -1298,35 +952,14 @@ internal fun SavingsApp(
         val captureStatusShown = candidate != null ||
             (!webDavActive && request != null && request.expiresAt > System.currentTimeMillis())
         val captureStatus: @Composable () -> Unit = {
-            val shown = candidate
-            if (shown != null) {
-                val account = accounts.firstOrNull { it.id == shown.accountId }
-                Panel {
-                    StatusPill(tr("accessibility.waiting_confirm"))
-                    Text(account?.name ?: tr("account.error_already_deleted"), style = MiuixTheme.textStyles.title3, fontWeight = FontWeight.Bold)
-                    Text("¥ ${Money.format(shown.balance)}", style = MiuixTheme.textStyles.title2, fontWeight = FontWeight.Bold)
-                    if (captureTotal > 1) Note(tr("accessibility.queue_progress",
-                        (captureTotal - captureQueue.size + 1).coerceAtLeast(1), captureTotal))
-                    Note(tr("accessibility.recognized_at", timeLabel(shown.capturedAt)))
-                    Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(12.dp)) {
-                        TextButton(text = tr("common.ignore"), onClick = { cancelCaptureQueue(); mutate { store.clearCandidate() } },
-                            modifier = Modifier.weight(1f))
-                        TextButton(text = tr("accessibility.confirm_sync"), onClick = { acceptCapturedBalance() },
-                            enabled = account != null, modifier = Modifier.weight(1f),
-                            colors = primaryTextButtonColors())
-                    }
-                }
-            }
-            if (!webDavActive && request != null && request.expiresAt > System.currentTimeMillis()) {
-                Panel {
-                    Text(tr("accessibility.waiting_page"), style = MiuixTheme.textStyles.title3, fontWeight = FontWeight.Bold)
-                    if (captureTotal > 1) Note(tr("accessibility.queue_progress",
-                        (captureTotal - captureQueue.size + 1).coerceAtLeast(1), captureTotal))
-                    Note(tr("accessibility.read_steps_detail"))
-                    TextButton(text = tr("accessibility.cancel_read"),
-                        onClick = { cancelCaptureQueue(); mutate { store.cancelCapture() } })
-                }
-            }
+            BalanceCaptureStatus(
+                candidate = candidate, accounts = accounts,
+                request = if (webDavActive) null else request,
+                captureTotal = captureTotal, queuedCount = captureQueue.size,
+                onIgnore = { cancelCaptureQueue(); mutate { store.clearCandidate() } },
+                onConfirm = ::acceptCapturedBalance,
+                onCancelRead = { cancelCaptureQueue(); mutate { store.cancelCapture() } },
+            )
         }
         // Full pane width: the glass rail is an overlay, so the scrollable must be able to run
         // under it. sideStart/sideEnd carry the rail inset and the wide column centring.
@@ -1345,203 +978,47 @@ internal fun SavingsApp(
                 verticalArrangement = Arrangement.spacedBy(12.dp)) {
                 item { Spacer(Modifier.height(2.dp)) }
                 when (displayedPage) {
-                    0 -> {
-                        // 珍藏馆 keeps the finished wishes out of the active list (and the banner).
-                        val activeGoals = goals.filter { !it.archived }
-                        val goalCard: @Composable (SavingGoal) -> Unit = { goal ->
-                            GoalCard(goal, accounts,
-                                onEdit = { editingGoalId = goal.id; goalEditor = true },
-                                onDelete = { deletingGoal = goal; deletingGoalVisible = true },
-                                onSync = { updateGoalBalances(goal) },
-                                onArchive = { archivingGoal = goal; archivingVisible = true },
-                                collapseActions = appearance.collapseCardActions,
-                                decimals = appearance.bannerDecimals)
-                        }
-                        item {
-                            Overview(activeGoals, accounts, appearance, accent, deviceAccountName,
-                                onOpenVault = { navigate(9) })
-                        }
-                        if (captureStatusShown) item { captureStatus() }
-                        item {
-                            Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceBetween,
-                                verticalAlignment = Alignment.CenterVertically) {
-                                SmallTitle(tr("home.goal_list"), insideMargin = SectionTitlePadding)
-                                MoreMenu(description = tr("goal.menu"), entries = listOf(DropdownEntry(listOf(
-                                    DropdownItem(tr("goal.new_goal"), onClick = { editingGoalId = null; goalEditor = true }),
-                                    DropdownItem(tr("sort.title"), onClick = { navigate(6) }),
-                                ))))
-                            }
-                        }
-                        if (activeGoals.isEmpty()) {
-                            item {
-                                EmptyCard("star", tr("home.first_wish_here"), tr("goal.create_intro"), tr("goal.create_my_goal")) {
-                                    editingGoalId = null; goalEditor = true
-                                }
-                            }
-                        }
-                        if (goalGrid) {
-                            // Wider windows use two card columns; the sort page remains a single
-                            // column because its drag maths is slot based.
-                            items(activeGoals.chunked(2), key = { pair -> pair.first().id }) { pair ->
-                                Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(12.dp)) {
-                                    pair.forEach { goal -> Box(Modifier.weight(1f)) { goalCard(goal) } }
-                                    if (pair.size == 1) Spacer(Modifier.weight(1f))
-                                }
-                            }
-                        } else {
-                            items(activeGoals, key = { it.id }) { goal -> goalCard(goal) }
-                        }
-                    }
-                    9 -> {
-                        val vaultGoals = goals.filter { it.archived }
-                        // While the vault is empty the caption sits under the large title (it is
-                        // drawn by the top bar); the body then stays blank.
-                        if (vaultGoals.isNotEmpty()) {
-                            val vaultCard: @Composable (SavingGoal) -> Unit = { goal ->
-                                GoalCard(goal, accounts,
-                                    onEdit = { removingGoal = goal; removingVisible = true },
-                                    onDelete = { deletingGoal = goal; deletingGoalVisible = true },
-                                    onSync = {},
-                                    onArchive = {},
-                                    collapseActions = appearance.collapseCardActions,
-                                    decimals = appearance.bannerDecimals)
-                            }
-                            if (goalGrid) {
-                                items(vaultGoals.chunked(2), key = { pair -> pair.first().id }) { pair ->
-                                    Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(12.dp)) {
-                                        pair.forEach { goal -> Box(Modifier.weight(1f)) { vaultCard(goal) } }
-                                        if (pair.size == 1) Spacer(Modifier.weight(1f))
-                                    }
-                                }
-                            } else {
-                                items(vaultGoals, key = { it.id }) { goal -> vaultCard(goal) }
-                            }
-                        }
-                    }
-                    else -> {
-                        val accountCard: @Composable (BankAccount) -> Unit = { account ->
-                            // 读取小星余额 / 编辑 / 删除 live here in both layouts; the corner menu only
-                            // decides whether they are rendered inline or folded away.
-                            val readBalance = {
-                                if (webDavActive) {
-                                    if (webDavConnected) {
-                                        readWebDav(listOf(account.id))
-                                    } else beginWebDavRead(listOf(account.id))
-                                } else capture(account)
-                            }
-                            Panel {
-                                Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(12.dp)) {
-                                    IconTile("bank")
-                                    Column(Modifier.weight(1f)) {
-                                        Text(account.name, style = MiuixTheme.textStyles.title4.copy(fontSize = 19.sp), fontWeight = FontWeight.Bold, maxLines = 1,
-                                            overflow = androidx.compose.ui.text.style.TextOverflow.Ellipsis)
-                                        Text(tr(account.source), style = MiuixTheme.textStyles.footnote2, color = MiuixTheme.colorScheme.onSurfaceVariantSummary)
-                                    }
-                                    if (appearance.collapseCardActions) {
-                                        MoreMenu(
-                                            description = tr("account.menu"),
-                                            iconSize = 20.dp,
-                                            entries = listOf(DropdownEntry(listOf(
-                                                DropdownItem(tr("accessibility.read_balance"), onClick = readBalance),
-                                                DropdownItem(tr("common.edit"), onClick = { editingAccountId = account.id; accountEditor = true }),
-                                                DropdownItem(tr("common.delete"), onClick = { deletingAccount = account; deletingAccountVisible = true }),
-                                            ))),
-                                        )
-                                    }
-                                }
-                                Text("¥ ${Money.format(account.balance)}", style = MiuixTheme.textStyles.title2, fontWeight = FontWeight.Bold)
-                                Text(tr("account.updated_at", timeLabel(account.updatedAt)), style = MiuixTheme.textStyles.footnote1,
-                                    color = MiuixTheme.colorScheme.onSurfaceVariantSummary)
-                                if (!appearance.collapseCardActions) {
-                                    // The read action names the source page, so it is longer than the other
-                                    // two in every language: give it a full row and share the second row.
-                                    TextButton(text = tr("accessibility.read_balance"), onClick = readBalance,
-                                        modifier = Modifier.fillMaxWidth(), colors = primaryTextButtonColors())
-                                    Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(12.dp)) {
-                                        TextButton(text = tr("common.edit"), onClick = { editingAccountId = account.id; accountEditor = true },
-                                            modifier = Modifier.weight(1f))
-                                        TextButton(text = tr("common.delete"), onClick = { deletingAccount = account; deletingAccountVisible = true },
-                                            modifier = Modifier.weight(1f))
-                                    }
-                                }
-                            }
-                        }
-                        if (captureStatusShown) item { captureStatus() }
-                        item {
-                            Panel {
-                                Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(12.dp)) {
-                                    XiaoxingIconTile()
-                                    Column(Modifier.weight(1f)) {
-                                        Text(tr("app.xiaoxing"), style = MiuixTheme.textStyles.title4.copy(fontSize = 19.sp), fontWeight = FontWeight.Bold)
-                                        Text(when {
-                                            webDavActive -> tr("account.webdav_read_summary")
-                                            enabled -> tr("accessibility.read_enabled")
-                                            else -> tr("accessibility.enable_read_summary")
-                                        }, style = MiuixTheme.textStyles.footnote2,
-                                            color = MiuixTheme.colorScheme.onSurfaceVariantSummary)
-                                    }
-                                    StatusPill(when {
-                                        webDavActive -> if (webDavConnected) tr("account.webdav_connected")
-                                            else tr("account.webdav_not_connected")
-                                        enabled -> tr("accessibility.granted")
-                                        else -> tr("accessibility.not_granted")
-                                    })
-                                }
-                                if (!webDavActive) {
-                                    Note(tr("accessibility.no_public_api_note"))
-                                    Button(onClick = {
-                                        if (enabled) {
-                                            openReaderSettings()
-                                            notify(tr("accessibility.disable_in_settings"))
-                                        } else {
-                                            disclosure = true
-                                        }
-                                    }, modifier = Modifier.fillMaxWidth(),
-                                        colors = if (enabled) primaryButtonColors()
-                                        else ButtonDefaults.buttonColors()) {
-                                        Text(if (enabled) tr("accessibility.disable_service") else tr("accessibility.set_up_permission"))
-                                    }
-                                } else {
-                                    Button(onClick = { beginWebDavRead() }, modifier = Modifier.fillMaxWidth(),
-                                        colors = primaryButtonColors(), enabled = !webDavBusy) {
-                                        Text(tr("webdav.button"))
-                                    }
-                                    if (webDavConnected) {
-                                        Button(onClick = { readWebDav(chooseAccounts = false) }, modifier = Modifier.fillMaxWidth(), enabled = !webDavBusy) {
-                                            Text(tr("webdav.reread"))
-                                        }
-                                    }
-                                }
-                            }
-                        }
-                        item {
-                            Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceBetween,
-                                verticalAlignment = Alignment.CenterVertically) {
-                                SmallTitle(tr("account.my_accounts"), insideMargin = SectionTitlePadding)
-                                MoreMenu(description = tr("account.menu"), entries = listOf(DropdownEntry(listOf(
-                                    DropdownItem(tr("account.add"), onClick = { editingAccountId = null; accountEditor = true }),
-                                    DropdownItem(tr("sort.title"), onClick = { navigate(7) }),
-                                ))))
-                            }
-                        }
-                        if (accounts.isEmpty()) {
-                            item {
-                                EmptyCard("bank", tr("goal.connect_first"), tr("account.empty_intro"), tr("account.add_first_account")) {
-                                    editingAccountId = null; accountEditor = true
-                                }
-                            }
-                        }
-                        if (accountGrid) {
-                            items(accounts.chunked(2), key = { pair -> pair.first().id }) { pair ->
-                                Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(12.dp)) {
-                                    pair.forEach { account -> Box(Modifier.weight(1f)) { accountCard(account) } }
-                                    if (pair.size == 1) Spacer(Modifier.weight(1f))
-                                }
-                            }
-                        } else {
-                            items(accounts, key = { it.id }) { account -> accountCard(account) }
-                        }
-                    }
+                    0 -> homePageItems(
+                        goals, accounts, appearance, accent, deviceAccountName, goalGrid,
+                        captureStatusShown, captureStatus,
+                        onOpenVault = { navigate(9) }, onOpenSort = { navigate(6) },
+                        onAdd = { editingGoalId = null; goalEditor = true },
+                        onEdit = { editingGoalId = it.id; goalEditor = true },
+                        onDelete = { deletingGoal = it; deletingGoalVisible = true },
+                        onSync = ::updateGoalBalances,
+                        onArchive = { archivingGoal = it; archivingVisible = true },
+                    )
+                    9 -> vaultPageItems(
+                        goals, accounts, appearance, goalGrid,
+                        onRestore = { removingGoal = it; removingVisible = true },
+                        onDelete = { deletingGoal = it; deletingGoalVisible = true },
+                    )
+                    else -> accountPageItems(
+                        accounts, appearance.collapseCardActions, accountGrid,
+                        captureStatusShown, captureStatus,
+                        readerEnabled = enabled,
+                        webDavActive = webDavActive,
+                        webDavConnected = webDavConnected,
+                        webDavBusy = webDav.busy,
+                        onReadBalance = { account ->
+                            if (webDavActive) {
+                                if (webDavConnected) webDav.readWebDav(listOf(account.id))
+                                else webDav.beginWebDavRead(listOf(account.id))
+                            } else capture(account)
+                        },
+                        onReaderSettings = {
+                            if (enabled) {
+                                openReaderSettings()
+                                notify(tr("accessibility.disable_in_settings"))
+                            } else disclosure = true
+                        },
+                        onConnectWebDav = { webDav.beginWebDavRead() },
+                        onRereadWebDav = { webDav.readWebDav(chooseAccounts = false) },
+                        onOpenSort = { navigate(7) },
+                        onAdd = { editingAccountId = null; accountEditor = true },
+                        onEdit = { editingAccountId = it.id; accountEditor = true },
+                        onDelete = { deletingAccount = it; deletingAccountVisible = true },
+                    )
                 }
                 item { Spacer(Modifier.height(8.dp)) }
             }
@@ -1554,387 +1031,98 @@ internal fun SavingsApp(
                 verticalArrangement = Arrangement.spacedBy(12.dp)) {
             Spacer(Modifier.height(2.dp))
             when (displayedPage) {
-                10 -> {
-                    DisposableEffect(vaultSortQueue, vaultSort) {
-                        onDispose {
-                            vaultSort.finishDrag()
-                            vaultSortQueue.flush()
+                10 -> SortPage(
+                    state = vaultSort, queue = vaultSortQueue,
+                    scrollState = pageScrollState, viewportTop = viewportTop, viewportHeight = viewportHeight,
+                    row = { id -> goalsById[id]?.let { SortRow(it.title, it.target) } },
+                    onPersist = { ids -> saveManualSort(vaultSort, SortList.VAULT, ids) },
+                )
+                6 -> SortPage(
+                    state = goalSort, queue = goalSortQueue,
+                    scrollState = pageScrollState, viewportTop = viewportTop, viewportHeight = viewportHeight,
+                    row = { id -> goalsById[id]?.let { SortRow(it.title, it.target) } },
+                    onPersist = { ids -> saveManualSort(goalSort, SortList.GOALS, ids) },
+                )
+                7 -> SortPage(
+                    state = accountSort, queue = accountSortQueue,
+                    scrollState = pageScrollState, viewportTop = viewportTop, viewportHeight = viewportHeight,
+                    row = { id -> accountsById[id]?.let { SortRow(it.name, it.balance) } },
+                    onPersist = { ids -> saveManualSort(accountSort, SortList.ACCOUNTS, ids) },
+                )
+                2 -> SettingsPage(
+                    quoteShown = quoteShown,
+                    quoteEnabled = quoteEnabled,
+                    hitokoto = hitokoto,
+                    quoteLoading = quoteLoading,
+                    quoteError = quoteError,
+                    developerMode = developerMode,
+                    onRefreshQuote = { scope.launch { loadQuote() } },
+                    onLanguageChange = { value ->
+                        mutate {
+                            store.saveLanguage(value)
+                            Languages.set(AppLanguage.entries[value])
                         }
-                    }
-                    vaultSort.order.value.forEach { id -> key(id) {
-                        val goal = goalsById[id]
-                        if (goal != null) {
-                            SortCard(goal.title, Money.format(goal.target), goal.id, vaultSort.order,
-                                pageScrollState, viewportTop, viewportHeight, vaultSort.drag,
-                                onPersist = { ids -> saveManualSort(vaultSort, SortList.VAULT, ids) })
+                    },
+                    onQuoteEnabledChange = { value ->
+                        mutate {
+                            store.saveQuoteEnabled(value)
+                            quoteChoice = value
                         }
-                    } }
-                }
-                6 -> {
-                    DisposableEffect(goalSortQueue, goalSort) {
-                        onDispose {
-                            goalSort.finishDrag()
-                            goalSortQueue.flush()
+                    },
+                    onOpenTheme = { navigate(4) },
+                    onOpenBackup = { navigate(5) },
+                    onOpenAbout = { navigate(3) },
+                    onOpenDeveloperOptions = { navigate(8) },
+                )
+                4 -> ThemeSettingsPage(
+                    appearance = appearance,
+                    goals = goals,
+                    wideLayout = wideLayout,
+                    dark = dark,
+                    monetAvailable = monetSeed != null,
+                    bannerDecimalsVisible = bannerDecimalsSheet,
+                    draft = bannerDecimalsDraft,
+                    onUpdateAppearance = { transform ->
+                        mutate { store.saveAppearance(store.appearance().transform()) }
+                    },
+                    onOpenBannerDecimals = {
+                        bannerDecimalsDraft.intValue = appearance.bannerDecimals
+                        bannerDecimalsSheet = true
+                    },
+                    onDismissBannerDecimals = { bannerDecimalsSheet = false },
+                    onConfirmBannerDecimals = { value ->
+                        mutate { store.saveAppearance(store.appearance().copy(bannerDecimals = value)) }
+                        bannerDecimalsSheet = false
+                    },
+                )
+                5 -> BackupPage(
+                    busy = backupBusy,
+                    onExport = {
+                        exportLauncher.launch("starswish-backup-${SimpleDateFormat("yyyyMMdd-HHmmss", Locale.ROOT).format(Date())}.json")
+                    },
+                    onImport = { importLauncher.launch(arrayOf("application/json", "text/*", "application/octet-stream")) },
+                )
+                3 -> AboutPage(
+                    versionName = versionName,
+                    onIconClick = {
+                        aboutIconTaps++
+                        if (aboutIconTaps >= 10 && !store.developerModeEnabled()) {
+                            aboutIconTaps = 0
+                            if (mutate { store.setDeveloperMode(true) }) notify(tr("webdav.developer_enabled"))
                         }
-                    }
-                    goalSort.order.value.forEach { id -> key(id) {
-                        val goal = goalsById[id]
-                        if (goal != null) {
-                            SortCard(goal.title, Money.format(goal.target), goal.id, goalSort.order,
-                                pageScrollState, viewportTop, viewportHeight, goalSort.drag,
-                                onPersist = { ids -> saveManualSort(goalSort, SortList.GOALS, ids) })
-                        }
-                    } }
-                }
-                7 -> {
-                    DisposableEffect(accountSortQueue, accountSort) {
-                        onDispose {
-                            accountSort.finishDrag()
-                            accountSortQueue.flush()
-                        }
-                    }
-                    accountSort.order.value.forEach { id -> key(id) {
-                        val account = accountsById[id]
-                        if (account != null) {
-                            SortCard(account.name, Money.format(account.balance), account.id, accountSort.order,
-                                pageScrollState, viewportTop, viewportHeight, accountSort.drag,
-                                onPersist = { ids -> saveManualSort(accountSort, SortList.ACCOUNTS, ids) })
-                        }
-                    } }
-                }
-                2 -> {
-                    if (quoteShown) {
-                        // Tapping refreshes the quote, so the card carries Miuix's own press
-                        // feedback (Card defaults to none) and says what it is doing: the
-                        // sentence being read stays put while the new one loads, and a failed
-                        // refresh is reported instead of looking like the tap did nothing.
-                        Card(
-                            Modifier.fillMaxWidth(),
-                            cornerRadius = 20.dp,
-                            insideMargin = PaddingValues(horizontal = 16.dp, vertical = 14.dp),
-                            pressFeedbackType = PressFeedbackType.Sink,
-                            showIndication = true,
-                            onClick = if (quoteLoading) null else { { scope.launch { loadQuote() } } },
-                        ) {
-                            Text(
-                                text = hitokoto ?: tr("settings.quote_loading"),
-                                modifier = Modifier.fillMaxWidth(),
-                                style = MiuixTheme.textStyles.body2,
-                                color = MiuixTheme.colorScheme.onSurfaceContainer,
-                            )
-                            if (quoteLoading || quoteError) {
-                                Text(
-                                    text = if (quoteLoading) tr("settings.quote_refreshing")
-                                        else tr("settings.quote_failed"),
-                                    modifier = Modifier.fillMaxWidth().padding(top = 6.dp),
-                                    style = MiuixTheme.textStyles.footnote2,
-                                    color = if (quoteLoading) MiuixTheme.colorScheme.onSurfaceVariantSummary
-                                        else MiuixTheme.colorScheme.error,
-                                )
-                            }
-                        }
-                    }
-                    SmallTitle(text = tr("settings.language"), insideMargin = SectionTitlePadding)
-                    Card(Modifier.fillMaxWidth(), cornerRadius = 20.dp) {
-                        GlassDropdownPreference(backdrop = modalBackdrop, title = tr("settings.language"),
-                            summary = if (Languages.choice == AppLanguage.FollowSystem)
-                                tr("settings.follow_system_language", Languages.current.nativeName)
-                            else tr("settings.choose_language"),
-                            items = AppLanguage.entries.map {
-                                if (it == AppLanguage.FollowSystem) tr("settings.follow_system") else it.nativeName
-                            },
-                            selectedIndex = Languages.choice.ordinal,
-                            onSelectedIndexChange = { value -> mutate {
-                                store.saveLanguage(value)
-                                Languages.set(AppLanguage.entries[value])
-                            } })
-                    }
-                    SmallTitle(text = tr("settings.appearance"), insideMargin = SectionTitlePadding)
-                    Card(Modifier.fillMaxWidth(), cornerRadius = 20.dp) {
-                        ArrowPreference(title = tr("theme.title"), summary = tr("settings.theme_summary"), onClick = { navigate(4) })
-                        if (Languages.current.isChinese) {
-                            SwitchPreference(title = tr("settings.quote_enable"), summary = tr("settings.quote_summary"),
-                                checked = quoteEnabled,
-                                onCheckedChange = { value -> mutate {
-                                    store.saveQuoteEnabled(value)
-                                    quoteChoice = value
-                                } })
-                        }
-                    }
-                    SmallTitle(text = tr("settings.backup"), insideMargin = SectionTitlePadding)
-                    Card(Modifier.fillMaxWidth(), cornerRadius = 20.dp) {
-                        ArrowPreference(title = tr("settings.import_export"), summary = tr("settings.import_export_summary"), onClick = { navigate(5) })
-                    }
-                    SmallTitle(text = tr("settings.app"), insideMargin = SectionTitlePadding)
-                    Card(Modifier.fillMaxWidth(), cornerRadius = 20.dp) {
-                        ArrowPreference(title = tr("about.title"), summary = tr("about.help_and_privacy"), onClick = { navigate(3) })
-                        if (developerMode) {
-                            ArrowPreference(title = tr("settings.developer_options"),
-                                summary = tr("settings.developer_options_summary"), onClick = { navigate(8) })
-                        }
-                    }
-                }
-                4 -> {
-                    ThemeModePicker(
-                        wide = wideLayout,
-                        dark = dark,
-                        followSystem = appearance.themeMode == 0,
-                        onSelectMode = { value -> mutate { store.saveAppearance(store.appearance().copy(themeMode = value)) } },
-                    )
-                    SmallTitle(text = tr("settings.theme"), insideMargin = SectionTitlePadding)
-                    Card(Modifier.fillMaxWidth(), cornerRadius = 20.dp) {
-                        SwitchPreference(title = tr("theme.pure_black"), summary = tr("theme.pure_black_summary"),
-                            checked = appearance.pureBlackBackground,
-                            onCheckedChange = { value -> mutate { store.saveAppearance(store.appearance().copy(pureBlackBackground = value)) } })
-                        SwitchPreference(title = tr("theme.blur"), summary = if (android.os.Build.VERSION.SDK_INT >= 33) tr("settings.blur_summary") else tr("theme.needs_android13"),
-                            enabled = android.os.Build.VERSION.SDK_INT >= 33,
-                            checked = appearance.blurEnabled,
-                            onCheckedChange = { value -> mutate { store.saveAppearance(store.appearance().copy(blurEnabled = value)) } })
-                        GlassDropdownPreference(backdrop = modalBackdrop, title = tr("theme.accent"), summary = tr("theme.choose_accent"),
-                            items = listOf(tr("theme.palette_default"), tr("theme.monet"), tr("theme.color_blue"), tr("theme.color_green"), tr("theme.color_orange"), tr("theme.color_purple")),
-                            selectedIndex = appearance.accentIndex,
-                            onSelectedIndexChange = { value -> mutate { store.saveAppearance(store.appearance().copy(accentIndex = value)) } })
-                        AnimatedVisibility(
-                            visible = appearance.accentIndex != 0,
-                            enter = expandVertically(expandFrom = Alignment.Top) + fadeIn(),
-                            exit = shrinkVertically(shrinkTowards = Alignment.Top) + fadeOut(),
-                        ) {
-                            Column {
-                                GlassDropdownPreference(backdrop = modalBackdrop, title = tr("theme.palette_style"), summary = tr("theme.monet_summary"),
-                                    enabled = appearance.accentIndex >= 2 || (appearance.accentIndex == 1 && monetSeed != null),
-                                    items = ThemePaletteStyle.entries.map { it.name }, selectedIndex = appearance.paletteStyle,
-                                    onSelectedIndexChange = { value -> mutate { store.saveAppearance(store.appearance().copy(paletteStyle = value)) } })
-                                GlassDropdownPreference(backdrop = modalBackdrop, title = tr("theme.color_spec"), summary = tr("theme.material3_palette"),
-                                    enabled = appearance.accentIndex >= 2 || (appearance.accentIndex == 1 && monetSeed != null),
-                                    items = listOf("2021", "2025"), selectedIndex = appearance.colorSpec,
-                                    onSelectedIndexChange = { value -> mutate { store.saveAppearance(store.appearance().copy(colorSpec = value)) } })
-                            }
-                        }
-                        SwitchPreference(title = tr("settings.floating_bar_enabled"), summary = tr("settings.floating_bar_summary"),
-                            checked = appearance.floatingNavBar,
-                            onCheckedChange = { value -> mutate { store.saveAppearance(store.appearance().copy(floatingNavBar = value)) } })
-                        AnimatedVisibility(visible = appearance.floatingNavBar) {
-                            Column {
-                                GlassDropdownPreference(backdrop = modalBackdrop, title = tr("settings.floating_bar_style"),
-                                    items = listOf(tr("theme.nav_style_miuix"), tr("theme.nav_style_glass"), tr("theme.nav_style_ios")),
-                                    selectedIndex = appearance.floatingNavBarStyle,
-                                    onSelectedIndexChange = { value -> mutate { store.saveAppearance(store.appearance().copy(floatingNavBarStyle = value)) } })
-                            }
-                        }
-                    }
-                    SmallTitle(text = tr("nav.home"), insideMargin = SectionTitlePadding)
-                    Card(Modifier.fillMaxWidth(), cornerRadius = 20.dp) {
-                        GlassDropdownPreference(backdrop = modalBackdrop, title = tr("home.banner"), items = listOf(tr("theme.light"), tr("theme.dark")),
-                            selectedIndex = appearance.bannerStyle,
-                            onSelectedIndexChange = { value -> mutate { store.saveAppearance(store.appearance().copy(bannerStyle = value)) } })
-                        ArrowPreference(title = tr("settings.banner_decimals"),
-                            summary = tr("settings.banner_decimals_summary", appearance.bannerDecimals),
-                            onClick = {
-                                bannerDecimalsDraft = appearance.bannerDecimals
-                                bannerDecimalsSheet = true
-                            })
-                        // Keep the entry visible while the aggregate is on even if every wish was
-                        // deleted; otherwise the user would have no way back to 自动选择.
-                        if (goals.any { !it.archived } || appearance.bannerAllGoals) GlassDropdownPreference(backdrop = modalBackdrop, title = tr("home.banner_goal"),
-                            items = listOf(tr("theme.auto"), tr("theme.all_goals")) + goals.filter { !it.archived }.map { it.title },
-                            selectedIndex = when {
-                                appearance.bannerAllGoals -> 1
-                                else -> goals.filter { !it.archived }.indexOfFirst { it.id == appearance.featuredGoalId }
-                                    .let { if (it < 0) 0 else it + 2 }
-                            },
-                            onSelectedIndexChange = { value ->
-                                mutate {
-                                    store.saveAppearance(store.appearance().copy(
-                                        bannerAllGoals = value == 1,
-                                        featuredGoalId = if (value >= 2) goals[value - 2].id else ""))
-                                }
-                            })
-                        SwitchPreference(title = tr("settings.collapse_card_actions"), summary = tr("settings.collapse_card_actions_summary"),
-                            checked = appearance.collapseCardActions,
-                            onCheckedChange = { value -> mutate { store.saveAppearance(store.appearance().copy(collapseCardActions = value)) } })
-                        SwitchPreference(title = tr("settings.predictive_back"), summary = tr("settings.predictive_back_summary"),
-                            checked = appearance.predictiveBackEnabled,
-                            onCheckedChange = { value -> mutate { store.saveAppearance(store.appearance().copy(predictiveBackEnabled = value)) } })
-                        CapturedAnimatedVisibility(
-                            visible = appearance.predictiveBackEnabled && Build.VERSION.SDK_INT >= 34,
-                            enter = fadeIn() + expandVertically(),
-                            exit = fadeOut() + shrinkVertically(),
-                        ) {
-                            SwitchPreference(title = tr("settings.predictive_back_fix"), summary = tr("settings.predictive_back_fix_summary"),
-                                checked = appearance.predictiveBackFix,
-                                onCheckedChange = { value -> mutate { store.saveAppearance(store.appearance().copy(predictiveBackFix = value)) } })
-                        }
-                    }
-                    GlassBottomSheet(
-                        backdrop = modalBackdrop,
-                        progressiveBlur = true,
-                        show = bannerDecimalsSheet,
-                        title = tr("settings.banner_decimals"),
-                        startAction = {
-                            GlassIconButton(onClick = { bannerDecimalsSheet = false }) {
-                                Icon(iconClose, contentDescription = tr("common.cancel"),
-                                    tint = MiuixTheme.colorScheme.onBackground)
-                            }
-                        },
-                        endAction = {
-                            GlassIconButton(onClick = {
-                                mutate { store.saveAppearance(store.appearance().copy(bannerDecimals = bannerDecimalsDraft)) }
-                                bannerDecimalsSheet = false
-                            }) {
-                                Icon(iconOk, contentDescription = tr("common.confirm"),
-                                    tint = MiuixTheme.colorScheme.onBackground)
-                            }
-                        },
-                        onDismissRequest = { bannerDecimalsSheet = false },
-                        insideMargin = DpSize(24.dp, 48.dp),
-                    ) { innerPadding ->
-                        Box(Modifier.fillMaxWidth().verticalScroll(rememberScrollState()).padding(innerPadding)) {
-                        GlassCard(Modifier.fillMaxWidth()) {
-                            Column(Modifier.padding(16.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
-                                Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceBetween,
-                                    verticalAlignment = Alignment.CenterVertically) {
-                                    Text(tr("settings.banner_decimals_hint"), modifier = Modifier.weight(1f),
-                                        style = MiuixTheme.textStyles.footnote1,
-                                        color = MiuixTheme.colorScheme.onSurfaceVariantSummary)
-                                    Text(tr("settings.banner_decimals_value", bannerDecimalsDraft),
-                                        style = MiuixTheme.textStyles.title3, fontWeight = FontWeight.Bold)
-                                }
-                                Slider(
-                                    value = bannerDecimalsDraft.toFloat(),
-                                    onValueChange = { raw ->
-                                        val next = raw.roundToInt().coerceIn(0, 5)
-                                        if (next != bannerDecimalsDraft) {
-                                            hapticFeedback.performHapticFeedback(HapticFeedbackType.SegmentTick)
-                                            bannerDecimalsDraft = next
-                                        }
-                                    },
-                                    modifier = Modifier.pointerInput(Unit) {
-                                        val sliderSize = size
-                                        awaitEachGesture {
-                                            val down = awaitFirstDown(requireUnconsumed = false, pass = PointerEventPass.Initial)
-                                            waitForUpOrCancellation(pass = PointerEventPass.Initial) ?: return@awaitEachGesture
-                                            val thumbRadius = sliderSize.height / 2f
-                                            val available = (sliderSize.width - 2f * thumbRadius).coerceAtLeast(1f)
-                                            val fraction = ((down.position.x - thumbRadius) / available).coerceIn(0f, 1f)
-                                            val next = (fraction * 5f).roundToInt().coerceIn(0, 5)
-                                            if (next != bannerDecimalsDraft) {
-                                                hapticFeedback.performHapticFeedback(HapticFeedbackType.SegmentTick)
-                                                bannerDecimalsDraft = next
-                                            }
-                                        }
-                                    },
-                                    valueRange = 0f..5f,
-                                    steps = 4,
-                                    showKeyPoints = true,
-                                    keyPoints = listOf(0f, 1f, 2f, 3f, 4f, 5f),
-                                    hapticEffect = SliderDefaults.SliderHapticEffect.None,
-                                )
-                            }
-                        }
-                        }
-                    }
-                }
-                5 -> {
-                    Card(Modifier.fillMaxWidth(), cornerRadius = 20.dp) {
-                        ArrowPreference(title = tr("backup.export"), summary = tr("backup.export_summary"),
-                            enabled = !backupBusy, onClick = {
-                                exportLauncher.launch("starswish-backup-${SimpleDateFormat("yyyyMMdd-HHmmss", Locale.ROOT).format(Date())}.json")
-                            })
-                        ArrowPreference(title = tr("backup.import"), summary = tr("settings.import_export_summary_short"),
-                            enabled = !backupBusy, onClick = { importLauncher.launch(arrayOf("application/json", "text/*", "application/octet-stream")) })
-                    }
-                    if (backupBusy) Note(tr("backup.processing"))
-                    SmallTitle(tr("common.notice"), insideMargin = SectionTitlePadding)
-                    Panel {
-                        Note(tr("backup.plain_json_note"))
-                        Note(tr("backup.excludes_note"))
-                    }
-                }
-                3 -> {
-                    Panel {
-                        Box(Modifier.squircleClip(cornerRadius = 15.dp).clickable {
-                            aboutIconTaps++
-                            if (aboutIconTaps >= 10 && !store.developerModeEnabled()) {
-                                aboutIconTaps = 0
-                                if (mutate { store.setDeveloperMode(true) }) notify(tr("webdav.developer_enabled"))
-                            }
-                        }) { IconTile("star") }
-                        Text(tr("app.name_full"), style = MiuixTheme.textStyles.title2, fontWeight = FontWeight.Bold)
-                        Text("$versionName  /  ${tr("about.made_by_kelsuita")}",
-                            style = MiuixTheme.textStyles.footnote1, color = MiuixTheme.colorScheme.onSurfaceVariantSummary)
-                    }
-                    Card(Modifier.fillMaxWidth(), cornerRadius = 20.dp) {
-                        ArrowPreference(title = tr("about.github_link"), summary = tr("about.project_note"), onClick = {
-                            context.startActivity(Intent(Intent.ACTION_VIEW, android.net.Uri.parse("https://github.com/kelsuita/Starwish")))
-                        })
-                        ArrowPreference(title = tr("about.donate"), summary = tr("about.donate_summary"), onClick = {
-                            context.startActivity(Intent(Intent.ACTION_VIEW, android.net.Uri.parse("https://afdian.com/a/kelsuita")))
-                        })
-                    }
-                    SmallTitle(tr("accessibility.steps"), insideMargin = SectionTitlePadding)
-                    Panel {
-                        HelpStep("01", tr("account.add"), tr("account.name_must_match"))
-                        HelpStep("02", tr("goal.create_wish"), tr("goal.form_intro"))
-                        HelpStep("03", tr("accessibility.read_and_confirm"), tr("accessibility.read_help"))
-                    }
-                    SmallTitle(tr("about.data_stays_local"), insideMargin = SectionTitlePadding)
-                    Panel {
-                        Note(tr("about.privacy_note"))
-                        Note(tr("accessibility.read_privacy_note"))
-                        TextButton(text = tr("accessibility.manage_permission"), onClick = { disclosure = true },
-                            modifier = Modifier.fillMaxWidth())
-                    }
-                    SmallTitle(tr("goal.how_progress_works"), insideMargin = SectionTitlePadding)
-                    Panel {
-                        Note(tr("goal.calc_help_balance"))
-                        Note(tr("goal.edit_help"))
-                    }
-                    Button(onClick = {
-                        context.startActivity(Intent(Intent.ACTION_VIEW, android.net.Uri.parse("https://cxincx.com/support/scheme.html")))
-                    }, modifier = Modifier.fillMaxWidth()) { Text(tr("about.xiaoxing_docs")) }
-                }
-                8 -> {
-                    Card(Modifier.fillMaxWidth(), cornerRadius = 20.dp) {
-                        SwitchPreference(title = tr("settings.developer_options"),
-                            summary = tr("settings.developer_options_summary"),
-                            checked = developerMode,
-                            onCheckedChange = { value -> mutate { store.setDeveloperMode(value) } })
-                    }
-                    if (developerMode) {
-                        SmallTitle(text = tr("settings.developer_accounts"), insideMargin = SectionTitlePadding)
-                        Card(Modifier.fillMaxWidth(), cornerRadius = 20.dp) {
-                            SwitchPreference(title = tr("settings.webdav_balance"),
-                                summary = tr("settings.webdav_balance_summary"),
-                                checked = webDavMode,
-                                onCheckedChange = { value -> mutate { store.setWebDavBalanceEnabled(value) } })
-                        }
-                        SmallTitle(text = tr("settings.developer_interface"), insideMargin = SectionTitlePadding)
-                        IosBarBlurPreference(
-                            enabled = useIosBar && !wideLayout && blurActive,
-                            radius = iosBarBlurRadius,
-                            onRadiusChange = { iosBarBlurRadius = it },
-                            onRadiusChangeFinished = { store.setIosBarBlurRadius(iosBarBlurRadius) },
-                        )
-                        SmallTitle(text = tr("settings.developer_more_info"), insideMargin = SectionTitlePadding)
-                        Card(Modifier.fillMaxWidth(), cornerRadius = 20.dp) {
-                            // Informational only: which branch and commit this copy was built from.
-                            BasicComponent(
-                                title = tr("settings.developer_branch"),
-                                endActions = {
-                                    Text(BuildConfig.BUILD_CHANNEL, style = MiuixTheme.textStyles.body2,
-                                        color = MiuixTheme.colorScheme.onSurfaceVariantSummary)
-                                },
-                            )
-                            BasicComponent(
-                                title = tr("settings.developer_commit"),
-                                endActions = {
-                                    Text(BuildConfig.BUILD_COMMIT, style = MiuixTheme.textStyles.body2,
-                                        color = MiuixTheme.colorScheme.onSurfaceVariantSummary)
-                                },
-                            )
-                        }
-                    }
-                }
+                    },
+                    onManagePermission = { disclosure = true },
+                )
+                8 -> DeveloperOptionsPage(
+                    developerMode = developerMode,
+                    webDavMode = webDavMode,
+                    iosBarBlurEnabled = useIosBar && !wideLayout && blurActive,
+                    iosBarBlurRadius = iosBarBlurRadius,
+                    onDeveloperModeChange = { value -> mutate { store.setDeveloperMode(value) } },
+                    onWebDavModeChange = { value -> mutate { store.setWebDavBalanceEnabled(value) } },
+                    onIosBarBlurRadiusChange = { iosBarBlurRadius = it },
+                    onIosBarBlurRadiusChangeFinished = { store.setIosBarBlurRadius(iosBarBlurRadius) },
+                )
             }
             Spacer(Modifier.height(8.dp))
         }
@@ -1957,152 +1145,7 @@ internal fun SavingsApp(
                 ) { displayedPage -> pageContent(displayedPage) }
             }
         }
-        GlassBottomSheet(
-            backdrop = modalBackdrop,
-            progressiveBlur = true,
-            show = webDavSheet,
-            title = tr("webdav.title"),
-            startAction = { SheetAction(iconClose, tr("common.cancel")) { webDavSheet = false } },
-            endAction = { SheetAction(iconOk, tr("common.confirm"), enabled = !webDavBusy) { readWebDav() } },
-            onDismissRequest = { if (!webDavBusy) webDavSheet = false },
-            onDismissFinished = {
-                val picker = pendingWebDavPicker
-                val plan = pendingWebDavPlan
-                if (picker != null) {
-                    pendingWebDavPicker = null
-                    presentWebDavPicker(picker)
-                } else if (plan != null) {
-                    pendingWebDavPlan = null
-                    webDavPlan = plan
-                    webDavChangesVisible = true
-                }
-            },
-            insideMargin = DpSize(24.dp, 48.dp),
-        ) { innerPadding ->
-            Column(Modifier.fillMaxWidth().verticalScroll(rememberScrollState()).padding(innerPadding)) {
-                SmallTitle(text = tr("webdav.account_config"), insideMargin = SectionTitlePadding)
-                GlassCard(
-                    Modifier.fillMaxWidth(),
-                    colors = CardDefaults.defaultColors(
-                        color = MiuixTheme.colorScheme.surfaceContainerHigh,
-                        contentColor = MiuixTheme.colorScheme.onSurfaceContainer,
-                    ),
-                ) {
-                    Column(Modifier.padding(start = 16.dp, end = 16.dp, top = 12.dp, bottom = 16.dp),
-                        verticalArrangement = Arrangement.spacedBy(12.dp)) {
-                        GlassTextField(state = webDavUrl, label = tr("webdav.url"),
-                            lineLimits = TextFieldLineLimits.SingleLine, keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Uri))
-                        GlassTextField(state = webDavAccount, label = tr("webdav.account"),
-                            lineLimits = TextFieldLineLimits.SingleLine, keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Ascii))
-                        GlassTextField(state = webDavPassword, label = tr("webdav.password"),
-                            inputTransformation = InputTransformation { if (changes.changeCount > 0) webDavPasswordEdited = true },
-                            outputTransformation = { replace(0, length, "•".repeat(length)) },
-                            keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Password),
-                            lineLimits = TextFieldLineLimits.SingleLine)
-                    }
-                }
-                if (webDavBusy) Text(tr("webdav.reading"), color = MiuixTheme.colorScheme.onSurfaceVariantSummary,
-                    modifier = Modifier.padding(horizontal = 16.dp))
-            }
-        }
-        GlassBottomSheet(
-            backdrop = modalBackdrop,
-            progressiveBlur = true,
-            show = webDavPickerVisible,
-            title = tr("webdav.picker_title"),
-            startAction = { SheetAction(iconClose, tr("common.cancel")) { webDavPickerVisible = false } },
-            endAction = {
-                SheetAction(iconOk, tr("common.confirm"),
-                    enabled = webDavPicker.any { it.note == null && it.id in webDavPickerSelection }) {
-                    confirmWebDavPicker()
-                }
-            },
-            onDismissRequest = { webDavPickerVisible = false },
-            onDismissFinished = {
-                webDavPicker = emptyList()
-                webDavPickerSelection = emptySet()
-            },
-            insideMargin = DpSize(24.dp, 48.dp),
-        ) { innerPadding ->
-            Column(Modifier.fillMaxWidth().heightIn(max = 480.dp).verticalScroll(rememberScrollState()).padding(innerPadding),
-                verticalArrangement = Arrangement.spacedBy(12.dp)) {
-                Text(tr("webdav.picker_summary"), modifier = Modifier.padding(horizontal = 16.dp),
-                    style = MiuixTheme.textStyles.footnote1,
-                    color = MiuixTheme.colorScheme.onSurfaceVariantSummary)
-                GlassCard(Modifier.fillMaxWidth()) {
-                    val remainingSlots = webDavPickerRemainingSlots()
-                    webDavPicker.forEach { option ->
-                        val note = WebDavAccountSelection.selectionNote(option, webDavPickerSelection, remainingSlots)
-                        val amount = "¥ ${Money.format(option.cents)}"
-                        CheckboxPreference(
-                            title = option.name,
-                            summary = when {
-                                note != null -> "$amount · ${tr(note)}"
-                                option.creates -> "$amount · ${tr("webdav.picker_create")}"
-                                else -> amount
-                            },
-                            checked = option.id in webDavPickerSelection,
-                            enabled = note == null,
-                        onCheckedChange = { checked ->
-                                if (!checked) webDavPickerSelection -= option.id
-                                else if (WebDavAccountSelection.selectionNote(option, webDavPickerSelection,
-                                        webDavPickerRemainingSlots()) == null) {
-                                    webDavPickerSelection += option.id
-                                }
-                            },
-                        )
-                    }
-                }
-            }
-        }
-        GlassBottomSheet(
-            backdrop = modalBackdrop,
-            progressiveBlur = true,
-            show = webDavChangesVisible,
-            title = tr("webdav.confirm_title"),
-            startAction = { SheetAction(iconClose, tr("common.cancel")) { closeWebDavChanges() } },
-            endAction = { SheetAction(iconOk, tr("common.confirm")) { confirmWebDavChanges() } },
-            onDismissRequest = { closeWebDavChanges() },
-            onDismissFinished = { webDavPlan = null },
-            insideMargin = DpSize(24.dp, 48.dp),
-        ) { innerPadding ->
-            val plan = webDavPlan
-            Column(
-                Modifier.fillMaxWidth().heightIn(max = 480.dp)
-                    .verticalScroll(rememberScrollState()).padding(innerPadding),
-            ) {
-                GlassCard(Modifier.fillMaxWidth()) {
-                    Column(
-                        Modifier.padding(16.dp),
-                        verticalArrangement = Arrangement.spacedBy(12.dp),
-                    ) {
-                        if (plan == null || (plan.changes.isEmpty() && plan.additions.isEmpty())) {
-                            Text(tr("webdav.no_changes"))
-                        }
-                        plan?.changes?.forEach { change ->
-                            Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(12.dp),
-                                verticalAlignment = Alignment.CenterVertically) {
-                                Text(change.name, style = MiuixTheme.textStyles.body1, maxLines = 1,
-                                    overflow = androidx.compose.ui.text.style.TextOverflow.Ellipsis,
-                                    modifier = Modifier.weight(1f))
-                                Text("¥ ${Money.format(change.before)} → ¥ ${Money.format(change.after)}",
-                                    style = MiuixTheme.textStyles.body1, fontWeight = FontWeight.Bold)
-                            }
-                        }
-                        plan?.additions?.forEach { addition ->
-                            Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(12.dp),
-                                verticalAlignment = Alignment.CenterVertically) {
-                                Text(addition.name, style = MiuixTheme.textStyles.body1, maxLines = 1,
-                                    overflow = androidx.compose.ui.text.style.TextOverflow.Ellipsis,
-                                    modifier = Modifier.weight(1f))
-                                Text("${tr("webdav.new_account")} ¥ ${Money.format(addition.cents)}",
-                                    style = MiuixTheme.textStyles.body1, fontWeight = FontWeight.Bold)
-                            }
-                        }
-                    }
-                }
-            }
-        }
+        webDav.Sheets(modalBackdrop, accounts.size)
         }
       }
     }
@@ -2123,55 +1166,41 @@ internal fun SavingsApp(
     }
     }
     this@menuLayer.MoreMenuHost(moreMenuState, modalBackdrop)
-    DialogHost(importVisible) { finished ->
-        pendingBackup?.let { backup ->
-            AppDialog(
-                show = importVisible,
-                title = tr("backup.import_title"),
-                onDismiss = { if (!backupBusy) importVisible = false },
-                onDismissFinished = { pendingBackupJson = null; finished() },
-            ) {
-                Note(tr("backup.confirm_summary", backup.accounts.size, backup.goals.size))
-                if (backup.exportedAt > 0L) {
-                    val date = java.text.DateFormat.getDateTimeInstance().format(Date(backup.exportedAt))
-                    Note(tr("backup.created_at", date))
-                }
-                Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(12.dp)) {
-                    DialogAction(text = tr("common.cancel"), onClick = { importVisible = false },
-                        enabled = !backupBusy, modifier = Modifier.weight(1f))
-                    DialogAction(text = tr("backup.confirm_import"), onClick = {
-                        scope.launch {
-                            backupBusy = true
-                            try {
-                                invalidateSortUndo()
-                                goalSortQueue.flush()
-                                vaultSortQueue.flush()
-                                accountSortQueue.flush()
-                                sortCommitLock.withLock {
-                                    withContext(Dispatchers.IO) { store.importBackup(backup) }
-                                    goalSortQueue.revision++
-                                    vaultSortQueue.revision++
-                                    accountSortQueue.revision++
-                                }
-                                sortDataVersion++
-                                iosBarBlurRadius = store.iosBarBlurRadius()
-                                hitokoto = backup.hitokoto
-                                quoteChoice = backup.quoteEnabled
-                                Languages.set(AppLanguage.entries[backup.language])
-                                importVisible = false
-                                refresh()
-                                notify(tr("backup.imported"))
-                            } catch (error: Exception) {
-                                if (error is CancellationException) throw error
-                                notify(tr("backup.import_failed", error.message ?: tr("common.save_failed")))
-                            } finally { backupBusy = false }
-                        }
-                    }, enabled = !backupBusy, modifier = Modifier.weight(1f),
-                        role = GlassDialogButtonRole.Primary)
-                }
+    BackupImportDialog(
+        visible = importVisible,
+        backup = pendingBackup,
+        busy = backupBusy,
+        onDismiss = { importVisible = false },
+        onDismissFinished = { pendingBackupJson = null },
+        onConfirm = { backup ->
+            scope.launch {
+                backupBusy = true
+                try {
+                    invalidateSortUndo()
+                    goalSortQueue.flush()
+                    vaultSortQueue.flush()
+                    accountSortQueue.flush()
+                    sortCommitLock.withLock {
+                        withContext(Dispatchers.IO) { store.importBackup(backup) }
+                        goalSortQueue.revision++
+                        vaultSortQueue.revision++
+                        accountSortQueue.revision++
+                    }
+                    sortDataVersion++
+                    iosBarBlurRadius = store.iosBarBlurRadius()
+                    hitokoto = backup.hitokoto
+                    quoteChoice = backup.quoteEnabled
+                    Languages.set(AppLanguage.entries[backup.language])
+                    importVisible = false
+                    refresh()
+                    notify(tr("backup.imported"))
+                } catch (error: Exception) {
+                    if (error is CancellationException) throw error
+                    notify(tr("backup.import_failed", error.message ?: tr("common.save_failed")))
+                } finally { backupBusy = false }
             }
-        }
-    }
+        },
+    )
     DialogHost(goalEditor) { finished ->
         GoalEditor(
             show = goalEditor,
@@ -2257,7 +1286,7 @@ internal fun SavingsApp(
                                 store.saveGoal(goal.copy(archived = true, archivedAt = System.currentTimeMillis()))
                             }) {
                             archivingVisible = false
-                            if (webDavActive) vaultRefreshRequest++
+                            if (webDavActive) webDav.requestVaultRefresh()
                         }
                     }, modifier = Modifier.weight(1f), role = GlassDialogButtonRole.Primary)
                 }
@@ -2409,58 +1438,4 @@ internal fun SavingsApp(
 }
 }
 }
-}
-
-/**
- * The page top bar in either of Miuix 0.9.5's two official styles. [glass] selects the OS4 glass
- * bar; otherwise the origin style is used, which is the plain [TopAppBar] branch of the demo's
- * AdaptiveTopAppBar: the page colour painted behind a transparent bar, the same scroll behavior
- * and the same obstruction wiring. The glass band only reads with blur behind it, so turning
- * blur off falls back to the origin bar instead of showing a flat glass surface.
- */
-@Composable
-private fun StarwishTopAppBar(
-    title: String,
-    glass: Boolean,
-    pageBackground: Color,
-    backdrop: Backdrop?,
-    isContentScrolled: Boolean,
-    progressiveBlur: Boolean,
-    bandBrush: Brush,
-    scrollBehavior: ScrollBehavior,
-    titleAlpha: () -> Float,
-    centerObstructionStart: Dp,
-    contentModifier: Modifier,
-    navigationIcon: @Composable () -> Unit,
-    actions: @Composable RowScope.() -> Unit,
-    bottomContent: @Composable () -> Unit,
-) {
-    if (glass) {
-        GlassTopAppBar(
-            title = title,
-            backdrop = backdrop,
-            isContentScrolled = isContentScrolled,
-            progressiveBlur = progressiveBlur,
-            bandBrush = bandBrush,
-            scrollBehavior = scrollBehavior,
-            titleAlpha = titleAlpha,
-            centerObstructionStart = centerObstructionStart,
-            contentModifier = contentModifier,
-            navigationIcon = navigationIcon,
-            actions = actions,
-            bottomContent = bottomContent,
-        )
-    } else {
-        TopAppBar(
-            title = title,
-            modifier = Modifier.background(pageBackground).then(contentModifier),
-            expandable = true,
-            color = Color.Transparent,
-            scrollBehavior = scrollBehavior,
-            centerObstructionStart = centerObstructionStart,
-            navigationIcon = navigationIcon,
-            actions = actions,
-            bottomContent = bottomContent,
-        )
-    }
 }

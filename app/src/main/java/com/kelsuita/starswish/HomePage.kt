@@ -1,0 +1,81 @@
+package com.kelsuita.starswish
+
+import androidx.compose.foundation.layout.*
+import androidx.compose.foundation.lazy.LazyListScope
+import androidx.compose.foundation.lazy.items
+import androidx.compose.runtime.*
+import androidx.compose.ui.Alignment
+import androidx.compose.ui.Modifier
+import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.unit.dp
+import com.kelsuita.starswish.ui.MoreMenu
+import com.kelsuita.starswish.data.*
+import top.yukonga.miuix.kmp.basic.*
+import com.kelsuita.starswish.ui.EmptyCard
+import com.kelsuita.starswish.ui.GoalCard
+import com.kelsuita.starswish.ui.Overview
+import com.kelsuita.starswish.ui.SectionTitlePadding
+
+internal fun LazyListScope.homePageItems(
+    goals: List<SavingGoal>,
+    accounts: List<BankAccount>,
+    appearance: Appearance,
+    accent: Color,
+    deviceAccountName: String?,
+    goalGrid: Boolean,
+    captureStatusShown: Boolean,
+    captureStatus: @Composable () -> Unit,
+    onOpenVault: () -> Unit,
+    onOpenSort: () -> Unit,
+    onAdd: () -> Unit,
+    onEdit: (SavingGoal) -> Unit,
+    onDelete: (SavingGoal) -> Unit,
+    onSync: (SavingGoal) -> Unit,
+    onArchive: (SavingGoal) -> Unit,
+) {
+    // 珍藏馆 keeps the finished wishes out of the active list (and the banner).
+    val activeGoals = goals.filter { !it.archived }
+    val goalCard: @Composable (SavingGoal) -> Unit = { goal ->
+        GoalCard(goal, accounts,
+            onEdit = { onEdit(goal) },
+            onDelete = { onDelete(goal) },
+            onSync = { onSync(goal) },
+            onArchive = { onArchive(goal) },
+            collapseActions = appearance.collapseCardActions,
+            decimals = appearance.bannerDecimals)
+    }
+    item {
+        Overview(activeGoals, accounts, appearance, accent, deviceAccountName,
+            onOpenVault = onOpenVault)
+    }
+    if (captureStatusShown) item { captureStatus() }
+    item {
+        Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceBetween,
+            verticalAlignment = Alignment.CenterVertically) {
+            SmallTitle(tr("home.goal_list"), insideMargin = SectionTitlePadding)
+            MoreMenu(description = tr("goal.menu"), entries = listOf(DropdownEntry(listOf(
+                DropdownItem(tr("goal.new_goal"), onClick = { onAdd() }),
+                DropdownItem(tr("sort.title"), onClick = onOpenSort),
+            ))))
+        }
+    }
+    if (activeGoals.isEmpty()) {
+        item {
+            EmptyCard("star", tr("home.first_wish_here"), tr("goal.create_intro"), tr("goal.create_my_goal")) {
+                onAdd()
+            }
+        }
+    }
+    if (goalGrid) {
+        // Wider windows use two card columns; the sort page remains a single
+        // column because its drag maths is slot based.
+        items(activeGoals.chunked(2), key = { pair -> pair.first().id }) { pair ->
+            Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(12.dp)) {
+                pair.forEach { goal -> Box(Modifier.weight(1f)) { goalCard(goal) } }
+                if (pair.size == 1) Spacer(Modifier.weight(1f))
+            }
+        }
+    } else {
+        items(activeGoals, key = { it.id }) { goal -> goalCard(goal) }
+    }
+}
