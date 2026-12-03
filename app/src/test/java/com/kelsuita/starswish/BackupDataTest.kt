@@ -81,6 +81,24 @@ class BackupDataTest {
         assertEquals(0L, decoded.goals.single().createdAt)
     }
 
+    @Test fun multiCurrencyBackupUsesVersionTwoAndRoundTrips() {
+        val original = backup().copy(
+            version = 2,
+            accounts = listOf(BankAccount("usd", "美元", 1299, 1, currency = "USD")),
+            goals = listOf(SavingGoal("goal", "旅程", 50000, setOf("usd"), currency = "JPY")))
+        val json = original.toJson()
+        assertTrue(json.contains("\"version\": 2"))
+        assertEquals(original, BackupData.fromJson(json))
+    }
+
+    @Test fun legacyJsonWithoutCurrencyFieldsDefaultsToCny() {
+        val legacy = backup().toJson()
+            .replace(Regex(",\\s*\"currency\": \"CNY\""), "")
+        val imported = BackupData.fromJson(legacy)
+        assertEquals("CNY", imported.accounts.single().currency)
+        assertEquals("CNY", imported.goals.single().currency)
+    }
+
     @Test fun creationDatesSurviveExportAndImport() {
         val original = backup().copy(
             accounts = backup().accounts.map { it.copy(createdAt = 123L) },
@@ -162,7 +180,7 @@ class BackupDataTest {
     @Test fun invalidBackupsAreRejected() {
         val original = backup()
         listOf(
-            original.copy(version = 2),
+            original.copy(version = 3),
             original.copy(format = "another-app"),
             original.copy(accounts = original.accounts + original.accounts),
             original.copy(accounts = emptyList()),
@@ -180,7 +198,7 @@ class BackupDataTest {
     }
 
     @Test fun validationReasonSurvivesJsonParsing() {
-        val badVersion = backup().toJson().replace("\"version\": 1", "\"version\": 2")
+        val badVersion = backup().toJson().replace("\"version\": 1", "\"version\": 3")
         val versionError = assertThrows(IllegalArgumentException::class.java) {
             BackupData.fromJson(badVersion)
         }

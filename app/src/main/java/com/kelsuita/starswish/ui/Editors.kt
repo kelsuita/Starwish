@@ -62,6 +62,7 @@ import androidx.compose.foundation.text.KeyboardOptions
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.runtime.*
 import top.yukonga.miuix.kmp.glass.GlassCard
+import top.yukonga.miuix.kmp.glass.GlassDropdownPreference
 import top.yukonga.miuix.kmp.glass.GlassTextField
 import top.yukonga.miuix.kmp.glass.GlassTextFieldDefaults
 import androidx.compose.runtime.saveable.Saver
@@ -194,7 +195,8 @@ import top.yukonga.miuix.kmp.theme.ThemePaletteStyle
     onAddAccount: () -> Unit,
 ) {
     val titleState = key(existing?.id) { rememberTextFieldState(existing?.title.orEmpty()) }
-    val amountState = key(existing?.id) { rememberTextFieldState(existing?.let { Money.input(it.target) }.orEmpty()) }
+    val amountState = key(existing?.id) { rememberTextFieldState(existing?.let { Money.input(it.target, it.currency) }.orEmpty()) }
+    var currency by rememberSaveable(existing?.id) { mutableStateOf(existing?.currency ?: CNY) }
     val dateState = key(existing?.id) { rememberTextFieldState(existing?.deadline.orEmpty()) }
     var selected by rememberSaveable(existing?.id) { mutableStateOf(existing?.accountIds?.toList() ?: emptyList<String>()) }
     var growth by rememberSaveable(existing?.id) { mutableStateOf(existing?.mode == GoalMode.GROWTH) }
@@ -211,6 +213,13 @@ import top.yukonga.miuix.kmp.theme.ThemePaletteStyle
             label = tr("goal.name_placeholder"), lineLimits = TextFieldLineLimits.SingleLine,
             colors = dialogFieldColors(titleError.isNotEmpty()))
         FieldError(titleError)
+        CurrencyPreference(currency, tr("currency.goal")) {
+            if (currency != it) {
+                currency = it
+                amountState.edit { replace(0, length, "") }
+                amountError = ""
+            }
+        }
         GlassTextField(state = amountState, inputTransformation = InputTransformation.maxLengthTrim(18).then { amountError = "" },
             label = tr("goal.target_amount"), lineLimits = TextFieldLineLimits.SingleLine,
             keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Decimal),
@@ -230,7 +239,7 @@ import top.yukonga.miuix.kmp.theme.ThemePaletteStyle
                 accounts.forEach { account ->
                     CheckboxPreference(
                         title = account.name,
-                        summary = "¥ ${Money.format(account.balance)}",
+                        summary = Money.display(account.balance, account.currency),
                         checked = account.id in selected,
                         onCheckedChange = { isChecked ->
                             selected = if (isChecked) selected + account.id else selected - account.id
@@ -260,7 +269,7 @@ import top.yukonga.miuix.kmp.theme.ThemePaletteStyle
                 val title = titleState.text.toString()
                 val amount = amountState.text.toString()
                 val date = dateState.text.toString()
-                val target = Money.parse(amount)
+                val target = Money.parse(amount, currency)
                 val parsedDate = if (date.isBlank()) null else runCatching { LocalDate.parse(date) }.getOrNull()
                 titleError = if (title.isBlank()) tr("goal.name_empty_error") else ""
                 amountError = if (target == null || target <= 0) tr("goal.error_invalid_amount") else ""
@@ -286,7 +295,9 @@ import top.yukonga.miuix.kmp.theme.ThemePaletteStyle
                     }
                     onSave(SavingGoal(existing?.id ?: UUID.randomUUID().toString(), title.trim(), target,
                         selected.toSet(), mode, if (growth) links.sumOf { it.baseline } else 0, date,
-                        existing?.colorIndex ?: 0, links = links))
+                        existing?.colorIndex ?: 0, links = links, archived = existing?.archived ?: false,
+                        archivedAt = existing?.archivedAt ?: 0L,
+                        deletedLinkedAccounts = existing?.deletedLinkedAccounts.orEmpty(), currency = currency))
                 }
             }, modifier = Modifier.weight(1f),
                 role = GlassDialogButtonRole.Primary)
@@ -303,7 +314,8 @@ import top.yukonga.miuix.kmp.theme.ThemePaletteStyle
     onSave: (BankAccount, List<SavingGoal>, Boolean) -> Unit,
 ) {
     val nameState = key(existing?.id) { rememberTextFieldState(existing?.name.orEmpty()) }
-    val balanceState = key(existing?.id) { rememberTextFieldState(existing?.let { Money.input(it.balance) }.orEmpty()) }
+    val balanceState = key(existing?.id) { rememberTextFieldState(existing?.let { Money.input(it.balance, it.currency) }.orEmpty()) }
+    var currency by rememberSaveable(existing?.id) { mutableStateOf(existing?.currency ?: CNY) }
     var nameError by remember { mutableStateOf("") }
     var balanceError by remember { mutableStateOf("") }
     // Which wishes this account takes part in, kept as a draft until 保存 is pressed.
@@ -322,8 +334,12 @@ import top.yukonga.miuix.kmp.theme.ThemePaletteStyle
             label = tr("account.name_placeholder"), lineLimits = TextFieldLineLimits.SingleLine,
             colors = dialogFieldColors(nameError.isNotEmpty()))
         FieldError(nameError)
+        CurrencyPreference(currency, tr("currency.account"), enabled = existing == null) {
+            currency = it
+            balanceError = ""
+        }
         GlassTextField(state = balanceState, inputTransformation = InputTransformation.maxLengthTrim(18).then { balanceError = "" },
-            label = tr("account.current_cny_balance"), lineLimits = TextFieldLineLimits.SingleLine,
+            label = tr("currency.balance", currency), lineLimits = TextFieldLineLimits.SingleLine,
             keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Decimal),
             colors = dialogFieldColors(balanceError.isNotEmpty()))
         FieldError(balanceError)
@@ -337,7 +353,7 @@ import top.yukonga.miuix.kmp.theme.ThemePaletteStyle
                     val isLinked = goal.id in linkedGoalIds
                     CheckboxPreference(
                         title = goal.title,
-                        summary = tr("goal.target_amount_line", Money.format(goal.target)),
+                        summary = tr("goal.target_amount_line", Money.display(goal.target, goal.currency)),
                         checked = isLinked,
                         onCheckedChange = { checked ->
                             linkedGoalIds = if (checked) linkedGoalIds + goal.id else linkedGoalIds - goal.id
@@ -354,19 +370,32 @@ import top.yukonga.miuix.kmp.theme.ThemePaletteStyle
                 val balance = balanceState.text.toString()
                 // An empty balance means zero: an account can be created before its first
                 // reading, and clearing the field should not block saving.
-                val cents = if (balance.isBlank()) 0L else Money.parse(balance)
+                val cents = if (balance.isBlank()) 0L else Money.parse(balance, currency)
                 nameError = if (name.isBlank()) tr("account.error_name_required") else ""
                 balanceError = if (cents == null) tr("account.error_invalid_balance") else ""
                 if (nameError.isEmpty() && balanceError.isEmpty() && cents != null) {
                     val balanceChanged = existing == null || cents != existing.balance
                     val account = BankAccount(existing?.id ?: UUID.randomUUID().toString(), name.trim(), cents,
                         if (balanceChanged) System.currentTimeMillis() else existing.updatedAt,
-                        if (balanceChanged) "account.source_manual" else existing.source)
+                        if (balanceChanged) "account.source_manual" else existing.source, currency = currency)
                     onSave(account, linkAccountToGoals(account, goals, linkedGoalIds), balance.isBlank())
                 }
             }, modifier = Modifier.weight(1f), role = GlassDialogButtonRole.Primary)
         }
     }
+}
+
+@Composable
+private fun CurrencyPreference(currency: String, title: String, enabled: Boolean = true, onSelect: (String) -> Unit) {
+    GlassDropdownPreference(
+        title = title,
+        items = SavingsCurrencies,
+        selectedIndex = SavingsCurrencies.indexOf(currency),
+        onSelectedIndexChange = { onSelect(SavingsCurrencies[it]) },
+        backdrop = LocalModalBackdrop.current,
+        enabled = enabled,
+        insideMargin = PaddingValues(horizontal = 8.dp, vertical = 10.dp),
+    )
 }
 
 @Composable fun dialogFieldColors(invalid: Boolean): TextFieldColors = if (invalid) {

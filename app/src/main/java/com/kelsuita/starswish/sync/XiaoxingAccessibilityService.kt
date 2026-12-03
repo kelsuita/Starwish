@@ -6,6 +6,7 @@ import android.os.Looper
 import android.view.accessibility.AccessibilityEvent
 import android.view.accessibility.AccessibilityNodeInfo
 import com.kelsuita.starswish.data.BalanceCandidate
+import com.kelsuita.starswish.data.CNY
 import com.kelsuita.starswish.data.CaptureRequest
 import com.kelsuita.starswish.data.SavingsStore
 
@@ -56,13 +57,17 @@ class XiaoxingAccessibilityService : AccessibilityService() {
             return
         }
         val account = store.accounts().firstOrNull { it.id == request.accountId } ?: return
+        if (account.currency != CNY || account.currency != request.currency) {
+            store.cancelCapture()
+            return
+        }
         val root = rootInActiveWindow ?: return
         if (root.packageName?.toString() != XIAOXING_PACKAGE || root.windowId != detailWindowId) return
         val lines = ArrayList<String>()
         collect(root, lines, 0)
         val balance = BalanceParser.parseAccountDetail(lines, account.name) ?: return
         // Persist only the proposed value; no balance changes until confirmed inside our app.
-        store.stage(BalanceCandidate(account.id, balance, now))
+        store.stage(BalanceCandidate(account.id, balance, now, account.currency))
         cachedRequest = null
         cachedRequestAt = 0L
         capsule.show()

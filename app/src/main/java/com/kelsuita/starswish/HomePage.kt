@@ -19,6 +19,8 @@ import com.kelsuita.starswish.ui.SectionTitlePadding
 internal fun LazyListScope.homePageItems(
     goals: List<SavingGoal>,
     accounts: List<BankAccount>,
+    rates: ExchangeRates,
+    rateStatus: String?,
     appearance: Appearance,
     accent: Color,
     deviceAccountName: String?,
@@ -36,7 +38,7 @@ internal fun LazyListScope.homePageItems(
     // 珍藏馆 keeps the finished wishes out of the active list (and the banner).
     val activeGoals = goals.filter { !it.archived }
     val goalCard: @Composable (SavingGoal) -> Unit = { goal ->
-        GoalCard(goal, accounts,
+        GoalCard(goal, accounts, rates = rates,
             onEdit = { onEdit(goal) },
             onDelete = { onDelete(goal) },
             onSync = { onSync(goal) },
@@ -46,7 +48,7 @@ internal fun LazyListScope.homePageItems(
     }
     item {
         Overview(activeGoals, accounts, appearance, accent, deviceAccountName,
-            onOpenVault = onOpenVault)
+            onOpenVault = onOpenVault, rates = rates, rateStatus = rateStatus)
     }
     if (captureStatusShown) item { captureStatus() }
     item {

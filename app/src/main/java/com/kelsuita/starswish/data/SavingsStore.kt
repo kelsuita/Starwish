@@ -138,7 +138,9 @@ class SavingsStore(context: Context) {
         val appearance = appearance().let { value ->
             if (goals.any { it.id == value.featuredGoalId }) value else value.copy(featuredGoalId = "")
         }
-        return BackupData(exportedAt = System.currentTimeMillis(), accounts = accounts(), goals = goals,
+        val accounts = accounts()
+        val version = if (accounts.any { it.currency != CNY } || goals.any { it.currency != CNY }) 2 else 1
+        return BackupData(version = version, exportedAt = System.currentTimeMillis(), accounts = accounts, goals = goals,
             appearance = appearance, hitokoto = hitokoto(), language = language(),
             quoteEnabled = quoteEnabled(), developerMode = developerModeEnabled(),
             webDavBalanceEnabled = webDavBalanceEnabled(), iosBarBlurRadius = iosBarBlurRadius()).validate()
@@ -193,7 +195,8 @@ class SavingsStore(context: Context) {
             runCatching {
                 array.getJSONObject(i).let {
                     BankAccount(it.getString("id"), it.getString("name"), it.getLong("balance"),
-                        it.getLong("updatedAt"), it.optString("source", "account.source_manual"), it.optLong("createdAt", i.toLong() + 1))
+                        it.getLong("updatedAt"), it.optString("source", "account.source_manual"), it.optLong("createdAt", i.toLong() + 1),
+                        it.optString("currency", CNY))
                 }
             }.getOrNull()
         }
@@ -214,15 +217,17 @@ class SavingsStore(context: Context) {
                         linksFrom(o, accountIds), o.optBoolean("archived", false), o.optLong("archivedAt", 0L),
                         o.optJSONObject("deletedLinkedAccounts")?.let { names ->
                             names.keys().asSequence().associateWith { names.getString(it) }
-                        }.orEmpty())
+                        }.orEmpty(), o.optString("currency", CNY))
                 }
             }.getOrNull()
         }
     }
     @Synchronized fun saveAccount(account: BankAccount) {
+        require(account.currency in SavingsCurrencies)
         require(account.name.isNotBlank() && account.name.length <= 40)
         require(account.balance in -Money.MAX_CENTS..Money.MAX_CENTS)
         val existing = accounts()
+        require(existing.none { it.id == account.id && it.currency != account.currency })
         require(existing.none { it.id != account.id && it.name == account.name }) { tr("account.error_name_exists") }
         require(existing.any { it.id == account.id } || existing.size < MAX_ACCOUNTS) { tr("account.error_max_accounts") }
         writeAccounts(existing.map { if (it.id == account.id) account.copy(createdAt = it.createdAt) else it }
@@ -235,6 +240,7 @@ class SavingsStore(context: Context) {
             .putBoolean("webdav_connected", true).apply()
     }
     @Synchronized fun saveGoal(goal: SavingGoal) {
+        require(goal.currency in SavingsCurrencies)
         require(goal.title.isNotBlank() && goal.title.length <= 40)
         require(goal.target in 1..Money.MAX_CENTS)
         // One parse of the account list serves the whole check; asking accounts() per linked id
@@ -380,23 +386,25 @@ class SavingsStore(context: Context) {
     }
     fun request(): CaptureRequest? = runCatching {
         prefs.getString("capture", null)?.let {
-            JSONObject(it).let { o -> CaptureRequest(o.getString("accountId"), o.getLong("expiresAt")) }
+            JSONObject(it).let { o -> CaptureRequest(o.getString("accountId"), o.getLong("expiresAt"), o.optString("currency", CNY)) }
         }
     }.getOrNull()
     fun startCapture(id: String) {
-        require(accounts().any { it.id == id })
+        val account = accounts().first { it.id == id }
+        require(account.currency == CNY) { tr("currency.manual_only") }
         prefs.edit().remove("candidate").putString("capture", JSONObject()
-            .put("accountId", id).put("expiresAt", System.currentTimeMillis() + 120_000).toString()).apply()
+            .put("accountId", id).put("currency", account.currency)
+            .put("expiresAt", System.currentTimeMillis() + 120_000).toString()).apply()
     }
     fun cancelCapture() { prefs.edit().remove("capture").apply() }
     fun candidate(): BalanceCandidate? = runCatching {
         prefs.getString("candidate", null)?.let {
-            JSONObject(it).let { o -> BalanceCandidate(o.getString("accountId"), o.getLong("balance"), o.getLong("capturedAt")) }
+            JSONObject(it).let { o -> BalanceCandidate(o.getString("accountId"), o.getLong("balance"), o.getLong("capturedAt"), o.optString("currency", CNY)) }
         }
     }.getOrNull()
     fun stage(candidate: BalanceCandidate) {
         prefs.edit().putString("candidate", JSONObject().put("accountId", candidate.accountId)
-            .put("balance", candidate.balance).put("capturedAt", candidate.capturedAt).toString())
+            .put("balance", candidate.balance).put("capturedAt", candidate.capturedAt).put("currency", candidate.currency).toString())
             .remove("capture").apply()
     }
     fun clearCandidate() { prefs.edit().remove("candidate").apply() }
@@ -405,6 +413,7 @@ class SavingsStore(context: Context) {
         require(candidate.balance in -Money.MAX_CENTS..Money.MAX_CENTS)
         val current = accounts()
         val account = current.firstOrNull { it.id == candidate.accountId } ?: error(tr("account.error_deleted"))
+        require(account.currency == candidate.currency) { tr("currency.manual_only") }
         val updated = current.map {
             if (it.id == account.id) it.copy(balance = candidate.balance, updatedAt = candidate.capturedAt,
                 source = "account.source_xiaoxing") else it
@@ -422,13 +431,13 @@ class SavingsStore(context: Context) {
     private fun accountsJson(accounts: List<BankAccount>) = JSONArray().apply {
         accounts.forEach { put(JSONObject().put("id", it.id).put("name", it.name)
             .put("balance", it.balance).put("updatedAt", it.updatedAt).put("source", it.source)
-            .put("createdAt", it.createdAt)) }
+            .put("createdAt", it.createdAt).put("currency", it.currency)) }
     }
     private fun goalJson(goal: SavingGoal) = JSONObject().put("id", goal.id).put("title", goal.title)
         .put("target", goal.target).put("accountIds", JSONArray(goal.accountIds.toList()))
         .put("mode", goal.mode.name).put("baseline", goal.baseline).put("deadline", goal.deadline)
         .put("colorIndex", goal.colorIndex).put("createdAt", goal.createdAt).put("archived", goal.archived).put("archivedAt", goal.archivedAt)
-        .put("deletedLinkedAccounts", JSONObject(goal.deletedLinkedAccounts))
+        .put("deletedLinkedAccounts", JSONObject(goal.deletedLinkedAccounts)).put("currency", goal.currency)
         .put("links", JSONArray().apply { goal.links.forEach { link ->
             put(JSONObject().put("accountId", link.accountId).put("mode", link.mode.name)
                 .put("baseline", link.baseline).put("baselineAt", link.baselineAt))

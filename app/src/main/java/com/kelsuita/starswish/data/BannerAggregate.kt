@@ -16,8 +16,9 @@ object BannerAggregate {
 
     fun target(goals: List<SavingGoal>): Long = goals.sumOf { it.target }
 
-    fun saved(goals: List<SavingGoal>, accounts: List<BankAccount>): Long {
-        if (goals.isEmpty()) return 0L
+    fun saved(goals: List<SavingGoal>, accounts: List<BankAccount>): Long = result(goals, accounts).saved
+
+    private fun contributions(goals: List<SavingGoal>, accounts: List<BankAccount>): Map<BankAccount, Long> {
         val balances = accounts.associate { it.id to it.balance }
         val perAccount = HashMap<String, MutableList<LongArray>>()
         val overdrawn = mutableSetOf<String>()
@@ -32,13 +33,25 @@ object BannerAggregate {
                 }
             }
         }
-        val merged = perAccount.values.sumOf { intervals -> mergedLength(intervals) }
-        return (merged + overdrawn.sumOf { balances.getValue(it) }).coerceIn(0L, target(goals))
+        return accounts.associateWith { account ->
+            mergedLength(perAccount[account.id].orEmpty()) + if (account.id in overdrawn) account.balance else 0L
+        }
     }
 
     fun result(goals: List<SavingGoal>, accounts: List<BankAccount>): Result {
-        val total = target(goals)
-        val saved = saved(goals, accounts)
+        return requireNotNull(convertedResult(goals, accounts, ExchangeRates()))
+    }
+
+    /** The combined banner is reported in CNY. Merge overlapping contributions before conversion. */
+    fun convertedResult(goals: List<SavingGoal>, accounts: List<BankAccount>, rates: ExchangeRates): Result? {
+        var target = java.math.BigDecimal.ZERO
+        for (goal in goals) target += rates.convert(goal.target, goal.currency, CNY) ?: return null
+        var sum = java.math.BigDecimal.ZERO
+        for ((account, amount) in contributions(goals, accounts)) {
+            sum += rates.convert(amount, account.currency, CNY) ?: return null
+        }
+        val total = target.roundMinorUnits()
+        val saved = sum.roundMinorUnits().coerceIn(0L, total)
         return Result(saved, total, if (total <= 0L) 0f else
             (saved.toDouble() / total).toFloat().coerceIn(0f, 1f))
     }
@@ -118,7 +131,7 @@ object BannerAggregate {
             }
         }
 
-    private fun startsFor(goal: SavingGoal, accounts: List<BankAccount>): Map<String, Long> {
+    internal fun startsFor(goal: SavingGoal, accounts: List<BankAccount>): Map<String, Long> {
         if (goal.links.size == goal.accountIds.size) return goal.links.associate { it.accountId to it.baseline }
         // Un-migrated data still renders correctly by splitting the goal-wide baseline on the fly.
         val linked = accounts.filter { it.id in goal.accountIds }

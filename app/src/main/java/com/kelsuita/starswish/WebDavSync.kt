@@ -232,6 +232,10 @@ internal class WebDavSync(
                 if (current.isEmpty()) throw SyncError("webdav.error_empty_accounts")
                 var matched = 0
                 val changes = current.mapNotNull { account ->
+                    if (account.currency != CNY) {
+                        if (requested.size == 1) throw SyncError("webdav.error_currency", account.name)
+                        return@mapNotNull null
+                    }
                     val matches = balances.filter { it.name == account.name }
                     // A full re-read keeps accounts the backup does not contain; a read narrowed
                     // to a single account reports the missing match instead. A goal reads several
@@ -393,7 +397,7 @@ internal class WebDavSync(
                     val remainingSlots = webDavPickerRemainingSlots(accountCount)
                     webDavPicker.forEach { option ->
                         val note = WebDavAccountSelection.selectionNote(option, webDavPickerSelection, remainingSlots)
-                        val amount = "¥ ${Money.format(option.cents)}"
+                        val amount = Money.display(option.cents, CNY)
                         CheckboxPreference(
                             title = option.name,
                             summary = when {
@@ -445,7 +449,7 @@ internal class WebDavSync(
                                 Text(change.name, style = MiuixTheme.textStyles.body1, maxLines = 1,
                                     overflow = androidx.compose.ui.text.style.TextOverflow.Ellipsis,
                                     modifier = Modifier.weight(1f))
-                                Text("¥ ${Money.format(change.before)} → ¥ ${Money.format(change.after)}",
+                                Text("${Money.display(change.before, CNY)} → ${Money.display(change.after, CNY)}",
                                     style = MiuixTheme.textStyles.body1, fontWeight = FontWeight.Bold)
                             }
                         }
@@ -455,7 +459,7 @@ internal class WebDavSync(
                                 Text(addition.name, style = MiuixTheme.textStyles.body1, maxLines = 1,
                                     overflow = androidx.compose.ui.text.style.TextOverflow.Ellipsis,
                                     modifier = Modifier.weight(1f))
-                                Text("${tr("webdav.new_account")} ¥ ${Money.format(addition.cents)}",
+                                Text("${tr("webdav.new_account")} ${Money.display(addition.cents, CNY)}",
                                     style = MiuixTheme.textStyles.body1, fontWeight = FontWeight.Bold)
                             }
                         }

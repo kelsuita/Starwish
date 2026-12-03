@@ -8,25 +8,30 @@ import kotlinx.serialization.Serializable
 
 object Money {
     const val MAX_CENTS = 99_999_999_999_999L
-    private val PATTERN = Regex("[+-]?\\d{1,12}(\\.\\d{1,2})?")
+    private val PATTERN = Regex("[+-]?\\d{1,14}(\\.\\d{1,3})?")
     // NumberFormat is mutable and not thread-safe, so each thread formats through its own
     // instance instead of building a new one per call: format() runs for every visible row.
-    private val FORMAT = ThreadLocal.withInitial {
-        NumberFormat.getNumberInstance(Locale.CHINA).apply {
-            minimumFractionDigits = 2; maximumFractionDigits = 2
-        }
-    }
-    fun parse(text: String): Long? {
-        val clean = text.trim().replace(",", "").replace("，", "")
-            .replace("￥", "").replace("¥", "").removeSuffix("元").trim()
+    private val FORMAT = ThreadLocal.withInitial { NumberFormat.getNumberInstance(Locale.CHINA) }
+    fun parse(text: String, currency: String = CNY): Long? {
+        val bare = text.trim().replace(",", "").replace("，", "")
+        val clean = if (currency == CNY) bare.replace("￥", "").replace("¥", "").removeSuffix("元").trim() else bare
         if (!PATTERN.matches(clean)) return null
+        val digits = currencyDigits(currency)
+        if (clean.substringAfter('.', "").length > digits) return null
         return runCatching {
-            BigDecimal(clean).movePointRight(2).setScale(0, RoundingMode.UNNECESSARY)
+            BigDecimal(clean).movePointRight(digits).setScale(0, RoundingMode.UNNECESSARY)
                 .longValueExact().takeIf { it in -MAX_CENTS..MAX_CENTS }
         }.getOrNull()
     }
-    fun input(cents: Long): String = BigDecimal.valueOf(cents, 2).toPlainString()
-    fun format(cents: Long): String = FORMAT.get().format(BigDecimal.valueOf(cents, 2))
+    fun input(amount: Long, currency: String = CNY): String = BigDecimal.valueOf(amount, currencyDigits(currency)).toPlainString()
+    fun format(amount: Long, currency: String = CNY): String {
+        val digits = currencyDigits(currency)
+        return FORMAT.get().apply {
+            maximumFractionDigits = digits
+            minimumFractionDigits = digits
+        }.format(BigDecimal.valueOf(amount, digits))
+    }
+    fun display(amount: Long, currency: String): String = "${if (currency == CNY) "¥" else currency} ${format(amount, currency)}"
 }
 
 @Serializable
@@ -37,6 +42,7 @@ data class BankAccount(
     val updatedAt: Long,
     val source: String = "account.source_manual",
     val createdAt: Long = 0L,
+    val currency: String = CNY,
 )
 
 @Serializable
@@ -75,7 +81,23 @@ data class SavingGoal(
     val archivedAt: Long = 0L,
     /** Display names of accounts detached by deletion while this wish was in the vault. */
     val deletedLinkedAccounts: Map<String, String> = emptyMap(),
+    val currency: String = CNY,
 ) {
+    /** Growth snapshots stay in the linked account's native minor units. */
+    fun convertedSaved(accounts: List<BankAccount>, rates: ExchangeRates): Long? {
+        val linked = accounts.filter { it.id in accountIds }
+        if (linked.all { it.currency == currency }) return saved(accounts)
+        val starts = if (mode == GoalMode.GROWTH) BannerAggregate.startsFor(this, accounts) else emptyMap()
+        var sum = BigDecimal.ZERO
+        for (account in linked) {
+            val contribution = if (mode == GoalMode.GROWTH)
+                (account.balance - (starts[account.id] ?: account.balance)).coerceAtLeast(0L)
+            else account.balance
+            sum += rates.convert(contribution, account.currency, currency) ?: return null
+        }
+        return sum.roundMinorUnits().coerceAtLeast(0L)
+    }
+
     fun saved(accounts: List<BankAccount>): Long {
         val linked = accounts.filter { it.id in accountIds }
         // With per-account snapshots each account contributes only what it gained, so one
@@ -95,5 +117,5 @@ data class SavingGoal(
     fun remaining(accounts: List<BankAccount>): Long = (target - saved(accounts)).coerceAtLeast(0L)
 }
 
-data class BalanceCandidate(val accountId: String, val balance: Long, val capturedAt: Long)
-data class CaptureRequest(val accountId: String, val expiresAt: Long)
+data class BalanceCandidate(val accountId: String, val balance: Long, val capturedAt: Long, val currency: String = CNY)
+data class CaptureRequest(val accountId: String, val expiresAt: Long, val currency: String = CNY)

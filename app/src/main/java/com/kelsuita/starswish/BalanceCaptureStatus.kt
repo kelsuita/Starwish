@@ -31,7 +31,7 @@ internal fun BalanceCaptureStatus(
         Panel {
             StatusPill(tr("accessibility.waiting_confirm"))
             Text(account?.name ?: tr("account.error_already_deleted"), style = MiuixTheme.textStyles.title3, fontWeight = FontWeight.Bold)
-            Text("¥ ${Money.format(shown.balance)}", style = MiuixTheme.textStyles.title2, fontWeight = FontWeight.Bold)
+            Text(Money.display(shown.balance, shown.currency), style = MiuixTheme.textStyles.title2, fontWeight = FontWeight.Bold)
             if (captureTotal > 1) Note(tr("accessibility.queue_progress",
                 (captureTotal - queuedCount + 1).coerceAtLeast(1), captureTotal))
             Note(tr("accessibility.recognized_at", timeLabel(shown.capturedAt)))

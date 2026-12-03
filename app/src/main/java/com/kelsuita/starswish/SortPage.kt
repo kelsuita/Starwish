@@ -9,7 +9,7 @@ import com.kelsuita.starswish.ui.SortCard
 import com.kelsuita.starswish.ui.SortPageState
 import com.kelsuita.starswish.ui.SortWriteQueue
 
-internal data class SortRow(val title: String, val amount: Long)
+internal data class SortRow(val title: String, val amount: Long, val currency: String = CNY)
 
 @Composable
 internal fun SortPage(
@@ -31,7 +31,7 @@ internal fun SortPage(
         key(id) {
             val item = row(id)
             if (item != null) {
-                SortCard(item.title, Money.format(item.amount), id, state.order,
+                SortCard(item.title, Money.display(item.amount, item.currency), id, state.order,
                     scrollState, viewportTop, viewportHeight, state.drag, onPersist = onPersist)
             }
         }

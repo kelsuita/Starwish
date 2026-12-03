@@ -1,6 +1,7 @@
 package com.kelsuita.starswish
 
-import com.kelsuita.starswish.data.Money
+import com.kelsuita.starswish.data.*
+import java.math.BigDecimal
 import com.kelsuita.starswish.ui.formatBannerPercent
 import java.util.Locale
 import org.junit.Assert.assertEquals
@@ -19,6 +20,24 @@ class FormattingTest {
     @Test fun moneyFormatIsRepeatableAcrossCalls() {
         val first = Money.format(123456)
         repeat(1000) { assertEquals(first, Money.format(123456)) }
+    }
+
+    @Test fun currencyMinorUnitsFollowIso4217() {
+        assertEquals(123L, Money.parse("123", "JPY"))
+        assertEquals("123", Money.format(123, "JPY"))
+        assertEquals(1234L, Money.parse("1.234", "KWD"))
+        assertEquals("1.234", Money.format(1234, "KWD"))
+        assertEquals(null, Money.parse("1.2", "JPY"))
+    }
+
+    @Test fun exchangeRatesConvertNativeMinorUnitsAndRoundHalfUp() {
+        val rates = ExchangeRates(mapOf("USD" to BigDecimal.ONE, "CNY" to BigDecimal("7.25"),
+            "JPY" to BigDecimal("150"), "KWD" to BigDecimal("0.2335")))
+        assertEquals(7250L, rates.convert(1000, "USD", "CNY")?.roundMinorUnits())
+        assertEquals(48333L, rates.convert(10000, "JPY", "CNY")?.roundMinorUnits())
+        assertEquals(-276L, rates.convert(-2000, "CNY", "USD")?.roundMinorUnits())
+        assertEquals(234L, rates.convert(100, "USD", "KWD")?.roundMinorUnits())
+        assertEquals(null, ExchangeRates().convert(1, "EUR", "CNY"))
     }
 
     @Test fun bannerPercentMatchesTheFormatStringItReplaced() {

@@ -439,7 +439,7 @@ class SortDragState {
                 overflow = androidx.compose.ui.text.style.TextOverflow.Ellipsis,
                 style = MiuixTheme.textStyles.body1)
             Spacer(Modifier.width(8.dp))
-            Text("¥ $amount", modifier = Modifier.widthIn(max = 132.dp), style = MiuixTheme.textStyles.footnote1, maxLines = 1,
+            Text(amount, modifier = Modifier.widthIn(max = 132.dp), style = MiuixTheme.textStyles.footnote1, maxLines = 1,
                 overflow = androidx.compose.ui.text.style.TextOverflow.Ellipsis,
                 color = MiuixTheme.colorScheme.onSurfaceVariantSummary)
             Box(Modifier.size(48.dp).onGloballyPositioned { handleCoordinates = it }

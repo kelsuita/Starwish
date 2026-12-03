@@ -49,6 +49,7 @@ import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
 import kotlinx.serialization.Serializable
 import kotlinx.coroutines.Job
+import androidx.lifecycle.repeatOnLifecycle
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.withContext
 import kotlinx.coroutines.CancellationException
@@ -122,6 +123,10 @@ internal fun SavingsApp(
     confirmBalanceRequested: Boolean, onConfirmationOpened: () -> Unit,
 ) {
     val context = LocalContext.current
+    val exchangeRateRepository = remember(context) { ExchangeRateRepository(context) }
+    var rateSnapshot by remember { mutableStateOf(exchangeRateRepository.current()) }
+    var rateError by remember { mutableStateOf(false) }
+    val rates = remember(rateSnapshot) { rateSnapshot?.model() ?: ExchangeRates() }
     val backStack = rememberNavBackStack<AppRoute>(AppRoute(0))
     val pagerState = rememberPagerState(pageCount = { 3 })
     val pagerFlingBehavior = PagerDefaults.flingBehavior(pagerState, snapAnimationSpec = PagerNavigationSpringSpec)
@@ -316,6 +321,26 @@ internal fun SavingsApp(
         (goalSort.order.value + vaultSort.order.value).mapNotNull(goalsById::get)
     }
     val accounts = remember(accountsById, accountSort.order.value) { accountSort.order.value.mapNotNull(accountsById::get) }
+    val needsRates = accounts.any { it.currency != CNY } || goals.any { it.currency != CNY }
+    val lifecycle = androidx.lifecycle.compose.LocalLifecycleOwner.current.lifecycle
+    LaunchedEffect(exchangeRateRepository, needsRates, lifecycle) {
+        if (!needsRates) return@LaunchedEffect
+        lifecycle.repeatOnLifecycle(androidx.lifecycle.Lifecycle.State.STARTED) {
+            while (true) {
+                try {
+                    val snapshot = withContext(Dispatchers.IO) { exchangeRateRepository.refresh() }
+                    rateSnapshot = snapshot
+                    rateError = false
+                    delay((snapshot.nextUpdate * 1000 - System.currentTimeMillis()).coerceAtLeast(60_000))
+                } catch (error: CancellationException) {
+                    throw error
+                } catch (_: Exception) {
+                    rateError = true
+                    delay(3_600_000)
+                }
+            }
+        }
+    }
     val developerMode = remember(revision) { store.developerModeEnabled() }
     val webDavMode = remember(revision) { store.webDavBalanceEnabled() }
     val webDavConnected = remember(revision) { store.webDavConnected() }
@@ -436,14 +461,25 @@ internal fun SavingsApp(
         val state = sortState(list)
         val sortingGoals = list != SortList.ACCOUNTS
         val current = state.snapshot().order
+        fun <T, K : Comparable<K>> sortKnown(items: List<T>, key: (T) -> K?): List<T> {
+            val (known, unknown) = items.map { it to key(it) }.partition { it.second != null }
+            val sorted = known.sortedBy { it.second }
+            return ((if (descending) sorted.reversed() else sorted) + unknown).map { it.first }
+        }
         val sorted = if (sortingGoals) {
             val wishes = current.mapNotNull(goalsById::get)
             when (index) {
                 0 -> wishes.sortedWith(goalNameOrder)
                 1 -> wishes.sortedBy { it.createdAt }
-                2 -> wishes.sortedBy { it.target }
-                3 -> wishes.sortedByDescending { it.progress(accounts) }
-                4 -> wishes.sortedBy { it.remaining(accounts) }
+                2 -> sortKnown(wishes) { rates.convert(it.target, it.currency, CNY) }
+                3 -> sortKnown(wishes) { goal ->
+                    goal.convertedSaved(accounts, rates)?.let { -(it.toDouble() / goal.target).coerceIn(0.0, 1.0) }
+                }
+                4 -> sortKnown(wishes) { goal ->
+                    goal.convertedSaved(accounts, rates)?.let {
+                        rates.convert((goal.target - it).coerceAtLeast(0L), goal.currency, CNY)
+                    }
+                }
                 6 -> wishes.sortedBy { it.archivedAt }
                 else -> wishes.sortedWith(compareBy<SavingGoal> { it.deadline.isEmpty() }.thenBy { it.deadline })
             }.map { it.id }
@@ -452,11 +488,12 @@ internal fun SavingsApp(
             when (index) {
                 0 -> linkedAccounts.sortedWith(accountNameOrder)
                 1 -> linkedAccounts.sortedBy { it.createdAt }
-                2 -> linkedAccounts.sortedBy { it.balance }
+                2 -> sortKnown(linkedAccounts) { rates.convert(it.balance, it.currency, CNY) }
                 else -> linkedAccounts.sortedByDescending { account -> goals.count { account.id in it.accountIds } }
             }.map { it.id }
         }
-        val next = if (!descending) sorted else if (sortingGoals && index == 5) {
+        val sortedByRate = if (sortingGoals) index in 2..4 else index == 2
+        val next = if (!descending || sortedByRate) sorted else if (sortingGoals && index == 5) {
             val datedCount = sorted.count { goalsById.getValue(it).deadline.isNotEmpty() }
             sorted.take(datedCount).reversed() + sorted.drop(datedCount)
         } else sorted.reversed()
@@ -522,6 +559,7 @@ internal fun SavingsApp(
         }
     }
     fun capture(account: BankAccount) {
+        if (account.currency != CNY) { notify(tr("currency.manual_only")); return }
         if (!readerEnabled()) { disclosure = true; return }
         // A single read from the account card replaces any goal-card queue.
         captureQueue = emptyList()
@@ -571,14 +609,16 @@ internal fun SavingsApp(
      * page uses, without leaving the page: the WebDAV backup when it is on, the reader otherwise.
      */
     fun updateGoalBalances(goal: SavingGoal) {
-        val ids = store.accounts().filter { it.id in goal.accountIds }.map { it.id }
+        val linked = store.accounts().filter { it.id in goal.accountIds }
+        val ids = linked.filter { it.currency == CNY }.map { it.id }
         // Never let a leftover accessibility queue from an earlier read bleed into this one.
         captureQueue = emptyList()
         captureTotal = 0
         if (ids.isEmpty()) {
-            notify(tr("goal.no_linked_accounts"))
+            notify(tr(if (linked.isEmpty()) "goal.no_linked_accounts" else "currency.manual_only"))
             return
         }
+        if (ids.size != linked.size) notify(tr("currency.manual_only"))
         if (webDavActive) {
             if (webDavConnected) {
                 webDav.readWebDav(ids)
@@ -979,8 +1019,19 @@ internal fun SavingsApp(
                 item { Spacer(Modifier.height(2.dp)) }
                 when (displayedPage) {
                     0 -> homePageItems(
-                        goals, accounts, appearance, accent, deviceAccountName, goalGrid,
-                        captureStatusShown, captureStatus,
+                        goals = goals,
+                        accounts = accounts,
+                        appearance = appearance,
+                        accent = accent,
+                        deviceAccountName = deviceAccountName,
+                        goalGrid = goalGrid,
+                        captureStatusShown = captureStatusShown,
+                        captureStatus = captureStatus,
+                        rates = rates,
+                        rateStatus = rateSnapshot?.let {
+                            tr(if (rateError || it.nextUpdate <= System.currentTimeMillis() / 1000)
+                                "currency.cached" else "currency.rates", com.kelsuita.starswish.ui.timeLabel(it.updatedAt * 1000))
+                        },
                         onOpenVault = { navigate(9) }, onOpenSort = { navigate(6) },
                         onAdd = { editingGoalId = null; goalEditor = true },
                         onEdit = { editingGoalId = it.id; goalEditor = true },
@@ -1034,19 +1085,19 @@ internal fun SavingsApp(
                 10 -> SortPage(
                     state = vaultSort, queue = vaultSortQueue,
                     scrollState = pageScrollState, viewportTop = viewportTop, viewportHeight = viewportHeight,
-                    row = { id -> goalsById[id]?.let { SortRow(it.title, it.target) } },
+                    row = { id -> goalsById[id]?.let { SortRow(it.title, it.target, it.currency) } },
                     onPersist = { ids -> saveManualSort(vaultSort, SortList.VAULT, ids) },
                 )
                 6 -> SortPage(
                     state = goalSort, queue = goalSortQueue,
                     scrollState = pageScrollState, viewportTop = viewportTop, viewportHeight = viewportHeight,
-                    row = { id -> goalsById[id]?.let { SortRow(it.title, it.target) } },
+                    row = { id -> goalsById[id]?.let { SortRow(it.title, it.target, it.currency) } },
                     onPersist = { ids -> saveManualSort(goalSort, SortList.GOALS, ids) },
                 )
                 7 -> SortPage(
                     state = accountSort, queue = accountSortQueue,
                     scrollState = pageScrollState, viewportTop = viewportTop, viewportHeight = viewportHeight,
-                    row = { id -> accountsById[id]?.let { SortRow(it.name, it.balance) } },
+                    row = { id -> accountsById[id]?.let { SortRow(it.name, it.balance, it.currency) } },
                     onPersist = { ids -> saveManualSort(accountSort, SortList.ACCOUNTS, ids) },
                 )
                 2 -> SettingsPage(

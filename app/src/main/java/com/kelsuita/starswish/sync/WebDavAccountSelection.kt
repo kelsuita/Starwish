@@ -1,6 +1,7 @@
 package com.kelsuita.starswish.sync
 
 import com.kelsuita.starswish.data.BankAccount
+import com.kelsuita.starswish.data.CNY
 import com.kelsuita.starswish.data.Money
 import com.kelsuita.starswish.data.SavingsStore
 import com.kelsuita.starswish.data.tr
@@ -42,7 +43,7 @@ internal data class WebDavImportPlan(
         val nameCounts = accounts.groupingBy { it.name }.eachCount()
         changes.forEach { change ->
             val account = existing[change.accountId]
-            require(account != null && account.name == change.name && account.balance == change.before &&
+            require(account != null && account.currency == CNY && account.name == change.name && account.balance == change.before &&
                 nameCounts[change.name] == 1) {
                 tr("common.save_failed")
             }
@@ -82,6 +83,7 @@ internal object WebDavAccountSelection {
      */
     fun options(balances: List<SnapshotAccountBalance>, localAccounts: List<BankAccount>): List<WebDavPickerAccount> {
         val localCounts = localAccounts.groupingBy { it.name }.eachCount()
+        val foreignNames = localAccounts.filter { it.currency != CNY }.map { it.name }.toSet()
         val remoteCounts = balances.filterNot { it.deleted }.groupingBy { it.name }.eachCount()
         // Locale-aware so Chinese account names sort the way the system lists them.
         val byName = java.text.Collator.getInstance()
@@ -90,7 +92,7 @@ internal object WebDavAccountSelection {
             .map { account ->
                 val creates = account.isCreatable(localCounts)
                 val note = when {
-                    account.currency != 0 -> "webdav.picker_currency"
+                    account.currency != 0 || account.name in foreignNames -> "webdav.picker_currency"
                     account.name.isBlank() || account.name.length > MAX_NAME_LENGTH -> "webdav.picker_name"
                     (localCounts[account.name] ?: 0) > 1 || (remoteCounts[account.name] ?: 0) > 1 -> "webdav.picker_duplicate"
                     account.cents !in -Money.MAX_CENTS..Money.MAX_CENTS -> "webdav.picker_balance"
@@ -123,6 +125,7 @@ internal object WebDavAccountSelection {
             changes = selected.filterNot { it.creates }.mapNotNull { option ->
                 val account = localAccounts.singleOrNull { it.name == option.name }
                     ?: throw SyncError("webdav.error_match", option.name)
+                if (account.currency != CNY) throw SyncError("webdav.error_currency", account.name)
                 if (account.balance == option.cents) null
                 else WebDavBalanceChange(account.id, account.name, account.balance, option.cents)
             },

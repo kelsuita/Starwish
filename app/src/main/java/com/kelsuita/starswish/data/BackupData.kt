@@ -25,20 +25,21 @@ data class BackupData(
     val iosBarBlurRadius: Int? = null,
 ) {
     fun validate(): BackupData {
-        require(format == "starswish-backup" && version == 1) { tr("backup.error_unsupported") }
+        require(format == "starswish-backup" && version in 1..2) { tr("backup.error_unsupported") }
+        require(version == 2 || (accounts.all { it.currency == CNY } && goals.all { it.currency == CNY })) { tr("backup.error_unsupported") }
         require(exportedAt >= 0 && accounts.size <= 50 && goals.size <= 100) { tr("backup.error_too_large") }
         require(accounts.map { it.id }.distinct().size == accounts.size &&
             accounts.map { it.name }.distinct().size == accounts.size &&
             goals.map { it.id }.distinct().size == goals.size) { tr("backup.error_duplicates") }
         accounts.forEach {
-            require(it.id.isNotBlank() && it.id.length <= 128 && it.name.isNotBlank() && it.name.length <= 40 &&
+            require(it.currency in SavingsCurrencies && it.id.isNotBlank() && it.id.length <= 128 && it.name.isNotBlank() && it.name.length <= 40 &&
                 it.balance in -Money.MAX_CENTS..Money.MAX_CENTS && it.updatedAt >= 0 && it.createdAt >= 0 && it.source.length <= 200) {
                 tr("backup.error_accounts")
             }
         }
         val accountIds = accounts.map { it.id }.toSet()
         goals.forEach {
-            require(it.id.isNotBlank() && it.id.length <= 128 && it.title.isNotBlank() && it.title.length <= 40 &&
+            require(it.currency in SavingsCurrencies && it.id.isNotBlank() && it.id.length <= 128 && it.title.isNotBlank() && it.title.length <= 40 &&
                 it.target in 1..Money.MAX_CENTS &&
                 it.accountIds.size <= accounts.size &&
                 it.accountIds.all { id -> id in accountIds } &&

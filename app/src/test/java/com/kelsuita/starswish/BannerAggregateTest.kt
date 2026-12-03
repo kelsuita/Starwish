@@ -112,4 +112,19 @@ class BannerAggregateTest {
         assertEquals(-50_000L, migrated.links.sumOf { it.baseline })
         assertEquals(20_000L, migrated.saved(accounts))
     }
+
+    @Test fun mixedCurrencyGoalsAndAccountsAggregateInCnyWithoutDoubleCounting() {
+        val rates = ExchangeRates(mapOf("USD" to java.math.BigDecimal.ONE, "CNY" to java.math.BigDecimal("7.25")))
+        val usd = BankAccount("usd", "美元", 100_00, 1, currency = "USD")
+        val cny = BankAccount("cny", "人民币", 725_00, 1)
+        val first = SavingGoal("first", "美元目标", 200_00, setOf("usd"), currency = "USD")
+        val second = SavingGoal("second", "人民币目标", 1450_00, setOf("usd", "cny"))
+
+        val combined = BannerAggregate.convertedResult(listOf(first, second), listOf(usd, cny), rates)!!
+
+        assertEquals(290_000L, combined.target)
+        assertEquals(145_000L, combined.saved)
+        assertEquals(100_00L, first.convertedSaved(listOf(usd, cny), rates))
+        assertEquals(1450_00L, second.convertedSaved(listOf(usd, cny), rates))
+    }
 }

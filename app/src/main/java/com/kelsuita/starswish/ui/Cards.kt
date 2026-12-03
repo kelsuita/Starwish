@@ -1,5 +1,7 @@
 package com.kelsuita.starswish.ui
 
+import androidx.compose.ui.platform.LocalUriHandler
+
 import android.annotation.SuppressLint
 import android.content.ComponentName
 import android.content.Context
@@ -202,18 +204,27 @@ internal val SectionTitlePadding = PaddingValues(start = 16.dp, top = 8.dp, bott
 }
 
 @Composable fun Overview(goals: List<SavingGoal>, accounts: List<BankAccount>, appearance: Appearance,
-    accent: Color, deviceAccountName: String?, onOpenVault: () -> Unit) {
+    accent: Color, deviceAccountName: String?, onOpenVault: () -> Unit, rates: ExchangeRates, rateStatus: String?) {
+    val uriHandler = LocalUriHandler.current
     // "Add everything up" replaces the featured wish with the merged progress of every wish.
     // It needs at least one wish, otherwise the empty-state banner stays as it is.
     val aggregate = appearance.bannerAllGoals && goals.isNotEmpty()
     val featured = if (aggregate) null
         else goals.firstOrNull { it.id == appearance.featuredGoalId } ?: goals.firstOrNull()
-    val aggregated = remember(goals, accounts) { BannerAggregate.result(goals, accounts) }
-    val saved = if (aggregate) aggregated.saved else featured?.saved(accounts) ?: 0L
-    val target = if (aggregate) aggregated.target else featured?.target ?: 0L
-    val rawProgress = if (aggregate) aggregated.progress
-        else if (target <= 0L) 0f else (saved.toDouble() / target).toFloat().coerceIn(0f, 1f)
-    val completed = target > 0L && saved >= target
+    val aggregated = remember(aggregate, goals, accounts, rates) {
+        if (aggregate) BannerAggregate.convertedResult(goals, accounts, rates) else null
+    }
+    val saved = if (aggregate) aggregated?.saved else featured?.let { it.convertedSaved(accounts, rates) }
+    val target = if (aggregate) aggregated?.target else featured?.target
+    val displayCurrency = if (aggregate) CNY else featured?.currency ?: CNY
+    val currency = displayCurrency
+    val known = saved != null && target != null
+    val rawProgress = if (saved != null && target != null && target > 0L)
+        (saved.toDouble() / target).toFloat().coerceIn(0f, 1f) else 0f
+    val completed = saved != null && target != null && target > 0L && saved >= target
+    val needsRates = if (aggregate) goals.any { it.currency != CNY } || accounts.any { account ->
+        account.currency != CNY && goals.any { account.id in it.accountIds }
+    } else featured != null && accounts.any { it.id in featured.accountIds && it.currency != currency }
     // The animation state is only read inside the two leaves that show it, so the banner body
     // (card surface, blur, tilt feedback) does not recompose on every frame of the tween.
     val progress = animateFloatAsState(rawProgress, tween(650), label = "featured-progress")
@@ -242,7 +253,7 @@ internal val SectionTitlePadding = PaddingValues(start = 16.dp, top = 8.dp, bott
         modifier = Modifier.fillMaxWidth()
             .clearAndSetSemantics {
                 contentDescription = tr("home.banner_description", title,
-                    if (completed) tr("home.completed") else percentText)
+                    when { completed -> tr("home.completed"); known -> percentText; else -> tr("currency.unavailable") })
                 // A long press has no visual affordance, so offer it as an explicit action too.
                 customActions = listOf(CustomAccessibilityAction(tr("vault.title")) {
                     onOpenVault()
@@ -271,28 +282,41 @@ internal val SectionTitlePadding = PaddingValues(start = 16.dp, top = 8.dp, bott
                     overflow = androidx.compose.ui.text.style.TextOverflow.Ellipsis)
                 Spacer(Modifier.height(10.dp))
                 Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.Bottom, horizontalArrangement = Arrangement.SpaceBetween) {
-                    Text(if (featured == null && !aggregate) tr("account.add_before_goal") else
-                        "¥ ${Money.format(saved)} / ¥ ${Money.format(target)}",
+                    Text(when {
+                        featured == null && !aggregate -> tr("account.add_before_goal")
+                        saved != null && target != null -> "${Money.display(saved, currency)} / ${Money.display(target, currency)}"
+                        target != null -> tr("goal.target_amount_line", Money.display(target, currency))
+                        else -> tr("currency.unavailable")
+                    },
                         style = MiuixTheme.textStyles.footnote1, color = subtle, modifier = Modifier.weight(1f))
-                    AnimatedPercentText(progress, appearance.bannerDecimals, completed,
+                    if (known || (featured == null && !aggregate)) AnimatedPercentText(progress, appearance.bannerDecimals, completed,
                         style = MiuixTheme.textStyles.title3, color = foreground)
                 }
-                AnimatedProgressBar(progress, fill, fill.copy(alpha = .20f))
-                if (aggregate || featured != null) {
+                if (known || (featured == null && !aggregate)) AnimatedProgressBar(progress, fill, fill.copy(alpha = .20f))
+                if (saved != null && target != null) {
                     val remaining = (target - saved).coerceAtLeast(0L)
                     val remainingLabel = if (remaining == 0L) tr("goal.achieved")
-                        else tr("goal.remaining_amount", Money.format(remaining))
+                        else tr("goal.remaining_amount", Money.display(remaining, currency))
                     // Only a single wish has a deadline to show; the aggregate covers all of them.
                     Text(if (featured != null && featured.deadline.isNotBlank())
                         tr("format.title_dot_detail", remainingLabel, featured.deadline) else remainingLabel,
                         color = subtle, style = MiuixTheme.textStyles.footnote2, maxLines = 1)
+                }
+                if (needsRates && (rateStatus != null || !known)) {
+                    Text(if (known) rateStatus.orEmpty() else tr("currency.unavailable"),
+                        color = subtle, style = MiuixTheme.textStyles.footnote2)
+                }
+                if (needsRates && rateStatus != null) {
+                    Text("Rates By Exchange Rate API", color = foreground,
+                        style = MiuixTheme.textStyles.footnote2,
+                        modifier = Modifier.clickable { uriHandler.openUri("https://www.exchangerate-api.com") })
                 }
             }
         }
     }
 }
 
-@Composable fun GoalCard(goal: SavingGoal, accounts: List<BankAccount>, onEdit: () -> Unit, onDelete: () -> Unit, onSync: () -> Unit, onArchive: () -> Unit, collapseActions: Boolean, decimals: Int) {
+@Composable fun GoalCard(goal: SavingGoal, accounts: List<BankAccount>, onEdit: () -> Unit, onDelete: () -> Unit, onSync: () -> Unit, onArchive: () -> Unit, collapseActions: Boolean, decimals: Int, rates: ExchangeRates = ExchangeRates()) {
     val color = MiuixTheme.colorScheme.primary
     // On the stock palette in dark mode the card accent moves to the container tint so the bar and
     // the percentage read as accents on the dark surface instead of the heavier primary.
@@ -301,10 +325,10 @@ internal val SectionTitlePadding = PaddingValues(start = 16.dp, top = 8.dp, bott
     val archived = goal.archived
     // One saved() call feeds the bar, the percentage and the amount line; progress() would repeat
     // the same sum two more times on every pass.
-    val saved = goal.saved(accounts)
+    val saved = remember(goal, accounts, rates) { if (archived) goal.target else goal.convertedSaved(accounts, rates) }
     val shownProgress = if (archived) 1f
-        else if (goal.target <= 0L) 0f else (saved.toDouble() / goal.target).toFloat().coerceIn(0f, 1f)
-    val completed = goal.target > 0L && saved >= goal.target
+        else if (saved == null || goal.target <= 0L) 0f else (saved.toDouble() / goal.target).toFloat().coerceIn(0f, 1f)
+    val completed = saved != null && goal.target > 0L && saved >= goal.target
     // Passed down unread so the count-up only recomposes the bar and the percentage text.
     val progress = animateFloatAsState(shownProgress, tween(650), label = "goal-progress")
     val percentLabel = formatBannerPercent(shownProgress, decimals)
@@ -324,7 +348,7 @@ internal val SectionTitlePadding = PaddingValues(start = 16.dp, top = 8.dp, bott
             // Collapsed cards hand the corner to the menu and drop the chip entirely, 已达成
             // included: the vault is what marks a finished wish there.
             if (!collapseActions) {
-                StatusPill(if (completed || archived) tr("goal.completed") else tr("goal.in_progress"))
+                StatusPill(when { completed || archived -> tr("goal.completed"); saved == null -> tr("currency.unavailable"); else -> tr("goal.in_progress") })
             }
             if (collapseActions) {
                 // 苦尽甘来 comes first: a finished wish is about to leave this list, so its one
@@ -348,25 +372,25 @@ internal val SectionTitlePadding = PaddingValues(start = 16.dp, top = 8.dp, bott
             Column(verticalArrangement = Arrangement.spacedBy(2.dp)) {
                 // A vault card reports the wish itself: the amount reads as its target, so the
                 // 「目标 ¥…」 line underneath would only repeat the same number.
-                Text("¥ ${Money.format(if (archived) goal.target else saved)}",
+                Text(saved?.let { Money.display(it, goal.currency) } ?: tr("currency.unavailable"),
                     style = MiuixTheme.textStyles.title2, fontWeight = FontWeight.Bold)
                 if (!archived) {
                     // Without an account there is no target to compare against, so the line explains
                     // the missing link instead of showing an amount nothing feeds.
                     Text(if (goal.accountIds.isEmpty()) tr("goal.no_accounts")
-                            else tr("goal.target_amount_line", Money.format(goal.target)),
+                            else tr("goal.target_amount_line", Money.display(goal.target, goal.currency)),
                         style = MiuixTheme.textStyles.footnote1,
                         color = MiuixTheme.colorScheme.onSurfaceVariantSummary)
                 }
             }
             // Same count-up as the banner: the label reads the animation state, so a balance change
             // ticks the percentage and the bar together instead of snapping the number.
-            AnimatedPercentText(progress, decimals, false,
+            if (saved != null) AnimatedPercentText(progress, decimals, false,
                 style = MiuixTheme.textStyles.title3, color = accentColor)
         }
         // The bar reports its range itself, so the description only has to name the goal and the
         // exact percentage, including the decimals the user picked.
-        AnimatedProgressBar(progress, accentColor, MiuixTheme.colorScheme.secondaryContainer,
+        if (saved != null) AnimatedProgressBar(progress, accentColor, MiuixTheme.colorScheme.secondaryContainer,
             Modifier.semantics { contentDescription = tr("home.progress_percent", percentLabel) })
         if (!collapseActions) {
             // At the target the read shrinks to half a row so 苦尽甘来 can sit beside it; a vault
