@@ -133,8 +133,8 @@ android {
         applicationId = "com.kelsuita.starswish"
         minSdk = 26
         targetSdk = 37
-        versionCode = 34
-        versionName = "Gallagher 2.3.7"
+        versionCode = 35
+        versionName = "Yunli 2.4.0"
         testInstrumentationRunner = "androidx.test.runner.AndroidJUnitRunner"
         buildConfigField("String", "BUILD_CHANNEL", "\"$buildChannel\"")
         buildConfigField("String", "BUILD_COMMIT", "\"$buildCommit\"")
