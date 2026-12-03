@@ -139,6 +139,7 @@ import top.yukonga.miuix.kmp.preference.OverlayDropdownPreference
 import top.yukonga.miuix.kmp.menu.OverlayIconDropdownMenu
 import top.yukonga.miuix.kmp.overlay.OverlayBottomSheet
 import top.yukonga.miuix.kmp.window.WindowDialog
+import top.yukonga.miuix.kmp.squircle.squircleBackground
 import top.yukonga.miuix.kmp.squircle.squircleSurface
 import top.yukonga.miuix.kmp.squircle.isSquircleEnabled
 import top.yukonga.miuix.kmp.squircle.addSquircleRect
@@ -387,15 +388,28 @@ import top.yukonga.miuix.kmp.theme.ThemePaletteStyle
 
 @Composable
 private fun CurrencyPreference(currency: String, title: String, enabled: Boolean = true, onSelect: (String) -> Unit) {
-    GlassDropdownPreference(
-        title = title,
-        items = SavingsCurrencies,
-        selectedIndex = SavingsCurrencies.indexOf(currency),
-        onSelectedIndexChange = { onSelect(SavingsCurrencies[it]) },
-        backdrop = LocalModalBackdrop.current,
-        enabled = enabled,
-        insideMargin = PaddingValues(horizontal = 8.dp, vertical = 10.dp),
-    )
+    // Read-only selector: reuse the glass text field's fill and corner radius so it sits in the
+    // form as a field, without becoming an input.
+    val fieldBackground = GlassTextFieldDefaults.textFieldColors().backgroundColor
+    Box(
+        Modifier
+            .fillMaxWidth()
+            .squircleBackground(fieldBackground, GlassTextFieldDefaults.CornerRadius)
+            // Miuix's press indication paints a plain rectangle; clip it to the field shape so the
+            // pressed highlight does not square off the squircle corners.
+            .squircleClip(GlassTextFieldDefaults.CornerRadius),
+    ) {
+        GlassDropdownPreference(
+            title = title,
+            items = SavingsCurrencies,
+            selectedIndex = SavingsCurrencies.indexOf(currency),
+            onSelectedIndexChange = { onSelect(SavingsCurrencies[it]) },
+            backdrop = LocalModalBackdrop.current,
+            enabled = enabled,
+            insideMargin = PaddingValues(horizontal = 16.dp, vertical = 10.dp),
+            modifier = Modifier.fillMaxWidth(),
+        )
+    }
 }
 
 @Composable fun dialogFieldColors(invalid: Boolean): TextFieldColors = if (invalid) {

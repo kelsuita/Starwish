@@ -210,18 +210,24 @@ internal fun DialogAction(
     onDismissFinished: () -> Unit,
     content: @Composable ColumnScope.() -> Unit,
 ) {
+    val backdrop = LocalModalBackdrop.current
     GlassDialog(
-        backdrop = LocalModalBackdrop.current,
+        backdrop = backdrop,
         show = show,
         title = title,
         onDismissRequest = onDismiss,
         onDismissFinished = onDismissFinished,
     ) {
-        // Dialogs are bottom-attached on phones, so keep long forms scrollable instead of letting
-        // them grow past the IME.
-        Column(Modifier.fillMaxWidth().heightIn(max = 560.dp).verticalScroll(rememberScrollState()),
-            verticalArrangement = Arrangement.spacedBy(16.dp)) {
-            content()
+        // Miuix composes dialog content inside its root popup host, which sits outside this app's
+        // backdrop provider, so nested glass popups (e.g. the currency menu) would otherwise get a
+        // null backdrop and fall back to an opaque fill.
+        CompositionLocalProvider(LocalModalBackdrop provides backdrop) {
+            // Dialogs are bottom-attached on phones, so keep long forms scrollable instead of
+            // letting them grow past the IME.
+            Column(Modifier.fillMaxWidth().heightIn(max = 560.dp).verticalScroll(rememberScrollState()),
+                verticalArrangement = Arrangement.spacedBy(16.dp)) {
+                content()
+            }
         }
     }
 }
