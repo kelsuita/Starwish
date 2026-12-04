@@ -204,6 +204,15 @@ internal val SectionTitlePadding = PaddingValues(start = 16.dp, top = 8.dp, bott
             foregroundColor = foreground, backgroundColor = background))
 }
 
+/**
+ * The stock Miuix 0.9.5 linear indicator: 6.dp tall, `primary` fill on a `secondaryContainer`
+ * track, with the library's rounded ends and minimum pill width. No colour overrides, so it
+ * follows the theme the way the official demo does.
+ */
+@Composable fun StandardProgressBar(progress: State<Float>, modifier: Modifier = Modifier) {
+    LinearProgressIndicator(progress = progress.value, modifier = modifier)
+}
+
 @Composable fun Overview(goals: List<SavingGoal>, accounts: List<BankAccount>, appearance: Appearance,
     deviceAccountName: String?, onOpenVault: () -> Unit, rates: ExchangeRates, rateStatus: String?) {
     // "Add everything up" replaces the featured wish with the merged progress of every wish.
@@ -304,10 +313,15 @@ private fun LightBanner(
         onLongPress = onOpenVault,
     ) {
         Column(Modifier.fillMaxWidth().padding(20.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
-            StatusPill(label)
-            Text(title, style = MiuixTheme.textStyles.title2, fontWeight = FontWeight.Bold,
-                color = contentColor, maxLines = 2,
-                overflow = androidx.compose.ui.text.style.TextOverflow.Ellipsis)
+            // The caption pill sits in the card's top-right corner so the wish name takes the
+            // first line and the header reads like a title bar.
+            Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.Top) {
+                Text(title, style = MiuixTheme.textStyles.title2, fontWeight = FontWeight.Bold,
+                    color = contentColor, maxLines = 2, modifier = Modifier.weight(1f),
+                    overflow = androidx.compose.ui.text.style.TextOverflow.Ellipsis)
+                Spacer(Modifier.width(8.dp))
+                StatusPill(label)
+            }
             if (emptyHint != null) {
                 Text(emptyHint, style = MiuixTheme.textStyles.footnote1, color = secondaryColor, maxLines = 1)
             }
@@ -421,7 +435,7 @@ private fun LightBanner(
         }
         // The bar reports its range itself, so the description only has to name the goal and the
         // exact percentage, including the decimals the user picked.
-        if (saved != null) AnimatedProgressBar(progress, accentColor, MiuixTheme.colorScheme.secondaryContainer,
+        if (saved != null) StandardProgressBar(progress,
             Modifier.semantics { contentDescription = tr("home.progress_percent", percentLabel) })
         if (!collapseActions) {
             // At the target the read shrinks to half a row so 苦尽甘来 can sit beside it; a vault
