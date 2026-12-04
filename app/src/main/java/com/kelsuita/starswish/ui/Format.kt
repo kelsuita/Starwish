@@ -207,3 +207,29 @@ fun achievedDate(millis: Long): String {
     }
     return format.format(Instant.ofEpochMilli(millis).atZone(ZoneId.systemDefault()))
 }
+
+private val DateLabelFormats = ConcurrentHashMap<String, DateTimeFormatter>()
+
+/**
+ * A calendar day read the way the current language writes dates — 「2038年6月6日」 without the
+ * leading zeros the achievement stamp uses, so it reads like prose in a sentence.
+ */
+fun dateLabel(date: LocalDate): String {
+    val pack = Languages.current.pack
+    val format = DateLabelFormats.computeIfAbsent(pack) { languagePack ->
+        val pattern = when (languagePack) {
+            "zh-CN", "zh-TW", "ja" -> "yyyy年M月d日"
+            else -> "MMM d, yyyy"
+        }
+        val locale = if (languagePack.isEmpty()) Locale.getDefault() else Locale.forLanguageTag(languagePack)
+        DateTimeFormatter.ofPattern(pattern, locale)
+    }
+    return format.format(date)
+}
+
+/** The stored deadline is an ISO day; unparseable text is passed through untouched. */
+fun dateLabel(iso: String): String =
+    runCatching { LocalDate.parse(iso) }.map(::dateLabel).getOrDefault(iso)
+
+fun dateLabel(millis: Long): String =
+    dateLabel(Instant.ofEpochMilli(millis).atZone(ZoneId.systemDefault()).toLocalDate())

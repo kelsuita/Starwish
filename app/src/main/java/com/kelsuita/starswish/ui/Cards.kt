@@ -248,9 +248,11 @@ internal val SectionTitlePadding = PaddingValues(start = 16.dp, top = 8.dp, bott
     // pair. In aggregate mode the title is the phone account when Android exposes one, so the
     // caption keeps saying "all wishes"; when the title itself has to fall back to "all wishes",
     // the caption names the aggregation instead of repeating the title. A single wish with a
-    // deadline shows the date in the pill in place of "current wish".
+    // deadline shows that day, worded as a deadline, in place of "current wish".
     val label = when {
-        !aggregate -> featured?.deadline?.takeIf { it.isNotBlank() } ?: tr("home.current_wish")
+        !aggregate -> featured?.deadline?.takeIf { it.isNotBlank() }
+            ?.let { tr("goal.deadline_on", dateLabel(it)) }
+            ?: tr("home.current_wish")
         title == tr("home.all_wishes") -> tr("home.banner_total")
         else -> tr("home.all_wishes")
     }
@@ -359,6 +361,12 @@ private fun LightBanner(
     }
 }
 
+/**
+ * Creation stamps older than this are the 1970 placeholder that legacy JSON import synthesised
+ * (row index + 1 ms) rather than a real creation time, so the card keeps the undated wording.
+ */
+private const val KnownCreationTime = 946_684_800_000L
+
 @Composable fun GoalCard(goal: SavingGoal, accounts: List<BankAccount>, onEdit: () -> Unit, onDelete: () -> Unit, onSync: () -> Unit, onArchive: () -> Unit, collapseActions: Boolean, decimals: Int, rates: ExchangeRates = ExchangeRates()) {
     // Percentage and bar follow the shared progress accent so the banner and the cards agree.
     // On the stock palette in dark mode that tint is primaryContainer rather than the heavier primary.
@@ -380,12 +388,23 @@ private fun LightBanner(
             Column(Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(2.dp)) {
                 Text(goal.title, style = MiuixTheme.textStyles.title4.copy(fontSize = 19.sp), fontWeight = FontWeight.Bold, maxLines = 1,
                     overflow = androidx.compose.ui.text.style.TextOverflow.Ellipsis)
-                Text(when {
-                    // A vault card reports when it got there instead of how it is measured.
-                    archived && goal.archivedAt > 0L -> tr("goal.achieved_on", achievedDate(goal.archivedAt))
-                    goal.mode == GoalMode.BALANCE -> tr("goal.mode_balance")
-                    else -> tr("goal.count_from_creation")
-                }, style = MiuixTheme.textStyles.footnote2, color = MiuixTheme.colorScheme.onSurfaceVariantSummary)
+                // The line under the name reads the goal's own dates: when it finished for a vault
+                // card, its deadline, or when it started counting. A balance goal has no start day
+                // to name, so it gets no line; deadlines only ever read as "…截止".
+                val subtitle = when {
+                    archived -> goal.archivedAt.takeIf { it > 0L }
+                        ?.let { tr("goal.achieved_on", achievedDate(it)) }
+                    goal.deadline.isNotBlank() -> tr("goal.deadline_on", dateLabel(goal.deadline))
+                    goal.mode == GoalMode.BALANCE -> null
+                    goal.createdAt >= KnownCreationTime -> tr("goal.count_from_creation", dateLabel(goal.createdAt))
+                    // Very old records synthesised a 1970 stamp instead of a real creation time.
+                    else -> tr("goal.count_from_creation_unknown")
+                }
+                if (subtitle != null) {
+                    Text(subtitle, style = MiuixTheme.textStyles.footnote2,
+                        color = MiuixTheme.colorScheme.onSurfaceVariantSummary, maxLines = 1,
+                        overflow = androidx.compose.ui.text.style.TextOverflow.Ellipsis)
+                }
             }
             // Collapsed cards hand the corner to the menu and drop the chip entirely, 已达成
             // included: the vault is what marks a finished wish there.
@@ -419,11 +438,8 @@ private fun LightBanner(
                 if (!archived) {
                     // Without an account there is no target to compare against, so the line explains
                     // the missing link instead of showing an amount nothing feeds.
-                    val targetLine = tr("goal.target_amount_line", Money.display(goal.target, goal.currency))
                     Text(if (goal.accountIds.isEmpty()) tr("goal.no_accounts")
-                            else if (goal.deadline.isNotBlank())
-                                tr("format.title_dot_detail", targetLine, goal.deadline)
-                            else targetLine,
+                            else tr("goal.target_amount_line", Money.display(goal.target, goal.currency)),
                         style = MiuixTheme.textStyles.footnote1,
                         color = MiuixTheme.colorScheme.onSurfaceVariantSummary)
                 }
