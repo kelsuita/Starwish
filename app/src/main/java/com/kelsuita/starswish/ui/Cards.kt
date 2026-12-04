@@ -247,9 +247,10 @@ internal val SectionTitlePadding = PaddingValues(start = 16.dp, top = 8.dp, bott
     // The caption names what the banner covers, following the normal wish banner's caption + title
     // pair. In aggregate mode the title is the phone account when Android exposes one, so the
     // caption keeps saying "all wishes"; when the title itself has to fall back to "all wishes",
-    // the caption names the aggregation instead of repeating the title.
+    // the caption names the aggregation instead of repeating the title. A single wish with a
+    // deadline shows the date in the pill in place of "current wish".
     val label = when {
-        !aggregate -> tr("home.current_wish")
+        !aggregate -> featured?.deadline?.takeIf { it.isNotBlank() } ?: tr("home.current_wish")
         title == tr("home.all_wishes") -> tr("home.banner_total")
         else -> tr("home.all_wishes")
     }
@@ -266,7 +267,7 @@ internal val SectionTitlePadding = PaddingValues(start = 16.dp, top = 8.dp, bott
     // 浅色横幅 sits on the theme's own surface card, so a wallpaper or fixed accent, Monet and
     // the pure-black scene keep tinting it instead of a hard-coded white.
     LightBanner(semantics, label, title, saved, target, currency, completed, percentText, progress,
-        appearance.bannerDecimals, needsRates, rateStatus, featured?.deadline.orEmpty(),
+        appearance.bannerDecimals, needsRates, rateStatus,
         // A wish with no linked account has nothing to measure; keep the old banner's hint instead
         // of dropping the amount line silently.
         emptyHint = if (!aggregate && featured != null && featured.accountIds.isEmpty())
@@ -294,7 +295,6 @@ private fun LightBanner(
     decimals: Int,
     needsRates: Boolean,
     rateStatus: String?,
-    deadline: String,
     emptyHint: String?,
     onOpenVault: () -> Unit,
 ) {
@@ -317,7 +317,7 @@ private fun LightBanner(
             // first line and the header reads like a title bar. The extra bottom padding keeps the
             // header from crowding the amount line below it.
             Row(Modifier.fillMaxWidth().padding(bottom = 6.dp), verticalAlignment = Alignment.Top) {
-                Text(title, style = MiuixTheme.textStyles.title2, fontWeight = FontWeight.Bold,
+                Text(title, style = MiuixTheme.textStyles.title1, fontWeight = FontWeight.Bold,
                     color = contentColor, maxLines = 2, modifier = Modifier.weight(1f),
                     overflow = androidx.compose.ui.text.style.TextOverflow.Ellipsis)
                 Spacer(Modifier.width(8.dp))
@@ -345,13 +345,6 @@ private fun LightBanner(
                 AnimatedProgressBar(progress, accentColor, MiuixTheme.colorScheme.secondaryContainer,
                     Modifier.semantics { contentDescription = tr("home.progress_percent", percentText) },
                     height = 6.dp)
-                val remaining = (target - saved).coerceAtLeast(0L)
-                val remainingLabel = if (remaining == 0L) tr("goal.achieved")
-                    else tr("goal.remaining_amount", Money.display(remaining, currency))
-                // Only a single wish has a deadline to show; the aggregate covers all of them.
-                Text(if (deadline.isNotBlank())
-                    tr("format.title_dot_detail", remainingLabel, deadline) else remainingLabel,
-                    color = secondaryColor, style = MiuixTheme.textStyles.footnote2, maxLines = 1)
             }
             if (needsRates && (rateStatus != null || !known)) {
                 Text(if (known) rateStatus.orEmpty() else tr("currency.unavailable"),
@@ -426,8 +419,11 @@ private fun LightBanner(
                 if (!archived) {
                     // Without an account there is no target to compare against, so the line explains
                     // the missing link instead of showing an amount nothing feeds.
+                    val targetLine = tr("goal.target_amount_line", Money.display(goal.target, goal.currency))
                     Text(if (goal.accountIds.isEmpty()) tr("goal.no_accounts")
-                            else tr("goal.target_amount_line", Money.display(goal.target, goal.currency)),
+                            else if (goal.deadline.isNotBlank())
+                                tr("format.title_dot_detail", targetLine, goal.deadline)
+                            else targetLine,
                         style = MiuixTheme.textStyles.footnote1,
                         color = MiuixTheme.colorScheme.onSurfaceVariantSummary)
                 }
