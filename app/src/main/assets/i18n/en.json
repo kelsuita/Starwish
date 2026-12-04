@@ -178,7 +178,6 @@
     "goal.no_accounts": "No linked account",
     "goal.no_accounts_notice": "No linked account — the update-balance action is unavailable",
   "home.all_wishes": "All wishes",
-  "home.banner": "Home banner",
   "home.banner_description": "Home banner %s %s",
   "home.banner_goal": "Banner goal",
   "home.banner_total": "Total",

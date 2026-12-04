@@ -98,7 +98,6 @@ class SavingsStore(context: Context) {
         prefs.getInt("theme_mode", 0).coerceIn(0, 2),
         prefs.getInt("accent_choice", if (prefs.contains("accent_index"))
             prefs.getInt("accent_index", 0) + 2 else 0).coerceIn(0, 5),
-        prefs.getInt("banner_style", 0).coerceIn(0, 1),
         prefs.getString("featured_goal", "").orEmpty(),
         prefs.getInt("palette_style", 0).coerceIn(0, 8),
         prefs.getInt("color_spec", 1).coerceIn(0, 1),
@@ -113,12 +112,11 @@ class SavingsStore(context: Context) {
         predictiveBackFix = prefs.getBoolean("predictive_back_fix", false),
     )
     fun saveAppearance(value: Appearance) {
-        require(value.themeMode in 0..2 && value.accentIndex in 0..5 && value.bannerStyle in 0..1 &&
+        require(value.themeMode in 0..2 && value.accentIndex in 0..5 &&
             value.paletteStyle in 0..8 && value.colorSpec in 0..1 && value.floatingNavBarStyle in 0..2 &&
             value.bannerDecimals in 0..5)
         prefs.edit().putInt("theme_mode", value.themeMode)
             .putInt("accent_choice", value.accentIndex)
-            .putInt("banner_style", value.bannerStyle)
             .putString("featured_goal", value.featuredGoalId)
             .putInt("palette_style", value.paletteStyle)
             .putInt("color_spec", value.colorSpec)
@@ -160,8 +158,8 @@ class SavingsStore(context: Context) {
             .putString("accounts", accountsJson(restoredAccounts).toString())
             .putString("goals", JSONArray().apply { restoredGoals.forEach { put(goalJson(it)) } }.toString())
             .putInt("theme_mode", value.themeMode).putInt("accent_choice", value.accentIndex)
-            .putInt("banner_style", value.bannerStyle).putString("featured_goal", value.featuredGoalId)
-.putInt("palette_style", value.paletteStyle)
+            .putString("featured_goal", value.featuredGoalId)
+            .putInt("palette_style", value.paletteStyle)
             .putInt("color_spec", value.colorSpec).putBoolean("blur_enabled", value.blurEnabled)
             .putBoolean("pure_black_background", value.pureBlackBackground)
             .putBoolean("floating_nav_bar", value.floatingNavBar)

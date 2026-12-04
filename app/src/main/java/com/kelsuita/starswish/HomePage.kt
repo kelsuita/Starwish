@@ -6,7 +6,6 @@ import androidx.compose.foundation.lazy.items
 import androidx.compose.runtime.*
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
-import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.unit.dp
 import com.kelsuita.starswish.ui.MoreMenu
 import com.kelsuita.starswish.data.*
@@ -23,7 +22,6 @@ internal fun LazyListScope.homePageItems(
     rates: ExchangeRates,
     rateStatus: String?,
     appearance: Appearance,
-    accent: Color,
     deviceAccountName: String?,
     goalGrid: Boolean,
     captureStatusShown: Boolean,
@@ -50,7 +48,7 @@ internal fun LazyListScope.homePageItems(
             decimals = appearance.bannerDecimals)
     }
     item {
-        Overview(activeGoals, accounts, appearance, accent, deviceAccountName,
+        Overview(activeGoals, accounts, appearance, deviceAccountName,
             onOpenVault = onOpenVault, rates = rates, rateStatus = rateStatus)
     }
     if (captureStatusShown) item { captureStatus() }

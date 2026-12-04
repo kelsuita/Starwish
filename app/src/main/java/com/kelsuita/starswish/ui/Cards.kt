@@ -96,6 +96,7 @@ import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.TextStyle
 import androidx.compose.ui.text.input.KeyboardType
 import androidx.compose.ui.text.input.PasswordVisualTransformation
+import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.DpSize
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
@@ -197,15 +198,14 @@ internal val SectionTitlePadding = PaddingValues(start = 16.dp, top = 8.dp, bott
 
 /** Same idea for the bar: only the bar redraws, the surrounding card keeps its composition. */
 @Composable fun AnimatedProgressBar(progress: State<Float>, foreground: Color, background: Color,
-    modifier: Modifier = Modifier) {
-    LinearProgressIndicator(progress = progress.value, height = 8.dp, modifier = modifier,
+    modifier: Modifier = Modifier, height: Dp = 8.dp) {
+    LinearProgressIndicator(progress = progress.value, height = height, modifier = modifier,
         colors = ProgressIndicatorDefaults.progressIndicatorColors(
             foregroundColor = foreground, backgroundColor = background))
 }
 
 @Composable fun Overview(goals: List<SavingGoal>, accounts: List<BankAccount>, appearance: Appearance,
-    accent: Color, deviceAccountName: String?, onOpenVault: () -> Unit, rates: ExchangeRates, rateStatus: String?) {
-    val uriHandler = LocalUriHandler.current
+    deviceAccountName: String?, onOpenVault: () -> Unit, rates: ExchangeRates, rateStatus: String?) {
     // "Add everything up" replaces the featured wish with the merged progress of every wish.
     // It needs at least one wish, otherwise the empty-state banner stays as it is.
     val aggregate = appearance.bannerAllGoals && goals.isNotEmpty()
@@ -244,83 +244,114 @@ internal val SectionTitlePadding = PaddingValues(start = 16.dp, top = 8.dp, bott
         title == tr("home.all_wishes") -> tr("home.banner_total")
         else -> tr("home.all_wishes")
     }
-    val status = appearance.bannerStyle == 0
-    val foreground = if (status) MiuixTheme.colorScheme.onPrimaryContainer else MiuixTheme.colorScheme.onPrimary
-    val subtle = foreground.copy(alpha = if (status) .7f else .82f)
-    val base = if (status) MiuixTheme.colorScheme.primaryContainer else accent
-    val fill = if (status) MiuixTheme.colorScheme.onPrimaryContainer else MiuixTheme.colorScheme.onPrimary
+    val semantics = Modifier.fillMaxWidth()
+        .clearAndSetSemantics {
+            contentDescription = tr("home.banner_description", title,
+                when { completed -> tr("home.completed"); known -> percentText; else -> tr("currency.unavailable") })
+            // A long press has no visual affordance, so offer it as an explicit action too.
+            customActions = listOf(CustomAccessibilityAction(tr("vault.title")) {
+                onOpenVault()
+                true
+            })
+        }
+    // 浅色横幅 sits on the theme's own surface card, so a wallpaper or fixed accent, Monet and
+    // the pure-black scene keep tinting it instead of a hard-coded white.
+    LightBanner(semantics, label, title, saved, target, currency, completed, percentText, progress,
+        appearance.bannerDecimals, needsRates, rateStatus, featured?.deadline.orEmpty(),
+        // A wish with no linked account has nothing to measure; keep the old banner's hint instead
+        // of dropping the amount line silently.
+        emptyHint = if (!aggregate && featured != null && featured.accountIds.isEmpty())
+            tr("account.add_before_goal") else null,
+        onOpenVault)
+}
+
+/**
+ * A neutral surface card so the scene's accent, Monet palette and the
+ * pure-black theme tint it themselves. The caption becomes a status pill, the saved amount is the
+ * headline, the percentage sits at the right on [progressAccent], and the bar sits directly under
+ * the amount line on a secondaryContainer track.
+ */
+@Composable
+private fun LightBanner(
+    modifier: Modifier,
+    label: String,
+    title: String,
+    saved: Long?,
+    target: Long?,
+    currency: String,
+    completed: Boolean,
+    percentText: String,
+    progress: State<Float>,
+    decimals: Int,
+    needsRates: Boolean,
+    rateStatus: String?,
+    deadline: String,
+    emptyHint: String?,
+    onOpenVault: () -> Unit,
+) {
+    val uriHandler = LocalUriHandler.current
+    val contentColor = MiuixTheme.colorScheme.onSurfaceContainer
+    val secondaryColor = MiuixTheme.colorScheme.onSurfaceVariantSummary
+    val accentColor = progressAccent()
+    val known = saved != null && target != null
     Card(
-        modifier = Modifier.fillMaxWidth()
-            .clearAndSetSemantics {
-                contentDescription = tr("home.banner_description", title,
-                    when { completed -> tr("home.completed"); known -> percentText; else -> tr("currency.unavailable") })
-                // A long press has no visual affordance, so offer it as an explicit action too.
-                customActions = listOf(CustomAccessibilityAction(tr("vault.title")) {
-                    onOpenVault()
-                    true
-                })
-            },
+        modifier = modifier,
         cornerRadius = 20.dp,
         insideMargin = PaddingValues(0.dp),
-        colors = CardDefaults.defaultColors(color = base),
+        colors = CardDefaults.defaultColors(),
         pressFeedbackType = PressFeedbackType.Tilt,
         showIndication = false,
         onLongPress = onOpenVault,
     ) {
-        Box(Modifier.fillMaxWidth()) {
-            Box(Modifier.align(Alignment.TopEnd).padding(18.dp)) {
-                if (completed) Text("🎉", fontSize = 44.sp)
-                else Symbol("star", foreground.copy(alpha = .22f), Modifier.size(44.dp))
+        Column(Modifier.fillMaxWidth().padding(20.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
+            StatusPill(label)
+            Text(title, style = MiuixTheme.textStyles.title2, fontWeight = FontWeight.Bold,
+                color = contentColor, maxLines = 2,
+                overflow = androidx.compose.ui.text.style.TextOverflow.Ellipsis)
+            if (emptyHint != null) {
+                Text(emptyHint, style = MiuixTheme.textStyles.footnote1, color = secondaryColor, maxLines = 1)
             }
-            Column(Modifier.fillMaxWidth().padding(20.dp), verticalArrangement = Arrangement.spacedBy(6.dp)) {
-                // The caption line is part of the header in every mode, so the banner keeps the same
-                // height whether it shows one wish or the aggregate and switching targets never
-                // reflows the page.
-                if (label != title) Text(label, style = MiuixTheme.textStyles.footnote1, color = subtle)
-                Text(title, style = MiuixTheme.textStyles.title2,
-                    fontWeight = FontWeight.Bold, color = foreground, maxLines = 2,
-                    overflow = androidx.compose.ui.text.style.TextOverflow.Ellipsis)
-                Spacer(Modifier.height(10.dp))
-                Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.Bottom, horizontalArrangement = Arrangement.SpaceBetween) {
-                    Text(when {
-                        featured == null && !aggregate -> tr("account.add_before_goal")
-                        saved != null && target != null -> "${Money.display(saved, currency)} / ${Money.display(target, currency)}"
-                        target != null -> tr("goal.target_amount_line", Money.display(target, currency))
-                        else -> tr("currency.unavailable")
-                    },
-                        style = MiuixTheme.textStyles.footnote1, color = subtle, modifier = Modifier.weight(1f))
-                    if (known || (featured == null && !aggregate)) AnimatedPercentText(progress, appearance.bannerDecimals, completed,
-                        style = MiuixTheme.textStyles.title3, color = foreground)
+            if (saved != null && target != null) {
+                Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.Bottom,
+                    horizontalArrangement = Arrangement.SpaceBetween) {
+                    Row(Modifier.weight(1f), verticalAlignment = Alignment.Bottom) {
+                        Text(Money.display(saved, currency), style = MiuixTheme.textStyles.title2,
+                            fontWeight = FontWeight.Bold, color = contentColor, maxLines = 1)
+                        Text(" / ${Money.display(target, currency)}", style = MiuixTheme.textStyles.footnote1,
+                            color = secondaryColor, maxLines = 1,
+                            modifier = Modifier.alignByBaseline().padding(start = 2.dp))
+                    }
+                    AnimatedPercentText(progress, decimals, completed,
+                        style = MiuixTheme.textStyles.title3, color = accentColor)
                 }
-                if (known || (featured == null && !aggregate)) AnimatedProgressBar(progress, fill, fill.copy(alpha = .20f))
-                if (saved != null && target != null) {
-                    val remaining = (target - saved).coerceAtLeast(0L)
-                    val remainingLabel = if (remaining == 0L) tr("goal.achieved")
-                        else tr("goal.remaining_amount", Money.display(remaining, currency))
-                    // Only a single wish has a deadline to show; the aggregate covers all of them.
-                    Text(if (featured != null && featured.deadline.isNotBlank())
-                        tr("format.title_dot_detail", remainingLabel, featured.deadline) else remainingLabel,
-                        color = subtle, style = MiuixTheme.textStyles.footnote2, maxLines = 1)
-                }
-                if (needsRates && (rateStatus != null || !known)) {
-                    Text(if (known) rateStatus.orEmpty() else tr("currency.unavailable"),
-                        color = subtle, style = MiuixTheme.textStyles.footnote2)
-                }
-                if (needsRates && rateStatus != null) {
-                    Text("Rates By Exchange Rate API", color = foreground,
-                        style = MiuixTheme.textStyles.footnote2,
-                        modifier = Modifier.clickable { uriHandler.openUri("https://www.exchangerate-api.com") })
-                }
+                AnimatedProgressBar(progress, accentColor, MiuixTheme.colorScheme.secondaryContainer,
+                    Modifier.semantics { contentDescription = tr("home.progress_percent", percentText) },
+                    height = 6.dp)
+                val remaining = (target - saved).coerceAtLeast(0L)
+                val remainingLabel = if (remaining == 0L) tr("goal.achieved")
+                    else tr("goal.remaining_amount", Money.display(remaining, currency))
+                // Only a single wish has a deadline to show; the aggregate covers all of them.
+                Text(if (deadline.isNotBlank())
+                    tr("format.title_dot_detail", remainingLabel, deadline) else remainingLabel,
+                    color = secondaryColor, style = MiuixTheme.textStyles.footnote2, maxLines = 1)
+            }
+            if (needsRates && (rateStatus != null || !known)) {
+                Text(if (known) rateStatus.orEmpty() else tr("currency.unavailable"),
+                    color = secondaryColor, style = MiuixTheme.textStyles.footnote2)
+            }
+            if (needsRates && rateStatus != null) {
+                Text("Rates By Exchange Rate API", color = secondaryColor,
+                    style = MiuixTheme.textStyles.footnote2,
+                    modifier = Modifier.clickable { uriHandler.openUri("https://www.exchangerate-api.com") })
             }
         }
     }
 }
 
 @Composable fun GoalCard(goal: SavingGoal, accounts: List<BankAccount>, onEdit: () -> Unit, onDelete: () -> Unit, onSync: () -> Unit, onArchive: () -> Unit, collapseActions: Boolean, decimals: Int, rates: ExchangeRates = ExchangeRates()) {
-    val color = MiuixTheme.colorScheme.primary
-    // On the stock palette in dark mode the card accent moves to the container tint so the bar and
-    // the percentage read as accents on the dark surface instead of the heavier primary.
-    val accentColor = if (LocalStockPalette.current && isDarkScheme()) MiuixTheme.colorScheme.primaryContainer else color
+    // Percentage and bar follow the shared progress accent so the banner and the cards agree.
+    // On the stock palette in dark mode that tint is primaryContainer rather than the heavier primary.
+    val accentColor = progressAccent()
     // A vault card is a finished wish: it always reads as complete, whatever the balances do.
     val archived = goal.archived
     // One saved() call feeds the bar, the percentage and the amount line; progress() would repeat

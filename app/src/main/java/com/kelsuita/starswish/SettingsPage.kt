@@ -207,9 +207,6 @@ internal fun ColumnScope.ThemeSettingsPage(
     }
     SmallTitle(text = tr("nav.home"), insideMargin = SectionTitlePadding)
     Card(Modifier.fillMaxWidth(), cornerRadius = 20.dp) {
-        GlassDropdownPreference(backdrop = modalBackdrop, title = tr("home.banner"), items = listOf(tr("theme.light"), tr("theme.dark")),
-            selectedIndex = appearance.bannerStyle,
-            onSelectedIndexChange = { value -> onUpdateAppearance { copy(bannerStyle = value) } })
         ArrowPreference(title = tr("settings.banner_decimals"),
             summary = tr("settings.banner_decimals_summary", appearance.bannerDecimals),
             onClick = onOpenBannerDecimals)

@@ -1022,7 +1022,6 @@ internal fun SavingsApp(
                         goals = goals,
                         accounts = accounts,
                         appearance = appearance,
-                        accent = accent,
                         deviceAccountName = deviceAccountName,
                         goalGrid = goalGrid,
                         captureStatusShown = captureStatusShown,

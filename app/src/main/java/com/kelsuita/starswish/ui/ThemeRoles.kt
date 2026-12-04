@@ -2,6 +2,7 @@ package com.kelsuita.starswish.ui
 
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.staticCompositionLocalOf
+import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.luminance
 import top.yukonga.miuix.kmp.basic.ButtonColors
 import top.yukonga.miuix.kmp.basic.ButtonDefaults
@@ -17,6 +18,16 @@ internal val LocalStockPalette = staticCompositionLocalOf { true }
 /** True while the theme resolves to the dark colour scheme. */
 @Composable
 internal fun isDarkScheme(): Boolean = MiuixTheme.colorScheme.background.luminance() < 0.5f
+
+/**
+ * Accent for progress reads: the percentage labels and progress fills on the featured banner and
+ * the goal/account cards. Same rule as the solid action fills — on the stock palette in dark mode
+ * the tint moves to `primaryContainer` so it stays legible on the dark surface.
+ */
+@Composable
+fun progressAccent(): Color =
+    if (LocalStockPalette.current && isDarkScheme()) MiuixTheme.colorScheme.primaryContainer
+    else MiuixTheme.colorScheme.primary
 
 /**
  * Solid accent [ButtonColors] (the 通过WebDAV读取 style action).
