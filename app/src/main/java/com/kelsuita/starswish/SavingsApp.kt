@@ -1024,6 +1024,11 @@ internal fun SavingsApp(
                         appearance = appearance,
                         deviceAccountName = deviceAccountName,
                         goalGrid = goalGrid,
+                        quoteShown = quoteShown,
+                        quoteText = hitokoto,
+                        quoteLoading = quoteLoading,
+                        quoteError = quoteError,
+                        onRefreshQuote = { scope.launch { loadQuote() } },
                         captureStatusShown = captureStatusShown,
                         captureStatus = captureStatus,
                         // Same entry as the accounts page's 重新读取 WebDAV 数据 button: it only needs
@@ -1106,13 +1111,8 @@ internal fun SavingsApp(
                     onPersist = { ids -> saveManualSort(accountSort, SortList.ACCOUNTS, ids) },
                 )
                 2 -> SettingsPage(
-                    quoteShown = quoteShown,
                     quoteEnabled = quoteEnabled,
-                    hitokoto = hitokoto,
-                    quoteLoading = quoteLoading,
-                    quoteError = quoteError,
                     developerMode = developerMode,
-                    onRefreshQuote = { scope.launch { loadQuote() } },
                     onLanguageChange = { value ->
                         mutate {
                             store.saveLanguage(value)

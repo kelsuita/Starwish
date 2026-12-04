@@ -15,6 +15,8 @@ import com.kelsuita.starswish.ui.GoalCard
 import com.kelsuita.starswish.ui.Overview
 import com.kelsuita.starswish.ui.SectionTitlePadding
 import com.kelsuita.starswish.ui.iconRefresh
+import top.yukonga.miuix.kmp.theme.MiuixTheme
+import top.yukonga.miuix.kmp.utils.PressFeedbackType
 
 internal fun LazyListScope.homePageItems(
     goals: List<SavingGoal>,
@@ -24,6 +26,11 @@ internal fun LazyListScope.homePageItems(
     appearance: Appearance,
     deviceAccountName: String?,
     goalGrid: Boolean,
+    quoteShown: Boolean,
+    quoteText: String?,
+    quoteLoading: Boolean,
+    quoteError: Boolean,
+    onRefreshQuote: () -> Unit,
     captureStatusShown: Boolean,
     captureStatus: @Composable () -> Unit,
     onRefresh: (() -> Unit)?,
@@ -50,6 +57,11 @@ internal fun LazyListScope.homePageItems(
     item {
         Overview(activeGoals, accounts, appearance, deviceAccountName,
             onOpenVault = onOpenVault, rates = rates, rateStatus = rateStatus)
+    }
+    if (quoteShown) {
+        item(key = "home_quote") {
+            QuoteCard(quoteText, quoteLoading, quoteError, onRefreshQuote)
+        }
     }
     if (captureStatusShown) item { captureStatus() }
     item {
@@ -88,5 +100,33 @@ internal fun LazyListScope.homePageItems(
         }
     } else {
         items(activeGoals, key = { it.id }) { goal -> goalCard(goal) }
+    }
+}
+
+@Composable
+private fun QuoteCard(quote: String?, loading: Boolean, error: Boolean, onRefresh: () -> Unit) {
+    Card(
+        Modifier.fillMaxWidth(),
+        cornerRadius = 20.dp,
+        insideMargin = PaddingValues(horizontal = 16.dp, vertical = 14.dp),
+        pressFeedbackType = PressFeedbackType.Sink,
+        showIndication = true,
+        onClick = if (loading) null else onRefresh,
+    ) {
+        Text(
+            text = quote ?: tr("settings.quote_loading"),
+            modifier = Modifier.fillMaxWidth(),
+            style = MiuixTheme.textStyles.body2,
+            color = MiuixTheme.colorScheme.onSurfaceContainer,
+        )
+        if (loading || error) {
+            Text(
+                text = if (loading) tr("settings.quote_refreshing") else tr("settings.quote_failed"),
+                modifier = Modifier.fillMaxWidth().padding(top = 6.dp),
+                style = MiuixTheme.textStyles.footnote2,
+                color = if (loading) MiuixTheme.colorScheme.onSurfaceVariantSummary
+                    else MiuixTheme.colorScheme.error,
+            )
+        }
     }
 }

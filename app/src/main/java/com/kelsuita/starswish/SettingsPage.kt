@@ -14,7 +14,6 @@ import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.ColumnScope
-import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.padding
@@ -57,17 +56,11 @@ import top.yukonga.miuix.kmp.preference.ArrowPreference
 import top.yukonga.miuix.kmp.preference.SwitchPreference
 import top.yukonga.miuix.kmp.theme.MiuixTheme
 import top.yukonga.miuix.kmp.theme.ThemePaletteStyle
-import top.yukonga.miuix.kmp.utils.PressFeedbackType
 
 @Composable
 internal fun SettingsPage(
-    quoteShown: Boolean,
     quoteEnabled: Boolean,
-    hitokoto: String?,
-    quoteLoading: Boolean,
-    quoteError: Boolean,
     developerMode: Boolean,
-    onRefreshQuote: () -> Unit,
     onLanguageChange: (Int) -> Unit,
     onQuoteEnabledChange: (Boolean) -> Unit,
     onOpenTheme: () -> Unit,
@@ -76,37 +69,6 @@ internal fun SettingsPage(
     onOpenDeveloperOptions: () -> Unit,
 ) {
     val modalBackdrop = LocalModalBackdrop.current
-    if (quoteShown) {
-        // Tapping refreshes the quote, so the card carries Miuix's own press
-        // feedback (Card defaults to none) and says what it is doing: the
-        // sentence being read stays put while the new one loads, and a failed
-        // refresh is reported instead of looking like the tap did nothing.
-        Card(
-            Modifier.fillMaxWidth(),
-            cornerRadius = 20.dp,
-            insideMargin = PaddingValues(horizontal = 16.dp, vertical = 14.dp),
-            pressFeedbackType = PressFeedbackType.Sink,
-            showIndication = true,
-            onClick = if (quoteLoading) null else onRefreshQuote,
-        ) {
-            Text(
-                text = hitokoto ?: tr("settings.quote_loading"),
-                modifier = Modifier.fillMaxWidth(),
-                style = MiuixTheme.textStyles.body2,
-                color = MiuixTheme.colorScheme.onSurfaceContainer,
-            )
-            if (quoteLoading || quoteError) {
-                Text(
-                    text = if (quoteLoading) tr("settings.quote_refreshing")
-                        else tr("settings.quote_failed"),
-                    modifier = Modifier.fillMaxWidth().padding(top = 6.dp),
-                    style = MiuixTheme.textStyles.footnote2,
-                    color = if (quoteLoading) MiuixTheme.colorScheme.onSurfaceVariantSummary
-                        else MiuixTheme.colorScheme.error,
-                )
-            }
-        }
-    }
     SmallTitle(text = tr("settings.language"), insideMargin = SectionTitlePadding)
     Card(Modifier.fillMaxWidth(), cornerRadius = 20.dp) {
         GlassDropdownPreference(backdrop = modalBackdrop, title = tr("settings.language"),
