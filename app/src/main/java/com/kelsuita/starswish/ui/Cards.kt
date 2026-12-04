@@ -314,8 +314,9 @@ private fun LightBanner(
     ) {
         Column(Modifier.fillMaxWidth().padding(20.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
             // The caption pill sits in the card's top-right corner so the wish name takes the
-            // first line and the header reads like a title bar.
-            Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.Top) {
+            // first line and the header reads like a title bar. The extra bottom padding keeps the
+            // header from crowding the amount line below it.
+            Row(Modifier.fillMaxWidth().padding(bottom = 6.dp), verticalAlignment = Alignment.Top) {
                 Text(title, style = MiuixTheme.textStyles.title2, fontWeight = FontWeight.Bold,
                     color = contentColor, maxLines = 2, modifier = Modifier.weight(1f),
                     overflow = androidx.compose.ui.text.style.TextOverflow.Ellipsis)
@@ -329,8 +330,11 @@ private fun LightBanner(
                 Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.Bottom,
                     horizontalArrangement = Arrangement.SpaceBetween) {
                     Row(Modifier.weight(1f), verticalAlignment = Alignment.Bottom) {
+                        // Both figures sit on one baseline, so the target's digits end exactly on
+                        // the saved amount's baseline instead of floating at its top or bottom.
                         Text(Money.display(saved, currency), style = MiuixTheme.textStyles.title2,
-                            fontWeight = FontWeight.Bold, color = contentColor, maxLines = 1)
+                            fontWeight = FontWeight.Bold, color = contentColor, maxLines = 1,
+                            modifier = Modifier.alignByBaseline())
                         Text(" / ${Money.display(target, currency)}", style = MiuixTheme.textStyles.footnote1,
                             color = secondaryColor, maxLines = 1,
                             modifier = Modifier.alignByBaseline().padding(start = 2.dp))
