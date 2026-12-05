@@ -47,6 +47,9 @@ object FontDownloads {
     internal const val ChannelId = "font_download"
     internal const val ProgressId = 4101
 
+    /** How long the 字体下载完成 notice stays on screen before it clears itself. */
+    internal const val DoneNoticeMs = 4000L
+
     private val _state = MutableStateFlow<State>(State.Idle)
     val state: StateFlow<State> = _state.asStateFlow()
 
@@ -131,9 +134,13 @@ class FontDownloadService : Service() {
                 if (success) {
                     notify(FontDownloads.ProgressId, doneNotification())
                     // The service has to outlive the notification for its few seconds on screen.
-                    delay(4000)
+                    delay(FontDownloads.DoneNoticeMs)
                 }
-                stopForeground(STOP_FOREGROUND_REMOVE)
+                // Detach instead of remove: the notification on screen is only the one the service
+                // posted by id, and clearing it by that same id says "the notice is done" rather
+                // than leaving it to the side effect of dropping the foreground state.
+                stopForeground(STOP_FOREGROUND_DETACH)
+                cancelNotification(FontDownloads.ProgressId)
             }
             stopSelf()
         }
@@ -179,6 +186,10 @@ class FontDownloadService : Service() {
 
     private fun notify(id: Int, notification: Notification) {
         getSystemService(NotificationManager::class.java)?.notify(id, notification)
+    }
+
+    private fun cancelNotification(id: Int) {
+        getSystemService(NotificationManager::class.java)?.cancel(id)
     }
 
     private fun openThemeIntent(): PendingIntent {
