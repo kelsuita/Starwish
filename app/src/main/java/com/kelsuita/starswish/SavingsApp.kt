@@ -911,8 +911,9 @@ internal fun SavingsApp(
                     pageBackground = if (aboutEffectActive && !blurActive) Color.Transparent
                         else pageBackground,
                     // Blur off leaves the bar transparent so the static gradient shows at rest;
-                    // once the page scrolls, the glass band's gradient fades in behind the title.
-                    bandOnScroll = aboutEffectActive && !blurActive,
+                    // once the page scrolls, the plain origin bar's background fades in behind it.
+                    originBarOnScroll = aboutEffectActive && !blurActive,
+                    originBarColor = pageBackground,
                     title = when (displayedPage) { 0 -> tr("app.name"); 1 -> tr("account.title"); 2 -> tr("settings.title"); 4 -> tr("theme.title"); 5 -> tr("settings.import_export"); 6 -> tr("sort.goals_title"); 7 -> tr("sort.accounts_title"); 8 -> tr("settings.developer_options"); 9 -> tr("vault.title"); 10 -> tr("vault.sort_title"); else -> tr("about.title") },
                     backdrop = backdrop,
                     isContentScrolled = contentUnderTopBar,

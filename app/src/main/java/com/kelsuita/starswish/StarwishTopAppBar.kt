@@ -21,9 +21,12 @@ import top.yukonga.miuix.kmp.theme.MiuixTheme
  * and the same obstruction wiring. The glass band only reads with blur behind it, so turning
  * blur off falls back to the origin bar instead of showing a flat glass surface.
  *
- * @param bandOnScroll draws the same Miuix band the glass bar uses once content scrolls under the
+ * @param originBarOnScroll fades the origin bar's own background in once content scrolls under the
  *   bar. The About page needs it with blur off: its bar sits on a transparent background so the
- *   static gradient stays visible at the top, but the compact title still needs a backplate.
+ *   static gradient stays visible at the top, and scrolling turns it into the plain origin bar.
+ * @param originBarColor the colour that fade paints, normally the page background the origin bar
+ *   uses everywhere else; it cannot reuse [pageBackground] there because the About page makes it
+ *   transparent.
  */
 @Composable
 internal fun StarwishTopAppBar(
@@ -34,7 +37,8 @@ internal fun StarwishTopAppBar(
     isContentScrolled: Boolean,
     progressiveBlur: Boolean,
     bandBrush: Brush,
-    bandOnScroll: Boolean = false,
+    originBarOnScroll: Boolean = false,
+    originBarColor: Color = pageBackground,
     scrollBehavior: ScrollBehavior,
     titleAlpha: () -> Float,
     centerObstructionStart: Dp,
@@ -65,10 +69,10 @@ internal fun StarwishTopAppBar(
             modifier = Modifier
                 .background(pageBackground)
                 .then(
-                    if (bandOnScroll) {
+                    if (originBarOnScroll) {
                         Modifier.drawBehind {
                             val fraction = scrollBehavior.state.collapsedFraction.coerceIn(0f, 1f)
-                            if (fraction > 0f) drawRect(brush = bandBrush, alpha = fraction)
+                            if (fraction > 0f) drawRect(color = originBarColor, alpha = fraction)
                         }
                     } else {
                         Modifier
