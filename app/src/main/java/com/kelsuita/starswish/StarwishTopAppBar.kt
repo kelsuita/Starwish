@@ -4,13 +4,11 @@ import androidx.compose.foundation.background
 import androidx.compose.foundation.layout.*
 import androidx.compose.runtime.*
 import androidx.compose.ui.Modifier
-import androidx.compose.ui.draw.drawWithCache
 import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.graphics.Color
 import top.yukonga.miuix.kmp.blur.Backdrop
 import top.yukonga.miuix.kmp.glass.GlassTopAppBar
 import androidx.compose.ui.unit.Dp
-import androidx.compose.ui.unit.dp
 import com.kelsuita.starswish.data.*
 import top.yukonga.miuix.kmp.basic.*
 import top.yukonga.miuix.kmp.theme.MiuixTheme
@@ -21,9 +19,6 @@ import top.yukonga.miuix.kmp.theme.MiuixTheme
  * AdaptiveTopAppBar: the page colour painted behind a transparent bar, the same scroll behavior
  * and the same obstruction wiring. The glass band only reads with blur behind it, so turning
  * blur off falls back to the origin bar instead of showing a flat glass surface.
- *
- * @param originBarAlpha opacity of the About page's origin bar background as it collapses.
- * @param originBarColor theme colour that fades to transparent at the bottom of the About bar.
  */
 @Composable
 internal fun StarwishTopAppBar(
@@ -34,8 +29,6 @@ internal fun StarwishTopAppBar(
     isContentScrolled: Boolean,
     progressiveBlur: Boolean,
     bandBrush: Brush,
-    originBarAlpha: Float = 0f,
-    originBarColor: Color = pageBackground,
     scrollBehavior: ScrollBehavior,
     titleAlpha: () -> Float,
     centerObstructionStart: Dp,
@@ -65,21 +58,6 @@ internal fun StarwishTopAppBar(
             title = title,
             modifier = Modifier
                 .background(pageBackground)
-                .then(
-                    if (originBarAlpha > 0f) {
-                        Modifier.drawWithCache {
-                            val fadeHeight = 24.dp.toPx()
-                            val backgroundBrush = Brush.verticalGradient(
-                                colors = listOf(originBarColor, originBarColor.copy(alpha = 0f)),
-                                startY = (size.height - fadeHeight).coerceAtLeast(0f),
-                                endY = size.height,
-                            )
-                            onDrawBehind { drawRect(brush = backgroundBrush, alpha = originBarAlpha) }
-                        }
-                    } else {
-                        Modifier
-                    },
-                )
                 .then(contentModifier),
             expandable = true,
             color = Color.Transparent,

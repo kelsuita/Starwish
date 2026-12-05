@@ -904,29 +904,18 @@ internal fun SavingsApp(
         // so the gradient stays as a still image when the toggle is off.
         val aboutEffectActive = displayedPage == 3 &&
             android.os.Build.VERSION.SDK_INT >= 33 && isRuntimeShaderSupported()
-        // The demo paints the origin bar's own background once the bar has collapsed, over a
-        // gradient that is still fading out, which is what makes the band visible at all. Keying it
-        // to the gradient instead painted it on a page that had already gone black, so the band and
-        // the page turned the same colour in the same frame and nothing seemed to appear. The band
-        // follows the collapse itself as an alpha fade, so it closes over the gradient with the
-        // gesture rather than popping in at a threshold.
-        val aboutBarAlpha by remember(displayedPage, topBarScrollState) {
-            derivedStateOf {
-                if (displayedPage == 3) topBarScrollState.collapsedFraction.coerceIn(0f, 1f) else 0f
-            }
+        val aboutFadeDistance = aboutHeaderHeight + with(density) { 126.dp.roundToPx() }
+        val aboutGradientGone by remember(pageScrollState, aboutFadeDistance) {
+            derivedStateOf { aboutFadeDistance > 0 && pageScrollState.value >= aboutFadeDistance }
         }
         Scaffold(topBar = {
                 StarwishTopAppBar(
                     glass = blurActive,
-                    // With the gradient on but blur off the bar must not paint over it; with glass
-                    // on the bar samples the backdrop instead.
-                    pageBackground = if (aboutEffectActive && !blurActive) Color.Transparent
-                        else pageBackground,
-                    // Blur off leaves the bar transparent while it is expanded so the static
-                    // gradient shows at rest; the origin bar's own colour then fades in over that
-                    // gradient as the bar collapses.
-                    originBarAlpha = if (aboutEffectActive && !blurActive) aboutBarAlpha else 0f,
-                    originBarColor = pageBackground,
+                    pageBackground = when {
+                        !aboutEffectActive || blurActive -> pageBackground
+                        aboutGradientGone -> MiuixTheme.colorScheme.surface
+                        else -> Color.Transparent
+                    },
                     title = when (displayedPage) { 0 -> tr("app.name"); 1 -> tr("account.title"); 2 -> tr("settings.title"); 4 -> tr("theme.title"); 5 -> tr("settings.import_export"); 6 -> tr("sort.goals_title"); 7 -> tr("sort.accounts_title"); 8 -> tr("settings.developer_options"); 9 -> tr("vault.title"); 10 -> tr("vault.sort_title"); else -> tr("about.title") },
                     backdrop = backdrop,
                     isContentScrolled = contentUnderTopBar,
@@ -1063,15 +1052,14 @@ internal fun SavingsApp(
             rememberLayerBackdrop(backgroundColor = pageBackground)
         } else null
         if (aboutEffectActive) {
-            val fadeDistance = aboutHeaderHeight + with(density) { 126.dp.roundToPx() }
             AboutBackground(
                 dynamicBackground = appearance.blurEnabled,
                 isDarkTheme = dark,
                 isWide = wideLayout,
                 surface = pageBackground,
                 alpha = {
-                    if (fadeDistance <= 0) 1f
-                    else 1f - (pageScrollState.value.toFloat() / fadeDistance).coerceIn(0f, 1f)
+                    if (aboutFadeDistance <= 0) 1f
+                    else 1f - (pageScrollState.value.toFloat() / aboutFadeDistance).coerceIn(0f, 1f)
                 },
                 modifier = if (aboutBackdrop != null) Modifier.layerBackdrop(aboutBackdrop)
                     else Modifier,
