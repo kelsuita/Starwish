@@ -8,18 +8,28 @@ import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.runtime.*
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.graphics.BlendMode
+import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.graphicsLayer
+import androidx.compose.ui.graphics.luminance
 import androidx.compose.ui.layout.onSizeChanged
 import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.platform.LocalUriHandler
 import androidx.compose.ui.res.painterResource
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextAlign
+import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import com.kelsuita.starswish.data.tr
 import top.yukonga.miuix.kmp.basic.Text
+import top.yukonga.miuix.kmp.blur.Backdrop
+import top.yukonga.miuix.kmp.blur.BlendColorEntry
+import top.yukonga.miuix.kmp.blur.BlurBlendMode
+import top.yukonga.miuix.kmp.blur.BlurDefaults
+import top.yukonga.miuix.kmp.blur.textureBlur
 import top.yukonga.miuix.kmp.glass.GlassCard
+import top.yukonga.miuix.kmp.glass.GlassCardDefaults
 import top.yukonga.miuix.kmp.preference.ArrowPreference
 import top.yukonga.miuix.kmp.theme.MiuixTheme
 
@@ -29,18 +39,29 @@ import top.yukonga.miuix.kmp.theme.MiuixTheme
  * one glass card of link rows. The demo's OS3 background is drawn behind the page by SavingsApp
  * and the settings sheet is deliberately not ported; tapping the icon keeps the ten-tap
  * developer-mode entry.
+ *
+ * @param titleBackdrop the background layer the demo's headline samples for its chromatic blur,
+ *   or null when blur is off and the headline stays plain.
+ * @param contentTopInset the top bar inset the page already pads its content by; the scroll
+ *   travel is measured against the visible area it leaves.
+ * @param contentBottomInset the bottom inset the page already pads its content by.
  */
 @Composable
 internal fun AboutPage(
     versionName: String,
     scrollState: ScrollState,
     viewportHeight: Float,
+    contentTopInset: Dp,
+    contentBottomInset: Dp,
+    titleBackdrop: Backdrop?,
     onHeaderHeightChange: (Int) -> Unit,
     onIconClick: () -> Unit,
 ) {
     val uriHandler = LocalUriHandler.current
     val density = LocalDensity.current
+    val scheme = MiuixTheme.colorScheme
     val headerHeight = remember { mutableIntStateOf(0) }
+    val cardHeight = remember { mutableIntStateOf(0) }
     // The demo drives its header fade with the height of the logo spacer it puts above the
     // link card (the header plus the 126dp gap). Matching that distance keeps the fade pace
     // identical instead of burning through the header in the first 90dp of scroll.
@@ -52,6 +73,37 @@ internal fun AboutPage(
         if (fadeDistance <= 0) return 0f
         val progress = scrollState.value.toFloat() / fadeDistance
         return ((progress - start) / (end - start)).coerceIn(0f, 1f)
+    }
+
+    val isDarkScheme = scheme.background.luminance() < 0.5f
+    // The demo paints its headline with the background it sits on, so the OS3 colours show
+    // through the glyphs. It blends the blurred backdrop with these stages into a chromatic
+    // title; the light set warms the glyphs, the dark set lifts them out of the dark gradient.
+    val titleBlend = remember(isDarkScheme) {
+        if (isDarkScheme) {
+            listOf(
+                BlendColorEntry(Color(0xe6a1a1a1), BlurBlendMode.ColorDodge),
+                BlendColorEntry(Color(0x4de6e6e6), BlurBlendMode.LinearLight),
+                BlendColorEntry(Color(0xff1af500), BlurBlendMode.Lab),
+            )
+        } else {
+            listOf(
+                BlendColorEntry(Color(0xcc4a4a4a), BlurBlendMode.ColorBurn),
+                BlendColorEntry(Color(0xff4f4f4f), BlurBlendMode.LinearLight),
+                BlendColorEntry(Color(0xff1af200), BlurBlendMode.Lab),
+            )
+        }
+    }
+    val titleColors = BlurDefaults.blurColors(blendColors = titleBlend)
+    // GlassCard's default fill thickens on dynamic-colour themes (62% instead of the demo's 55%)
+    // and lerps a secondaryContainer tint into it, which over this gradient reads almost opaque.
+    // Use the demo's plain surfaceContainer fill but thinner: the demo sits on a pale pink
+    // background, while this gradient is far more saturated, so 55% desaturates it to flat grey.
+    // 42% keeps the gradient's colour readable through the card the way the demo's does.
+    val glassFill = if (isDarkScheme) {
+        scheme.onSurfaceContainer.copy(alpha = 0x14 / 255f)
+    } else {
+        scheme.surfaceContainer.copy(alpha = 0x6B / 255f)
     }
 
     Column(Modifier.fillMaxWidth(), horizontalAlignment = Alignment.CenterHorizontally) {
@@ -94,8 +146,21 @@ internal fun AboutPage(
                         alpha = 1f - progress
                         scaleX = 1f - progress * 0.05f
                         scaleY = 1f - progress * 0.05f
-                    },
-                color = MiuixTheme.colorScheme.onBackground,
+                    }
+                    .then(
+                        if (titleBackdrop != null) {
+                            Modifier.textureBlur(
+                                backdrop = titleBackdrop,
+                                shape = RoundedCornerShape(16.dp),
+                                blurRadius = 100f,
+                                colors = titleColors,
+                                contentBlendMode = BlendMode.DstIn,
+                            )
+                        } else {
+                            Modifier
+                        },
+                    ),
+                color = scheme.onBackground,
                 fontWeight = FontWeight.Bold,
                 fontSize = 35.sp,
             )
@@ -108,7 +173,7 @@ internal fun AboutPage(
                         scaleX = 1f - progress * 0.05f
                         scaleY = 1f - progress * 0.05f
                     },
-                color = MiuixTheme.colorScheme.onSurfaceVariantSummary,
+                color = scheme.onSurfaceVariantSummary,
                 fontSize = 14.sp,
                 textAlign = TextAlign.Center,
             )
@@ -116,22 +181,35 @@ internal fun AboutPage(
         // The demo opens a 126dp gap below the header so the link card scrolls up under the
         // fading logo instead of sitting immediately beneath it.
         Spacer(Modifier.height(126.dp))
-        GlassCard(Modifier.fillMaxWidth().padding(horizontal = 12.dp)) {
-            ArrowPreference(
-                title = tr("about.github_link"),
-                endActions = { EndLabel("GitHub") },
-                onClick = { uriHandler.openUri("https://github.com/kelsuita/Starwish") },
-            )
-            ArrowPreference(
-                title = tr("about.donate"),
-                endActions = { EndLabel("Afdian") },
-                onClick = { uriHandler.openUri("https://afdian.com/a/kelsuita") },
-            )
+        Box(Modifier.onSizeChanged { cardHeight.intValue = it.height }) {
+            GlassCard(
+                modifier = Modifier.fillMaxWidth().padding(horizontal = 12.dp),
+                colors = GlassCardDefaults.colors(color = glassFill),
+            ) {
+                ArrowPreference(
+                    title = tr("about.github_link"),
+                    endActions = { EndLabel("GitHub") },
+                    onClick = { uriHandler.openUri("https://github.com/kelsuita/Starwish") },
+                )
+                ArrowPreference(
+                    title = tr("about.donate"),
+                    endActions = { EndLabel("Afdian") },
+                    onClick = { uriHandler.openUri("https://afdian.com/a/kelsuita") },
+                )
+            }
         }
         Spacer(Modifier.height(12.dp))
-        // The demo puts a full-viewport spacer after the card so the page always has a
-        // screenful of scroll travel and the header animation can actually play.
-        Spacer(Modifier.height(with(density) { viewportHeight.toDp() }))
+        // The demo ends on a full-viewport item whose card sits at its top, so the scroll range
+        // stops exactly when the card reaches the top of the screen and the card never leaves it.
+        // Reserve that same travel here rather than a whole extra viewport, which let the card
+        // keep scrolling up and out after the fade finished. The 48dp covers the four 12dp gaps
+        // the page's spacedBy Column puts around these last elements on top of the card's own
+        // trailing spacer, which leaves the card just under the top bar instead of half behind it.
+        val insetsPx = with(density) { (contentTopInset + contentBottomInset).toPx() }
+        val tailPx = with(density) { 48.dp.toPx() }
+        val travelPx = (viewportHeight - insetsPx - cardHeight.intValue - tailPx)
+            .toInt().coerceAtLeast(0)
+        Spacer(Modifier.height(with(density) { travelPx.toDp() }))
     }
 }
 

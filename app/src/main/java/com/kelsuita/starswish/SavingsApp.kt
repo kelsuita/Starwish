@@ -862,10 +862,18 @@ internal fun SavingsApp(
         var viewportHeight by remember { mutableFloatStateOf(0f) }
         // The header height drives both the About page's fade pace and the background fade.
         var aboutHeaderHeight by remember { mutableIntStateOf(0) }
+        // The About page carries the demo's OS3 background. Only the platform decides whether it
+        // can be drawn; the 模糊与动态效果 toggle starts and stops its animation, as in the demo,
+        // so the gradient stays as a still image when the toggle is off.
+        val aboutEffectActive = displayedPage == 3 &&
+            android.os.Build.VERSION.SDK_INT >= 33 && isRuntimeShaderSupported()
         Scaffold(topBar = {
                 StarwishTopAppBar(
                     glass = blurActive,
-                    pageBackground = pageBackground,
+                    // With the gradient on but blur off the bar must not paint over it; with glass
+                    // on the bar samples the backdrop instead.
+                    pageBackground = if (aboutEffectActive && !blurActive) Color.Transparent
+                        else pageBackground,
                     title = when (displayedPage) { 0 -> tr("app.name"); 1 -> tr("account.title"); 2 -> tr("settings.title"); 4 -> tr("theme.title"); 5 -> tr("settings.import_export"); 6 -> tr("sort.goals_title"); 7 -> tr("sort.accounts_title"); 8 -> tr("settings.developer_options"); 9 -> tr("vault.title"); 10 -> tr("vault.sort_title"); else -> tr("about.title") },
                     backdrop = backdrop,
                     isContentScrolled = contentUnderTopBar,
@@ -996,8 +1004,11 @@ internal fun SavingsApp(
         // The About page carries the demo's OS3 animated background. It sits behind the scrolling
         // page so it stays pinned while the header fades out, and fades with the same scroll
         // distance as the header. Without shader support the page keeps the plain surface.
-        val aboutEffectActive = displayedPage == 3 && appearance.blurEnabled &&
-            android.os.Build.VERSION.SDK_INT >= 33 && isRuntimeShaderSupported()
+        // The demo's headline samples its own background through a backdrop layer, which is what
+        // gives it the chromatic blur; sampling the whole page would include the headline itself.
+        val aboutBackdrop = if (aboutEffectActive && blurActive) {
+            rememberLayerBackdrop(backgroundColor = pageBackground)
+        } else null
         if (aboutEffectActive) {
             val fadeDistance = aboutHeaderHeight + with(density) { 126.dp.roundToPx() }
             AboutBackground(
@@ -1009,6 +1020,8 @@ internal fun SavingsApp(
                     if (fadeDistance <= 0) 1f
                     else 1f - (pageScrollState.value.toFloat() / fadeDistance).coerceIn(0f, 1f)
                 },
+                modifier = if (aboutBackdrop != null) Modifier.layerBackdrop(aboutBackdrop)
+                    else Modifier,
             )
         }
         // The wide layout pins content to an 880dp column, so it cannot use the page scaffold's
@@ -1201,6 +1214,10 @@ internal fun SavingsApp(
                     versionName = versionName,
                     scrollState = pageScrollState,
                     viewportHeight = viewportHeight,
+                    contentTopInset = pagePadding.calculateTopPadding(),
+                    contentBottomInset = maxOf(padding.calculateBottomPadding(),
+                        pagePadding.calculateBottomPadding()),
+                    titleBackdrop = aboutBackdrop,
                     onHeaderHeightChange = { aboutHeaderHeight = it },
                     onIconClick = {
                         aboutIconTaps++

@@ -96,7 +96,7 @@ internal fun SettingsPage(
     }
     SmallTitle(text = tr("settings.app"), insideMargin = SectionTitlePadding)
     Card(Modifier.fillMaxWidth(), cornerRadius = 20.dp) {
-        ArrowPreference(title = tr("about.title"), summary = tr("about.help_and_privacy"), onClick = onOpenAbout)
+        ArrowPreference(title = tr("about.title"), summary = tr("about.summary"), onClick = onOpenAbout)
         if (developerMode) {
             ArrowPreference(title = tr("settings.developer_options"),
                 summary = tr("settings.developer_options_summary"), onClick = onOpenDeveloperOptions)
