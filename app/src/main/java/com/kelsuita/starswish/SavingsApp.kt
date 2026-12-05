@@ -5,8 +5,6 @@ import androidx.activity.ComponentActivity
 import androidx.activity.compose.rememberLauncherForActivityResult
 import androidx.activity.result.contract.ActivityResultContracts
 
-import androidx.compose.animation.core.animateFloatAsState
-import androidx.compose.animation.core.tween
 import androidx.compose.foundation.pager.HorizontalPager
 import androidx.compose.foundation.pager.PagerDefaults
 import androidx.compose.foundation.pager.rememberPagerState
@@ -883,15 +881,17 @@ internal fun SavingsApp(
         // The About page's bar title stays hidden while the big icon/name header is in view,
         // matching the demo's About screen, and fades in once the header has scrolled away.
         val density = LocalDensity.current
-        val aboutTitleShown by remember(displayedPage, pageScrollState, density) {
+        // The fade follows the scroll itself rather than a timer: a fling back to the top used to
+        // cross the threshold and then fade out over 200 ms, which flashed the large "关于" as the
+        // bar expanded. Following the scroll makes the title and the origin bar leave exactly with
+        // the gesture, with no trail behind it.
+        val aboutTitleAlpha by remember(displayedPage, pageScrollState, density) {
             derivedStateOf {
-                displayedPage == 3 && pageScrollState.value > with(density) { 144.dp.roundToPx() }
+                val start = with(density) { 144.dp.roundToPx() }
+                val fade = with(density) { 48.dp.roundToPx() }
+                ((pageScrollState.value - start).toFloat() / fade).coerceIn(0f, 1f)
             }
         }
-        val aboutTitleAlpha by animateFloatAsState(
-            targetValue = if (aboutTitleShown) 1f else 0f,
-            animationSpec = tween(durationMillis = 200),
-        )
         val onOverscrollChanged: (Float) -> Unit = remember(topBarScrollState) {
             { topBarScrollState.overscrollOffset = it }
         }
