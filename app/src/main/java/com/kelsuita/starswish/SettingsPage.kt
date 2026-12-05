@@ -172,7 +172,9 @@ internal fun ColumnScope.ThemeSettingsPage(
                     onSelectedIndexChange = { value -> onUpdateAppearance { copy(floatingNavBarStyle = value) } })
             }
         }
-        SwitchPreference(title = tr("settings.predictive_back"), summary = tr("settings.predictive_back_summary"),
+        SwitchPreference(title = tr("settings.predictive_back"),
+            summary = if (Build.VERSION.SDK_INT >= 33) tr("settings.predictive_back_summary") else tr("theme.needs_android13"),
+            enabled = Build.VERSION.SDK_INT >= 33,
             checked = appearance.predictiveBackEnabled,
             onCheckedChange = { value -> onUpdateAppearance { copy(predictiveBackEnabled = value) } })
         CapturedAnimatedVisibility(
