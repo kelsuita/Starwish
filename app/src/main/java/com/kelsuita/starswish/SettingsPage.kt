@@ -158,6 +158,9 @@ internal fun ColumnScope.ThemeSettingsPage(
                     onSelectedIndexChange = { value -> onUpdateAppearance { copy(colorSpec = value) } })
             }
         }
+    }
+    SmallTitle(text = tr("settings.interaction"), insideMargin = SectionTitlePadding)
+    Card(Modifier.fillMaxWidth(), cornerRadius = 20.dp) {
         SwitchPreference(title = tr("settings.floating_bar_enabled"), summary = tr("settings.floating_bar_summary"),
             checked = appearance.floatingNavBar,
             onCheckedChange = { value -> onUpdateAppearance { copy(floatingNavBar = value) } })

@@ -236,6 +236,7 @@
   "settings.quote_unavailable": "Quote unavailable. Tap to retry.",
   "settings.theme": "Theme",
   "settings.theme_summary": "Theme, accent, home style and blur",
+  "settings.interaction": "Interaction",
   "settings.title": "Settings",
   "settings.webdav_balance": "Read balances with WebDAV",
   "settings.webdav_balance_summary": "Sync balances from a WebDAV backup; turn off to go back to page reading",
