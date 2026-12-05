@@ -20,7 +20,7 @@ Starwish はお金には触れません。「いくら貯めたいか、あと�
 
 ## ダウンロード
 
-現在のリリース：[Starwish Jiaoqiu 2.4.8](https://github.com/kelsuita/Starwish/releases/tag/v2.4.8)
+現在のリリース：[Starwish Feixiao 2.5.0](https://github.com/kelsuita/Starwish/releases/tag/v2.5.0)
 
 - `app-universal-release.apk`：汎用パッケージ。端末のアーキテクチャが不明な場合はこれを選択
 - `app-armeabi-v7a-release.apk`：32 ビット ARM 端末

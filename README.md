@@ -34,7 +34,7 @@ background sync, no transaction history is read, and nothing is confirmed on you
 
 ## Download
 
-Current release: [Starwish Jiaoqiu 2.4.8](https://github.com/kelsuita/Starwish/releases/tag/v2.4.8)
+Current release: [Starwish Feixiao 2.5.0](https://github.com/kelsuita/Starwish/releases/tag/v2.5.0)
 
 - `app-universal-release.apk`: universal package, choose this if you are unsure about the ABI
 - `app-armeabi-v7a-release.apk`: 32-bit ARM devices
