@@ -128,13 +128,15 @@ class MainActivity : ComponentActivity() {
                 else AppFonts.load(this@MainActivity, appearance.fontChoice)
             }
             val baseStyles = MiuixTheme.textStyles
-            val appStyles = remember(chosenFont, appearance.fontScope, baseStyles) {
-                if (chosenFont != null && appearance.fontScope == AppFonts.SCOPE_ALL) baseStyles.withFontFamily(chosenFont)
+            val fontScope = appearance.fontScope
+            val appStyles = remember(chosenFont, fontScope, baseStyles) {
+                if (chosenFont != null && fontScope == AppFonts.SCOPE_ALL) baseStyles.withFontFamily(chosenFont)
                 else baseStyles
             }
-            // The two partial scopes name one text each instead of swapping every style.
-            val bannerFont = if (appearance.fontScope == AppFonts.SCOPE_BANNER) chosenFont else null
-            val quoteFont = if (appearance.fontScope == AppFonts.SCOPE_QUOTE) chosenFont else null
+            // The partial scopes name one text each instead of swapping every style; with both
+            // ticked the family reaches the banner title and the 一言 card only.
+            val bannerFont = if (AppFonts.bannerScoped(fontScope)) chosenFont else null
+            val quoteFont = if (AppFonts.quoteScoped(fontScope)) chosenFont else null
             MiuixTheme(controller = controller, textStyles = appStyles) {
                 val backInterceptor = remember { BackInterceptor() }
                 CompositionLocalProvider(

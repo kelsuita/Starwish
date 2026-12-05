@@ -43,6 +43,14 @@ object AppFonts {
     const val SCOPE_BANNER = 1
     /** Only the home 一言 card's text gets the family. */
     const val SCOPE_QUOTE = 2
+    /** Both partial scopes: the banner title and the 一言 card, and nothing else. */
+    const val SCOPE_BANNER_AND_QUOTE = 3
+
+    /** True when [scope] gives the family to the home banner title. */
+    fun bannerScoped(scope: Int) = scope == SCOPE_BANNER || scope == SCOPE_BANNER_AND_QUOTE
+
+    /** True when [scope] gives the family to the home 一言 card. */
+    fun quoteScoped(scope: Int) = scope == SCOPE_QUOTE || scope == SCOPE_BANNER_AND_QUOTE
 
     /** Roughly what one Noto weight weighs; each is an ~11 MB OTF. */
     private const val NOTO_WEIGHT_MB = 11

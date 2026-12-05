@@ -320,6 +320,7 @@
   "theme.font_scope_all": "アプリ全体",
   "theme.font_scope_banner": "バナータイトルのみ",
   "theme.font_scope_quote": "一言のみ",
+  "theme.font_scope_quote_banner": "一言とバナータイトルのみ",
   "theme.font_system": "システムに従う",
   "theme.light": "ライト",
   "theme.material3_palette": "Material 3 カラースペックのバージョン",

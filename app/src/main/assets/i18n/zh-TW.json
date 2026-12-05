@@ -320,6 +320,7 @@
   "theme.font_scope_all": "全部生效",
   "theme.font_scope_banner": "橫幅標題生效",
   "theme.font_scope_quote": "一言生效",
+  "theme.font_scope_quote_banner": "一言與橫幅標題生效",
   "theme.font_system": "跟隨系統",
   "theme.light": "淺色",
   "theme.material3_palette": "Material 3 色彩規範版本",

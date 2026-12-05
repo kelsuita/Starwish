@@ -219,6 +219,27 @@ internal fun FontPreference(
         }
     }
 
+    // 全部生效 is its own single choice; the partial rows act as checkboxes and both can be
+    // ticked. Clearing the last one is refused: a picked font must never end up applying to
+    // nothing, so 全部生效 has to be chosen first.
+    fun toggleQuote() {
+        when (fontScope) {
+            AppFonts.SCOPE_QUOTE -> Unit
+            AppFonts.SCOPE_BANNER -> onUpdateAppearance { copy(fontScope = AppFonts.SCOPE_BANNER_AND_QUOTE) }
+            AppFonts.SCOPE_BANNER_AND_QUOTE -> onUpdateAppearance { copy(fontScope = AppFonts.SCOPE_BANNER) }
+            else -> onUpdateAppearance { copy(fontScope = AppFonts.SCOPE_QUOTE) }
+        }
+    }
+
+    fun toggleBanner() {
+        when (fontScope) {
+            AppFonts.SCOPE_BANNER -> Unit
+            AppFonts.SCOPE_QUOTE -> onUpdateAppearance { copy(fontScope = AppFonts.SCOPE_BANNER_AND_QUOTE) }
+            AppFonts.SCOPE_BANNER_AND_QUOTE -> onUpdateAppearance { copy(fontScope = AppFonts.SCOPE_QUOTE) }
+            else -> onUpdateAppearance { copy(fontScope = AppFonts.SCOPE_BANNER) }
+        }
+    }
+
     // Keep the popup host composed through its exit animation, then drop it: a composed host is a
     // full-screen window, and leaving it up would swallow taps on the rest of the settings page.
     LaunchedEffect(expanded) {
@@ -245,6 +266,7 @@ internal fun FontPreference(
             choice == AppFonts.FOLLOW_SYSTEM -> null
             fontScope == AppFonts.SCOPE_QUOTE -> tr("theme.font_scope_quote")
             fontScope == AppFonts.SCOPE_BANNER -> tr("theme.font_scope_banner")
+            fontScope == AppFonts.SCOPE_BANNER_AND_QUOTE -> tr("theme.font_scope_quote_banner")
             else -> tr("theme.font_scope_all")
         },
         modifier = Modifier.fillMaxWidth(),
@@ -367,8 +389,8 @@ internal fun FontPreference(
                     // The scope only means something once a font is actually applied: with 跟随系统
                     // the group would be a choice between identical system faces.
                     if (choice != AppFonts.FOLLOW_SYSTEM) {
-                        // 全部生效 stands as its own group; the two partial scopes form the third
-                        // group. All three are mutually exclusive, so the ticks always name one.
+                        // 全部生效 stands as its own group; the partial scopes form the third group and
+                        // can be ticked together.
                         HorizontalDivider(
                             Modifier.padding(horizontal = GlassPopupDefaults.DividerPaddingHorizontal),
                             color = MiuixTheme.colorScheme.dividerLine,
@@ -384,13 +406,13 @@ internal fun FontPreference(
                         )
                         FontOption(
                             text = tr("theme.font_scope_quote"),
-                            selected = fontScope == AppFonts.SCOPE_QUOTE,
-                            onClick = { onUpdateAppearance { copy(fontScope = AppFonts.SCOPE_QUOTE) } },
+                            selected = AppFonts.quoteScoped(fontScope),
+                            onClick = { toggleQuote() },
                         )
                         FontOption(
                             text = tr("theme.font_scope_banner"),
-                            selected = fontScope == AppFonts.SCOPE_BANNER,
-                            onClick = { onUpdateAppearance { copy(fontScope = AppFonts.SCOPE_BANNER) } },
+                            selected = AppFonts.bannerScoped(fontScope),
+                            onClick = { toggleBanner() },
                         )
                     }
                 }

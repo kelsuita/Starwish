@@ -320,6 +320,7 @@
   "theme.font_scope_all": "Whole app",
   "theme.font_scope_banner": "Banner title only",
   "theme.font_scope_quote": "Quote only",
+  "theme.font_scope_quote_banner": "Quote and banner title",
   "theme.font_system": "Follow system",
   "theme.light": "Light",
   "theme.material3_palette": "Material 3 color spec version",
