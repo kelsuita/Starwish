@@ -137,6 +137,7 @@ internal fun ColumnScope.ThemeSettingsPage(
             enabled = Build.VERSION.SDK_INT >= 33,
             checked = appearance.blurEnabled,
             onCheckedChange = { value -> onUpdateAppearance { copy(blurEnabled = value) } })
+        FontPreference(appearance, onUpdateAppearance, onNotice)
         GlassDropdownPreference(backdrop = modalBackdrop, title = tr("theme.accent"), summary = tr("theme.choose_accent"),
             items = listOf(tr("theme.palette_default"), tr("theme.monet"), tr("theme.color_blue"), tr("theme.color_green"), tr("theme.color_orange"), tr("theme.color_purple")),
             selectedIndex = appearance.accentIndex,
@@ -168,6 +169,18 @@ internal fun ColumnScope.ThemeSettingsPage(
                     onSelectedIndexChange = { value -> onUpdateAppearance { copy(floatingNavBarStyle = value) } })
             }
         }
+        SwitchPreference(title = tr("settings.predictive_back"), summary = tr("settings.predictive_back_summary"),
+            checked = appearance.predictiveBackEnabled,
+            onCheckedChange = { value -> onUpdateAppearance { copy(predictiveBackEnabled = value) } })
+        CapturedAnimatedVisibility(
+            visible = appearance.predictiveBackEnabled && Build.VERSION.SDK_INT >= 34,
+            enter = fadeIn() + expandVertically(),
+            exit = fadeOut() + shrinkVertically(),
+        ) {
+            SwitchPreference(title = tr("settings.predictive_back_fix"), summary = tr("settings.predictive_back_fix_summary"),
+                checked = appearance.predictiveBackFix,
+                onCheckedChange = { value -> onUpdateAppearance { copy(predictiveBackFix = value) } })
+        }
     }
     SmallTitle(text = tr("nav.home"), insideMargin = SectionTitlePadding)
     Card(Modifier.fillMaxWidth(), cornerRadius = 20.dp) {
@@ -191,22 +204,9 @@ internal fun ColumnScope.ThemeSettingsPage(
                     )
                 }
             })
-        FontPreference(appearance, onUpdateAppearance, onNotice)
         SwitchPreference(title = tr("settings.collapse_card_actions"), summary = tr("settings.collapse_card_actions_summary"),
             checked = appearance.collapseCardActions,
             onCheckedChange = { value -> onUpdateAppearance { copy(collapseCardActions = value) } })
-        SwitchPreference(title = tr("settings.predictive_back"), summary = tr("settings.predictive_back_summary"),
-            checked = appearance.predictiveBackEnabled,
-            onCheckedChange = { value -> onUpdateAppearance { copy(predictiveBackEnabled = value) } })
-        CapturedAnimatedVisibility(
-            visible = appearance.predictiveBackEnabled && Build.VERSION.SDK_INT >= 34,
-            enter = fadeIn() + expandVertically(),
-            exit = fadeOut() + shrinkVertically(),
-        ) {
-            SwitchPreference(title = tr("settings.predictive_back_fix"), summary = tr("settings.predictive_back_fix_summary"),
-                checked = appearance.predictiveBackFix,
-                onCheckedChange = { value -> onUpdateAppearance { copy(predictiveBackFix = value) } })
-        }
     }
     GlassBottomSheet(
         backdrop = modalBackdrop,
