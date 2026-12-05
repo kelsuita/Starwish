@@ -124,6 +124,9 @@ internal fun ColumnScope.ThemeSettingsPage(
 ) {
     val modalBackdrop = LocalModalBackdrop.current
     val hapticFeedback = LocalHapticFeedback.current
+    // A disabled switch must not read as on. The stored choice is kept, only the rendering is
+    // pulled down to off where the platform cannot run predictive back at all.
+    val predictiveBackAvailable = Build.VERSION.SDK_INT >= 33
     ThemeModePicker(
         wide = wideLayout,
         dark = dark,
@@ -188,9 +191,9 @@ internal fun ColumnScope.ThemeSettingsPage(
             }
         }
         SwitchPreference(title = tr("settings.predictive_back"),
-            summary = if (Build.VERSION.SDK_INT >= 33) tr("settings.predictive_back_summary") else tr("theme.needs_android13"),
-            enabled = Build.VERSION.SDK_INT >= 33,
-            checked = appearance.predictiveBackEnabled,
+            summary = if (predictiveBackAvailable) tr("settings.predictive_back_summary") else tr("theme.needs_android13"),
+            enabled = predictiveBackAvailable,
+            checked = predictiveBackAvailable && appearance.predictiveBackEnabled,
             onCheckedChange = { value -> onUpdateAppearance { copy(predictiveBackEnabled = value) } })
         CapturedAnimatedVisibility(
             visible = appearance.predictiveBackEnabled && Build.VERSION.SDK_INT >= 34,
