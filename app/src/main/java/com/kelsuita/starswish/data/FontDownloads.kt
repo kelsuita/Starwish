@@ -34,7 +34,16 @@ object FontDownloads {
     sealed interface State {
         /** Nothing running: no dialog, no notification. */
         data object Idle : State
-        data class Running(val progress: Float) : State
+        /**
+         * [mirror] names the host carrying the files, or null for GitHub itself and for languages
+         * that do not show the route. [selectingRoute] covers the speed probe before the first
+         * byte arrives.
+         */
+        data class Running(
+            val progress: Float,
+            val mirror: String? = null,
+            val selectingRoute: Boolean = false,
+        ) : State
         /** Finished; the UI turns this into a snackbar, then calls [reset]. */
         data object Done : State
         /** Failed; the dialog comes back with a retry, or the user dismisses it. */
@@ -61,7 +70,11 @@ object FontDownloads {
     fun start(context: Context) {
         if (_state.value is State.Running) return
         _dialogHidden.value = false
-        _state.value = State.Running(0f)
+        // Simplified Chinese probes every route before downloading, which takes a few seconds.
+        _state.value = State.Running(
+            progress = 0f,
+            selectingRoute = Languages.current == AppLanguage.SimplifiedChinese,
+        )
         context.startForegroundService(Intent(context, FontDownloadService::class.java))
     }
 
@@ -87,8 +100,8 @@ object FontDownloads {
         _dialogHidden.value = false
     }
 
-    internal fun publish(progress: Float) {
-        _state.value = State.Running(progress)
+    internal fun publish(progress: Float, mirror: String?) {
+        _state.value = State.Running(progress, mirror)
     }
 
     internal fun finish(success: Boolean) {
@@ -117,8 +130,8 @@ class FontDownloadService : Service() {
             var success = false
             try {
                 // Reports on the main dispatcher, which is this scope's dispatcher.
-                AppFonts.downloadNoto(applicationContext) { value ->
-                    FontDownloads.publish(value)
+                AppFonts.downloadNoto(applicationContext) { value, mirror ->
+                    FontDownloads.publish(value, mirror)
                     notify(FontDownloads.ProgressId, progressNotification(value))
                 }
                 success = true

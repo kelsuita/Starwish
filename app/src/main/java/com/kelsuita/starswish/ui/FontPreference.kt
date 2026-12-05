@@ -133,6 +133,8 @@ internal fun FontPreference(
     val downloadHidden by FontDownloads.dialogHidden.collectAsState()
     val downloading = download is FontDownloads.State.Running
     val downloadProgress = (download as? FontDownloads.State.Running)?.progress ?: 0f
+    val downloadMirror = (download as? FontDownloads.State.Running)?.mirror
+    val selectingRoute = (download as? FontDownloads.State.Running)?.selectingRoute == true
     val downloadFailed = download is FontDownloads.State.Failed
     // Read from the files themselves rather than from the download state: a download that ends
     // while this page is closed still has to light the row up when it is opened again.
@@ -375,8 +377,16 @@ internal fun FontPreference(
             onDismissFinished = finished,
         ) {
             Text(
-                if (downloadFailed) tr("theme.font_download_failed_summary")
-                else tr("theme.font_download_progress", (downloadProgress * 100).toInt()),
+                when {
+                    downloadFailed -> tr("theme.font_download_failed_summary")
+                    selectingRoute -> tr("theme.font_selecting_route")
+                    downloadMirror != null -> tr(
+                        "theme.font_download_progress_mirror",
+                        downloadMirror,
+                        (downloadProgress * 100).toInt(),
+                    )
+                    else -> tr("theme.font_download_progress", (downloadProgress * 100).toInt())
+                },
                 style = MiuixTheme.textStyles.body2,
                 color = MiuixTheme.colorScheme.onSurfaceContainerVariant,
             )

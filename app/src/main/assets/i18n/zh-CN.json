@@ -307,6 +307,8 @@
   "theme.font_download_failed_summary": "请检查网络后重试，或先继续使用系统字体。",
   "theme.font_download_hint": "预计将使用 %d MB 流量",
   "theme.font_download_progress": "已下载 %d%%",
+  "theme.font_download_progress_mirror": "使用 %1$s 镜像站下载，已下载 %2$d%%",
+  "theme.font_selecting_route": "正在测试下载线路…",
   "theme.font_downloading": "正在下载字体",
   "theme.font_file_invalid": "无法读取这个字体文件",
   "theme.font_file_too_large": "字体文件过大（上限 64 MB）",

@@ -12,6 +12,9 @@ import java.io.IOException
 import java.net.HttpURLConnection
 import java.net.URL
 import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.async
+import kotlinx.coroutines.awaitAll
+import kotlinx.coroutines.coroutineScope
 import kotlinx.coroutines.withContext
 
 /**
@@ -201,20 +204,40 @@ object AppFonts {
 
     /**
      * Downloads every Noto weight that is missing or truncated, reporting 0..1 across the whole
-     * set. Mirrors are tried in order so a blocked or throttled host does not strand the option.
+     * set plus the mirror carrying it. In simplified Chinese the sources are probed first and the
+     * fastest one is used, so a blocked or throttled host does not strand the option; a route that
+     * dies mid-download falls through to the next-fastest.
      */
-    suspend fun downloadNoto(context: Context, onProgress: (Float) -> Unit) {
+    suspend fun downloadNoto(context: Context, onProgress: (Float, String?) -> Unit) {
         withContext(Dispatchers.IO) {
             val files = notoFiles(context)
             val pending = files.filterNot { (file, _) -> isUsable(file) }
+            val simplified = Languages.current == AppLanguage.SimplifiedChinese
+            val probeName = pending.firstOrNull()?.first?.name
+            val routes = if (simplified && probeName != null) {
+                rankRoutes(TestRoutes, probeName).ifEmpty { TestRoutes }
+            } else {
+                DefaultRoutes
+            }
+            val report: suspend (Float, String?) -> Unit = { value, mirror ->
+                // Report on the main thread; the callback writes Compose state.
+                withContext(Dispatchers.Main) { onProgress(value, mirror) }
+            }
             var lastPercent = -1
             pending.forEachIndexed { index, (file, _) ->
-                downloadFile(mirrors(file.name), file) { fraction ->
+                var mirror: String? = null
+                downloadFile(
+                    routes = routes,
+                    target = file,
+                    onRoute = { route ->
+                        mirror = if (simplified) route.label else null
+                        report(index.toFloat() / pending.size, mirror)
+                    },
+                ) { fraction ->
                     val percent = ((index + fraction) / pending.size * 100).toInt()
                     if (percent != lastPercent) {
                         lastPercent = percent
-                        // Report on the main thread; the callback writes Compose state.
-                        withContext(Dispatchers.Main) { onProgress((index + fraction) / pending.size) }
+                        report((index + fraction) / pending.size, mirror)
                     }
                 }
             }
@@ -260,25 +283,88 @@ object AppFonts {
 
     class FontTooLarge : IOException("font file too large")
 
-    private fun mirrors(name: String): List<String> {
+    /** One host serving the Noto files; [label] is null for GitHub itself. */
+    private class NotoRoute(val label: String?, val base: String) {
         // Serif/SubsetOTF/SC holds the simplified-Chinese subset in OTF; each weight is ~11 MB.
-        val path = "Serif/SubsetOTF/SC/$name"
-        val raw = "https://raw.githubusercontent.com/notofonts/noto-cjk/main/$path"
-        // gh-proxy mirrors raw.githubusercontent.com and is reachable from mainland networks,
-        // where the direct host is often throttled.
-        val proxy = "https://gh-proxy.com/$raw"
-        val cdn = "https://cdn.jsdelivr.net/gh/notofonts/noto-cjk@main/$path"
-        return if (Languages.current == AppLanguage.SimplifiedChinese) listOf(proxy, cdn, raw)
-            else listOf(cdn, proxy, raw)
+        fun url(name: String): String = base + "Serif/SubsetOTF/SC/" + name
     }
 
-    private suspend fun downloadFile(urls: List<String>, target: File, onProgress: suspend (Float) -> Unit) {
+    private val RawBase = "https://raw.githubusercontent.com/notofonts/noto-cjk/main/"
+    private val CdnBase = "https://cdn.jsdelivr.net/gh/notofonts/noto-cjk@main/"
+
+    // gh-proxy, ghfast and ghproxy.net all forward raw.githubusercontent.com, which mainland
+    // networks often throttle; jsDelivr serves the same repository through its own CDN.
+    private val TestRoutes = listOf(
+        NotoRoute("gh-proxy", "https://gh-proxy.com/$RawBase"),
+        NotoRoute("ghfast", "https://ghfast.top/$RawBase"),
+        NotoRoute("ghproxy.net", "https://ghproxy.net/$RawBase"),
+        NotoRoute("jsDelivr", CdnBase),
+        NotoRoute(null, RawBase),
+    )
+
+    private val DefaultRoutes = listOf(TestRoutes[3], TestRoutes[0], TestRoutes[4])
+
+    /** How much of a file a speed probe reads; enough to rank, small enough to stay cheap. */
+    private const val ProbeBytes = 64 * 1024
+
+    /**
+     * Times the first [ProbeBytes] of [name] from every route in parallel and returns the ones
+     * that answered, fastest first. Parallel probes share the link, but they all fetch the same
+     * small slice at once, so the ranking still reflects each host's latency and throughput.
+     */
+    private suspend fun rankRoutes(routes: List<NotoRoute>, name: String): List<NotoRoute> =
+        coroutineScope {
+            routes.map { route -> async { route to probeMillis(route.url(name)) } }
+                .awaitAll()
+                .mapNotNull { (route, millis) -> millis?.let { route to it } }
+                .sortedBy { it.second }
+                .map { it.first }
+        }
+
+    /** Milliseconds to fetch [ProbeBytes], or null when the host failed or returned a stub. */
+    private suspend fun probeMillis(url: String): Long? = withContext(Dispatchers.IO) {
+        var connection: HttpURLConnection? = null
+        try {
+            connection = (URL(url).openConnection() as HttpURLConnection).apply {
+                connectTimeout = 6_000
+                readTimeout = 8_000
+                instanceFollowRedirects = true
+                setRequestProperty("User-Agent", "Starwish")
+                setRequestProperty("Range", "bytes=0-${ProbeBytes - 1}")
+            }
+            val started = System.nanoTime()
+            if (connection.responseCode !in 200..299) return@withContext null
+            var read = 0
+            connection.inputStream.use { input ->
+                val buffer = ByteArray(16 * 1024)
+                while (read < ProbeBytes) {
+                    val count = input.read(buffer, 0, minOf(buffer.size, ProbeBytes - read))
+                    if (count <= 0) break
+                    read += count
+                }
+            }
+            // A captive portal answers 200 with a short page; that is not a usable route.
+            if (read < ProbeBytes / 2) null else (System.nanoTime() - started) / 1_000_000
+        } catch (_: IOException) {
+            null
+        } finally {
+            connection?.disconnect()
+        }
+    }
+
+    private suspend fun downloadFile(
+        routes: List<NotoRoute>,
+        target: File,
+        onRoute: suspend (NotoRoute) -> Unit,
+        onProgress: suspend (Float) -> Unit,
+    ) {
         val temp = File(target.parentFile, target.name + ".part")
         var last: IOException? = null
-        for (url in urls) {
+        for (route in routes) {
             try {
                 temp.delete()
-                val connection = (URL(url).openConnection() as HttpURLConnection).apply {
+                onRoute(route)
+                val connection = (URL(route.url(target.name)).openConnection() as HttpURLConnection).apply {
                     connectTimeout = 20_000
                     readTimeout = 60_000
                     instanceFollowRedirects = true

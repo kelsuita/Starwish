@@ -307,6 +307,8 @@
   "theme.font_download_failed_summary": "ネットワークを確認して再試行するか、システムフォントのまま使用してください。",
   "theme.font_download_hint": "約 %d MB の通信量を使用します",
   "theme.font_download_progress": "%d%% ダウンロード済み",
+  "theme.font_download_progress_mirror": "%1$s ミラーでダウンロード中、%2$d%%",
+  "theme.font_selecting_route": "ダウンロード経路をテスト中…",
   "theme.font_downloading": "フォントをダウンロード中",
   "theme.font_file_invalid": "このフォントファイルを読み込めません",
   "theme.font_file_too_large": "フォントファイルが大きすぎます（上限 64 MB）",

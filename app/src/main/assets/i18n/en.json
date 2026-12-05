@@ -307,6 +307,8 @@
   "theme.font_download_failed_summary": "Check the network and try again, or keep using the system font.",
   "theme.font_download_hint": "About %d MB of data will be used",
   "theme.font_download_progress": "Downloaded %d%%",
+  "theme.font_download_progress_mirror": "Downloading via the %1$s mirror, %2$d%%",
+  "theme.font_selecting_route": "Testing download routes…",
   "theme.font_downloading": "Downloading font",
   "theme.font_file_invalid": "That file cannot be read as a font",
   "theme.font_file_too_large": "That font file is too large (64 MB limit)",
