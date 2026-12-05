@@ -35,6 +35,8 @@ import com.kelsuita.starswish.data.Appearance
 import com.kelsuita.starswish.data.Languages
 import com.kelsuita.starswish.data.SavingGoal
 import com.kelsuita.starswish.data.tr
+import com.kelsuita.starswish.ui.ChoiceDropdownPreference
+import com.kelsuita.starswish.ui.DropdownChoice
 import com.kelsuita.starswish.ui.FontPreference
 import com.kelsuita.starswish.ui.LocalModalBackdrop
 import com.kelsuita.starswish.ui.SectionTitlePadding
@@ -138,8 +140,21 @@ internal fun ColumnScope.ThemeSettingsPage(
             checked = appearance.blurEnabled,
             onCheckedChange = { value -> onUpdateAppearance { copy(blurEnabled = value) } })
         FontPreference(appearance, onUpdateAppearance, onNotice)
-        GlassDropdownPreference(backdrop = modalBackdrop, title = tr("theme.accent"), summary = tr("theme.choose_accent"),
-            items = listOf(tr("theme.palette_default"), tr("theme.monet"), tr("theme.color_blue"), tr("theme.color_green"), tr("theme.color_orange"), tr("theme.color_purple")),
+        ChoiceDropdownPreference(backdrop = modalBackdrop, title = tr("theme.accent"), summary = tr("theme.choose_accent"),
+            choices = listOf(
+                DropdownChoice(tr("theme.palette_default")),
+                // Wallpaper colours arrive with Android 12; older systems fall back to the stock
+                // palette, so the option says why it is off instead of silently doing nothing.
+                DropdownChoice(
+                    tr("theme.monet"),
+                    enabled = monetAvailable,
+                    note = if (monetAvailable) null else tr("theme.needs_android12"),
+                ),
+                DropdownChoice(tr("theme.color_blue")),
+                DropdownChoice(tr("theme.color_green")),
+                DropdownChoice(tr("theme.color_orange")),
+                DropdownChoice(tr("theme.color_purple")),
+            ),
             selectedIndex = appearance.accentIndex,
             onSelectedIndexChange = { value -> onUpdateAppearance { copy(accentIndex = value) } })
         AnimatedVisibility(

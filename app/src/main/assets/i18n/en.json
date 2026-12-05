@@ -325,6 +325,7 @@
   "theme.nav_style_ios": "iOS style",
   "theme.nav_style_miuix": "Miuix",
   "theme.needs_android13": "Requires Android 13 or later",
+  "theme.needs_android12": "Requires Android 12 or later",
   "theme.palette_default": "Default",
   "theme.palette_style": "Palette style",
   "theme.pure_black": "Pure black dark background",

@@ -325,6 +325,7 @@
   "theme.nav_style_ios": "iOS 样式",
   "theme.nav_style_miuix": "Miuix 风格",
   "theme.needs_android13": "需要 Android 13 或更高版本",
+  "theme.needs_android12": "需要 Android 12 或更高版本",
   "theme.palette_default": "默认",
   "theme.palette_style": "调色板风格",
   "theme.pure_black": "深色模式纯黑背景",
