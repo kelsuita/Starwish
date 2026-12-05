@@ -187,8 +187,9 @@ internal fun FontPreference(
         haptic.performHapticFeedback(HapticFeedbackType.Confirm)
         when (index) {
             AppFonts.NOTO_SERIF -> {
-                // The download dialog takes the screen, so the menu gets out of its way.
-                expanded = false
+                // Keep the menu open: the scope group only appears once a real font is picked, and
+                // it has to be choosable from the same menu. The download confirmation, when it is
+                // needed, simply opens above the still-open menu.
                 when {
                     AppFonts.notoDownloaded(context) ->
                         onUpdateAppearance { copy(fontChoice = AppFonts.NOTO_SERIF) }
