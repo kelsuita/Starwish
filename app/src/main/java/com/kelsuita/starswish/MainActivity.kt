@@ -21,10 +21,14 @@ import androidx.compose.runtime.setValue
 import androidx.compose.ui.graphics.Color
 import androidx.core.view.WindowInsetsControllerCompat
 import com.kelsuita.starswish.data.AppLanguage
+import com.kelsuita.starswish.data.AppFonts
 import com.kelsuita.starswish.data.Languages
 import com.kelsuita.starswish.data.SavingsStore
 import com.kelsuita.starswish.sync.XiaoxingAccessibilityService
+import com.kelsuita.starswish.ui.LocalBannerFont
+import com.kelsuita.starswish.ui.LocalBaseTextStyles
 import com.kelsuita.starswish.ui.LocalStockPalette
+import com.kelsuita.starswish.ui.withFontFamily
 import org.json.JSONObject
 import top.yukonga.miuix.kmp.theme.ColorSchemeMode
 import top.yukonga.miuix.kmp.theme.LocalContentColor
@@ -108,10 +112,23 @@ class MainActivity : ComponentActivity() {
                     isAppearanceLightNavigationBars = !dark
                 }
             }
-            MiuixTheme(controller = controller) {
+            // The chosen font is loaded from storage once and cached; 全体生效 hands it to every
+            // Miuix style, 仅横幅标题生效 only to the banner title through LocalBannerFont.
+            val chosenFont = remember(appearance.fontChoice, revision) {
+                if (appearance.fontChoice == AppFonts.FOLLOW_SYSTEM) null
+                else AppFonts.load(this@MainActivity, appearance.fontChoice)
+            }
+            val baseStyles = MiuixTheme.textStyles
+            val appStyles = remember(chosenFont, appearance.fontScope, baseStyles) {
+                if (chosenFont != null && appearance.fontScope == AppFonts.SCOPE_ALL) baseStyles.withFontFamily(chosenFont)
+                else baseStyles
+            }
+            MiuixTheme(controller = controller, textStyles = appStyles) {
                 CompositionLocalProvider(
                     LocalContentColor provides MiuixTheme.colorScheme.onBackground,
                     LocalStockPalette provides (appearance.accentIndex == 0),
+                    LocalBannerFont provides chosenFont,
+                    LocalBaseTextStyles provides baseStyles,
                 ) {
                     SavingsApp(store, revision, { revision++ }, appearance, dark, monetSeed, ::isReaderEnabled, ::openReaderSettings, ::openXiaoxing,
                         confirmBalanceRequested, { confirmBalanceRequested = false; intent.action = null })

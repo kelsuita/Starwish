@@ -24,4 +24,8 @@ data class Appearance(
     /** Goal cards fold 更新余额 / 编辑 / 删除 into a corner menu instead of showing them inline. */
     val collapseCardActions: Boolean = false,
     val predictiveBackFix: Boolean = false,
+    /** 0 follows the system font, 1 is the downloaded Noto Serif CJK, 2 is the user's own file. */
+    val fontChoice: Int = AppFonts.FOLLOW_SYSTEM,
+    /** 0 applies the chosen font to the whole app, 1 only to the home banner title. */
+    val fontScope: Int = AppFonts.SCOPE_ALL,
 )

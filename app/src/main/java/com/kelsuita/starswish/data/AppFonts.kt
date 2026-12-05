@@ -1,0 +1,216 @@
+package com.kelsuita.starswish.data
+
+import android.content.Context
+import android.graphics.Typeface
+import android.net.Uri
+import androidx.compose.ui.text.font.Font
+import androidx.compose.ui.text.font.FontFamily
+import androidx.compose.ui.text.font.FontWeight
+import java.io.File
+import java.io.IOException
+import java.net.HttpURLConnection
+import java.net.URL
+import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.withContext
+
+/**
+ * The app font choices behind 设置 → 主题设置 → 首页 → 自定义字体.
+ *
+ * [NOTO_SERIF] is not bundled: Noto Serif CJK is ~11 MB per weight, so all three weights are
+ * downloaded once into the app's own storage the first time the option is selected. [CUSTOM]
+ * copies the file the user picked into the app's storage as well, so a document-provider URI that
+ * expires or a file the user later deletes cannot break the UI.
+ *
+ * The family is cached because Compose would otherwise re-read ~35 MB of font files whenever the
+ * activity recomposes; the cache key includes each file's length and timestamp so a finished
+ * download or an imported file is picked up immediately.
+ */
+object AppFonts {
+    /** Keep the system font. */
+    const val FOLLOW_SYSTEM = 0
+    /** Noto Serif CJK SC, downloaded on first use. */
+    const val NOTO_SERIF = 1
+    /** A font file the user picked and copied into the app. */
+    const val CUSTOM = 2
+
+    /** The whole app: every Miuix text style gets the family. */
+    const val SCOPE_ALL = 0
+    /** Only the home banner title gets the family. */
+    const val SCOPE_BANNER = 1
+
+    /** Roughly what the three Noto weights weigh, shown before the download starts. */
+    const val NOTO_DOWNLOAD_MB = 33
+
+    private const val MIN_FONT_BYTES = 256L * 1024
+    private const val MAX_CUSTOM_BYTES = 64L * 1024 * 1024
+
+    /** The Noto Serif CJK SC weights the UI actually asks for, downloaded in this order. */
+    private val NotoWeights = listOf(
+        "NotoSerifSC-Regular.otf" to FontWeight.Normal,
+        "NotoSerifSC-Medium.otf" to FontWeight.Medium,
+        "NotoSerifSC-Bold.otf" to FontWeight.Bold,
+    )
+
+    fun directory(context: Context): File = File(context.filesDir, "fonts").apply { mkdirs() }
+
+    private fun notoFiles(context: Context): List<Pair<File, FontWeight>> =
+        NotoWeights.map { (name, weight) -> File(directory(context), name) to weight }
+
+    fun customFile(context: Context): File = File(directory(context), "custom-font")
+
+    fun notoDownloaded(context: Context): Boolean = notoFiles(context).all { (file, _) -> isUsable(file) }
+
+    private fun isUsable(file: File): Boolean = file.isFile && file.length() >= MIN_FONT_BYTES
+
+    private var cachedChoice = -1
+    private var cachedStamp = Long.MIN_VALUE
+    private var cachedFamily: FontFamily? = null
+
+    /**
+     * The family for [choice], or null when the system font should stay in use (including a choice
+     * whose files are missing, so a wiped storage falls back instead of rendering tofu).
+     */
+    fun load(context: Context, choice: Int): FontFamily? {
+        val files = when (choice) {
+            NOTO_SERIF -> notoFiles(context).map { it.first }
+            CUSTOM -> listOf(customFile(context))
+            else -> return null
+        }
+        val stamp = files.fold(0L) { acc, file -> (acc * 31 + file.length()) xor file.lastModified() }
+        if (choice == cachedChoice && stamp == cachedStamp) return cachedFamily
+        val family = runCatching {
+            when (choice) {
+                NOTO_SERIF -> if (files.any { !isUsable(it) }) null else FontFamily(
+                    notoFiles(context).map { (file, weight) -> Font(file, weight) },
+                )
+                else -> if (!isUsable(files[0])) null else FontFamily(Font(files[0]))
+            }
+        }.getOrNull()
+        cachedChoice = choice
+        cachedStamp = stamp
+        cachedFamily = family
+        return family
+    }
+
+    /**
+     * Downloads every Noto weight that is missing or truncated, reporting 0..1 across the whole
+     * set. Mirrors are tried in order so a blocked or throttled host does not strand the option.
+     */
+    suspend fun downloadNoto(context: Context, onProgress: (Float) -> Unit) {
+        withContext(Dispatchers.IO) {
+            val files = notoFiles(context)
+            val pending = files.filterNot { (file, _) -> isUsable(file) }
+            var lastPercent = -1
+            pending.forEachIndexed { index, (file, _) ->
+                downloadFile(mirrors(file.name), file) { fraction ->
+                    val percent = ((index + fraction) / pending.size * 100).toInt()
+                    if (percent != lastPercent) {
+                        lastPercent = percent
+                        // Report on the main thread; the callback writes Compose state.
+                        withContext(Dispatchers.Main) { onProgress((index + fraction) / pending.size) }
+                    }
+                }
+            }
+            // The cache must not keep serving an older family after new files land.
+            cachedChoice = -1
+        }
+    }
+
+    /**
+     * Copies [uri] into the app's storage, replacing the previous custom font only once the new
+     * file is a readable font. Throws [FontTooLarge] when the source is unreasonably big.
+     */
+    suspend fun importCustom(context: Context, uri: Uri) {
+        withContext(Dispatchers.IO) {
+            val temp = File(directory(context), "custom-font.part")
+            temp.delete()
+            try {
+                val input = context.contentResolver.openInputStream(uri)
+                    ?: throw IOException("no stream for $uri")
+                input.use { source ->
+                    temp.outputStream().use { output ->
+                        val buffer = ByteArray(64 * 1024)
+                        var written = 0L
+                        while (true) {
+                            val read = source.read(buffer)
+                            if (read < 0) break
+                            written += read
+                            if (written > MAX_CUSTOM_BYTES) throw FontTooLarge()
+                            output.write(buffer, 0, read)
+                        }
+                    }
+                }
+                if (temp.length() < MIN_FONT_BYTES) throw IOException("font file too small")
+                // Parsing here keeps a non-font file from replacing a working one.
+                Typeface.createFromFile(temp)
+                if (!temp.renameTo(customFile(context))) throw IOException("cannot store font")
+                cachedChoice = -1
+            } finally {
+                temp.delete()
+            }
+        }
+    }
+
+    class FontTooLarge : IOException("font file too large")
+
+    private fun mirrors(name: String): List<String> {
+        // Serif/SubsetOTF/SC holds the simplified-Chinese subset in OTF; each weight is ~11 MB.
+        val path = "Serif/SubsetOTF/SC/$name"
+        val raw = "https://raw.githubusercontent.com/notofonts/noto-cjk/main/$path"
+        // gh-proxy mirrors raw.githubusercontent.com and is reachable from mainland networks,
+        // where the direct host is often throttled.
+        val proxy = "https://gh-proxy.com/$raw"
+        val cdn = "https://cdn.jsdelivr.net/gh/notofonts/noto-cjk@main/$path"
+        return if (Languages.current == AppLanguage.SimplifiedChinese) listOf(proxy, cdn, raw)
+            else listOf(cdn, proxy, raw)
+    }
+
+    private suspend fun downloadFile(urls: List<String>, target: File, onProgress: suspend (Float) -> Unit) {
+        val temp = File(target.parentFile, target.name + ".part")
+        var last: IOException? = null
+        for (url in urls) {
+            try {
+                temp.delete()
+                val connection = (URL(url).openConnection() as HttpURLConnection).apply {
+                    connectTimeout = 20_000
+                    readTimeout = 60_000
+                    instanceFollowRedirects = true
+                    setRequestProperty("User-Agent", "Starwish")
+                }
+                try {
+                    if (connection.responseCode !in 200..299) throw IOException("HTTP ${connection.responseCode}")
+                    val total = connection.contentLengthLong
+                    connection.inputStream.use { input ->
+                        temp.outputStream().use { output ->
+                            val buffer = ByteArray(64 * 1024)
+                            var written = 0L
+                            while (true) {
+                                val read = input.read(buffer)
+                                if (read < 0) break
+                                output.write(buffer, 0, read)
+                                written += read
+                                if (total > 0) onProgress((written.toFloat() / total).coerceIn(0f, 1f))
+                            }
+                            if (written < MIN_FONT_BYTES) throw IOException("short font file")
+                            if (total > 0 && written < total) throw IOException("truncated font file")
+                        }
+                    }
+                } finally {
+                    connection.disconnect()
+                }
+                Typeface.createFromFile(temp)
+                if (!temp.renameTo(target)) throw IOException("cannot store font")
+                return
+            } catch (error: IOException) {
+                last = error
+                temp.delete()
+            } catch (error: RuntimeException) {
+                // Typeface.createFromFile throws unchecked exceptions for non-font payloads, which
+                // is what an intercepting page (a captive portal, for example) returns.
+                last = IOException("invalid font file", error)
+                temp.delete()
+            }
+        }
+        throw last ?: IOException("download failed")
+    }
+}

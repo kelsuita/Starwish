@@ -320,7 +320,8 @@ private fun LightBanner(
             // header from crowding the amount line below it.
             Row(Modifier.fillMaxWidth().padding(bottom = 6.dp), verticalAlignment = Alignment.Top) {
                 Text(title, style = MiuixTheme.textStyles.title1, fontWeight = FontWeight.Black,
-                    color = contentColor, maxLines = 2, modifier = Modifier.weight(1f),
+                    color = contentColor, fontFamily = LocalBannerFont.current,
+                    maxLines = 2, modifier = Modifier.weight(1f),
                     overflow = androidx.compose.ui.text.style.TextOverflow.Ellipsis)
                 Spacer(Modifier.width(8.dp))
                 StatusPill(label)

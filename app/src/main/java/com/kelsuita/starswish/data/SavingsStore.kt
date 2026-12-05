@@ -31,6 +31,7 @@ class SavingsStore(context: Context) {
         private fun invalidateGoals() { synchronized(CacheLock) { goalsCache = null } }
     }
     private val prefs = context.applicationContext.getSharedPreferences("savings_v1", Context.MODE_PRIVATE)
+    private val appContext = context.applicationContext
 
     fun developerModeEnabled(): Boolean = prefs.getBoolean("developer_mode", false)
     fun setDeveloperMode(enabled: Boolean) {
@@ -94,27 +95,42 @@ class SavingsStore(context: Context) {
         prefs.edit().putInt("language_v2", value).apply()
     }
 
-    fun appearance(): Appearance = Appearance(
-        prefs.getInt("theme_mode", 0).coerceIn(0, 2),
-        prefs.getInt("accent_choice", if (prefs.contains("accent_index"))
-            prefs.getInt("accent_index", 0) + 2 else 0).coerceIn(0, 5),
-        prefs.getString("featured_goal", "").orEmpty(),
-        prefs.getInt("palette_style", 0).coerceIn(0, 8),
-        prefs.getInt("color_spec", 1).coerceIn(0, 1),
-        prefs.getBoolean("blur_enabled", false),
-        prefs.getBoolean("pure_black_background", false),
-        prefs.getBoolean("floating_nav_bar", false),
-        prefs.getInt("floating_nav_bar_style", 0).coerceIn(0, 2),
-        prefs.getBoolean("predictive_back_enabled", true),
-        prefs.getInt("banner_decimals", 0).coerceIn(0, 5),
-        prefs.getBoolean("banner_all_goals", false),
-        prefs.getBoolean("collapse_card_actions", false),
-        predictiveBackFix = prefs.getBoolean("predictive_back_fix", false),
-    )
+    fun appearance(): Appearance {
+        // Files can vanish (a wipe, a reinstall, a restore from another device), so a dangling
+        // choice reads as 跟随系统 instead of promising a font the UI cannot load.
+        val storedFont = prefs.getInt("font_choice", AppFonts.FOLLOW_SYSTEM).coerceIn(0, 2)
+        val fontChoice = when (storedFont) {
+            AppFonts.NOTO_SERIF -> if (AppFonts.notoDownloaded(appContext)) storedFont else AppFonts.FOLLOW_SYSTEM
+            AppFonts.CUSTOM -> if (AppFonts.customFile(appContext).isFile) storedFont else AppFonts.FOLLOW_SYSTEM
+            else -> storedFont
+        }
+        return Appearance(
+            prefs.getInt("theme_mode", 0).coerceIn(0, 2),
+            prefs.getInt("accent_choice", if (prefs.contains("accent_index"))
+                prefs.getInt("accent_index", 0) + 2 else 0).coerceIn(0, 5),
+            prefs.getString("featured_goal", "").orEmpty(),
+            prefs.getInt("palette_style", 0).coerceIn(0, 8),
+            prefs.getInt("color_spec", 1).coerceIn(0, 1),
+            prefs.getBoolean("blur_enabled", false),
+            prefs.getBoolean("pure_black_background", false),
+            prefs.getBoolean("floating_nav_bar", false),
+            prefs.getInt("floating_nav_bar_style", 0).coerceIn(0, 2),
+            prefs.getBoolean("predictive_back_enabled", true),
+            prefs.getInt("banner_decimals", 0).coerceIn(0, 5),
+            prefs.getBoolean("banner_all_goals", false),
+            prefs.getBoolean("collapse_card_actions", false),
+            predictiveBackFix = prefs.getBoolean("predictive_back_fix", false),
+            fontChoice = fontChoice,
+            fontScope = prefs.getInt("font_scope", AppFonts.SCOPE_ALL).coerceIn(0, 1),
+        )
+    }
     fun saveAppearance(value: Appearance) {
         require(value.themeMode in 0..2 && value.accentIndex in 0..5 &&
             value.paletteStyle in 0..8 && value.colorSpec in 0..1 && value.floatingNavBarStyle in 0..2 &&
             value.bannerDecimals in 0..5)
+        // The choice is stored as picked, even while its download is still running; appearance()
+        // decides whether the files are really there when the UI reads it back.
+        val fontChoice = value.fontChoice.coerceIn(0, 2)
         prefs.edit().putInt("theme_mode", value.themeMode)
             .putInt("accent_choice", value.accentIndex)
             .putString("featured_goal", value.featuredGoalId)
@@ -128,7 +144,9 @@ class SavingsStore(context: Context) {
             .putBoolean("predictive_back_enabled", value.predictiveBackEnabled)
             .putBoolean("predictive_back_fix", value.predictiveBackFix)
             .putInt("banner_decimals", value.bannerDecimals)
-            .putBoolean("banner_all_goals", value.bannerAllGoals).apply()
+            .putBoolean("banner_all_goals", value.bannerAllGoals)
+            .putInt("font_choice", fontChoice)
+            .putInt("font_scope", value.fontScope.coerceIn(0, 1)).apply()
     }
 
     @Synchronized fun exportBackup(): BackupData {
@@ -169,6 +187,8 @@ class SavingsStore(context: Context) {
             .putInt("banner_decimals", value.bannerDecimals)
             .putBoolean("banner_all_goals", value.bannerAllGoals)
             .putBoolean("collapse_card_actions", value.collapseCardActions)
+            .putInt("font_choice", value.fontChoice.coerceIn(0, 2))
+            .putInt("font_scope", value.fontScope.coerceIn(0, 1))
             .putBoolean("goal_links_v2", true)
             .putInt("language_v2", backup.language)
             .remove("goal_sort").remove("vault_sort").remove("account_sort")

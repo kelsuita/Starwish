@@ -35,6 +35,7 @@ import com.kelsuita.starswish.data.Appearance
 import com.kelsuita.starswish.data.Languages
 import com.kelsuita.starswish.data.SavingGoal
 import com.kelsuita.starswish.data.tr
+import com.kelsuita.starswish.ui.FontPreference
 import com.kelsuita.starswish.ui.LocalModalBackdrop
 import com.kelsuita.starswish.ui.SectionTitlePadding
 import com.kelsuita.starswish.ui.ThemeModePicker
@@ -189,6 +190,7 @@ internal fun ColumnScope.ThemeSettingsPage(
                     )
                 }
             })
+        FontPreference(appearance, onUpdateAppearance)
         SwitchPreference(title = tr("settings.collapse_card_actions"), summary = tr("settings.collapse_card_actions_summary"),
             checked = appearance.collapseCardActions,
             onCheckedChange = { value -> onUpdateAppearance { copy(collapseCardActions = value) } })
