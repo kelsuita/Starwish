@@ -178,6 +178,16 @@ class SavingsStore(context: Context) {
         }
     }
 
+    /**
+     * The notification's 取消 drops a Noto choice the download never finished, exactly like the
+     * dialog's own cancel: the row must not keep claiming a font whose files are not on the device.
+     * The activity reloads the appearance on resume, so the stored value is enough here.
+     */
+    fun cancelPendingNotoDownload() {
+        if (prefs.getInt("font_choice", AppFonts.FOLLOW_SYSTEM) != AppFonts.NOTO_SERIF) return
+        prefs.edit().putInt("font_choice", AppFonts.FOLLOW_SYSTEM).apply()
+    }
+
     @Synchronized fun exportBackup(): BackupData {
         val goals = goals()
         val appearance = appearance().let { value ->

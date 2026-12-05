@@ -7,6 +7,7 @@ import android.app.PendingIntent
 import android.app.Service
 import android.content.Context
 import android.content.Intent
+import android.graphics.drawable.Icon
 import android.os.IBinder
 import com.kelsuita.starswish.MainActivity
 import com.kelsuita.starswish.R
@@ -48,6 +49,11 @@ object FontDownloads {
         data object Done : State
         /** Failed; the dialog comes back with a retry, or the user dismisses it. */
         data object Failed : State
+        /**
+         * Cancelled from the dialog or from the notification's 取消 action. The page uses this to
+         * drop a Noto choice the download never finished, then calls [reset].
+         */
+        data object Cancelled : State
     }
 
     /** The notification's tap lands on 设置 → 主题设置 rather than the home tab. */
@@ -55,6 +61,9 @@ object FontDownloads {
 
     internal const val ChannelId = "font_download"
     internal const val ProgressId = 4101
+
+    /** The notification's 取消 action; the service stops itself when it receives it. */
+    internal const val ActionCancel = "com.kelsuita.starswish.CANCEL_FONT_DOWNLOAD"
 
     /** How long the 字体下载完成 notice stays on screen before it clears itself. */
     internal const val DoneNoticeMs = 4000L
@@ -89,7 +98,7 @@ object FontDownloads {
     /** Cancels the service; the caller is responsible for the choice that follows. */
     fun cancel(context: Context) {
         context.stopService(Intent(context, FontDownloadService::class.java))
-        _state.value = State.Idle
+        _state.value = State.Cancelled
         _dialogHidden.value = false
     }
 
@@ -121,6 +130,15 @@ class FontDownloadService : Service() {
     override fun onBind(intent: Intent?): IBinder? = null
 
     override fun onStartCommand(intent: Intent?, flags: Int, startId: Int): Int {
+        // The progress notification's 取消 action re-enters here. The download is a coroutine in
+        // this service's scope, so stopping the service is the cancel: onDestroy cancels the
+        // scope and the partial files are dropped by the next start. The Noto choice goes back to
+        // the system font, as it does when the same cancel is chosen inside the dialog.
+        if (intent?.action == FontDownloads.ActionCancel) {
+            SavingsStore(this).cancelPendingNotoDownload()
+            FontDownloads.cancel(this)
+            return START_NOT_STICKY
+        }
         // A second start while the download runs would start the weights over.
         if (started) return START_NOT_STICKY
         started = true
@@ -186,7 +204,26 @@ class FontDownloadService : Service() {
             .setOngoing(true)
             .setOnlyAlertOnce(true)
             .setContentIntent(openThemeIntent())
+            .addAction(
+                Notification.Action.Builder(
+                    Icon.createWithResource(this, R.drawable.ic_notification_star),
+                    tr("common.cancel"),
+                    cancelIntent(),
+                ).build(),
+            )
             .build()
+    }
+
+    private fun cancelIntent(): PendingIntent {
+        val intent = Intent(this, FontDownloadService::class.java).apply {
+            action = FontDownloads.ActionCancel
+        }
+        return PendingIntent.getService(
+            this,
+            2,
+            intent,
+            PendingIntent.FLAG_IMMUTABLE or PendingIntent.FLAG_UPDATE_CURRENT,
+        )
     }
 
     private fun doneNotification(): Notification =

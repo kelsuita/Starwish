@@ -153,6 +153,18 @@ internal fun FontPreference(
     val chinese = Languages.current.isChinese
     val fontScope = AppFonts.effectiveScope(appearance.fontScope, chinese)
 
+    // A cancel from the notification arrives while the theme page can still be composed behind the
+    // shade: the service has already put the stored choice back to the system font, and this drops
+    // the in-memory copy the page is drawing so the row stops naming a font that never arrived.
+    // A cancel inside the dialog resets the choice itself, so there this only clears the state.
+    LaunchedEffect(download) {
+        if (download != FontDownloads.State.Cancelled) return@LaunchedEffect
+        if (!AppFonts.notoDownloaded(context) && choice == AppFonts.NOTO_SERIF) {
+            onUpdateAppearance { copy(fontChoice = AppFonts.FOLLOW_SYSTEM) }
+        }
+        FontDownloads.reset()
+    }
+
     val notoFamily = remember(notoReady, fontVersion) {
         if (notoReady) AppFonts.load(context, AppFonts.NOTO_SERIF) else null
     }
