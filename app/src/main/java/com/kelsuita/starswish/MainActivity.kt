@@ -128,7 +128,9 @@ class MainActivity : ComponentActivity() {
                 else AppFonts.load(this@MainActivity, appearance.fontChoice)
             }
             val baseStyles = MiuixTheme.textStyles
-            val fontScope = appearance.fontScope
+            // 一言 only exists in the Chinese copy; elsewhere a stored quote scope falls back so
+            // the picked font always has a visible target (see AppFonts.effectiveScope).
+            val fontScope = AppFonts.effectiveScope(appearance.fontScope, Languages.current.isChinese)
             val appStyles = remember(chosenFont, fontScope, baseStyles) {
                 if (chosenFont != null && fontScope == AppFonts.SCOPE_ALL) baseStyles.withFontFamily(chosenFont)
                 else baseStyles

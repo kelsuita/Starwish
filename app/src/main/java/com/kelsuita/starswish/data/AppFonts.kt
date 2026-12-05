@@ -52,6 +52,19 @@ object AppFonts {
     /** True when [scope] gives the family to the home 一言 card. */
     fun quoteScoped(scope: Int) = scope == SCOPE_QUOTE || scope == SCOPE_BANNER_AND_QUOTE
 
+    /**
+     * The scope actually in force. 一言 only exists in the Chinese copy — the quote card and its
+     * toggle are hidden elsewhere — so a stored quote scope falls back to the nearest scope with a
+     * visible target: 一言生效 becomes 全部生效, and 一言 + 横幅 keeps just the banner. The stored
+     * value is untouched, so switching back to Chinese restores the original choice.
+     */
+    fun effectiveScope(scope: Int, chinese: Boolean): Int = when {
+        chinese -> scope
+        scope == SCOPE_QUOTE -> SCOPE_ALL
+        scope == SCOPE_BANNER_AND_QUOTE -> SCOPE_BANNER
+        else -> scope
+    }
+
     /** Roughly what one Noto weight weighs; each is an ~11 MB OTF. */
     private const val NOTO_WEIGHT_MB = 11
 

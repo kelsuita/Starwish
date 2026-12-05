@@ -49,6 +49,7 @@ import com.kelsuita.starswish.InterceptBack
 import com.kelsuita.starswish.data.AppFonts
 import com.kelsuita.starswish.data.Appearance
 import com.kelsuita.starswish.data.FontDownloads
+import com.kelsuita.starswish.data.Languages
 import com.kelsuita.starswish.data.tr
 import kotlinx.coroutines.delay
 import kotlinx.coroutines.launch
@@ -147,7 +148,10 @@ internal fun FontPreference(
     var confirmNotoDownload by remember { mutableStateOf(false) }
     var notoDownloadMb by remember { mutableStateOf(AppFonts.NOTO_DOWNLOAD_MB) }
     val choice = appearance.fontChoice
-    val fontScope = appearance.fontScope
+    // 一言 only exists in the Chinese copy, so the quote row is not offered elsewhere and a stored
+    // quote scope falls back to one with a visible target (see AppFonts.effectiveScope).
+    val chinese = Languages.current.isChinese
+    val fontScope = AppFonts.effectiveScope(appearance.fontScope, chinese)
 
     val notoFamily = remember(notoReady, fontVersion) {
         if (notoReady) AppFonts.load(context, AppFonts.NOTO_SERIF) else null
@@ -389,8 +393,9 @@ internal fun FontPreference(
                     // The scope only means something once a font is actually applied: with 跟随系统
                     // the group would be a choice between identical system faces.
                     if (choice != AppFonts.FOLLOW_SYSTEM) {
-                        // 全部生效 stands as its own group; the partial scopes form the third group and
-                        // can be ticked together.
+                        // 全部生效 stands as its own group; the partial scopes form the third group
+                        // and can be ticked together. 一言生效 is Chinese-only: the quote card it
+                        // targets is not offered in the other languages.
                         HorizontalDivider(
                             Modifier.padding(horizontal = GlassPopupDefaults.DividerPaddingHorizontal),
                             color = MiuixTheme.colorScheme.dividerLine,
@@ -404,11 +409,13 @@ internal fun FontPreference(
                             Modifier.padding(horizontal = GlassPopupDefaults.DividerPaddingHorizontal),
                             color = MiuixTheme.colorScheme.dividerLine,
                         )
-                        FontOption(
-                            text = tr("theme.font_scope_quote"),
-                            selected = AppFonts.quoteScoped(fontScope),
-                            onClick = { toggleQuote() },
-                        )
+                        if (chinese) {
+                            FontOption(
+                                text = tr("theme.font_scope_quote"),
+                                selected = AppFonts.quoteScoped(fontScope),
+                                onClick = { toggleQuote() },
+                            )
+                        }
                         FontOption(
                             text = tr("theme.font_scope_banner"),
                             selected = AppFonts.bannerScoped(fontScope),
