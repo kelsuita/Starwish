@@ -5,6 +5,7 @@ import android.graphics.Typeface
 import android.net.Uri
 import androidx.compose.ui.text.font.Font
 import androidx.compose.ui.text.font.FontFamily
+import androidx.compose.ui.text.font.FontVariation
 import androidx.compose.ui.text.font.FontWeight
 import java.io.File
 import java.io.IOException
@@ -63,6 +64,71 @@ object AppFonts {
 
     private fun isUsable(file: File): Boolean = file.isFile && file.length() >= MIN_FONT_BYTES
 
+    /** The weights the UI asks for; a variable custom font is instantiated once per entry. */
+    private val UiWeights = listOf(
+        FontWeight.Normal,
+        FontWeight.Medium,
+        FontWeight.Bold,
+        FontWeight.Black,
+    )
+
+    /**
+     * True when the file carries a `wght` axis. Registering weights only makes sense for those:
+     * claiming a static file has a 700 face would stop Compose from synthesising bold for it,
+     * which is exactly what a one-face font needs.
+     *
+     * The `fvar` table is read straight out of the file: `android.graphics.fonts.Font.getAxes()`
+     * reports an empty array for variable files on some ROMs (it did on the PLZ110), so the
+     * platform probe cannot be trusted here.
+     */
+    private fun isVariable(file: File): Boolean = runCatching {
+        java.io.RandomAccessFile(file, "r").use { raf ->
+            fun u16(at: Long): Int {
+                raf.seek(at)
+                return (raf.read() shl 8) or raf.read()
+            }
+            fun u32(at: Long): Long {
+                raf.seek(at)
+                return (u16(at).toLong() shl 16) or u16(at + 2).toLong()
+            }
+            if (raf.length() < 12) return@use false
+            val tableCount = u16(4)
+            var fvar = -1L
+            for (i in 0 until tableCount) {
+                val entry = 12L + i * 16
+                raf.seek(entry)
+                val tag = ByteArray(4).also { raf.readFully(it) }.toString(Charsets.US_ASCII)
+                if (tag == "fvar") fvar = u32(entry + 8)
+            }
+            if (fvar < 0) return@use false
+            // fvar header: version(4) axesArrayOffset(2) countSizePairs(2) axisCount(2) axisSize(2) ...
+            val axesOffset = u16(fvar + 4).toLong()
+            val axisCount = u16(fvar + 8)
+            val axisSize = u16(fvar + 10)
+            (0 until axisCount).any { i ->
+                raf.seek(fvar + axesOffset + i.toLong() * axisSize)
+                val tag = ByteArray(4).also { raf.readFully(it) }.toString(Charsets.US_ASCII)
+                tag == "wght"
+            }
+        }
+    }.getOrDefault(false)
+
+    /** A variable font gets one instance per UI weight, so bold text is a real instance. */
+    private fun customFamily(file: File): FontFamily =
+        if (isVariable(file)) {
+            FontFamily(
+                UiWeights.map { weight ->
+                    Font(
+                        file,
+                        weight = weight,
+                        variationSettings = FontVariation.Settings(FontVariation.weight(weight.weight)),
+                    )
+                },
+            )
+        } else {
+            FontFamily(Font(file))
+        }
+
     private var cachedChoice = -1
     private var cachedStamp = Long.MIN_VALUE
     private var cachedFamily: FontFamily? = null
@@ -88,7 +154,7 @@ object AppFonts {
                     if (usable.isEmpty()) null
                     else FontFamily(usable.map { (file, weight) -> Font(file, weight) })
                 }
-                else -> if (!isUsable(files[0])) null else FontFamily(Font(files[0]))
+                else -> if (!isUsable(files[0])) null else customFamily(files[0])
             }
         }.getOrNull()
         cachedChoice = choice
