@@ -16,12 +16,12 @@ import kotlinx.coroutines.withContext
 /**
  * The app font choices behind 设置 → 主题设置 → 首页 → 自定义字体.
  *
- * [NOTO_SERIF] is not bundled: Noto Serif CJK is ~11 MB per weight, so all three weights are
- * downloaded once into the app's own storage the first time the option is selected. [CUSTOM]
+ * [NOTO_SERIF] is not bundled: Noto Serif CJK is ~11 MB per weight, so the weights the UI asks
+ * for are downloaded once into the app's own storage the first time the option is selected. [CUSTOM]
  * copies the file the user picked into the app's storage as well, so a document-provider URI that
  * expires or a file the user later deletes cannot break the UI.
  *
- * The family is cached because Compose would otherwise re-read ~35 MB of font files whenever the
+ * The family is cached because Compose would otherwise re-read ~45 MB of font files whenever the
  * activity recomposes; the cache key includes each file's length and timestamp so a finished
  * download or an imported file is picked up immediately.
  */
@@ -38,8 +38,8 @@ object AppFonts {
     /** Only the home banner title gets the family. */
     const val SCOPE_BANNER = 1
 
-    /** Roughly what the three Noto weights weigh, shown before the download starts. */
-    const val NOTO_DOWNLOAD_MB = 33
+    /** Roughly what the four Noto weights weigh, shown before the download starts. */
+    const val NOTO_DOWNLOAD_MB = 44
 
     private const val MIN_FONT_BYTES = 256L * 1024
     private const val MAX_CUSTOM_BYTES = 64L * 1024 * 1024
@@ -49,6 +49,7 @@ object AppFonts {
         "NotoSerifSC-Regular.otf" to FontWeight.Normal,
         "NotoSerifSC-Medium.otf" to FontWeight.Medium,
         "NotoSerifSC-Bold.otf" to FontWeight.Bold,
+        "NotoSerifSC-Black.otf" to FontWeight.Black,
     )
 
     fun directory(context: Context): File = File(context.filesDir, "fonts").apply { mkdirs() }
@@ -80,9 +81,13 @@ object AppFonts {
         if (choice == cachedChoice && stamp == cachedStamp) return cachedFamily
         val family = runCatching {
             when (choice) {
-                NOTO_SERIF -> if (files.any { !isUsable(it) }) null else FontFamily(
-                    notoFiles(context).map { (file, weight) -> Font(file, weight) },
-                )
+                NOTO_SERIF -> {
+                    // An install that predates a newly added weight still gets the weights it has,
+                    // so bumping the set does not swap everyone back to the system font.
+                    val usable = notoFiles(context).filter { (file, _) -> isUsable(file) }
+                    if (usable.isEmpty()) null
+                    else FontFamily(usable.map { (file, weight) -> Font(file, weight) })
+                }
                 else -> if (!isUsable(files[0])) null else FontFamily(Font(files[0]))
             }
         }.getOrNull()
