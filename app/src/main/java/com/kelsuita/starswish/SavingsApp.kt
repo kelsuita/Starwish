@@ -904,12 +904,15 @@ internal fun SavingsApp(
         // so the gradient stays as a still image when the toggle is off.
         val aboutEffectActive = displayedPage == 3 &&
             android.os.Build.VERSION.SDK_INT >= 33 && isRuntimeShaderSupported()
-        // The gradient fades out over the header's travel plus the demo's 126dp gap, so this is
-        // the scroll offset at which its last pixel is gone.
-        val aboutGradientGone by remember(displayedPage, pageScrollState, aboutHeaderHeight, density) {
+        // The demo paints the origin bar's own background once the bar has collapsed, over a
+        // gradient that is still fading out, which is what makes the band visible at all. Keying it
+        // to the gradient instead painted it on a page that had already gone black, so the band and
+        // the page turned the same colour in the same frame and nothing seemed to appear. The band
+        // follows the collapse itself as an alpha fade, so it closes over the gradient with the
+        // gesture rather than popping in at a threshold.
+        val aboutBarAlpha by remember(displayedPage, topBarScrollState) {
             derivedStateOf {
-                val fadeDistance = aboutHeaderHeight + with(density) { 126.dp.roundToPx() }
-                displayedPage == 3 && pageScrollState.value >= fadeDistance
+                if (displayedPage == 3) topBarScrollState.collapsedFraction.coerceIn(0f, 1f) else 0f
             }
         }
         Scaffold(topBar = {
@@ -919,10 +922,10 @@ internal fun SavingsApp(
                     // on the bar samples the backdrop instead.
                     pageBackground = if (aboutEffectActive && !blurActive) Color.Transparent
                         else pageBackground,
-                    // Blur off leaves the bar transparent so the static gradient shows at rest;
-                    // once scrolling has faded the gradient out completely, the plain origin bar
-                    // replaces it in one step instead of fading in underneath it.
-                    originBarShown = aboutEffectActive && !blurActive && aboutGradientGone,
+                    // Blur off leaves the bar transparent while it is expanded so the static
+                    // gradient shows at rest; the origin bar's own colour then fades in over that
+                    // gradient as the bar collapses.
+                    originBarAlpha = if (aboutEffectActive && !blurActive) aboutBarAlpha else 0f,
                     originBarColor = pageBackground,
                     title = when (displayedPage) { 0 -> tr("app.name"); 1 -> tr("account.title"); 2 -> tr("settings.title"); 4 -> tr("theme.title"); 5 -> tr("settings.import_export"); 6 -> tr("sort.goals_title"); 7 -> tr("sort.accounts_title"); 8 -> tr("settings.developer_options"); 9 -> tr("vault.title"); 10 -> tr("vault.sort_title"); else -> tr("about.title") },
                     backdrop = backdrop,

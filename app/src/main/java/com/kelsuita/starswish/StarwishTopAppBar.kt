@@ -21,11 +21,12 @@ import top.yukonga.miuix.kmp.theme.MiuixTheme
  * and the same obstruction wiring. The glass band only reads with blur behind it, so turning
  * blur off falls back to the origin bar instead of showing a flat glass surface.
  *
- * @param originBarShown paints the origin bar's own background in one step, with no cross-fade.
- *   The About page needs it with blur off: its bar sits on a transparent background so the static
- *   gradient stays visible at the top, and the bar turns solid the moment the gradient has finished
- *   fading out, so the band never sits half over a half-transparent gradient.
- * @param originBarColor the colour that switch paints, normally the page background the origin bar
+ * @param originBarAlpha fades the origin bar's own background in with the scroll, 0 keeping the bar
+ *   transparent and 1 painting the solid band. The About page needs it with blur off: its bar sits
+ *   on a transparent background so the static gradient stays visible while the bar is expanded, and
+ *   the band then closes over that gradient as the bar collapses instead of popping in at a
+ *   threshold the way a plain switch does.
+ * @param originBarColor the colour the band paints, normally the page background the origin bar
  *   uses everywhere else; it cannot reuse [pageBackground] there because the About page makes it
  *   transparent.
  */
@@ -38,7 +39,7 @@ internal fun StarwishTopAppBar(
     isContentScrolled: Boolean,
     progressiveBlur: Boolean,
     bandBrush: Brush,
-    originBarShown: Boolean = false,
+    originBarAlpha: Float = 0f,
     originBarColor: Color = pageBackground,
     scrollBehavior: ScrollBehavior,
     titleAlpha: () -> Float,
@@ -70,8 +71,10 @@ internal fun StarwishTopAppBar(
             modifier = Modifier
                 .background(pageBackground)
                 .then(
-                    if (originBarShown) {
-                        Modifier.drawBehind { drawRect(color = originBarColor) }
+                    if (originBarAlpha > 0f) {
+                        Modifier.drawBehind {
+                            drawRect(color = originBarColor.copy(alpha = originBarAlpha))
+                        }
                     } else {
                         Modifier
                     },
