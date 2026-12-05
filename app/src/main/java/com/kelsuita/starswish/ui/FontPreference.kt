@@ -1,17 +1,28 @@
 package com.kelsuita.starswish.ui
 
+import android.Manifest
+import android.content.pm.PackageManager
+import android.os.Build
 import androidx.activity.compose.rememberLauncherForActivityResult
 import androidx.activity.result.contract.ActivityResultContracts
 import androidx.compose.animation.EnterTransition
 import androidx.compose.animation.ExitTransition
+import androidx.compose.foundation.ExperimentalFoundationApi
+import androidx.compose.foundation.combinedClickable
+import androidx.compose.foundation.interaction.MutableInteractionSource
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
+import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
+import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.layout.size
+import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
+import androidx.compose.runtime.collectAsState
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
@@ -20,7 +31,9 @@ import androidx.compose.runtime.setValue
 import androidx.compose.runtime.staticCompositionLocalOf
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.draw.clip
 import androidx.compose.ui.geometry.Rect
+import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.hapticfeedback.HapticFeedbackType
 import androidx.compose.ui.layout.boundsInWindow
 import androidx.compose.ui.layout.onGloballyPositioned
@@ -28,27 +41,34 @@ import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.platform.LocalHapticFeedback
 import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.text.font.FontFamily
+import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextAlign
+import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import com.kelsuita.starswish.InterceptBack
 import com.kelsuita.starswish.data.AppFonts
 import com.kelsuita.starswish.data.Appearance
+import com.kelsuita.starswish.data.FontDownloads
 import com.kelsuita.starswish.data.tr
-import kotlinx.coroutines.CancellationException
-import kotlinx.coroutines.Job
 import kotlinx.coroutines.delay
 import kotlinx.coroutines.launch
 import top.yukonga.miuix.kmp.basic.BasicComponent
 import top.yukonga.miuix.kmp.basic.DropdownArrowEndAction
 import top.yukonga.miuix.kmp.basic.HorizontalDivider
+import top.yukonga.miuix.kmp.basic.Icon
 import top.yukonga.miuix.kmp.basic.LinearProgressIndicator
 import top.yukonga.miuix.kmp.basic.Text
 import top.yukonga.miuix.kmp.glass.GlassDropdownPopup
 import top.yukonga.miuix.kmp.glass.GlassPopupDefaults
 import top.yukonga.miuix.kmp.glass.GlassPopupItem
 import top.yukonga.miuix.kmp.glass.GlassDialogButtonRole
+import top.yukonga.miuix.kmp.icon.MiuixIcons
+import top.yukonga.miuix.kmp.icon.symbol.Ok
+import top.yukonga.miuix.kmp.symbol.SymbolWeights
+import top.yukonga.miuix.kmp.symbol.rememberSymbolPainter
 import top.yukonga.miuix.kmp.theme.MiuixTheme
 import top.yukonga.miuix.kmp.theme.TextStyles
+import top.yukonga.miuix.kmp.utils.MiuixIndication
 import top.yukonga.miuix.kmp.utils.MiuixPopupUtils.Companion.PopupLayout
 
 /** The family picked under 设置 → 主题设置 → 首页; null keeps every style's own family. */
@@ -90,6 +110,7 @@ private const val NotoSerifName = "Noto Serif CJK"
 internal fun FontPreference(
     appearance: Appearance,
     onUpdateAppearance: (Appearance.() -> Appearance) -> Unit,
+    onNotice: (String) -> Unit,
 ) {
     val context = LocalContext.current
     val scope = rememberCoroutineScope()
@@ -105,12 +126,19 @@ internal fun FontPreference(
 
     // Bumped after a download or an import so the cached family and this row reload.
     var fontVersion by remember { mutableStateOf(0) }
-    var notoReady by remember { mutableStateOf(AppFonts.notoDownloaded(context)) }
-    var downloading by remember { mutableStateOf(false) }
-    var progress by remember { mutableStateOf(0f) }
-    var downloadFailed by remember { mutableStateOf(false) }
-    var downloadJob by remember { mutableStateOf<Job?>(null) }
+
+    // The download belongs to a foreground service, so this page only observes it; the dialog
+    // disappears for the rest of the session once the user chooses 后台下载.
+    val download by FontDownloads.state.collectAsState()
+    val downloadHidden by FontDownloads.dialogHidden.collectAsState()
+    val downloading = download is FontDownloads.State.Running
+    val downloadProgress = (download as? FontDownloads.State.Running)?.progress ?: 0f
+    val downloadFailed = download is FontDownloads.State.Failed
+    // Read from the files themselves rather than from the download state: a download that ends
+    // while this page is closed still has to light the row up when it is opened again.
+    val notoReady = remember(download, fontVersion) { AppFonts.notoDownloaded(context) }
     var importError by remember { mutableStateOf<String?>(null) }
+    var confirmDelete by remember { mutableStateOf(false) }
     val choice = appearance.fontChoice
     val scopeAll = appearance.fontScope == AppFonts.SCOPE_ALL
 
@@ -121,26 +149,14 @@ internal fun FontPreference(
         if (choice == AppFonts.CUSTOM) AppFonts.load(context, AppFonts.CUSTOM) else null
     }
 
-    fun startDownload() {
-        if (downloading) return
-        downloading = true
-        downloadFailed = false
-        progress = 0f
-        downloadJob = scope.launch {
-            try {
-                AppFonts.downloadNoto(context) { value -> progress = value }
-                notoReady = true
-                fontVersion++
-                // Re-persist the choice now that the files exist, so appearance() reports it.
-                onUpdateAppearance { copy(fontChoice = AppFonts.NOTO_SERIF) }
-            } catch (error: CancellationException) {
-                throw error
-            } catch (_: Exception) {
-                downloadFailed = true
-            } finally {
-                downloading = false
-            }
-        }
+    // The permission is requested when the dialog is moved to the background, not at download
+    // start: the dialog shows the progress anyway, and a denied request still downloads — the
+    // notification is simply absent.
+    val notificationPermission = rememberLauncherForActivityResult(ActivityResultContracts.RequestPermission()) { }
+    fun requestNotificationPermission() {
+        if (Build.VERSION.SDK_INT < 33) return
+        if (context.checkSelfPermission(Manifest.permission.POST_NOTIFICATIONS) == PackageManager.PERMISSION_GRANTED) return
+        notificationPermission.launch(Manifest.permission.POST_NOTIFICATIONS)
     }
 
     val picker = rememberLauncherForActivityResult(ActivityResultContracts.OpenDocument()) { uri ->
@@ -150,6 +166,11 @@ internal fun FontPreference(
                 AppFonts.importCustom(context, uri)
                 fontVersion++
                 onUpdateAppearance { copy(fontChoice = AppFonts.CUSTOM) }
+                // A one-face file only has 400, so the heavier styles are synthesised; say so once
+                // instead of leaving the user to wonder why bold looks lumpy.
+                if (AppFonts.lacksUiWeights(AppFonts.customFile(context))) {
+                    onNotice(tr("theme.font_missing_weights"))
+                }
             } catch (_: AppFonts.FontTooLarge) {
                 importError = tr("theme.font_file_too_large")
             } catch (_: Exception) {
@@ -166,7 +187,7 @@ internal fun FontPreference(
                 // The download dialog takes the screen, so the menu gets out of its way.
                 if (!AppFonts.notoDownloaded(context)) {
                     expanded = false
-                    startDownload()
+                    FontDownloads.start(context)
                 }
             }
             AppFonts.CUSTOM -> picker.launch(
@@ -281,14 +302,29 @@ internal fun FontPreference(
                             FontOption(
                                 text = NotoSerifName,
                                 selected = choice == AppFonts.NOTO_SERIF,
+                                // Once the files are on the device the row offers their removal;
+                                // before that the hint below is the useful line instead.
+                                summary = tr("theme.font_noto_long_press"),
                                 onClick = { select(AppFonts.NOTO_SERIF) },
+                                onLongClick = {
+                                    // combinedClickable performs the long-press haptic itself.
+                                    expanded = false
+                                    confirmDelete = true
+                                },
                             )
                         }
                     } else {
                         FontOption(
                             text = NotoSerifName,
                             selected = choice == AppFonts.NOTO_SERIF,
-                            summary = tr("theme.font_download_hint", AppFonts.NOTO_DOWNLOAD_MB),
+                            // While a background download runs this line is the in-app progress;
+                            // a download the process never finished offers to pick it up; otherwise
+                            // it is the size the first pick will cost.
+                            summary = when {
+                                downloading -> tr("theme.font_download_progress", (downloadProgress * 100).toInt())
+                                choice == AppFonts.NOTO_SERIF -> tr("theme.font_noto_resume")
+                                else -> tr("theme.font_download_hint", AppFonts.NOTO_DOWNLOAD_MB)
+                            },
                             onClick = { select(AppFonts.NOTO_SERIF) },
                         )
                     }
@@ -327,22 +363,22 @@ internal fun FontPreference(
         }
     }
 
-    DialogHost(downloading || downloadFailed) { finished ->
+    DialogHost((downloading || downloadFailed) && !downloadHidden) { finished ->
         AppDialog(
-            show = downloading || downloadFailed,
+            show = (downloading || downloadFailed) && !downloadHidden,
             title = if (downloadFailed) tr("theme.font_download_failed") else tr("theme.font_downloading"),
-            onDismiss = { if (downloadFailed) downloadFailed = false },
+            onDismiss = { if (downloadFailed) FontDownloads.reset() },
             onDismissFinished = finished,
         ) {
             Text(
                 if (downloadFailed) tr("theme.font_download_failed_summary")
-                else tr("theme.font_download_progress", (progress * 100).toInt()),
+                else tr("theme.font_download_progress", (downloadProgress * 100).toInt()),
                 style = MiuixTheme.textStyles.body2,
                 color = MiuixTheme.colorScheme.onSurfaceContainerVariant,
             )
             if (!downloadFailed) {
                 LinearProgressIndicator(
-                    progress = { progress.coerceIn(0f, 1f) },
+                    progress = { downloadProgress.coerceIn(0f, 1f) },
                     modifier = Modifier.fillMaxWidth(),
                 )
             }
@@ -352,7 +388,7 @@ internal fun FontPreference(
                         text = tr("common.not_now"),
                         modifier = Modifier.weight(1f),
                         onClick = {
-                            downloadFailed = false
+                            FontDownloads.reset()
                             onUpdateAppearance { copy(fontChoice = AppFonts.FOLLOW_SYSTEM) }
                         },
                     )
@@ -360,16 +396,27 @@ internal fun FontPreference(
                         text = tr("common.retry"),
                         modifier = Modifier.weight(1f),
                         role = GlassDialogButtonRole.Primary,
-                        onClick = { startDownload() },
+                        onClick = { FontDownloads.start(context) },
                     )
                 } else {
                     DialogAction(
                         text = tr("common.cancel"),
                         modifier = Modifier.weight(1f),
                         onClick = {
-                            downloadJob?.cancel()
-                            downloading = false
+                            FontDownloads.cancel(context)
                             onUpdateAppearance { copy(fontChoice = AppFonts.FOLLOW_SYSTEM) }
+                        },
+                    )
+                    DialogAction(
+                        text = tr("theme.font_background_download"),
+                        modifier = Modifier.weight(1f),
+                        role = GlassDialogButtonRole.Primary,
+                        onClick = {
+                            requestNotificationPermission()
+                            // The service keeps running; only this dialog steps aside, and the
+                            // notification takes over as the progress surface.
+                            FontDownloads.hideDialog()
+                            onNotice(tr("theme.font_background_started"))
                         },
                     )
                 }
@@ -387,9 +434,50 @@ internal fun FontPreference(
             }
         }
     }
+
+    // Long-pressing the downloaded Noto row offers to free its ~44 MB; the files come back with a
+    // fresh download because selecting the option checks the device before using it.
+    DialogHost(confirmDelete) { finished ->
+        AppDialog(
+            show = confirmDelete,
+            title = tr("theme.font_delete_title"),
+            onDismiss = { confirmDelete = false },
+            onDismissFinished = finished,
+        ) {
+            Note(tr("theme.font_delete_message", AppFonts.NOTO_DOWNLOAD_MB))
+            Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(12.dp)) {
+                DialogAction(
+                    text = tr("common.cancel"),
+                    modifier = Modifier.weight(1f),
+                    onClick = { confirmDelete = false },
+                )
+                DialogAction(
+                    text = tr("common.delete"),
+                    modifier = Modifier.weight(1f),
+                    role = GlassDialogButtonRole.Destructive,
+                    onClick = {
+                        AppFonts.deleteNoto(context)
+                        fontVersion++
+                        // The row would otherwise keep claiming Noto while the system face renders.
+                        if (choice == AppFonts.NOTO_SERIF) {
+                            onUpdateAppearance { copy(fontChoice = AppFonts.FOLLOW_SYSTEM) }
+                        }
+                        confirmDelete = false
+                    },
+                )
+            }
+        }
+    }
 }
 
-/** A popup row that keeps the two groups readable but never shows a tick on group titles. */
+/**
+ * A popup row that keeps the two groups readable but never shows a tick on group titles.
+ *
+ * A row with [onLongClick] is drawn locally: Miuix's `GlassPopupItem` is selectable-only, so it
+ * cannot report a hold. The local copy mirrors the Miuix layout values (paddings, pressed
+ * indication, tick) so the menu still looks like one component.
+ */
+@OptIn(ExperimentalFoundationApi::class)
 @Composable
 private fun FontOption(
     text: String,
@@ -397,10 +485,72 @@ private fun FontOption(
     onClick: () -> Unit,
     summary: String? = null,
     enabled: Boolean = true,
-) = GlassPopupItem(
-    text = text,
-    summary = summary,
-    selected = selected,
-    enabled = enabled,
-    onClick = onClick,
-)
+    onLongClick: (() -> Unit)? = null,
+) {
+    if (onLongClick == null) {
+        GlassPopupItem(
+            text = text,
+            summary = summary,
+            selected = selected,
+            enabled = enabled,
+            onClick = onClick,
+        )
+        return
+    }
+    val onSurface = MiuixTheme.colorScheme.onSurfaceContainer
+    val variant = MiuixTheme.colorScheme.onSurfaceContainerVariant
+    val accent = MiuixTheme.colorScheme.primary
+    val pressedColor = GlassPopupDefaults.itemPressedColor()
+    val interactionSource = remember { MutableInteractionSource() }
+    val shape = remember { RoundedCornerShape(GlassPopupDefaults.ItemPressRadius) }
+    val indication = remember(pressedColor) {
+        MiuixIndication(color = pressedColor.copy(alpha = 1f), pressAlpha = pressedColor.alpha)
+    }
+    Row(
+        modifier = Modifier
+            .fillMaxWidth()
+            .heightIn(min = GlassPopupDefaults.ItemMinHeight)
+            .padding(horizontal = GlassPopupDefaults.ItemPressInset)
+            .clip(shape)
+            .combinedClickable(
+                enabled = enabled,
+                onClick = onClick,
+                onLongClick = onLongClick,
+                indication = indication,
+                interactionSource = interactionSource,
+            )
+            .padding(
+                horizontal = GlassPopupDefaults.ItemPaddingHorizontal - GlassPopupDefaults.ItemPressInset,
+                vertical = GlassPopupDefaults.ItemPaddingVertical,
+            ),
+        verticalAlignment = Alignment.CenterVertically,
+    ) {
+        Column(Modifier.weight(1f)) {
+            Text(
+                text = text,
+                fontSize = MiuixTheme.textStyles.body1.fontSize,
+                fontWeight = FontWeight.Medium,
+                color = if (selected) accent else onSurface,
+                maxLines = 1,
+                overflow = TextOverflow.Ellipsis,
+            )
+            if (summary != null) {
+                Text(
+                    text = summary,
+                    style = MiuixTheme.textStyles.body2,
+                    color = variant,
+                    maxLines = 1,
+                    overflow = TextOverflow.Ellipsis,
+                )
+            }
+        }
+        Icon(
+            painter = rememberSymbolPainter(MiuixIcons.Symbol.Ok, weight = SymbolWeights.Max),
+            contentDescription = null,
+            modifier = Modifier
+                .padding(start = GlassPopupDefaults.ItemIconGap)
+                .size(GlassPopupDefaults.ItemTickSize),
+            tint = if (selected) accent else Color.Transparent,
+        )
+    }
+}

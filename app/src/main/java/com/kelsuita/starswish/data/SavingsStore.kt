@@ -97,10 +97,11 @@ class SavingsStore(context: Context) {
 
     fun appearance(): Appearance {
         // Files can vanish (a wipe, a reinstall, a restore from another device), so a dangling
-        // choice reads as 跟随系统 instead of promising a font the UI cannot load.
+        // custom choice reads as 跟随系统 instead of promising a font the UI cannot load. The Noto
+        // choice is kept as stored: [reconcileNotoDownload] decides what an interrupted download
+        // means, and the settings row needs the choice to offer the resume.
         val storedFont = prefs.getInt("font_choice", AppFonts.FOLLOW_SYSTEM).coerceIn(0, 2)
         val fontChoice = when (storedFont) {
-            AppFonts.NOTO_SERIF -> if (AppFonts.notoDownloaded(appContext)) storedFont else AppFonts.FOLLOW_SYSTEM
             AppFonts.CUSTOM -> if (AppFonts.customFile(appContext).isFile) storedFont else AppFonts.FOLLOW_SYSTEM
             else -> storedFont
         }
@@ -147,6 +148,34 @@ class SavingsStore(context: Context) {
             .putBoolean("banner_all_goals", value.bannerAllGoals)
             .putInt("font_choice", fontChoice)
             .putInt("font_scope", value.fontScope.coerceIn(0, 1)).apply()
+    }
+
+    /**
+     * Settles a Noto choice whose download never finished (the process was killed, the service was
+     * stopped, the files were wiped).
+     *
+     * The first launch keeps the choice so 自定义字体 can say 下载未完成 and restart the download
+     * from what is already there; a second launch with nothing more on disk means the user did not
+     * want to finish it, so the choice falls back to 跟随系统 instead of lingering as a choice the
+     * UI cannot honour.
+     */
+    fun reconcileNotoDownload() {
+        // Half-written files belong to a run that died; the next attempt starts them over anyway.
+        AppFonts.clearPartials(appContext)
+        if (FontDownloads.state.value is FontDownloads.State.Running) return
+        val pending = prefs.getInt("font_choice", AppFonts.FOLLOW_SYSTEM) == AppFonts.NOTO_SERIF &&
+            !AppFonts.notoDownloaded(appContext)
+        val offered = prefs.getBoolean("noto_resume_offered", false)
+        when {
+            !pending -> if (offered) {
+                prefs.edit().putBoolean("noto_resume_offered", false).apply()
+            }
+            offered -> prefs.edit()
+                .putInt("font_choice", AppFonts.FOLLOW_SYSTEM)
+                .putBoolean("noto_resume_offered", false)
+                .apply()
+            else -> prefs.edit().putBoolean("noto_resume_offered", true).apply()
+        }
     }
 
     @Synchronized fun exportBackup(): BackupData {

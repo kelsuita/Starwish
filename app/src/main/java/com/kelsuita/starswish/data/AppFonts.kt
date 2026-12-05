@@ -58,6 +58,14 @@ object AppFonts {
     private fun notoFiles(context: Context): List<Pair<File, FontWeight>> =
         NotoWeights.map { (name, weight) -> File(directory(context), name) to weight }
 
+    /**
+     * Drops half-written downloads. A weight is only renamed into place once the whole file checked
+     * out, so a part file is always a leftover from a run that died, never something to resume.
+     */
+    fun clearPartials(context: Context) {
+        directory(context).listFiles { file -> file.name.endsWith(".part") }?.forEach { it.delete() }
+    }
+
     fun customFile(context: Context): File = File(directory(context), "custom-font")
 
     fun notoDownloaded(context: Context): Boolean = notoFiles(context).all { (file, _) -> isUsable(file) }
@@ -73,15 +81,13 @@ object AppFonts {
     )
 
     /**
-     * True when the file carries a `wght` axis. Registering weights only makes sense for those:
-     * claiming a static file has a 700 face would stop Compose from synthesising bold for it,
-     * which is exactly what a one-face font needs.
+     * The `wght` axis range of a variable font, or null when the file has no such axis.
      *
      * The `fvar` table is read straight out of the file: `android.graphics.fonts.Font.getAxes()`
      * reports an empty array for variable files on some ROMs (it did on the PLZ110), so the
      * platform probe cannot be trusted here.
      */
-    private fun isVariable(file: File): Boolean = runCatching {
+    private fun wghtRange(file: File): ClosedFloatingPointRange<Float>? = runCatching {
         java.io.RandomAccessFile(file, "r").use { raf ->
             fun u16(at: Long): Int {
                 raf.seek(at)
@@ -91,27 +97,57 @@ object AppFonts {
                 raf.seek(at)
                 return (u16(at).toLong() shl 16) or u16(at + 2).toLong()
             }
-            if (raf.length() < 12) return@use false
+            fun tag(at: Long): String {
+                raf.seek(at)
+                return ByteArray(4).also { raf.readFully(it) }.toString(Charsets.US_ASCII)
+            }
+            if (raf.length() < 12) return@use null
             val tableCount = u16(4)
             var fvar = -1L
             for (i in 0 until tableCount) {
                 val entry = 12L + i * 16
-                raf.seek(entry)
-                val tag = ByteArray(4).also { raf.readFully(it) }.toString(Charsets.US_ASCII)
-                if (tag == "fvar") fvar = u32(entry + 8)
+                if (tag(entry) == "fvar") fvar = u32(entry + 8)
             }
-            if (fvar < 0) return@use false
+            if (fvar < 0) return@use null
             // fvar header: version(4) axesArrayOffset(2) countSizePairs(2) axisCount(2) axisSize(2) ...
             val axesOffset = u16(fvar + 4).toLong()
             val axisCount = u16(fvar + 8)
             val axisSize = u16(fvar + 10)
-            (0 until axisCount).any { i ->
-                raf.seek(fvar + axesOffset + i.toLong() * axisSize)
-                val tag = ByteArray(4).also { raf.readFully(it) }.toString(Charsets.US_ASCII)
-                tag == "wght"
+            for (i in 0 until axisCount) {
+                // Axis record: tag(4) min(4) default(4) max(4) flags(2) nameId(2), values 16.16 fixed.
+                val axis = fvar + axesOffset + i.toLong() * axisSize
+                if (tag(axis) != "wght") continue
+                return@use (u32(axis + 4) / 65536f)..(u32(axis + 12) / 65536f)
             }
+            null
         }
-    }.getOrDefault(false)
+    }.getOrNull()
+
+    /**
+     * True when the file carries a `wght` axis. Registering weights only makes sense for those:
+     * claiming a static file has a 700 face would stop Compose from synthesising bold for it,
+     * which is exactly what a one-face font needs.
+     */
+    private fun isVariable(file: File): Boolean = wghtRange(file) != null
+
+    /**
+     * True when [file] cannot draw one of [UiWeights]: a static file only has its default face,
+     * and a variable one may stop short of 500, 700 or 900. The UI then synthesises the missing
+     * weights, which is what the notice warns about.
+     */
+    fun lacksUiWeights(file: File): Boolean {
+        val range = wghtRange(file) ?: return true
+        return UiWeights.any { it.weight.toFloat() !in range }
+    }
+
+    /** Removes every downloaded Noto file so the option offers a fresh download again. */
+    fun deleteNoto(context: Context) {
+        notoFiles(context).forEach { (file, _) ->
+            file.delete()
+            File(file.parentFile, file.name + ".part").delete()
+        }
+        cachedChoice = -1
+    }
 
     /** A variable font gets one instance per UI weight, so bold text is a real instance. */
     private fun customFamily(file: File): FontFamily =

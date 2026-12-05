@@ -125,6 +125,7 @@ internal fun SavingsApp(
     monetSeed: Color?,
     readerEnabled: () -> Boolean, openReaderSettings: () -> Unit, openXiaoxing: () -> Boolean,
     confirmBalanceRequested: Boolean, onConfirmationOpened: () -> Unit,
+    openThemeRequested: Boolean, onThemeOpened: () -> Unit,
 ) {
     val context = LocalContext.current
     val exchangeRateRepository = remember(context) { ExchangeRateRepository(context) }
@@ -241,6 +242,13 @@ internal fun SavingsApp(
     }
     fun popRoute() {
         if (backStack.size > 1) backStack.removeLastOrNull()
+    }
+    // Tapping the finished-download notification opens 设置 → 主题设置 rather than the home tab.
+    LaunchedEffect(openThemeRequested) {
+        if (openThemeRequested) {
+            navigate(4)
+            onThemeOpened()
+        }
     }
     var editingGoalId by rememberSaveable { mutableStateOf<String?>(null) }
     var goalEditor by rememberSaveable { mutableStateOf(false) }
@@ -373,6 +381,34 @@ internal fun SavingsApp(
                 withDismissAction = true,
                 duration = NoticeDuration,
             )
+        }
+    }
+    /** The plain short notice Miuix's demo uses: no dismiss button, the stock four seconds. */
+    fun notifyShort(text: String) {
+        scope.launch {
+            snackbarHostState.showSnackbar(
+                message = text,
+                duration = SnackbarDuration.Short,
+            )
+        }
+    }
+    // The Noto download belongs to a foreground service, so it can finish while any page is up —
+    // or while Starwish is in the background. Announce the outcome here, reload the family now
+    // that the files exist, and only then clear the shared state so this fires exactly once.
+    val fontDownload by FontDownloads.state.collectAsState()
+    LaunchedEffect(fontDownload) {
+        when (fontDownload) {
+            is FontDownloads.State.Done -> {
+                refresh()
+                notifyShort(tr("theme.font_download_done"))
+                FontDownloads.reset()
+            }
+            is FontDownloads.State.Failed -> {
+                // A download that fails off screen still needs a way back to the retry dialog.
+                FontDownloads.showDialog()
+                notifyShort(tr("theme.font_download_failed"))
+            }
+            else -> {}
         }
     }
     fun mutate(block: () -> Unit): Boolean = runCatching { block(); refresh(); true }
@@ -1202,6 +1238,7 @@ internal fun SavingsApp(
                         mutate { store.saveAppearance(store.appearance().copy(bannerDecimals = value)) }
                         bannerDecimalsSheet = false
                     },
+                    onNotice = ::notifyShort,
                 )
                 5 -> BackupPage(
                     busy = backupBusy,

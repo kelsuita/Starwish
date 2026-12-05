@@ -22,6 +22,7 @@ import androidx.compose.ui.graphics.Color
 import androidx.core.view.WindowInsetsControllerCompat
 import com.kelsuita.starswish.data.AppLanguage
 import com.kelsuita.starswish.data.AppFonts
+import com.kelsuita.starswish.data.FontDownloads
 import com.kelsuita.starswish.data.Languages
 import com.kelsuita.starswish.data.SavingsStore
 import com.kelsuita.starswish.sync.XiaoxingAccessibilityService
@@ -60,16 +61,20 @@ private fun monetSeedColor(context: Context): Color? {
 class MainActivity : ComponentActivity() {
     private var revision by mutableIntStateOf(0)
     private var confirmBalanceRequested by mutableStateOf(false)
+    // Set by the finished-download notification; cleared once the theme page is open.
+    private var themeRequested by mutableStateOf(false)
     override fun onResume() { super.onResume(); revision++ }
     override fun onNewIntent(intent: Intent) {
         super.onNewIntent(intent)
         setIntent(intent)
         confirmBalanceRequested = intent.action == ACTION_CONFIRM_BALANCE
+        themeRequested = intent.getBooleanExtra(FontDownloads.EXTRA_OPEN_THEME, false)
         revision++
     }
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
         confirmBalanceRequested = intent.action == ACTION_CONFIRM_BALANCE
+        themeRequested = intent.getBooleanExtra(FontDownloads.EXTRA_OPEN_THEME, false)
         enableEdgeToEdge()
         val store = SavingsStore(this)
         // The language lives outside the appearance snapshot: every screen reads it through
@@ -79,6 +84,9 @@ class MainActivity : ComponentActivity() {
         // main thread on purpose: the UI must not read goals before the migration finishes, and
         // after the first launch the two flag reads make it a no-op.
         store.migrateGoalLinks()
+        // A font download cut short by a killed process leaves the choice pointing at files that
+        // are not there; settle that before any screen reads the appearance.
+        store.reconcileNotoDownload()
         setContent {
             val appearance = remember(revision) { store.appearance() }
             val dark = when (appearance.themeMode) {
@@ -133,7 +141,11 @@ class MainActivity : ComponentActivity() {
                     LocalBackInterceptor provides backInterceptor,
                 ) {
                     SavingsApp(store, revision, { revision++ }, appearance, dark, monetSeed, ::isReaderEnabled, ::openReaderSettings, ::openXiaoxing,
-                        confirmBalanceRequested, { confirmBalanceRequested = false; intent.action = null })
+                        confirmBalanceRequested, { confirmBalanceRequested = false; intent.action = null },
+                        themeRequested, {
+                            themeRequested = false
+                            intent.removeExtra(FontDownloads.EXTRA_OPEN_THEME)
+                        })
                 }
             }
         }

@@ -3,6 +3,11 @@
     <!-- Blur is created only on Android 13+; older devices retain opaque bars. -->
     <uses-sdk tools:overrideLibrary="top.yukonga.miuix.kmp.blur" />
     <uses-permission android:name="android.permission.INTERNET" />
+    <!-- Font download progress is reported through a notification, including while the app is in
+         the background and the download runs in a foreground service. -->
+    <uses-permission android:name="android.permission.POST_NOTIFICATIONS" />
+    <uses-permission android:name="android.permission.FOREGROUND_SERVICE" />
+    <uses-permission android:name="android.permission.FOREGROUND_SERVICE_DATA_SYNC" />
     <!-- The "add everything up" banner labels itself with the phone's own account name when the
          platform exposes it; without this permission that lookup always comes back empty. -->
     <uses-permission android:name="android.permission.GET_ACCOUNTS" />
@@ -26,6 +31,10 @@
                 <category android:name="android.intent.category.LAUNCHER" />
             </intent-filter>
         </activity>
+        <service
+            android:name="com.kelsuita.starswish.data.FontDownloadService"
+            android:exported="false"
+            android:foregroundServiceType="dataSync" />
         <service android:name="com.kelsuita.starswish.sync.XiaoxingAccessibilityService"
             android:permission="android.permission.BIND_ACCESSIBILITY_SERVICE"
             android:exported="true"

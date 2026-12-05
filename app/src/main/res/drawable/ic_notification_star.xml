@@ -1,0 +1,24 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!--
+  The Starwish star as a notification glyph: the launcher monochrome layer scaled up 1.5x around
+  the canvas centre, because the launcher box leaves too much padding to read at 24dp.
+  The system tints the silhouette itself, so the fill is plain white.
+-->
+<vector xmlns:android="http://schemas.android.com/apk/res/android"
+    android:width="24dp"
+    android:height="24dp"
+    android:viewportWidth="108"
+    android:viewportHeight="108">
+    <group
+        android:scaleX="1.5"
+        android:scaleY="1.5"
+        android:pivotX="54"
+        android:pivotY="54">
+        <path
+            android:fillColor="#FFFFFFFF"
+            android:pathData="M54,33 L60,47.75 L75.87,48.89 L63.7,59.15 L67.52,74.61 L54,66.2 L40.48,74.61 L44.3,59.15 L32.13,48.89 L48,47.75 Z" />
+        <path
+            android:fillColor="#FFFFFFFF"
+            android:pathData="M74.5,28.3 Q75.44,32.56 79.7,33.5 Q75.44,34.44 74.5,38.7 Q73.56,34.44 69.3,33.5 Q73.56,32.56 74.5,28.3 Z" />
+    </group>
+</vector>

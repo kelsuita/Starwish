@@ -118,6 +118,7 @@ internal fun ColumnScope.ThemeSettingsPage(
     onOpenBannerDecimals: () -> Unit,
     onDismissBannerDecimals: () -> Unit,
     onConfirmBannerDecimals: (Int) -> Unit,
+    onNotice: (String) -> Unit,
 ) {
     val modalBackdrop = LocalModalBackdrop.current
     val hapticFeedback = LocalHapticFeedback.current
@@ -190,7 +191,7 @@ internal fun ColumnScope.ThemeSettingsPage(
                     )
                 }
             })
-        FontPreference(appearance, onUpdateAppearance)
+        FontPreference(appearance, onUpdateAppearance, onNotice)
         SwitchPreference(title = tr("settings.collapse_card_actions"), summary = tr("settings.collapse_card_actions_summary"),
             checked = appearance.collapseCardActions,
             onCheckedChange = { value -> onUpdateAppearance { copy(collapseCardActions = value) } })

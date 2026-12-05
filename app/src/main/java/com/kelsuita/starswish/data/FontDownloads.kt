@@ -1,0 +1,200 @@
+package com.kelsuita.starswish.data
+
+import android.app.Notification
+import android.app.NotificationChannel
+import android.app.NotificationManager
+import android.app.PendingIntent
+import android.app.Service
+import android.content.Context
+import android.content.Intent
+import android.os.IBinder
+import com.kelsuita.starswish.MainActivity
+import com.kelsuita.starswish.R
+import kotlinx.coroutines.CancellationException
+import kotlinx.coroutines.CoroutineScope
+import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.SupervisorJob
+import kotlinx.coroutines.cancel
+import kotlinx.coroutines.delay
+import kotlinx.coroutines.flow.MutableStateFlow
+import kotlinx.coroutines.flow.StateFlow
+import kotlinx.coroutines.flow.asStateFlow
+import kotlinx.coroutines.isActive
+import kotlinx.coroutines.launch
+
+/**
+ * The Noto Serif CJK download behind 自定义字体, kept outside the composable.
+ *
+ * The dialog's 后台下载 button promises the download keeps going with Starwish off screen, and a
+ * coroutine owned by the settings page would be cancelled the moment that page leaves. A
+ * foreground service owns the network work instead: its notification carries the progress bar
+ * while the app is elsewhere, and [state] mirrors the same progress for the dialog and the row.
+ */
+object FontDownloads {
+    sealed interface State {
+        /** Nothing running: no dialog, no notification. */
+        data object Idle : State
+        data class Running(val progress: Float) : State
+        /** Finished; the UI turns this into a snackbar, then calls [reset]. */
+        data object Done : State
+        /** Failed; the dialog comes back with a retry, or the user dismisses it. */
+        data object Failed : State
+    }
+
+    /** The notification's tap lands on 设置 → 主题设置 rather than the home tab. */
+    const val EXTRA_OPEN_THEME = "com.kelsuita.starswish.OPEN_THEME"
+
+    internal const val ChannelId = "font_download"
+    internal const val ProgressId = 4101
+
+    private val _state = MutableStateFlow<State>(State.Idle)
+    val state: StateFlow<State> = _state.asStateFlow()
+
+    // 后台下载 hides the dialog for the rest of this download; the notification is the progress
+    // surface from then on, and reopening the page must not pop the dialog again.
+    private val _dialogHidden = MutableStateFlow(false)
+    val dialogHidden: StateFlow<Boolean> = _dialogHidden.asStateFlow()
+
+    fun start(context: Context) {
+        if (_state.value is State.Running) return
+        _dialogHidden.value = false
+        _state.value = State.Running(0f)
+        context.startForegroundService(Intent(context, FontDownloadService::class.java))
+    }
+
+    fun hideDialog() {
+        _dialogHidden.value = true
+    }
+
+    fun showDialog() {
+        _dialogHidden.value = false
+    }
+
+    /** Cancels the service; the caller is responsible for the choice that follows. */
+    fun cancel(context: Context) {
+        context.stopService(Intent(context, FontDownloadService::class.java))
+        _state.value = State.Idle
+        _dialogHidden.value = false
+    }
+
+    /** Drops a finished or failed outcome once the UI has reacted to it. */
+    fun reset() {
+        if (_state.value is State.Running) return
+        _state.value = State.Idle
+        _dialogHidden.value = false
+    }
+
+    internal fun publish(progress: Float) {
+        _state.value = State.Running(progress)
+    }
+
+    internal fun finish(success: Boolean) {
+        _state.value = if (success) State.Done else State.Failed
+    }
+}
+
+/**
+ * Downloads the missing Noto weights in the foreground, so switching apps, locking the screen or
+ * leaving the settings page cannot cancel them. Progress lives in the notification; the finished
+ * notification stays up briefly, says 字体下载完成 and opens 主题设置 when tapped.
+ */
+class FontDownloadService : Service() {
+    private val scope = CoroutineScope(SupervisorJob() + Dispatchers.Main.immediate)
+    private var started = false
+
+    override fun onBind(intent: Intent?): IBinder? = null
+
+    override fun onStartCommand(intent: Intent?, flags: Int, startId: Int): Int {
+        // A second start while the download runs would start the weights over.
+        if (started) return START_NOT_STICKY
+        started = true
+        createChannel()
+        startForeground(FontDownloads.ProgressId, progressNotification(0f))
+        scope.launch {
+            var success = false
+            try {
+                // Reports on the main dispatcher, which is this scope's dispatcher.
+                AppFonts.downloadNoto(applicationContext) { value ->
+                    FontDownloads.publish(value)
+                    notify(FontDownloads.ProgressId, progressNotification(value))
+                }
+                success = true
+            } catch (cancelled: CancellationException) {
+                throw cancelled
+            } catch (_: Exception) {
+                success = false
+            }
+            // 取消 stops the service first, which cancels this scope; a cancelled run must not
+            // replace the cleared state with a failure the dialog would then reappear for.
+            if (coroutineContext.isActive) {
+                FontDownloads.finish(success)
+                if (success) {
+                    notify(FontDownloads.ProgressId, doneNotification())
+                    // The service has to outlive the notification for its few seconds on screen.
+                    delay(4000)
+                }
+                stopForeground(STOP_FOREGROUND_REMOVE)
+            }
+            stopSelf()
+        }
+        return START_NOT_STICKY
+    }
+
+    override fun onDestroy() {
+        scope.cancel()
+        super.onDestroy()
+    }
+
+    private fun createChannel() {
+        val manager = getSystemService(NotificationManager::class.java) ?: return
+        val channel = NotificationChannel(
+            FontDownloads.ChannelId,
+            tr("theme.font_download_channel"),
+            // The progress bar is the content; a sound every percent would be hostile.
+            NotificationManager.IMPORTANCE_LOW,
+        ).apply { setShowBadge(false) }
+        manager.createNotificationChannel(channel)
+    }
+
+    private fun progressNotification(progress: Float): Notification {
+        val percent = (progress * 100).toInt().coerceIn(0, 100)
+        return Notification.Builder(this, FontDownloads.ChannelId)
+            .setSmallIcon(R.drawable.ic_notification_star)
+            .setContentTitle(tr("theme.font_downloading"))
+            .setContentText(tr("theme.font_download_progress", percent))
+            .setProgress(100, percent, false)
+            .setOngoing(true)
+            .setOnlyAlertOnce(true)
+            .setContentIntent(openThemeIntent())
+            .build()
+    }
+
+    private fun doneNotification(): Notification =
+        Notification.Builder(this, FontDownloads.ChannelId)
+            .setSmallIcon(R.drawable.ic_notification_star)
+            .setContentTitle(tr("theme.font_download_done"))
+            .setAutoCancel(true)
+            .setContentIntent(openThemeIntent())
+            .build()
+
+    private fun notify(id: Int, notification: Notification) {
+        getSystemService(NotificationManager::class.java)?.notify(id, notification)
+    }
+
+    private fun openThemeIntent(): PendingIntent {
+        val intent = Intent(this, MainActivity::class.java).apply {
+            addFlags(
+                Intent.FLAG_ACTIVITY_NEW_TASK or
+                    Intent.FLAG_ACTIVITY_CLEAR_TOP or
+                    Intent.FLAG_ACTIVITY_SINGLE_TOP,
+            )
+            putExtra(FontDownloads.EXTRA_OPEN_THEME, true)
+        }
+        return PendingIntent.getActivity(
+            this,
+            1,
+            intent,
+            PendingIntent.FLAG_IMMUTABLE or PendingIntent.FLAG_UPDATE_CURRENT,
+        )
+    }
+}
