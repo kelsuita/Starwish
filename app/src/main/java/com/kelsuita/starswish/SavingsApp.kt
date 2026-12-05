@@ -4,6 +4,8 @@ import android.annotation.SuppressLint
 import androidx.activity.ComponentActivity
 import androidx.activity.compose.rememberLauncherForActivityResult
 import androidx.activity.result.contract.ActivityResultContracts
+import androidx.compose.animation.core.animateFloatAsState
+import androidx.compose.animation.core.tween
 import androidx.compose.foundation.pager.HorizontalPager
 import androidx.compose.foundation.pager.PagerDefaults
 import androidx.compose.foundation.pager.rememberPagerState
@@ -42,6 +44,7 @@ import androidx.compose.ui.layout.layout
 import androidx.compose.ui.draw.clipToBounds
 import androidx.compose.ui.platform.LocalConfiguration
 import androidx.compose.ui.platform.LocalContext
+import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.platform.LocalLayoutDirection
 import androidx.compose.ui.semantics.contentDescription
 import androidx.compose.ui.text.font.FontWeight
@@ -69,6 +72,7 @@ import top.yukonga.miuix.kmp.nav.core.rememberNavBackStack
 import top.yukonga.miuix.kmp.nav.core.rememberNavSystemCornerRadius
 import top.yukonga.miuix.kmp.nav.transition.NavSwipeDirection
 import top.yukonga.miuix.kmp.nav.transition.NavTransitions
+import com.kelsuita.starswish.ui.AboutBackground
 import com.kelsuita.starswish.ui.iconBack
 import com.kelsuita.starswish.ui.LocalModalBackdrop
 import com.kelsuita.starswish.ui.iconBankCards
@@ -839,11 +843,25 @@ internal fun SavingsApp(
                     (hasTopBarMenu && topBarScrollState.collapsedFraction > 0f)
             }
         }
+        // The About page's bar title stays hidden while the big icon/name header is in view,
+        // matching the demo's About screen, and fades in once the header has scrolled away.
+        val density = LocalDensity.current
+        val aboutTitleShown by remember(displayedPage, pageScrollState, density) {
+            derivedStateOf {
+                displayedPage == 3 && pageScrollState.value > with(density) { 144.dp.roundToPx() }
+            }
+        }
+        val aboutTitleAlpha by animateFloatAsState(
+            targetValue = if (aboutTitleShown) 1f else 0f,
+            animationSpec = tween(durationMillis = 200),
+        )
         val onOverscrollChanged: (Float) -> Unit = remember(topBarScrollState) {
             { topBarScrollState.overscrollOffset = it }
         }
         var viewportTop by remember { mutableFloatStateOf(0f) }
         var viewportHeight by remember { mutableFloatStateOf(0f) }
+        // The header height drives both the About page's fade pace and the background fade.
+        var aboutHeaderHeight by remember { mutableIntStateOf(0) }
         Scaffold(topBar = {
                 StarwishTopAppBar(
                     glass = blurActive,
@@ -854,7 +872,10 @@ internal fun SavingsApp(
                     progressiveBlur = backdrop != null,
                     bandBrush = GlassTopAppBarDefaults.bandBrush(pageBackground),
                     scrollBehavior = contentScrollBehavior,
-                    titleAlpha = { if (useGlassRail) glassRailState.progress else 1f },
+                    titleAlpha = {
+                        val base = if (useGlassRail) glassRailState.progress else 1f
+                        if (displayedPage == 3) base * aboutTitleAlpha else base
+                    },
                     centerObstructionStart = if (useGlassRail && !glassRailState.expanded && glassRailState.collapsedWidth > 0.dp) {
                         glassRailState.collapsedStart
                     } else Dp.Unspecified,
@@ -972,6 +993,24 @@ internal fun SavingsApp(
             viewportHeight = it.size.height.toFloat()
         }
             .then(if (backdrop != null) Modifier.layerBackdrop(backdrop) else Modifier)) {
+        // The About page carries the demo's OS3 animated background. It sits behind the scrolling
+        // page so it stays pinned while the header fades out, and fades with the same scroll
+        // distance as the header. Without shader support the page keeps the plain surface.
+        val aboutEffectActive = displayedPage == 3 && appearance.blurEnabled &&
+            android.os.Build.VERSION.SDK_INT >= 33 && isRuntimeShaderSupported()
+        if (aboutEffectActive) {
+            val fadeDistance = aboutHeaderHeight + with(density) { 126.dp.roundToPx() }
+            AboutBackground(
+                dynamicBackground = appearance.blurEnabled,
+                isDarkTheme = dark,
+                isWide = wideLayout,
+                surface = pageBackground,
+                alpha = {
+                    if (fadeDistance <= 0) 1f
+                    else 1f - (pageScrollState.value.toFloat() / fadeDistance).coerceIn(0f, 1f)
+                },
+            )
+        }
         // The wide layout pins content to an 880dp column, so it cannot use the page scaffold's
         // insets, yet a landscape camera cutout still occupies one edge. Take the largest of the
         // base margin, the scaffold inset and the cutout: the cutout is then applied exactly once
@@ -1004,7 +1043,7 @@ internal fun SavingsApp(
         // Full pane width: the glass rail is an overlay, so the scrollable must be able to run
         // under it. sideStart/sideEnd carry the rail inset and the wide column centring.
         val pageModifier = Modifier.fillMaxSize()
-            .background(pageBackground)
+            .background(if (aboutEffectActive) Color.Transparent else pageBackground)
             .overScrollVertical(onOffsetChanged = onOverscrollChanged)
             .nestedScroll(contentScrollBehavior.nestedScrollConnection)
         // The three card pages can hold 100 wishes or 50 accounts, so they build only the rows that
@@ -1160,6 +1199,9 @@ internal fun SavingsApp(
                 )
                 3 -> AboutPage(
                     versionName = versionName,
+                    scrollState = pageScrollState,
+                    viewportHeight = viewportHeight,
+                    onHeaderHeightChange = { aboutHeaderHeight = it },
                     onIconClick = {
                         aboutIconTaps++
                         if (aboutIconTaps >= 10 && !store.developerModeEnabled()) {
@@ -1167,7 +1209,6 @@ internal fun SavingsApp(
                             if (mutate { store.setDeveloperMode(true) }) notify(tr("webdav.developer_enabled"))
                         }
                     },
-                    onManagePermission = { disclosure = true },
                 )
                 8 -> DeveloperOptionsPage(
                     developerMode = developerMode,

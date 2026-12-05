@@ -11,6 +11,7 @@ import top.yukonga.miuix.kmp.glass.GlassTopAppBar
 import androidx.compose.ui.unit.Dp
 import com.kelsuita.starswish.data.*
 import top.yukonga.miuix.kmp.basic.*
+import top.yukonga.miuix.kmp.theme.MiuixTheme
 
 /**
  * The page top bar in either of Miuix 0.9.5's two official styles. [glass] selects the OS4 glass
@@ -52,11 +53,14 @@ internal fun StarwishTopAppBar(
             bottomContent = bottomContent,
         )
     } else {
+        val titleColor = MiuixTheme.colorScheme.onSurface.copy(alpha = titleAlpha())
         TopAppBar(
             title = title,
             modifier = Modifier.background(pageBackground).then(contentModifier),
             expandable = true,
             color = Color.Transparent,
+            titleColor = titleColor,
+            largeTitleColor = titleColor,
             scrollBehavior = scrollBehavior,
             centerObstructionStart = centerObstructionStart,
             navigationIcon = navigationIcon,
