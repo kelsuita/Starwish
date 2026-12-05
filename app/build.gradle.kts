@@ -180,13 +180,13 @@ android {
 }
 
 dependencies {
-    implementation("org.jetbrains.kotlinx:kotlinx-serialization-json:1.11.0")
-    implementation("net.lingala.zip4j:zip4j:2.11.5")
-    implementation("com.squareup.okhttp3:okhttp:4.12.0")
+    implementation("org.jetbrains.kotlinx:kotlinx-serialization-json:1.13.0")
+    implementation("net.lingala.zip4j:zip4j:2.11.6")
+    implementation("com.squareup.okhttp3:okhttp:5.5.1")
     implementation("androidx.activity:activity-compose:1.13.0")
-    implementation("androidx.compose.foundation:foundation:1.13.0")
-    implementation("androidx.compose.ui:ui:1.13.0")
-    implementation("androidx.compose.ui:ui-tooling-preview:1.13.0")
+    implementation("androidx.compose.foundation:foundation:1.13.1")
+    implementation("androidx.compose.ui:ui:1.13.1")
+    implementation("androidx.compose.ui:ui-tooling-preview:1.13.1")
     // Miuix 0.9.5 dropped the legacy miuix-icons module in favour of miuix-icons-symbol
     // (icons moved to MiuixIcons.Symbol.*).
     implementation("top.yukonga.miuix.kmp:miuix-ui:0.9.5-rc04")
