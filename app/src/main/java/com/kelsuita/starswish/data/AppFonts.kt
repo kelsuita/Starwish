@@ -42,8 +42,11 @@ object AppFonts {
     /** Only the home banner title gets the family. */
     const val SCOPE_BANNER = 1
 
-    /** Roughly what the four Noto weights weigh, shown before the download starts. */
-    const val NOTO_DOWNLOAD_MB = 44
+    /** Roughly what one Noto weight weighs; each is an ~11 MB OTF. */
+    private const val NOTO_WEIGHT_MB = 11
+
+    /** Roughly what the four Noto weights weigh, shown when the whole set is deleted. */
+    const val NOTO_DOWNLOAD_MB = NOTO_WEIGHT_MB * 4
 
     private const val MIN_FONT_BYTES = 256L * 1024
     private const val MAX_CUSTOM_BYTES = 64L * 1024 * 1024
@@ -72,6 +75,10 @@ object AppFonts {
     fun customFile(context: Context): File = File(directory(context), "custom-font")
 
     fun notoDownloaded(context: Context): Boolean = notoFiles(context).all { (file, _) -> isUsable(file) }
+
+    /** Data the next Noto download will use: only the weights still missing are fetched. */
+    fun notoDownloadMb(context: Context): Int =
+        (notoFiles(context).count { (file, _) -> !isUsable(file) } * NOTO_WEIGHT_MB).coerceAtLeast(NOTO_WEIGHT_MB)
 
     private fun isUsable(file: File): Boolean = file.isFile && file.length() >= MIN_FONT_BYTES
 

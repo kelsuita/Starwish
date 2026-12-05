@@ -141,6 +141,8 @@ internal fun FontPreference(
     val notoReady = remember(download, fontVersion) { AppFonts.notoDownloaded(context) }
     var importError by remember { mutableStateOf<String?>(null) }
     var confirmDelete by remember { mutableStateOf(false) }
+    var confirmNotoDownload by remember { mutableStateOf(false) }
+    var notoDownloadMb by remember { mutableStateOf(AppFonts.NOTO_DOWNLOAD_MB) }
     val choice = appearance.fontChoice
     val scopeAll = appearance.fontScope == AppFonts.SCOPE_ALL
 
@@ -185,11 +187,20 @@ internal fun FontPreference(
         haptic.performHapticFeedback(HapticFeedbackType.Confirm)
         when (index) {
             AppFonts.NOTO_SERIF -> {
-                onUpdateAppearance { copy(fontChoice = AppFonts.NOTO_SERIF) }
                 // The download dialog takes the screen, so the menu gets out of its way.
-                if (!AppFonts.notoDownloaded(context)) {
-                    expanded = false
-                    FontDownloads.start(context)
+                expanded = false
+                when {
+                    AppFonts.notoDownloaded(context) ->
+                        onUpdateAppearance { copy(fontChoice = AppFonts.NOTO_SERIF) }
+                    // A run already in flight owns the download; picking the option should not
+                    // interrupt it with a second confirmation.
+                    downloading -> onUpdateAppearance { copy(fontChoice = AppFonts.NOTO_SERIF) }
+                    else -> {
+                        // Noto is ~11 MB per weight; say what the pick costs before using data,
+                        // and only charge the weights that are still missing.
+                        notoDownloadMb = AppFonts.notoDownloadMb(context)
+                        confirmNotoDownload = true
+                    }
                 }
             }
             AppFonts.CUSTOM -> picker.launch(
@@ -325,7 +336,7 @@ internal fun FontPreference(
                             summary = when {
                                 downloading -> tr("theme.font_download_progress", (downloadProgress * 100).toInt())
                                 choice == AppFonts.NOTO_SERIF -> tr("theme.font_noto_resume")
-                                else -> tr("theme.font_download_hint", AppFonts.NOTO_DOWNLOAD_MB)
+                                else -> tr("theme.font_download_hint", AppFonts.notoDownloadMb(context))
                             },
                             onClick = { select(AppFonts.NOTO_SERIF) },
                         )
@@ -434,6 +445,36 @@ internal fun FontPreference(
                         },
                     )
                 }
+            }
+        }
+    }
+
+    // Downloading Noto is a one-off ~11 MB per missing weight, so the pick asks first instead of
+    // silently spending the user's data.
+    DialogHost(confirmNotoDownload) { finished ->
+        AppDialog(
+            show = confirmNotoDownload,
+            title = NotoSerifName,
+            onDismiss = { confirmNotoDownload = false },
+            onDismissFinished = finished,
+        ) {
+            Note(tr("theme.font_download_confirm", notoDownloadMb))
+            Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(12.dp)) {
+                DialogAction(
+                    text = tr("common.cancel"),
+                    modifier = Modifier.weight(1f),
+                    onClick = { confirmNotoDownload = false },
+                )
+                DialogAction(
+                    text = tr("theme.font_download_start"),
+                    modifier = Modifier.weight(1f),
+                    role = GlassDialogButtonRole.Primary,
+                    onClick = {
+                        confirmNotoDownload = false
+                        onUpdateAppearance { copy(fontChoice = AppFonts.NOTO_SERIF) }
+                        FontDownloads.start(context)
+                    },
+                )
             }
         }
     }
