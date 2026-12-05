@@ -124,11 +124,13 @@ class MainActivity : ComponentActivity() {
                 else baseStyles
             }
             MiuixTheme(controller = controller, textStyles = appStyles) {
+                val backInterceptor = remember { BackInterceptor() }
                 CompositionLocalProvider(
                     LocalContentColor provides MiuixTheme.colorScheme.onBackground,
                     LocalStockPalette provides (appearance.accentIndex == 0),
                     LocalBannerFont provides chosenFont,
                     LocalBaseTextStyles provides baseStyles,
+                    LocalBackInterceptor provides backInterceptor,
                 ) {
                     SavingsApp(store, revision, { revision++ }, appearance, dark, monetSeed, ::isReaderEnabled, ::openReaderSettings, ::openXiaoxing,
                         confirmBalanceRequested, { confirmBalanceRequested = false; intent.action = null })

@@ -33,6 +33,8 @@ internal fun RootBackCoordinator(
 ) {
     val pagerBackState = rememberNavigationEventState(NavigationEventInfo.None)
     val rootBackEnabled = backStackSize == 1 && !backDialogsOpen
+    val interceptor = LocalBackInterceptor.current
+    val interceptActive = interceptor?.isActive == true
     fun handleRootBack() {
         if (pagerState.settledPage != 0 || pagerState.targetPage != 0) onReturnHome()
         else activity?.finish()
@@ -41,11 +43,13 @@ internal fun RootBackCoordinator(
     if (appearance.predictiveBackEnabled) {
         NavigationBackHandler(
             state = pagerBackState,
-            isBackEnabled = rootBackEnabled && visibleTab != 0,
-            onBackCompleted = onReturnHome,
+            isBackEnabled = interceptActive || (rootBackEnabled && visibleTab != 0),
+            onBackCompleted = { if (interceptor?.intercept() != true) onReturnHome() },
         )
     } else {
-        BackHandler(enabled = rootBackEnabled) { handleRootBack() }
+        BackHandler(enabled = interceptActive || rootBackEnabled) {
+            if (interceptor?.intercept() != true) handleRootBack()
+        }
     }
 
     // An unanimated platform callback also opts the NavDisplay routes out of predictive back.
@@ -57,7 +61,9 @@ internal fun RootBackCoordinator(
         }
         DisposableEffect(activity, backStackSize, pagerState.settledPage) {
             val dispatcher = activity.onBackInvokedDispatcher
-            val callback = OnBackInvokedCallback { onBack() }
+            val callback = OnBackInvokedCallback {
+                if (interceptor?.intercept() != true) onBack()
+            }
             dispatcher.registerOnBackInvokedCallback(OnBackInvokedDispatcher.PRIORITY_OVERLAY, callback)
             onDispose { dispatcher.unregisterOnBackInvokedCallback(callback) }
         }

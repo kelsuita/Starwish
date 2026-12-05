@@ -30,6 +30,7 @@ import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.text.font.FontFamily
 import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.unit.dp
+import com.kelsuita.starswish.InterceptBack
 import com.kelsuita.starswish.data.AppFonts
 import com.kelsuita.starswish.data.Appearance
 import com.kelsuita.starswish.data.tr
@@ -162,7 +163,11 @@ internal fun FontPreference(
         when (index) {
             AppFonts.NOTO_SERIF -> {
                 onUpdateAppearance { copy(fontChoice = AppFonts.NOTO_SERIF) }
-                if (!AppFonts.notoDownloaded(context)) startDownload()
+                // The download dialog takes the screen, so the menu gets out of its way.
+                if (!AppFonts.notoDownloaded(context)) {
+                    expanded = false
+                    startDownload()
+                }
             }
             AppFonts.CUSTOM -> picker.launch(
                 // Document providers disagree about font MIME types (many report .otf as
@@ -182,6 +187,16 @@ internal fun FontPreference(
             if (!expanded) mounted.value = false
         }
     }
+
+    // The popup host closes itself on a back gesture; keep the menu state in step so the next tap
+    // on the row opens it instead of toggling a menu that is already gone.
+    LaunchedEffect(mounted.value) {
+        if (!mounted.value) expanded = false
+    }
+
+    // Back closes the menu instead of leaving the page. The app routes every back press through the
+    // shell, so this registers with that coordinator rather than a plain BackHandler.
+    InterceptBack(enabled = expanded) { expanded = false }
 
     val actionColor = MiuixTheme.colorScheme.onSurfaceVariantActions
     BasicComponent(
@@ -229,7 +244,7 @@ internal fun FontPreference(
         PopupLayout(
             visible = mounted,
             enableWindowDim = false,
-            enableBackHandler = true,
+            enableBackHandler = false,
             enterTransition = EnterTransition.None,
             exitTransition = ExitTransition.None,
         ) {
