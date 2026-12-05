@@ -204,15 +204,6 @@ internal val SectionTitlePadding = PaddingValues(start = 16.dp, top = 8.dp, bott
             foregroundColor = foreground, backgroundColor = background))
 }
 
-/**
- * The stock Miuix 0.9.5 linear indicator: 6.dp tall, `primary` fill on a `secondaryContainer`
- * track, with the library's rounded ends and minimum pill width. No colour overrides, so it
- * follows the theme the way the official demo does.
- */
-@Composable fun StandardProgressBar(progress: State<Float>, modifier: Modifier = Modifier) {
-    LinearProgressIndicator(progress = progress.value, modifier = modifier)
-}
-
 @Composable fun Overview(goals: List<SavingGoal>, accounts: List<BankAccount>, appearance: Appearance,
     deviceAccountName: String?, onOpenVault: () -> Unit, rates: ExchangeRates, rateStatus: String?) {
     // "Add everything up" replaces the featured wish with the merged progress of every wish.
@@ -452,8 +443,12 @@ private const val KnownCreationTime = 946_684_800_000L
         }
         // The bar reports its range itself, so the description only has to name the goal and the
         // exact percentage, including the decimals the user picked.
-        if (saved != null) StandardProgressBar(progress,
-            Modifier.semantics { contentDescription = tr("home.progress_percent", percentLabel) })
+        // Same fill and track as the banner's bar: the stock indicator paints `primary`, which reads
+        // as a different, heavier blue than the banner's `primaryContainer` accent once the stock
+        // palette goes dark.
+        if (saved != null) AnimatedProgressBar(progress, accentColor, MiuixTheme.colorScheme.secondaryContainer,
+            Modifier.semantics { contentDescription = tr("home.progress_percent", percentLabel) },
+            height = 6.dp)
         if (!collapseActions) {
             // At the target the read shrinks to half a row so 苦尽甘来 can sit beside it; a vault
             // card keeps neither, only the edit / delete pair.
