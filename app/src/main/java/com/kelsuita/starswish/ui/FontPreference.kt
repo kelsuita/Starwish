@@ -344,20 +344,24 @@ internal fun FontPreference(
                             onClick = { select(AppFonts.CUSTOM) },
                         )
                     }
-                    HorizontalDivider(
-                        Modifier.padding(horizontal = GlassPopupDefaults.DividerPaddingHorizontal),
-                        color = MiuixTheme.colorScheme.dividerLine,
-                    )
-                    FontOption(
-                        text = tr("theme.font_scope_all"),
-                        selected = scopeAll,
-                        onClick = { onUpdateAppearance { copy(fontScope = AppFonts.SCOPE_ALL) } },
-                    )
-                    FontOption(
-                        text = tr("theme.font_scope_banner"),
-                        selected = !scopeAll,
-                        onClick = { onUpdateAppearance { copy(fontScope = AppFonts.SCOPE_BANNER) } },
-                    )
+                    // The scope only means something once a font is actually applied: with 跟随系统
+                    // the group would be a choice between two identical system faces.
+                    if (choice != AppFonts.FOLLOW_SYSTEM) {
+                        HorizontalDivider(
+                            Modifier.padding(horizontal = GlassPopupDefaults.DividerPaddingHorizontal),
+                            color = MiuixTheme.colorScheme.dividerLine,
+                        )
+                        FontOption(
+                            text = tr("theme.font_scope_all"),
+                            selected = scopeAll,
+                            onClick = { onUpdateAppearance { copy(fontScope = AppFonts.SCOPE_ALL) } },
+                        )
+                        FontOption(
+                            text = tr("theme.font_scope_banner"),
+                            selected = !scopeAll,
+                            onClick = { onUpdateAppearance { copy(fontScope = AppFonts.SCOPE_BANNER) } },
+                        )
+                    }
                 }
             }
         }
