@@ -1,4 +1,10 @@
 {
+  "about.credits": "謝辞",
+  "about.credits_compose": "宣言型 UI ツールキット",
+  "about.credits_miuix": "UI コンポーネントとデザイン言語",
+  "about.credits_okhttp": "WebDAV 同期の通信",
+  "about.credits_serialization": "ローカルデータのシリアライズ",
+  "about.credits_zip4j": "インポート／エクスポートの ZIP 読み書き",
   "about.data_stays_local": "データは端末内に保存されます",
   "about.donate": "支援する",
   "about.donate_summary": "Kelsuitaにおやつを",

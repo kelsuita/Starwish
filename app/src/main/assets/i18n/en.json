@@ -1,4 +1,10 @@
 {
+  "about.credits": "Acknowledgements",
+  "about.credits_compose": "Declarative UI toolkit",
+  "about.credits_miuix": "UI components and design language",
+  "about.credits_okhttp": "Network requests for WebDAV sync",
+  "about.credits_serialization": "Local data serialization",
+  "about.credits_zip4j": "Zip archive reading for import and export",
   "about.data_stays_local": "Your data stays on your phone",
   "about.donate": "Support me",
   "about.donate_summary": "Buy Kelsuita a snack",

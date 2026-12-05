@@ -22,6 +22,8 @@ import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import com.kelsuita.starswish.data.tr
+import com.kelsuita.starswish.ui.SectionTitlePadding
+import top.yukonga.miuix.kmp.basic.SmallTitle
 import top.yukonga.miuix.kmp.basic.Text
 import top.yukonga.miuix.kmp.blur.Backdrop
 import top.yukonga.miuix.kmp.blur.BlendColorEntry
@@ -36,7 +38,8 @@ import top.yukonga.miuix.kmp.theme.MiuixTheme
 /**
  * Port of the Miuix 0.9.5 demo's settings About page: an 88dp app icon on a 24dp squircle,
  * a 35sp bold app name and the centred version, all three fading out as the page scrolls, then
- * one glass card of link rows. The demo's OS3 background is drawn behind the page by SavingsApp
+ * a glass card of link rows followed by an acknowledgements card naming the libraries this app is
+ * built on. The demo's OS3 background is drawn behind the page by SavingsApp
  * and the settings sheet is deliberately not ported; tapping the icon keeps the ten-tap
  * developer-mode entry.
  *
@@ -182,20 +185,63 @@ internal fun AboutPage(
         // fading logo instead of sitting immediately beneath it.
         Spacer(Modifier.height(126.dp))
         Box(Modifier.onSizeChanged { cardHeight.intValue = it.height }) {
-            GlassCard(
-                modifier = Modifier.fillMaxWidth().padding(horizontal = 12.dp),
-                colors = GlassCardDefaults.colors(color = glassFill),
-            ) {
-                ArrowPreference(
-                    title = tr("about.github_link"),
-                    endActions = { EndLabel("GitHub") },
-                    onClick = { uriHandler.openUri("https://github.com/kelsuita/Starwish") },
-                )
-                ArrowPreference(
-                    title = tr("about.donate"),
-                    endActions = { EndLabel("Afdian") },
-                    onClick = { uriHandler.openUri("https://afdian.com/a/kelsuita") },
-                )
+            Column(verticalArrangement = Arrangement.spacedBy(12.dp)) {
+                GlassCard(
+                    modifier = Modifier.fillMaxWidth().padding(horizontal = 12.dp),
+                    colors = GlassCardDefaults.colors(color = glassFill),
+                ) {
+                    ArrowPreference(
+                        title = tr("about.github_link"),
+                        endActions = { EndLabel("GitHub") },
+                        onClick = { uriHandler.openUri("https://github.com/kelsuita/Starwish") },
+                    )
+                    ArrowPreference(
+                        title = tr("about.donate"),
+                        endActions = { EndLabel("Afdian") },
+                        onClick = { uriHandler.openUri("https://afdian.com/a/kelsuita") },
+                    )
+                }
+                // The credits card reuses the link card's inset and glass so the two read as one
+                // stack; the section title takes the card's own 12dp inset plus the app-wide
+                // SmallTitle padding so it lines up with the card's text rather than its edge.
+                Column(Modifier.fillMaxWidth().padding(horizontal = 12.dp)) {
+                    SmallTitle(text = tr("about.credits"), insideMargin = SectionTitlePadding)
+                }
+                GlassCard(
+                    modifier = Modifier.fillMaxWidth().padding(horizontal = 12.dp),
+                    colors = GlassCardDefaults.colors(color = glassFill),
+                ) {
+                    CreditRow(
+                        title = "Miuix",
+                        summary = tr("about.credits_miuix"),
+                        endLabel = "GitHub",
+                        url = "https://github.com/compose-miuix-ui/miuix",
+                    )
+                    CreditRow(
+                        title = "Jetpack Compose",
+                        summary = tr("about.credits_compose"),
+                        endLabel = "Android",
+                        url = "https://developer.android.com/jetpack/compose",
+                    )
+                    CreditRow(
+                        title = "kotlinx.serialization",
+                        summary = tr("about.credits_serialization"),
+                        endLabel = "GitHub",
+                        url = "https://github.com/Kotlin/kotlinx.serialization",
+                    )
+                    CreditRow(
+                        title = "OkHttp",
+                        summary = tr("about.credits_okhttp"),
+                        endLabel = "GitHub",
+                        url = "https://github.com/square/okhttp",
+                    )
+                    CreditRow(
+                        title = "Zip4j",
+                        summary = tr("about.credits_zip4j"),
+                        endLabel = "GitHub",
+                        url = "https://github.com/srikanth-lingala/zip4j",
+                    )
+                }
             }
         }
         Spacer(Modifier.height(12.dp))
@@ -211,6 +257,17 @@ internal fun AboutPage(
             .toInt().coerceAtLeast(0)
         Spacer(Modifier.height(with(density) { travelPx.toDp() }))
     }
+}
+
+@Composable
+private fun CreditRow(title: String, summary: String, endLabel: String, url: String) {
+    val uriHandler = LocalUriHandler.current
+    ArrowPreference(
+        title = title,
+        summary = summary,
+        endActions = { EndLabel(endLabel) },
+        onClick = { uriHandler.openUri(url) },
+    )
 }
 
 @Composable

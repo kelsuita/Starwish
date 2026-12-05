@@ -1,4 +1,10 @@
 {
+  "about.credits": "鸣谢",
+  "about.credits_compose": "声明式界面工具包",
+  "about.credits_miuix": "界面组件与设计语言",
+  "about.credits_okhttp": "WebDAV 同步的网络请求",
+  "about.credits_serialization": "本地数据序列化",
+  "about.credits_zip4j": "导入导出的压缩包读写",
   "about.data_stays_local": "数据留在你的手机",
   "about.donate": "捐助我",
   "about.donate_summary": "请Kelsuita吃包辣条",
