@@ -28,6 +28,7 @@ import com.kelsuita.starswish.data.SavingsStore
 import com.kelsuita.starswish.sync.XiaoxingAccessibilityService
 import com.kelsuita.starswish.ui.LocalBannerFont
 import com.kelsuita.starswish.ui.LocalBaseTextStyles
+import com.kelsuita.starswish.ui.LocalQuoteFont
 import com.kelsuita.starswish.ui.LocalStockPalette
 import com.kelsuita.starswish.ui.withFontFamily
 import org.json.JSONObject
@@ -120,8 +121,8 @@ class MainActivity : ComponentActivity() {
                     isAppearanceLightNavigationBars = !dark
                 }
             }
-            // The chosen font is loaded from storage once and cached; 全体生效 hands it to every
-            // Miuix style, 仅横幅标题生效 only to the banner title through LocalBannerFont.
+            // The chosen font is loaded from storage once and cached; 全部生效 hands it to every
+            // Miuix style, 一言生效 / 横幅标题生效 only to that text through the two locals.
             val chosenFont = remember(appearance.fontChoice, revision) {
                 if (appearance.fontChoice == AppFonts.FOLLOW_SYSTEM) null
                 else AppFonts.load(this@MainActivity, appearance.fontChoice)
@@ -131,12 +132,16 @@ class MainActivity : ComponentActivity() {
                 if (chosenFont != null && appearance.fontScope == AppFonts.SCOPE_ALL) baseStyles.withFontFamily(chosenFont)
                 else baseStyles
             }
+            // The two partial scopes name one text each instead of swapping every style.
+            val bannerFont = if (appearance.fontScope == AppFonts.SCOPE_BANNER) chosenFont else null
+            val quoteFont = if (appearance.fontScope == AppFonts.SCOPE_QUOTE) chosenFont else null
             MiuixTheme(controller = controller, textStyles = appStyles) {
                 val backInterceptor = remember { BackInterceptor() }
                 CompositionLocalProvider(
                     LocalContentColor provides MiuixTheme.colorScheme.onBackground,
                     LocalStockPalette provides (appearance.accentIndex == 0),
-                    LocalBannerFont provides chosenFont,
+                    LocalBannerFont provides bannerFont,
+                    LocalQuoteFont provides quoteFont,
                     LocalBaseTextStyles provides baseStyles,
                     LocalBackInterceptor provides backInterceptor,
                 ) {

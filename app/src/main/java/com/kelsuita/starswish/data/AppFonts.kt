@@ -41,6 +41,8 @@ object AppFonts {
     const val SCOPE_ALL = 0
     /** Only the home banner title gets the family. */
     const val SCOPE_BANNER = 1
+    /** Only the home 一言 card's text gets the family. */
+    const val SCOPE_QUOTE = 2
 
     /** Roughly what one Noto weight weighs; each is an ~11 MB OTF. */
     private const val NOTO_WEIGHT_MB = 11

@@ -12,6 +12,7 @@ import com.kelsuita.starswish.data.*
 import top.yukonga.miuix.kmp.basic.*
 import com.kelsuita.starswish.ui.EmptyCard
 import com.kelsuita.starswish.ui.GoalCard
+import com.kelsuita.starswish.ui.LocalQuoteFont
 import com.kelsuita.starswish.ui.Overview
 import com.kelsuita.starswish.ui.SectionTitlePadding
 import com.kelsuita.starswish.ui.iconRefresh
@@ -118,6 +119,7 @@ private fun QuoteCard(quote: String?, loading: Boolean, error: Boolean, onRefres
             modifier = Modifier.fillMaxWidth(),
             style = MiuixTheme.textStyles.body2,
             color = MiuixTheme.colorScheme.onSurfaceContainer,
+            fontFamily = LocalQuoteFont.current,
         )
         if (loading || error) {
             Text(

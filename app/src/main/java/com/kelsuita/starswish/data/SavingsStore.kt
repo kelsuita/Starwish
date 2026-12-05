@@ -122,7 +122,7 @@ class SavingsStore(context: Context) {
             prefs.getBoolean("collapse_card_actions", false),
             predictiveBackFix = prefs.getBoolean("predictive_back_fix", false),
             fontChoice = fontChoice,
-            fontScope = prefs.getInt("font_scope", AppFonts.SCOPE_ALL).coerceIn(0, 1),
+            fontScope = prefs.getInt("font_scope", AppFonts.SCOPE_ALL).coerceIn(0, 2),
         )
     }
     fun saveAppearance(value: Appearance) {
@@ -147,7 +147,7 @@ class SavingsStore(context: Context) {
             .putInt("banner_decimals", value.bannerDecimals)
             .putBoolean("banner_all_goals", value.bannerAllGoals)
             .putInt("font_choice", fontChoice)
-            .putInt("font_scope", value.fontScope.coerceIn(0, 1)).apply()
+            .putInt("font_scope", value.fontScope.coerceIn(0, 2)).apply()
     }
 
     /**
@@ -217,7 +217,7 @@ class SavingsStore(context: Context) {
             .putBoolean("banner_all_goals", value.bannerAllGoals)
             .putBoolean("collapse_card_actions", value.collapseCardActions)
             .putInt("font_choice", value.fontChoice.coerceIn(0, 2))
-            .putInt("font_scope", value.fontScope.coerceIn(0, 1))
+            .putInt("font_scope", value.fontScope.coerceIn(0, 2))
             .putBoolean("goal_links_v2", true)
             .putInt("language_v2", backup.language)
             .remove("goal_sort").remove("vault_sort").remove("account_sort")

@@ -71,8 +71,11 @@ import top.yukonga.miuix.kmp.theme.TextStyles
 import top.yukonga.miuix.kmp.utils.MiuixIndication
 import top.yukonga.miuix.kmp.utils.MiuixPopupUtils.Companion.PopupLayout
 
-/** The family picked under 设置 → 主题设置 → 首页; null keeps every style's own family. */
+/** The family that 横幅标题生效 gives the home banner title; null keeps the style's own family. */
 val LocalBannerFont = staticCompositionLocalOf<FontFamily?> { null }
+
+/** The family that 一言生效 gives the home 一言 card; null keeps the style's own family. */
+val LocalQuoteFont = staticCompositionLocalOf<FontFamily?> { null }
 
 /**
  * The stock Miuix styles with no font override. The 跟随系统 option renders through these even when
@@ -144,7 +147,7 @@ internal fun FontPreference(
     var confirmNotoDownload by remember { mutableStateOf(false) }
     var notoDownloadMb by remember { mutableStateOf(AppFonts.NOTO_DOWNLOAD_MB) }
     val choice = appearance.fontChoice
-    val scopeAll = appearance.fontScope == AppFonts.SCOPE_ALL
+    val fontScope = appearance.fontScope
 
     val notoFamily = remember(notoReady, fontVersion) {
         if (notoReady) AppFonts.load(context, AppFonts.NOTO_SERIF) else null
@@ -187,9 +190,10 @@ internal fun FontPreference(
         haptic.performHapticFeedback(HapticFeedbackType.Confirm)
         when (index) {
             AppFonts.NOTO_SERIF -> {
-                // Keep the menu open: the scope group only appears once a real font is picked, and
-                // it has to be choosable from the same menu. The download confirmation, when it is
-                // needed, simply opens above the still-open menu.
+                // Keep the menu open: the scope groups only appear once a real font is picked, and
+                // they have to be choosable from the same menu. The one exception is the data-cost
+                // confirmation below: the menu lives in its own window, which would sit above the
+                // dialog and hide its buttons, so the menu steps aside for it.
                 when {
                     AppFonts.notoDownloaded(context) ->
                         onUpdateAppearance { copy(fontChoice = AppFonts.NOTO_SERIF) }
@@ -199,6 +203,7 @@ internal fun FontPreference(
                     else -> {
                         // Noto is ~11 MB per weight; say what the pick costs before using data,
                         // and only charge the weights that are still missing.
+                        expanded = false
                         notoDownloadMb = AppFonts.notoDownloadMb(context)
                         confirmNotoDownload = true
                     }
@@ -238,8 +243,9 @@ internal fun FontPreference(
         title = tr("theme.font"),
         summary = when {
             choice == AppFonts.FOLLOW_SYSTEM -> null
-            scopeAll -> tr("theme.font_scope_all")
-            else -> tr("theme.font_scope_banner")
+            fontScope == AppFonts.SCOPE_QUOTE -> tr("theme.font_scope_quote")
+            fontScope == AppFonts.SCOPE_BANNER -> tr("theme.font_scope_banner")
+            else -> tr("theme.font_scope_all")
         },
         modifier = Modifier.fillMaxWidth(),
         holdDownState = mounted.value,
@@ -359,20 +365,31 @@ internal fun FontPreference(
                         )
                     }
                     // The scope only means something once a font is actually applied: with 跟随系统
-                    // the group would be a choice between two identical system faces.
+                    // the group would be a choice between identical system faces.
                     if (choice != AppFonts.FOLLOW_SYSTEM) {
+                        // 全部生效 stands as its own group; the two partial scopes form the third
+                        // group. All three are mutually exclusive, so the ticks always name one.
                         HorizontalDivider(
                             Modifier.padding(horizontal = GlassPopupDefaults.DividerPaddingHorizontal),
                             color = MiuixTheme.colorScheme.dividerLine,
                         )
                         FontOption(
                             text = tr("theme.font_scope_all"),
-                            selected = scopeAll,
+                            selected = fontScope == AppFonts.SCOPE_ALL,
                             onClick = { onUpdateAppearance { copy(fontScope = AppFonts.SCOPE_ALL) } },
+                        )
+                        HorizontalDivider(
+                            Modifier.padding(horizontal = GlassPopupDefaults.DividerPaddingHorizontal),
+                            color = MiuixTheme.colorScheme.dividerLine,
+                        )
+                        FontOption(
+                            text = tr("theme.font_scope_quote"),
+                            selected = fontScope == AppFonts.SCOPE_QUOTE,
+                            onClick = { onUpdateAppearance { copy(fontScope = AppFonts.SCOPE_QUOTE) } },
                         )
                         FontOption(
                             text = tr("theme.font_scope_banner"),
-                            selected = !scopeAll,
+                            selected = fontScope == AppFonts.SCOPE_BANNER,
                             onClick = { onUpdateAppearance { copy(fontScope = AppFonts.SCOPE_BANNER) } },
                         )
                     }
