@@ -4,12 +4,13 @@ import androidx.compose.foundation.background
 import androidx.compose.foundation.layout.*
 import androidx.compose.runtime.*
 import androidx.compose.ui.Modifier
-import androidx.compose.ui.draw.drawBehind
+import androidx.compose.ui.draw.drawWithCache
 import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.graphics.Color
 import top.yukonga.miuix.kmp.blur.Backdrop
 import top.yukonga.miuix.kmp.glass.GlassTopAppBar
 import androidx.compose.ui.unit.Dp
+import androidx.compose.ui.unit.dp
 import com.kelsuita.starswish.data.*
 import top.yukonga.miuix.kmp.basic.*
 import top.yukonga.miuix.kmp.theme.MiuixTheme
@@ -21,14 +22,8 @@ import top.yukonga.miuix.kmp.theme.MiuixTheme
  * and the same obstruction wiring. The glass band only reads with blur behind it, so turning
  * blur off falls back to the origin bar instead of showing a flat glass surface.
  *
- * @param originBarAlpha fades the origin bar's own background in with the scroll, 0 keeping the bar
- *   transparent and 1 painting the solid band. The About page needs it with blur off: its bar sits
- *   on a transparent background so the static gradient stays visible while the bar is expanded, and
- *   the band then closes over that gradient as the bar collapses instead of popping in at a
- *   threshold the way a plain switch does.
- * @param originBarColor the colour the band paints, normally the page background the origin bar
- *   uses everywhere else; it cannot reuse [pageBackground] there because the About page makes it
- *   transparent.
+ * @param originBarAlpha opacity of the About page's origin bar background as it collapses.
+ * @param originBarColor theme colour that fades to transparent at the bottom of the About bar.
  */
 @Composable
 internal fun StarwishTopAppBar(
@@ -72,8 +67,14 @@ internal fun StarwishTopAppBar(
                 .background(pageBackground)
                 .then(
                     if (originBarAlpha > 0f) {
-                        Modifier.drawBehind {
-                            drawRect(color = originBarColor.copy(alpha = originBarAlpha))
+                        Modifier.drawWithCache {
+                            val fadeHeight = 24.dp.toPx()
+                            val backgroundBrush = Brush.verticalGradient(
+                                colors = listOf(originBarColor, originBarColor.copy(alpha = 0f)),
+                                startY = (size.height - fadeHeight).coerceAtLeast(0f),
+                                endY = size.height,
+                            )
+                            onDrawBehind { drawRect(brush = backgroundBrush, alpha = originBarAlpha) }
                         }
                     } else {
                         Modifier
