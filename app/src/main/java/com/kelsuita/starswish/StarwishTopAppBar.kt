@@ -21,10 +21,11 @@ import top.yukonga.miuix.kmp.theme.MiuixTheme
  * and the same obstruction wiring. The glass band only reads with blur behind it, so turning
  * blur off falls back to the origin bar instead of showing a flat glass surface.
  *
- * @param originBarOnScroll fades the origin bar's own background in once content scrolls under the
- *   bar. The About page needs it with blur off: its bar sits on a transparent background so the
- *   static gradient stays visible at the top, and scrolling turns it into the plain origin bar.
- * @param originBarColor the colour that fade paints, normally the page background the origin bar
+ * @param originBarShown paints the origin bar's own background in one step, with no cross-fade.
+ *   The About page needs it with blur off: its bar sits on a transparent background so the static
+ *   gradient stays visible at the top, and the bar turns solid the moment the gradient has finished
+ *   fading out, so the band never sits half over a half-transparent gradient.
+ * @param originBarColor the colour that switch paints, normally the page background the origin bar
  *   uses everywhere else; it cannot reuse [pageBackground] there because the About page makes it
  *   transparent.
  */
@@ -37,7 +38,7 @@ internal fun StarwishTopAppBar(
     isContentScrolled: Boolean,
     progressiveBlur: Boolean,
     bandBrush: Brush,
-    originBarOnScroll: Boolean = false,
+    originBarShown: Boolean = false,
     originBarColor: Color = pageBackground,
     scrollBehavior: ScrollBehavior,
     titleAlpha: () -> Float,
@@ -69,11 +70,8 @@ internal fun StarwishTopAppBar(
             modifier = Modifier
                 .background(pageBackground)
                 .then(
-                    if (originBarOnScroll) {
-                        Modifier.drawBehind {
-                            val fraction = scrollBehavior.state.collapsedFraction.coerceIn(0f, 1f)
-                            if (fraction > 0f) drawRect(color = originBarColor, alpha = fraction)
-                        }
+                    if (originBarShown) {
+                        Modifier.drawBehind { drawRect(color = originBarColor) }
                     } else {
                         Modifier
                     },
