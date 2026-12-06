@@ -8,6 +8,7 @@ import androidx.compose.animation.expandVertically
 import androidx.compose.animation.fadeIn
 import androidx.compose.animation.fadeOut
 import androidx.compose.animation.shrinkVertically
+import androidx.compose.foundation.background
 import androidx.compose.foundation.gestures.awaitEachGesture
 import androidx.compose.foundation.gestures.awaitFirstDown
 import androidx.compose.foundation.gestures.waitForUpOrCancellation
@@ -15,16 +16,27 @@ import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.ColumnScope
+import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.layout.Row
+import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
+import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.navigationBarsPadding
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.rememberScrollState
+import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.MutableIntState
+import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableIntStateOf
+import androidx.compose.runtime.remember
+import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.draw.clip
+import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.graphics.vector.ImageVector
 import androidx.compose.ui.hapticfeedback.HapticFeedbackType
 import androidx.compose.ui.input.pointer.PointerEventPass
 import androidx.compose.ui.input.pointer.pointerInput
@@ -56,6 +68,8 @@ import top.yukonga.miuix.kmp.basic.Slider
 import top.yukonga.miuix.kmp.basic.SliderDefaults
 import top.yukonga.miuix.kmp.basic.SmallTitle
 import top.yukonga.miuix.kmp.basic.Text
+import top.yukonga.miuix.kmp.blur.layerBackdrop
+import top.yukonga.miuix.kmp.blur.rememberLayerBackdrop
 import top.yukonga.miuix.kmp.glass.GlassBottomSheet
 import top.yukonga.miuix.kmp.glass.GlassCard
 import top.yukonga.miuix.kmp.glass.GlassDropdownPreference
@@ -356,8 +370,25 @@ internal fun FontSettingsPage(
 @Composable
 internal fun NavigationSettingsPage(
     appearance: Appearance,
+    navItems: List<Pair<String, ImageVector>>,
+    navBadges: List<(@Composable () -> Unit)?>,
+    navSelectedColor: Color,
+    pageBackground: Color,
+    blurActive: Boolean,
+    dark: Boolean,
+    iosBarBlurRadius: Int,
     onUpdateAppearance: (Appearance.() -> Appearance) -> Unit,
 ) {
+    NavigationPreviewCard(
+        appearance = appearance,
+        navItems = navItems,
+        navBadges = navBadges,
+        navSelectedColor = navSelectedColor,
+        pageBackground = pageBackground,
+        blurActive = blurActive,
+        dark = dark,
+        iosBarBlurRadius = iosBarBlurRadius,
+    )
     val modalBackdrop = LocalModalBackdrop.current
     Card(Modifier.fillMaxWidth(), cornerRadius = AppCardRadius) {
         SwitchPreference(title = tr("settings.floating_bar_enabled"), summary = tr("settings.floating_bar_summary"),
@@ -374,6 +405,69 @@ internal fun NavigationSettingsPage(
         SwitchPreference(title = tr("settings.status_bar_badge"), summary = tr("settings.status_bar_badge_summary"),
             checked = appearance.navBadgeEnabled,
             onCheckedChange = { value -> onUpdateAppearance { copy(navBadgeEnabled = value) } })
+    }
+}
+
+/**
+ * A live specimen of the real bottom bar. Taps only move the preview selection; they never
+ * navigate, so the page stays put while the user compares styles.
+ */
+@Composable
+private fun NavigationPreviewCard(
+    appearance: Appearance,
+    navItems: List<Pair<String, ImageVector>>,
+    navBadges: List<(@Composable () -> Unit)?>,
+    navSelectedColor: Color,
+    pageBackground: Color,
+    blurActive: Boolean,
+    dark: Boolean,
+    iosBarBlurRadius: Int,
+) {
+    var previewIndex by remember { mutableIntStateOf(2) }
+    val previewBackdrop = if (blurActive) {
+        rememberLayerBackdrop {
+            drawRect(pageBackground)
+            drawContent()
+        }
+    } else null
+    Card(
+        modifier = Modifier.fillMaxWidth(),
+        cornerRadius = AppCardRadius,
+        insideMargin = PaddingValues(12.dp),
+    ) {
+        Box(
+            modifier = Modifier
+                .fillMaxWidth()
+                .heightIn(min = 160.dp)
+                .clip(RoundedCornerShape(16.dp))
+                .background(pageBackground),
+        ) {
+            if (previewBackdrop != null) {
+                // Record only the page colour behind the bar, never the bar itself.
+                Box(
+                    modifier = Modifier
+                        .fillMaxSize()
+                        .layerBackdrop(previewBackdrop),
+                )
+            }
+            StarwishNavigationBar(
+                items = navItems,
+                badges = navBadges,
+                selectedIndex = previewIndex,
+                onSelect = { previewIndex = it },
+                floating = appearance.floatingNavBar,
+                style = appearance.floatingNavBarStyle,
+                selectedColor = navSelectedColor,
+                background = pageBackground,
+                backdrop = previewBackdrop,
+                isBlurActive = previewBackdrop != null,
+                isDark = dark,
+                iosBarBlurRadiusPx = iosBarBlurRadius.toFloat(),
+                modifier = Modifier.align(Alignment.Center),
+                defaultWindowInsetsPadding = false,
+                iosBottomPadding = 0.dp,
+            )
+        }
     }
 }
 

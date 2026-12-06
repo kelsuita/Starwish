@@ -362,6 +362,12 @@ internal fun SavingsApp(
     } else null
     // Both badges follow the same navigation switch; the settings tab never carries one.
     val navBadges: List<(@Composable () -> Unit)?> = listOf(homeBadge, accountBadge, null)
+    // Shared by the real bottom bar and the in-page preview.
+    val navItems = listOf(
+        tr("nav.home") to NavIcons[0],
+        tr("account.title") to NavIcons[1],
+        tr("settings.title") to NavIcons[2],
+    )
     val needsRates = accounts.any { it.currency != CNY } || goals.any { it.currency != CNY }
     val lifecycle = androidx.lifecycle.compose.LocalLifecycleOwner.current.lifecycle
     LaunchedEffect(exchangeRateRepository, needsRates, lifecycle) {
@@ -837,64 +843,24 @@ internal fun SavingsApp(
         // neutral instead, so the bottom bar matches the rest of the chrome (this reads as black in
         // the light theme and white in the dark one). Other accents keep colouring the selection.
         val navSelectedColor = if (appearance.accentIndex == 0) MiuixTheme.colorScheme.onBackground else accent
-        val barColor = if (bottomBackdrop != null) Color.Transparent else pageBackground
         Scaffold(
           bottomBar = {
             val showBottomBar = !wideLayout && page < 3
             if (showBottomBar) {
-                val navItems = listOf(tr("nav.home") to NavIcons[0], tr("account.title") to NavIcons[1],
-                    tr("settings.title") to NavIcons[2])
-                val navIndex = page
-                when {
-                    !useFloatingNav -> Box(Modifier.fillMaxWidth()
-                        .then(if (bottomBackdrop != null) Modifier.textureBlur(bottomBackdrop, RectangleShape, BlurDefaults.BlurRadius,
-                            colors = BlurDefaults.blurColors(blendColors = listOf(BlendColorEntry(pageBackground.copy(alpha = .8f))))) else Modifier)
-                        .background(barColor)) {
-                        NavigationBar(color = barColor) {
-                            navItems.forEachIndexed { index, item ->
-                                // NavigationBarItem already applies weight(1f) inside its RowScope.
-                                NavigationBarItem(selected = navIndex == index, onClick = { navigate(index) },
-                                    icon = item.second, label = item.first,
-                                    badge = navBadges[index],
-                                    colors = NavigationBarDefaults.navigationBarItemColors(selectedContentColor = navSelectedColor))
-                            }
-                        }
-                    }
-                    appearance.floatingNavBarStyle == 0 -> FloatingNavigationBar {
-                        navItems.forEachIndexed { index, item ->
-                            FloatingNavigationBarItem(selected = navIndex == index, onClick = { navigate(index) },
-                                icon = item.second, label = item.first,
-                                badge = navBadges[index],
-                                colors = NavigationBarDefaults.navigationBarItemColors(selectedContentColor = navSelectedColor))
-                        }
-                    }
-                    useIosBar -> IosLiquidGlassNavigationBar(
-                        items = navItems,
-                        badges = navBadges,
-                        selectedIndex = navIndex,
-                        onItemClick = { navigate(it) },
-                        backdrop = bottomBackdrop,
-                        isBlurActive = bottomBackdrop != null,
-                        isDark = dark,
-                        barBlurRadiusPx = iosBarBlurRadius.toFloat(),
-                    )
-                    else -> BoxWithConstraints(
-                        modifier = Modifier.fillMaxWidth(),
-                        contentAlignment = Alignment.Center,
-                    ) {
-                        GlassNavigationBar(
-                            items = navItems.mapIndexed { index, (label, icon) ->
-                                GlassNavigationItem(icon, label, label,
-                                    badge = navBadges[index])
-                            },
-                            selectedIndex = navIndex,
-                            onSelect = { navigate(it) },
-                            backdrop = bottomBackdrop,
-                            selectedColor = navSelectedColor,
-                            modifier = Modifier.width(floatingGlassBarWidth(maxWidth)),
-                        )
-                    }
-                }
+                StarwishNavigationBar(
+                    items = navItems,
+                    badges = navBadges,
+                    selectedIndex = page,
+                    onSelect = { navigate(it) },
+                    floating = useFloatingNav,
+                    style = appearance.floatingNavBarStyle,
+                    selectedColor = navSelectedColor,
+                    background = pageBackground,
+                    backdrop = bottomBackdrop,
+                    isBlurActive = bottomBackdrop != null,
+                    isDark = dark,
+                    iosBarBlurRadiusPx = iosBarBlurRadius.toFloat(),
+                )
             }
           },
           snackbarHost = { SnackbarHost(snackbarHostState) },
@@ -1296,6 +1262,13 @@ internal fun SavingsApp(
                 )
                 12 -> NavigationSettingsPage(
                     appearance = appearance,
+                    navItems = navItems,
+                    navBadges = navBadges,
+                    navSelectedColor = navSelectedColor,
+                    pageBackground = pageBackground,
+                    blurActive = blurActive,
+                    dark = dark,
+                    iosBarBlurRadius = iosBarBlurRadius,
                     onUpdateAppearance = { transform ->
                         mutate { store.saveAppearance(store.appearance().transform()) }
                     },

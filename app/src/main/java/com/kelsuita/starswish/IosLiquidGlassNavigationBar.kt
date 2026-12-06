@@ -200,6 +200,8 @@ internal fun IosLiquidGlassNavigationBar(
     isDark: Boolean,
     barBlurRadiusPx: Float,
     modifier: Modifier = Modifier,
+    /** Overrides the system-navigation spacing when the bar is embedded in a preview card. */
+    bottomPadding: Dp? = null,
 ) {
     val pillShape = remember { CircleShape }
     val accentColor = MiuixTheme.colorScheme.primary
@@ -344,7 +346,7 @@ internal fun IosLiquidGlassNavigationBar(
     val combinedBackdrop = backdrop?.let { rememberCombinedBackdrop(it, tabsBackdrop) }
 
     val navBarBottomPadding = WindowInsets.navigationBars.only(WindowInsetsSides.Bottom).asPaddingValues().calculateBottomPadding()
-    val bottomPaddingValue = when (platform()) {
+    val bottomPaddingValue = bottomPadding ?: when (platform()) {
         Platform.IOS -> 20.dp
 
         else -> {
