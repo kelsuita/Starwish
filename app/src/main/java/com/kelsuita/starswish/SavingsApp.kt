@@ -47,7 +47,6 @@ import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.platform.LocalLayoutDirection
 import androidx.compose.ui.semantics.contentDescription
 import androidx.compose.ui.text.font.FontWeight
-import androidx.compose.ui.unit.Density
 import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
 import kotlinx.serialization.Serializable
@@ -1266,48 +1265,6 @@ internal fun SavingsApp(
                         mutate { store.saveAppearance(store.appearance().transform()) }
                     },
                     onNotice = ::notifyShort,
-                    preview = {
-                        // The same banner and quote the home page draws, so the scoped fonts and
-                        // the weight slider can be judged in place instead of on a mock card.
-                        // Previews are display-only: no press feedback, clicks or long-press nav.
-                        // One Miuix card groups the whole preview block. It stays on the
-                        // standard surfaceContainer fill with no outline, so the grouping reads
-                        // from the card surface like every other card instead of a drawn frame.
-                        BoxWithConstraints(Modifier.fillMaxWidth()) {
-                            val density = LocalDensity.current
-                            // Shrink the preview as a whole just enough that the card's 12dp
-                            // inside margin does not change how the banner lays out its title.
-                            val scale = if (maxWidth > 24.dp) {
-                                ((maxWidth - 24.dp) / maxWidth).coerceIn(0.85f, 1f)
-                            } else {
-                                1f
-                            }
-                            Card(
-                                modifier = Modifier.fillMaxWidth(),
-                                cornerRadius = AppCardRadius,
-                                insideMargin = PaddingValues(12.dp),
-                            ) {
-                                CompositionLocalProvider(
-                                    LocalDensity provides Density(
-                                        density = density.density * scale,
-                                        fontScale = density.fontScale,
-                                    ),
-                                ) {
-                                    Column(Modifier.fillMaxWidth()) {
-                                        Overview(goals.filter { !it.archived }, accounts, appearance,
-                                            deviceAccountName, onOpenVault = { navigate(9) }, rates = rates,
-                                            rateStatus = rateStatus, interactive = false)
-                                        if (quoteShown) {
-                                            Spacer(Modifier.height(12.dp))
-                                            QuoteCard(hitokoto, quoteLoading, quoteError,
-                                                onRefresh = { scope.launch { loadQuote() } },
-                                                interactive = false)
-                                        }
-                                    }
-                                }
-                            }
-                        }
-                    },
                 )
                 5 -> BackupPage(
                     busy = backupBusy,

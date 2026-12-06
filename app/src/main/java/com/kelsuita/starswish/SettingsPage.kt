@@ -40,6 +40,7 @@ import com.kelsuita.starswish.ui.AppCardRadius
 import com.kelsuita.starswish.ui.ChoiceDropdownPreference
 import com.kelsuita.starswish.ui.DropdownChoice
 import com.kelsuita.starswish.ui.FontPreference
+import com.kelsuita.starswish.ui.FontPreviewCard
 import com.kelsuita.starswish.ui.fontChoiceName
 import com.kelsuita.starswish.ui.LocalModalBackdrop
 import com.kelsuita.starswish.ui.SectionTitlePadding
@@ -330,10 +331,9 @@ internal fun FontSettingsPage(
     appearance: Appearance,
     onUpdateAppearance: (Appearance.() -> Appearance) -> Unit,
     onNotice: (String) -> Unit,
-    preview: @Composable () -> Unit,
 ) {
     SmallTitle(text = tr("theme.font_preview"), insideMargin = SectionTitlePadding)
-    preview()
+    FontPreviewCard()
     Card(Modifier.fillMaxWidth(), cornerRadius = AppCardRadius) {
         FontPreference(appearance, onUpdateAppearance, onNotice)
     }

@@ -13,6 +13,7 @@ import androidx.compose.foundation.interaction.MutableInteractionSource
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
@@ -55,6 +56,8 @@ import kotlin.math.roundToInt
 import kotlinx.coroutines.delay
 import kotlinx.coroutines.launch
 import top.yukonga.miuix.kmp.basic.BasicComponent
+import top.yukonga.miuix.kmp.basic.Card
+import top.yukonga.miuix.kmp.basic.CardDefaults
 import top.yukonga.miuix.kmp.basic.DropdownArrowEndAction
 import top.yukonga.miuix.kmp.basic.HorizontalDivider
 import top.yukonga.miuix.kmp.basic.Icon
@@ -690,6 +693,34 @@ private fun FontOption(
                 .padding(start = GlassPopupDefaults.ItemIconGap)
                 .size(GlassPopupDefaults.ItemTickSize),
             tint = if (selected) accent else Color.Transparent,
+        )
+    }
+}
+
+private const val SAMPLE_TEXT_CN = "天地玄黄 宇宙洪荒"
+
+/**
+ * A single 24sp specimen of the demo's sample line. 全部生效 replaces the Miuix styles themselves,
+ * while the partial scopes only hand the family to the banner or quote, so the specimen borrows
+ * those locals to keep the line on the picked face either way.
+ */
+@Composable
+internal fun FontPreviewCard() {
+    val scopedFamily = LocalBannerFont.current ?: LocalQuoteFont.current
+    Card(
+        modifier = Modifier.fillMaxWidth(),
+        colors = CardDefaults.defaultColors(color = MiuixTheme.colorScheme.surfaceContainer),
+        cornerRadius = 16.dp,
+        insideMargin = PaddingValues(horizontal = 16.dp),
+    ) {
+        Text(
+            text = SAMPLE_TEXT_CN,
+            style = MiuixTheme.textStyles.title2,
+            color = MiuixTheme.colorScheme.onSurface,
+            fontFamily = scopedFamily,
+            modifier = Modifier
+                .fillMaxWidth()
+                .padding(vertical = 16.dp),
         )
     }
 }
