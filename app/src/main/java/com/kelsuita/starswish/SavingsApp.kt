@@ -5,6 +5,7 @@ import androidx.activity.ComponentActivity
 import androidx.activity.compose.rememberLauncherForActivityResult
 import androidx.activity.result.contract.ActivityResultContracts
 
+import androidx.compose.foundation.gestures.Orientation
 import androidx.compose.foundation.pager.HorizontalPager
 import androidx.compose.foundation.pager.PagerDefaults
 import androidx.compose.foundation.pager.rememberPagerState
@@ -61,6 +62,7 @@ import kotlinx.coroutines.sync.Mutex
 import kotlinx.coroutines.sync.withLock
 import top.yukonga.miuix.kmp.utils.PagerNavigationSpringSpec
 import top.yukonga.miuix.kmp.utils.PagerGestureNestedScrollConnection
+import top.yukonga.miuix.kmp.utils.PagerInterceptionMode
 import top.yukonga.miuix.kmp.utils.pagerGestureOverride
 import top.yukonga.miuix.kmp.utils.springAnimateToPage
 import top.yukonga.miuix.kmp.utils.overScrollVertical
@@ -762,6 +764,9 @@ internal fun SavingsApp(
     } else 0.dp
     // The part of the pane that is left for content once the overlaid rail is discounted.
     val contentPaneWidth = (paneWidth - railInset).coerceAtLeast(0.dp)
+    val pagerMode = PagerInterceptionMode.entries.getOrElse(appearance.pagerInterceptionMode) {
+        PagerInterceptionMode.CrossAxis
+    }
     Box(
         Modifier.fillMaxSize(),
     ) {
@@ -1311,9 +1316,17 @@ internal fun SavingsApp(
                 if (route.page >= 3) pageContent(route.page)
                 else HorizontalPager(
                     state = pagerState,
-                    modifier = Modifier.fillMaxSize().pagerGestureOverride(pagerState, pagerFlingBehavior),
-                    userScrollEnabled = false,
-                    pageNestedScrollConnection = PagerGestureNestedScrollConnection,
+                    modifier = Modifier.fillMaxSize().pagerGestureOverride(
+                        pagerState = pagerState,
+                        flingBehavior = pagerFlingBehavior,
+                        mode = pagerMode,
+                    ),
+                    userScrollEnabled = pagerMode != PagerInterceptionMode.CrossAxis,
+                    pageNestedScrollConnection = if (pagerMode == PagerInterceptionMode.CrossAxis) {
+                        PagerGestureNestedScrollConnection
+                    } else {
+                        PagerDefaults.pageNestedScrollConnection(pagerState, Orientation.Horizontal)
+                    },
                     flingBehavior = pagerFlingBehavior,
                     verticalAlignment = Alignment.Top,
                     beyondViewportPageCount = 0,

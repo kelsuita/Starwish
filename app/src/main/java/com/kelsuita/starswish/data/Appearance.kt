@@ -40,4 +40,6 @@ data class Appearance(
     val boldSingleWeightQuote: Boolean = false,
     /** Let an edge swipe dismiss the current route, independent of system predictive back. */
     val swipeBackEnabled: Boolean = true,
+    /** 0 lets the pager use Compose's native gestures, 1 uses Miuix's cross-axis interception. */
+    val pagerInterceptionMode: Int = 1,
 )

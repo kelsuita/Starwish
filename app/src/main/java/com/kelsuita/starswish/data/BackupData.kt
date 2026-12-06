@@ -62,6 +62,7 @@ data class BackupData(
         require(appearance.themeMode in 0..2 && appearance.accentIndex in 0..5 &&
             appearance.paletteStyle in 0..PALETTE_STYLE_MAX && appearance.colorSpec in 0..1 &&
             appearance.floatingNavBarStyle in 0..2 &&
+            appearance.pagerInterceptionMode in 0..1 &&
             appearance.bannerDecimals in 0..5 &&
             appearance.fontWeight in AppFonts.MIN_WEIGHT..AppFonts.MAX_WEIGHT &&
             appearance.fontWeight % 100 == 0 &&

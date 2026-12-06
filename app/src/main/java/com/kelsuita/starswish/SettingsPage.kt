@@ -234,6 +234,11 @@ internal fun ColumnScope.ThemeSettingsPage(
         SwitchPreference(title = tr("settings.swipe_back"), summary = tr("settings.swipe_back_summary"),
             checked = appearance.swipeBackEnabled,
             onCheckedChange = { value -> onUpdateAppearance { copy(swipeBackEnabled = value) } })
+        GlassDropdownPreference(backdrop = modalBackdrop, title = tr("settings.pager_gesture"),
+            summary = tr("settings.pager_gesture_summary"),
+            items = listOf(tr("settings.pager_gesture_native"), tr("settings.pager_gesture_cross_axis")),
+            selectedIndex = appearance.pagerInterceptionMode.coerceIn(0, 1),
+            onSelectedIndexChange = { value -> onUpdateAppearance { copy(pagerInterceptionMode = value) } })
     }
     SmallTitle(text = tr("nav.home"), insideMargin = SectionTitlePadding)
     Card(Modifier.fillMaxWidth(), cornerRadius = AppCardRadius) {
