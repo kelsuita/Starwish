@@ -30,6 +30,7 @@ import com.kelsuita.starswish.data.SavingsStore
 import com.kelsuita.starswish.sync.XiaoxingAccessibilityService
 import com.kelsuita.starswish.ui.LocalBannerFont
 import com.kelsuita.starswish.ui.LocalBaseTextStyles
+import com.kelsuita.starswish.ui.LocalCmfPalette
 import com.kelsuita.starswish.ui.LocalQuoteFont
 import com.kelsuita.starswish.ui.LocalStockPalette
 import com.kelsuita.starswish.ui.withFontFamily
@@ -152,6 +153,7 @@ class MainActivity : ComponentActivity() {
                     LocalDensity provides uiDensity,
                     LocalContentColor provides MiuixTheme.colorScheme.onBackground,
                     LocalStockPalette provides (appearance.accentIndex == 0),
+                    LocalCmfPalette provides (paletteStyle == ThemePaletteStyle.Cmf),
                     LocalBannerFont provides bannerFont,
                     LocalQuoteFont provides quoteFont,
                     LocalBaseTextStyles provides baseStyles,

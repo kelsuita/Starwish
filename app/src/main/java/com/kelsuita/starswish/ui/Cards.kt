@@ -490,18 +490,26 @@ private const val KnownCreationTime = 946_684_800_000L
 }
 
 /**
- * Status chip and icon block colours, following Miuix's colour roles: [tertiaryContainer] is the
- * spec's light accent wash and [onTertiaryContainer] its accent-coloured text (light #EAF2FF on
- * #3482FF, dark #2B3B54 on #4788FF) — a soft tint with accent content, not a heavy filled block.
+ * Status chip and icon block colours, following Miuix's colour roles.
+ *
+ * The stock palette uses [tertiaryContainer] as the spec's light accent wash with
+ * [onTertiaryContainer] content (light #EAF2FF on #3482FF, dark #2B3B54 on #4788FF). Fixed accents
+ * keep [primaryContainer] / [onPrimaryContainer]. CMF's [primaryContainer] is a saturated mid tone
+ * in both schemes instead of a wash, so CMF switches to [secondaryContainer] /
+ * [onSecondaryContainer], which stays a tonal chip without competing with the filled primary action.
  */
 
-@Composable fun statusChipBackground(): Color =
-    if (LocalStockPalette.current) MiuixTheme.colorScheme.tertiaryContainer
-    else MiuixTheme.colorScheme.primaryContainer
+@Composable fun statusChipBackground(): Color = when {
+    LocalCmfPalette.current -> MiuixTheme.colorScheme.secondaryContainer
+    LocalStockPalette.current -> MiuixTheme.colorScheme.tertiaryContainer
+    else -> MiuixTheme.colorScheme.primaryContainer
+}
 
-@Composable fun statusChipContent(): Color =
-    if (LocalStockPalette.current) MiuixTheme.colorScheme.onTertiaryContainer
-    else MiuixTheme.colorScheme.onPrimaryContainer
+@Composable fun statusChipContent(): Color = when {
+    LocalCmfPalette.current -> MiuixTheme.colorScheme.onSecondaryContainer
+    LocalStockPalette.current -> MiuixTheme.colorScheme.onTertiaryContainer
+    else -> MiuixTheme.colorScheme.onPrimaryContainer
+}
 
 /** Small status pill. Miuix has no chip component, so keep it on the theme container roles. */
 @Composable fun StatusPill(text: String) {

@@ -15,6 +15,13 @@ import top.yukonga.miuix.kmp.theme.MiuixTheme
  */
 internal val LocalStockPalette = staticCompositionLocalOf { true }
 
+/**
+ * True while the CMF palette style is active. CMF derives `primaryContainer` from the seed's own
+ * tone, so it is a saturated mid tone rather than a pale or near-black wash; Starwish's soft chips
+ * and icon blocks read `secondaryContainer`, which the spec generates as a tonal container.
+ */
+internal val LocalCmfPalette = staticCompositionLocalOf { false }
+
 /** True while the theme resolves to the dark colour scheme. */
 @Composable
 internal fun isDarkScheme(): Boolean = MiuixTheme.colorScheme.background.luminance() < 0.5f
