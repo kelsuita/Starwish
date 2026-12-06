@@ -340,6 +340,18 @@ internal fun SavingsApp(
         (goalSort.order.value + vaultSort.order.value).mapNotNull(goalsById::get)
     }
     val accounts = remember(accountsById, accountSort.order.value) { accountSort.order.value.mapNotNull(accountsById::get) }
+    // The demo's colour page shows primary container as the badge blue. Both the container and
+    // its paired content colour follow the active palette, including Monet dynamic colours.
+    val badgeContainer = MiuixTheme.colorScheme.primaryContainer
+    val badgeContent = MiuixTheme.colorScheme.onPrimaryContainer
+    val accountBadge: (@Composable () -> Unit)? = if (appearance.navBadgeEnabled && accounts.isNotEmpty()) {
+        {
+            Badge(
+                containerColor = badgeContainer,
+                contentColor = badgeContent,
+            ) { Text(accounts.size.toString()) }
+        }
+    } else null
     val needsRates = accounts.any { it.currency != CNY } || goals.any { it.currency != CNY }
     val lifecycle = androidx.lifecycle.compose.LocalLifecycleOwner.current.lifecycle
     LaunchedEffect(exchangeRateRepository, needsRates, lifecycle) {
@@ -739,6 +751,7 @@ internal fun SavingsApp(
                     onClick = { navigate(index) },
                     icon = item.second,
                     label = item.first,
+                    badge = if (index == 1) accountBadge else null,
                 )
             }
         }
@@ -832,6 +845,7 @@ internal fun SavingsApp(
                                 // NavigationBarItem already applies weight(1f) inside its RowScope.
                                 NavigationBarItem(selected = navIndex == index, onClick = { navigate(index) },
                                     icon = item.second, label = item.first,
+                                    badge = if (index == 1) accountBadge else null,
                                     colors = NavigationBarDefaults.navigationBarItemColors(selectedContentColor = navSelectedColor))
                             }
                         }
@@ -840,11 +854,13 @@ internal fun SavingsApp(
                         navItems.forEachIndexed { index, item ->
                             FloatingNavigationBarItem(selected = navIndex == index, onClick = { navigate(index) },
                                 icon = item.second, label = item.first,
+                                badge = if (index == 1) accountBadge else null,
                                 colors = NavigationBarDefaults.navigationBarItemColors(selectedContentColor = navSelectedColor))
                         }
                     }
                     useIosBar -> IosLiquidGlassNavigationBar(
                         items = navItems,
+                        badges = List(navItems.size) { index -> if (index == 1) accountBadge else null },
                         selectedIndex = navIndex,
                         onItemClick = { navigate(it) },
                         backdrop = bottomBackdrop,
@@ -857,7 +873,10 @@ internal fun SavingsApp(
                         contentAlignment = Alignment.Center,
                     ) {
                         GlassNavigationBar(
-                            items = navItems.map { (label, icon) -> GlassNavigationItem(icon, label, label) },
+                            items = navItems.mapIndexed { index, (label, icon) ->
+                                GlassNavigationItem(icon, label, label,
+                                    badge = if (index == 1) accountBadge else null)
+                            },
                             selectedIndex = navIndex,
                             onSelect = { navigate(it) },
                             backdrop = bottomBackdrop,
@@ -1343,7 +1362,10 @@ internal fun SavingsApp(
     if (useGlassRail) {
         val navItems = listOf(tr("nav.home"), tr("account.title"), tr("settings.title"))
         GlassNavigationRail(
-            items = navItems.mapIndexed { index, label -> GlassNavigationItem(NavIcons[index], label, label) },
+            items = navItems.mapIndexed { index, label ->
+                GlassNavigationItem(NavIcons[index], label, label,
+                    badge = if (index == 1) accountBadge else null)
+            },
             selectedIndex = railPage,
             onSelect = { navigate(it) },
             backdrop = railBackdrop,

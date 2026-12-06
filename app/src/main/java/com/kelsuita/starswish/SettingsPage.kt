@@ -217,6 +217,9 @@ internal fun ColumnScope.ThemeSettingsPage(
                     onSelectedIndexChange = { value -> onUpdateAppearance { copy(floatingNavBarStyle = value) } })
             }
         }
+        SwitchPreference(title = tr("settings.status_bar_badge"), summary = tr("settings.status_bar_badge_summary"),
+            checked = appearance.navBadgeEnabled,
+            onCheckedChange = { value -> onUpdateAppearance { copy(navBadgeEnabled = value) } })
         SwitchPreference(title = tr("settings.predictive_back"),
             summary = if (predictiveBackAvailable) tr("settings.predictive_back_summary") else tr("theme.needs_android13"),
             enabled = predictiveBackAvailable,

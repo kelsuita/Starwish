@@ -142,6 +142,7 @@ class SavingsStore(context: Context) {
             swipeBackEnabled = prefs.getBoolean("swipe_back_enabled", true),
             pagerInterceptionMode = prefs.getInt("pager_interception_mode", 1).coerceIn(0, 1),
             uiScale = normalizeUiScale(prefs.getFloat("ui_scale", UI_SCALE_DEFAULT)),
+            navBadgeEnabled = prefs.getBoolean("nav_badge_enabled", false),
         )
     }
     fun saveAppearance(value: Appearance) {
@@ -174,7 +175,8 @@ class SavingsStore(context: Context) {
             .putBoolean("bold_single_weight_quote", value.boldSingleWeightQuote)
             .putBoolean("swipe_back_enabled", value.swipeBackEnabled)
             .putInt("pager_interception_mode", value.pagerInterceptionMode)
-            .putFloat("ui_scale", normalizeUiScale(value.uiScale)).apply()
+            .putFloat("ui_scale", normalizeUiScale(value.uiScale))
+            .putBoolean("nav_badge_enabled", value.navBadgeEnabled).apply()
     }
 
     /**
@@ -260,6 +262,7 @@ class SavingsStore(context: Context) {
             .putBoolean("swipe_back_enabled", value.swipeBackEnabled)
             .putInt("pager_interception_mode", value.pagerInterceptionMode)
             .putFloat("ui_scale", normalizeUiScale(value.uiScale))
+            .putBoolean("nav_badge_enabled", value.navBadgeEnabled)
             .putBoolean("goal_links_v2", true)
             .putInt("language_v2", backup.language)
             .remove("goal_sort").remove("vault_sort").remove("account_sort")

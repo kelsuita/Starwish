@@ -90,6 +90,7 @@ import com.kelsuita.starswish.liquid.vibrancy
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.flow.collect
 import kotlinx.coroutines.flow.distinctUntilChanged
+import top.yukonga.miuix.kmp.basic.BadgedBox
 import top.yukonga.miuix.kmp.basic.Icon
 import top.yukonga.miuix.kmp.basic.Text
 import top.yukonga.miuix.kmp.blur.LayerBackdrop
@@ -191,6 +192,7 @@ private fun rememberGravityRotatedHighlight(
 @Composable
 internal fun IosLiquidGlassNavigationBar(
     items: List<Pair<String, ImageVector>>,
+    badges: List<(@Composable () -> Unit)?> = emptyList(),
     selectedIndex: Int,
     onItemClick: (Int) -> Unit,
     backdrop: LayerBackdrop?,
@@ -382,12 +384,14 @@ internal fun IosLiquidGlassNavigationBar(
                 verticalArrangement = Arrangement.spacedBy(1.dp, Alignment.CenterVertically),
                 horizontalAlignment = CenterHorizontally,
             ) {
-                Icon(
-                    modifier = Modifier.size(22.dp),
-                    imageVector = item.second,
-                    // Decorative: the adjacent label names the item; avoids TalkBack double-read.
-                    contentDescription = null,
-                )
+                BadgedBox(badge = { badges.getOrNull(index)?.invoke() }) {
+                    Icon(
+                        modifier = Modifier.size(22.dp),
+                        imageVector = item.second,
+                        // Decorative: the adjacent label names the item; avoids TalkBack double-read.
+                        contentDescription = null,
+                    )
+                }
                 Text(
                     text = item.first,
                     fontSize = 11.sp,

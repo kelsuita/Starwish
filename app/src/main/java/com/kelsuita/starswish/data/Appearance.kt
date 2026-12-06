@@ -51,4 +51,6 @@ data class Appearance(
     val pagerInterceptionMode: Int = 1,
     /** Density multiplier for the whole app, 0.8..1.1, 1 is the system scale. */
     val uiScale: Float = UI_SCALE_DEFAULT,
+    /** Show the account count as a badge on the account navigation item. */
+    val navBadgeEnabled: Boolean = false,
 )
