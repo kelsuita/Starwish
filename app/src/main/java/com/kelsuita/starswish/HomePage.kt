@@ -7,6 +7,7 @@ import androidx.compose.runtime.*
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.unit.dp
+import androidx.compose.ui.unit.sp
 import com.kelsuita.starswish.ui.AppCardRadius
 import com.kelsuita.starswish.ui.MoreMenu
 import com.kelsuita.starswish.data.*
@@ -127,6 +128,7 @@ internal fun QuoteCard(
             style = MiuixTheme.textStyles.body2,
             color = MiuixTheme.colorScheme.onSurfaceContainer,
             fontFamily = LocalQuoteFont.current,
+            letterSpacing = 0.8.sp,
         )
         if (loading || error) {
             Text(
