@@ -8,7 +8,6 @@ import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
-import androidx.compose.ui.unit.sp
 import com.kelsuita.starswish.ui.MoreMenu
 import com.kelsuita.starswish.data.*
 import com.kelsuita.starswish.ui.primaryButtonColors
@@ -51,7 +50,7 @@ internal fun LazyListScope.accountPageItems(
             Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(12.dp)) {
                 IconTile("bank")
                 Column(Modifier.weight(1f)) {
-                    Text(account.name, style = MiuixTheme.textStyles.title4.copy(fontSize = 19.sp), fontWeight = FontWeight.Bold, maxLines = 1,
+                    Text(account.name, style = MiuixTheme.textStyles.title4, fontWeight = FontWeight.Bold, maxLines = 1,
                         overflow = androidx.compose.ui.text.style.TextOverflow.Ellipsis)
                     Text(tr(account.source), style = MiuixTheme.textStyles.footnote2, color = MiuixTheme.colorScheme.onSurfaceVariantSummary)
                 }
@@ -90,7 +89,7 @@ internal fun LazyListScope.accountPageItems(
             Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(12.dp)) {
                 XiaoxingIconTile()
                 Column(Modifier.weight(1f)) {
-                    Text(tr("app.xiaoxing"), style = MiuixTheme.textStyles.title4.copy(fontSize = 19.sp), fontWeight = FontWeight.Bold)
+                    Text(tr("app.xiaoxing"), style = MiuixTheme.textStyles.title4, fontWeight = FontWeight.Bold)
                     Text(when {
                         webDavActive -> tr("account.webdav_read_summary")
                         readerEnabled -> tr("accessibility.read_enabled")
