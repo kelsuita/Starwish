@@ -330,7 +330,6 @@
   "theme.font_missing_weights": "字体文件缺少界面所需的字重，部分文字显示可能受影响。",
   "theme.font_noto_long_press": "长按以删除字体文件",
   "theme.font_noto_resume": "下载未完成，点击继续下载",
-  "theme.font_preview": "预览",
   "theme.font_scope_all": "全部生效",
   "theme.font_scope_banner": "横幅标题生效",
   "theme.font_scope_quote": "一言生效",

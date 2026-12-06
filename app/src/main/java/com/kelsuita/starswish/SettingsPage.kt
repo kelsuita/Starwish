@@ -355,7 +355,6 @@ internal fun FontSettingsPage(
     onUpdateAppearance: (Appearance.() -> Appearance) -> Unit,
     onNotice: (String) -> Unit,
 ) {
-    SmallTitle(text = tr("theme.font_preview"), insideMargin = SectionTitlePadding)
     FontPreviewCard()
     Card(Modifier.fillMaxWidth(), cornerRadius = AppCardRadius) {
         FontPreference(appearance, quoteEnabled, onUpdateAppearance, onNotice)

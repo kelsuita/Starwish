@@ -330,7 +330,6 @@
   "theme.font_missing_weights": "The font file is missing weights the interface uses, so some text may look off.",
   "theme.font_noto_long_press": "Long-press to delete the font files",
   "theme.font_noto_resume": "Download unfinished. Tap to resume",
-  "theme.font_preview": "Preview",
   "theme.font_scope_all": "Whole app",
   "theme.font_scope_banner": "Banner title only",
   "theme.font_scope_quote": "Quote only",
