@@ -165,9 +165,6 @@ internal fun ColumnScope.ThemeSettingsPage(
             ),
             selectedIndex = appearance.accentIndex,
             onSelectedIndexChange = { value -> onUpdateAppearance { copy(accentIndex = value) } })
-        SwitchPreference(title = tr("theme.pure_black"), summary = tr("theme.pure_black_summary"),
-            checked = appearance.pureBlackBackground,
-            onCheckedChange = { value -> onUpdateAppearance { copy(pureBlackBackground = value) } })
         SwitchPreference(title = tr("theme.blur"), summary = if (Build.VERSION.SDK_INT >= 33) tr("settings.blur_summary") else tr("theme.needs_android13"),
             enabled = Build.VERSION.SDK_INT >= 33,
             checked = appearance.blurEnabled,
@@ -183,6 +180,9 @@ internal fun ColumnScope.ThemeSettingsPage(
             exit = shrinkVertically(shrinkTowards = Alignment.Top) + fadeOut(),
         ) {
             Column {
+                SwitchPreference(title = tr("theme.pure_black"), summary = tr("theme.pure_black_summary"),
+                    checked = appearance.pureBlackBackground,
+                    onCheckedChange = { value -> onUpdateAppearance { copy(pureBlackBackground = value) } })
                 GlassDropdownPreference(backdrop = modalBackdrop, title = tr("theme.palette_style"), summary = tr("theme.monet_summary"),
                     enabled = appearance.accentIndex >= 2 || (appearance.accentIndex == 1 && monetAvailable),
                     items = ThemePaletteStyle.entries.map { it.name }, selectedIndex = appearance.paletteStyle,
