@@ -209,6 +209,49 @@ import top.yukonga.miuix.kmp.theme.ThemePaletteStyle
         title = if (existing == null) tr("goal.new_wish") else tr("goal.edit_wish"),
         onDismiss = onDismiss,
         onDismissFinished = onDismissFinished,
+        contentSpacing = 12.dp,
+        actionSpacing = 24.dp,
+        actions = {
+            Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(12.dp)) {
+                DialogAction(text = tr("common.cancel"), onClick = onDismiss, modifier = Modifier.weight(1f))
+                DialogAction(text = if (existing == null) tr("goal.start_wish") else tr("common.save_changes"), onClick = {
+                    val title = titleState.text.toString()
+                    val amount = amountState.text.toString()
+                    val date = dateState.text.toString()
+                    val target = Money.parse(amount, currency)
+                    val parsedDate = if (date.isBlank()) null else runCatching { LocalDate.parse(date) }.getOrNull()
+                    titleError = if (title.isBlank()) tr("goal.name_empty_error") else ""
+                    amountError = if (target == null || target <= 0) tr("goal.error_invalid_amount") else ""
+                    dateError = when {
+                        date.isNotBlank() && (parsedDate == null || parsedDate.toString() != date) ->
+                            tr("goal.error_date_format")
+                        parsedDate != null && parsedDate < LocalDate.now() && date != existing?.deadline ->
+                            tr("goal.error_past_date")
+                        else -> ""
+                    }
+                    if (titleError.isEmpty() && amountError.isEmpty() &&
+                        dateError.isEmpty() && target != null) {
+                        val mode = if (growth) GoalMode.GROWTH else GoalMode.BALANCE
+                        // "Start from now" snapshots each account on its own, so adding an account to an
+                        // existing wish starts that account at today's balance without resetting the
+                        // progress already accumulated on the accounts that were there before.
+                        val now = System.currentTimeMillis()
+                        val previousLinks = existing?.links?.associateBy { it.accountId }.orEmpty()
+                        val keepLinks = existing != null && existing.mode == GoalMode.GROWTH
+                        val links = if (!growth) emptyList() else selected.map { id ->
+                            previousLinks[id]?.takeIf { keepLinks } ?: GoalAccountLink(id, GoalMode.GROWTH,
+                                accounts.first { it.id == id }.balance, now)
+                        }
+                        onSave(SavingGoal(existing?.id ?: UUID.randomUUID().toString(), title.trim(), target,
+                            selected.toSet(), mode, if (growth) links.sumOf { it.baseline } else 0, date,
+                            existing?.colorIndex ?: 0, links = links, archived = existing?.archived ?: false,
+                            archivedAt = existing?.archivedAt ?: 0L,
+                            deletedLinkedAccounts = existing?.deletedLinkedAccounts.orEmpty(), currency = currency))
+                    }
+                }, modifier = Modifier.weight(1f),
+                    role = GlassDialogButtonRole.Primary)
+            }
+        },
     ) {
         GlassTextField(state = titleState, inputTransformation = InputTransformation.maxLengthTrim(40).then { titleError = "" },
             label = tr("goal.name_placeholder"), lineLimits = TextFieldLineLimits.SingleLine,
@@ -264,45 +307,6 @@ import top.yukonga.miuix.kmp.theme.ThemePaletteStyle
                 onClick = { growth = true },
             )
         }
-        Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(12.dp)) {
-            DialogAction(text = tr("common.cancel"), onClick = onDismiss, modifier = Modifier.weight(1f))
-            DialogAction(text = if (existing == null) tr("goal.start_wish") else tr("common.save_changes"), onClick = {
-                val title = titleState.text.toString()
-                val amount = amountState.text.toString()
-                val date = dateState.text.toString()
-                val target = Money.parse(amount, currency)
-                val parsedDate = if (date.isBlank()) null else runCatching { LocalDate.parse(date) }.getOrNull()
-                titleError = if (title.isBlank()) tr("goal.name_empty_error") else ""
-                amountError = if (target == null || target <= 0) tr("goal.error_invalid_amount") else ""
-                dateError = when {
-                    date.isNotBlank() && (parsedDate == null || parsedDate.toString() != date) ->
-                        tr("goal.error_date_format")
-                    parsedDate != null && parsedDate < LocalDate.now() && date != existing?.deadline ->
-                        tr("goal.error_past_date")
-                    else -> ""
-                }
-                if (titleError.isEmpty() && amountError.isEmpty() &&
-                    dateError.isEmpty() && target != null) {
-                    val mode = if (growth) GoalMode.GROWTH else GoalMode.BALANCE
-                    // "Start from now" snapshots each account on its own, so adding an account to an
-                    // existing wish starts that account at today's balance without resetting the
-                    // progress already accumulated on the accounts that were there before.
-                    val now = System.currentTimeMillis()
-                    val previousLinks = existing?.links?.associateBy { it.accountId }.orEmpty()
-                    val keepLinks = existing != null && existing.mode == GoalMode.GROWTH
-                    val links = if (!growth) emptyList() else selected.map { id ->
-                        previousLinks[id]?.takeIf { keepLinks } ?: GoalAccountLink(id, GoalMode.GROWTH,
-                            accounts.first { it.id == id }.balance, now)
-                    }
-                    onSave(SavingGoal(existing?.id ?: UUID.randomUUID().toString(), title.trim(), target,
-                        selected.toSet(), mode, if (growth) links.sumOf { it.baseline } else 0, date,
-                        existing?.colorIndex ?: 0, links = links, archived = existing?.archived ?: false,
-                        archivedAt = existing?.archivedAt ?: 0L,
-                        deletedLinkedAccounts = existing?.deletedLinkedAccounts.orEmpty(), currency = currency))
-                }
-            }, modifier = Modifier.weight(1f),
-                role = GlassDialogButtonRole.Primary)
-        }
     }
 }
 
@@ -330,6 +334,29 @@ import top.yukonga.miuix.kmp.theme.ThemePaletteStyle
         title = if (existing == null) tr("account.add_savings") else tr("account.edit"),
         onDismiss = onDismiss,
         onDismissFinished = onDismissFinished,
+        contentSpacing = 12.dp,
+        actionSpacing = 24.dp,
+        actions = {
+            Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(12.dp)) {
+                DialogAction(text = tr("common.cancel"), onClick = onDismiss, modifier = Modifier.weight(1f))
+                DialogAction(text = tr("account.save"), onClick = {
+                    val name = nameState.text.toString()
+                    val balance = balanceState.text.toString()
+                    // An empty balance means zero: an account can be created before its first
+                    // reading, and clearing the field should not block saving.
+                    val cents = if (balance.isBlank()) 0L else Money.parse(balance, currency)
+                    nameError = if (name.isBlank()) tr("account.error_name_required") else ""
+                    balanceError = if (cents == null) tr("account.error_invalid_balance") else ""
+                    if (nameError.isEmpty() && balanceError.isEmpty() && cents != null) {
+                        val balanceChanged = existing == null || cents != existing.balance
+                        val account = BankAccount(existing?.id ?: UUID.randomUUID().toString(), name.trim(), cents,
+                            if (balanceChanged) System.currentTimeMillis() else existing.updatedAt,
+                            if (balanceChanged) "account.source_manual" else existing.source, currency = currency)
+                        onSave(account, linkAccountToGoals(account, goals, linkedGoalIds), balance.isBlank())
+                    }
+                }, modifier = Modifier.weight(1f), role = GlassDialogButtonRole.Primary)
+            }
+        },
     ) {
         GlassTextField(state = nameState, inputTransformation = InputTransformation.maxLengthTrim(40).then { nameError = "" },
             label = tr("account.name_placeholder"), lineLimits = TextFieldLineLimits.SingleLine,
@@ -363,25 +390,6 @@ import top.yukonga.miuix.kmp.theme.ThemePaletteStyle
                 }
             }
             Note(tr("account.linked_goals_note"))
-        }
-        Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(12.dp)) {
-            DialogAction(text = tr("common.cancel"), onClick = onDismiss, modifier = Modifier.weight(1f))
-            DialogAction(text = tr("account.save"), onClick = {
-                val name = nameState.text.toString()
-                val balance = balanceState.text.toString()
-                // An empty balance means zero: an account can be created before its first
-                // reading, and clearing the field should not block saving.
-                val cents = if (balance.isBlank()) 0L else Money.parse(balance, currency)
-                nameError = if (name.isBlank()) tr("account.error_name_required") else ""
-                balanceError = if (cents == null) tr("account.error_invalid_balance") else ""
-                if (nameError.isEmpty() && balanceError.isEmpty() && cents != null) {
-                    val balanceChanged = existing == null || cents != existing.balance
-                    val account = BankAccount(existing?.id ?: UUID.randomUUID().toString(), name.trim(), cents,
-                        if (balanceChanged) System.currentTimeMillis() else existing.updatedAt,
-                        if (balanceChanged) "account.source_manual" else existing.source, currency = currency)
-                    onSave(account, linkAccountToGoals(account, goals, linkedGoalIds), balance.isBlank())
-                }
-            }, modifier = Modifier.weight(1f), role = GlassDialogButtonRole.Primary)
         }
     }
 }

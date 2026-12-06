@@ -97,6 +97,7 @@ import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.TextStyle
 import androidx.compose.ui.text.input.KeyboardType
 import androidx.compose.ui.text.input.PasswordVisualTransformation
+import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.DpSize
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
@@ -208,6 +209,9 @@ internal fun DialogAction(
     title: String,
     onDismiss: () -> Unit,
     onDismissFinished: () -> Unit,
+    contentSpacing: Dp = 16.dp,
+    actionSpacing: Dp = 16.dp,
+    actions: (@Composable () -> Unit)? = null,
     content: @Composable ColumnScope.() -> Unit,
 ) {
     val backdrop = LocalModalBackdrop.current
@@ -222,11 +226,29 @@ internal fun DialogAction(
         // backdrop provider, so nested glass popups (e.g. the currency menu) would otherwise get a
         // null backdrop and fall back to an opaque fill.
         CompositionLocalProvider(LocalModalBackdrop provides backdrop) {
-            // Dialogs are bottom-attached on phones, so keep long forms scrollable instead of
-            // letting them grow past the IME.
-            Column(Modifier.fillMaxWidth().heightIn(max = 560.dp).verticalScroll(rememberScrollState()),
-                verticalArrangement = Arrangement.spacedBy(16.dp)) {
-                content()
+            // Miuix bounds the panel to the window and applies the IME inset; the content only
+            // has to use that remaining height instead of a fixed cap, so landscape and small
+            // windows shrink the scroll area rather than pushing the actions off-screen.
+            BoxWithConstraints(Modifier.fillMaxWidth()) {
+                if (actions == null) {
+                    Column(Modifier.fillMaxWidth().heightIn(max = maxHeight)
+                        .verticalScroll(rememberScrollState()),
+                        verticalArrangement = Arrangement.spacedBy(contentSpacing)) {
+                        content()
+                    }
+                } else {
+                    // Keep the action row outside the scroll area so it stays reachable while the
+                    // fields scroll; the form gap and the pre-action gap follow the Miuix rules.
+                    Column(Modifier.fillMaxWidth().heightIn(max = maxHeight)) {
+                        Column(Modifier.fillMaxWidth().weight(1f, fill = false)
+                            .verticalScroll(rememberScrollState()),
+                            verticalArrangement = Arrangement.spacedBy(contentSpacing)) {
+                            content()
+                        }
+                        Spacer(Modifier.height(actionSpacing))
+                        actions()
+                    }
+                }
             }
         }
     }
