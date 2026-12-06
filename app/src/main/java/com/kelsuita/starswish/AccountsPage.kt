@@ -47,23 +47,25 @@ internal fun LazyListScope.accountPageItems(
         // decides whether they are rendered inline or folded away.
         val readBalance = { onReadBalance(account) }
         Panel {
-            Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(12.dp)) {
-                IconTile("bank")
-                Column(Modifier.weight(1f)) {
-                    Text(account.name, style = MiuixTheme.textStyles.title4, fontWeight = FontWeight.Bold, maxLines = 1,
-                        overflow = androidx.compose.ui.text.style.TextOverflow.Ellipsis)
-                    Text(tr(account.source), style = MiuixTheme.textStyles.footnote2, color = MiuixTheme.colorScheme.onSurfaceVariantSummary)
-                }
-                if (collapseCardActions) {
-                    MoreMenu(
-                        description = tr("account.menu"),
-                        entries = listOf(DropdownEntry(listOf(
-                            DropdownItem(tr("accessibility.read_balance"), onClick = readBalance),
-                            DropdownItem(tr("common.edit"), onClick = { onEdit(account) }),
-                            DropdownItem(tr("common.delete"), onClick = { onDelete(account) }),
-                        ))),
-                    )
-                }
+            BasicComponent(
+                startAction = { IconTile("bank") },
+                endActions = if (collapseCardActions) {
+                    {
+                        MoreMenu(
+                            description = tr("account.menu"),
+                            entries = listOf(DropdownEntry(listOf(
+                                DropdownItem(tr("accessibility.read_balance"), onClick = readBalance),
+                                DropdownItem(tr("common.edit"), onClick = { onEdit(account) }),
+                                DropdownItem(tr("common.delete"), onClick = { onDelete(account) }),
+                            ))),
+                        )
+                    }
+                } else null,
+                insideMargin = PaddingValues(0.dp),
+            ) {
+                Text(account.name, style = MiuixTheme.textStyles.title4, fontWeight = FontWeight.Bold, maxLines = 1,
+                    overflow = androidx.compose.ui.text.style.TextOverflow.Ellipsis)
+                Text(tr(account.source), style = MiuixTheme.textStyles.footnote2, color = MiuixTheme.colorScheme.onSurfaceVariantSummary)
             }
             Text(Money.display(account.balance, account.currency), style = MiuixTheme.textStyles.title2, fontWeight = FontWeight.Bold)
             Text(tr("account.updated_at", timeLabel(account.updatedAt)), style = MiuixTheme.textStyles.footnote1,
@@ -85,23 +87,25 @@ internal fun LazyListScope.accountPageItems(
     if (captureStatusShown) item { captureStatus() }
     item {
         Panel {
-            Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(12.dp)) {
-                XiaoxingIconTile()
-                Column(Modifier.weight(1f)) {
-                    Text(tr("app.xiaoxing"), style = MiuixTheme.textStyles.title4, fontWeight = FontWeight.Bold)
-                    Text(when {
-                        webDavActive -> tr("account.webdav_read_summary")
-                        readerEnabled -> tr("accessibility.read_enabled")
-                        else -> tr("accessibility.enable_read_summary")
-                    }, style = MiuixTheme.textStyles.footnote2,
-                        color = MiuixTheme.colorScheme.onSurfaceVariantSummary)
-                }
-                StatusPill(when {
-                    webDavActive -> if (webDavConnected) tr("account.webdav_connected")
-                        else tr("account.webdav_not_connected")
-                    readerEnabled -> tr("accessibility.granted")
-                    else -> tr("accessibility.not_granted")
-                })
+            BasicComponent(
+                startAction = { XiaoxingIconTile() },
+                endActions = {
+                    StatusPill(when {
+                        webDavActive -> if (webDavConnected) tr("account.webdav_connected")
+                            else tr("account.webdav_not_connected")
+                        readerEnabled -> tr("accessibility.granted")
+                        else -> tr("accessibility.not_granted")
+                    })
+                },
+                insideMargin = PaddingValues(0.dp),
+            ) {
+                Text(tr("app.xiaoxing"), style = MiuixTheme.textStyles.title4, fontWeight = FontWeight.Bold)
+                Text(when {
+                    webDavActive -> tr("account.webdav_read_summary")
+                    readerEnabled -> tr("accessibility.read_enabled")
+                    else -> tr("accessibility.enable_read_summary")
+                }, style = MiuixTheme.textStyles.footnote2,
+                    color = MiuixTheme.colorScheme.onSurfaceVariantSummary)
             }
             if (!webDavActive) {
                 Note(tr("accessibility.no_public_api_note"))
