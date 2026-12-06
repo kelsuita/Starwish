@@ -93,7 +93,7 @@ internal fun MoreMenu(
     DisposableEffect(menu, anchor) {
         onDispose { menu.remove(anchor) }
     }
-    val buttonModifier = modifier.glassPopupAnchor(anchor, cornerRadius = 20.dp, floating = floating)
+    val buttonModifier = modifier.glassPopupAnchor(anchor, cornerRadius = AppCardRadius, floating = floating)
     val onClick = { menu.open(anchor, iconSize) { currentEntries.value } }
     val icon: @Composable () -> Unit = {
         Icon(iconMore, contentDescription = description, modifier = Modifier.size(iconSize).glassPopupAnchorContent(anchor))

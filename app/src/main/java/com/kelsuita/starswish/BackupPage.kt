@@ -8,6 +8,7 @@ import androidx.compose.ui.unit.dp
 import top.yukonga.miuix.kmp.preference.ArrowPreference
 import com.kelsuita.starswish.data.*
 import top.yukonga.miuix.kmp.basic.*
+import com.kelsuita.starswish.ui.AppCardRadius
 import com.kelsuita.starswish.ui.Note
 import com.kelsuita.starswish.ui.Panel
 import com.kelsuita.starswish.ui.SectionTitlePadding
@@ -18,7 +19,7 @@ internal fun BackupPage(
     onExport: () -> Unit,
     onImport: () -> Unit,
 ) {
-    Card(Modifier.fillMaxWidth(), cornerRadius = 20.dp) {
+    Card(Modifier.fillMaxWidth(), cornerRadius = AppCardRadius) {
         ArrowPreference(title = tr("backup.export"), summary = tr("backup.export_summary"),
             enabled = !busy, onClick = onExport)
         ArrowPreference(title = tr("backup.import"), summary = tr("settings.import_export_summary_short"),

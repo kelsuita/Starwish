@@ -7,6 +7,7 @@ import androidx.compose.runtime.*
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.unit.dp
+import com.kelsuita.starswish.ui.AppCardRadius
 import com.kelsuita.starswish.ui.MoreMenu
 import com.kelsuita.starswish.data.*
 import top.yukonga.miuix.kmp.basic.*
@@ -108,7 +109,7 @@ internal fun LazyListScope.homePageItems(
 private fun QuoteCard(quote: String?, loading: Boolean, error: Boolean, onRefresh: () -> Unit) {
     Card(
         Modifier.fillMaxWidth(),
-        cornerRadius = 20.dp,
+        cornerRadius = AppCardRadius,
         insideMargin = PaddingValues(horizontal = 16.dp, vertical = 14.dp),
         pressFeedbackType = PressFeedbackType.Sink,
         showIndication = true,

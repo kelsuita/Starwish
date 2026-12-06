@@ -55,7 +55,7 @@ internal fun ThemeModePicker(dark: Boolean, followSystem: Boolean, wide: Boolean
             ThemeModePreview(tr("theme.dark"), dark = true, wide = wide, isSelected = dark,
                 onClick = { onSelectMode(2) }, modifier = Modifier.weight(1f))
         }
-        Card(Modifier.fillMaxWidth()) {
+        Card(Modifier.fillMaxWidth(), cornerRadius = AppCardRadius) {
             SwitchPreference(
                 title = tr("settings.follow_system"),
                 checked = followSystem,

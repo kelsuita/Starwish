@@ -181,6 +181,10 @@ import androidx.compose.ui.res.painterResource
 // to their right, like the Miuix settings examples. Shared so every page uses the same gutter.
 internal val SectionTitlePadding = PaddingValues(start = 16.dp, top = 8.dp, bottom = 8.dp)
 
+// One squircle radius for every page card. Miuix's Card draws it with squircleSurface (continuous
+// curvature), and GlassCard already defaults to 20dp, so opaque and glass surfaces stay aligned.
+internal val AppCardRadius = 20.dp
+
 /**
  * The read-only card surfaces: the banner, the wish card and the small pieces they are built
  * from (section headings, status pill, icon tile, empty state, help step).
@@ -298,7 +302,7 @@ private fun LightBanner(
     val known = saved != null && target != null
     Card(
         modifier = modifier,
-        cornerRadius = 20.dp,
+        cornerRadius = AppCardRadius,
         insideMargin = PaddingValues(0.dp),
         colors = CardDefaults.defaultColors(),
         pressFeedbackType = PressFeedbackType.Tilt,
@@ -474,7 +478,7 @@ private const val KnownCreationTime = 946_684_800_000L
 
 @Composable fun Panel(content: @Composable ColumnScope.() -> Unit) {
     Card(Modifier.fillMaxWidth().animateContentSize(),
-        cornerRadius = CardDefaults.CornerRadius,
+        cornerRadius = AppCardRadius,
         insideMargin = PaddingValues(16.dp)) {
         Column(verticalArrangement = Arrangement.spacedBy(12.dp), content = content)
     }

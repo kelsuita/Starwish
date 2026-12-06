@@ -310,7 +310,7 @@ class SortDragState {
 ) {
     val color = MiuixTheme.colorScheme.onSurfaceVariantActions
     val density = androidx.compose.ui.platform.LocalDensity.current
-    val cornerRadius = CardDefaults.CornerRadius
+    val cornerRadius = AppCardRadius
     val cornerRadiusPx = with(density) { cornerRadius.toPx() }
     val squircleEnabled = isSquircleEnabled()
     val cardShape = remember(cornerRadiusPx, squircleEnabled) {

@@ -35,6 +35,7 @@ import com.kelsuita.starswish.data.Appearance
 import com.kelsuita.starswish.data.Languages
 import com.kelsuita.starswish.data.SavingGoal
 import com.kelsuita.starswish.data.tr
+import com.kelsuita.starswish.ui.AppCardRadius
 import com.kelsuita.starswish.ui.ChoiceDropdownPreference
 import com.kelsuita.starswish.ui.DropdownChoice
 import com.kelsuita.starswish.ui.FontPreference
@@ -73,7 +74,7 @@ internal fun SettingsPage(
 ) {
     val modalBackdrop = LocalModalBackdrop.current
     SmallTitle(text = tr("settings.language"), insideMargin = SectionTitlePadding)
-    Card(Modifier.fillMaxWidth(), cornerRadius = 20.dp) {
+    Card(Modifier.fillMaxWidth(), cornerRadius = AppCardRadius) {
         GlassDropdownPreference(backdrop = modalBackdrop, title = tr("settings.language"),
             summary = if (Languages.choice == AppLanguage.FollowSystem)
                 tr("settings.follow_system_language", Languages.current.nativeName)
@@ -85,7 +86,7 @@ internal fun SettingsPage(
             onSelectedIndexChange = onLanguageChange)
     }
     SmallTitle(text = tr("settings.appearance"), insideMargin = SectionTitlePadding)
-    Card(Modifier.fillMaxWidth(), cornerRadius = 20.dp) {
+    Card(Modifier.fillMaxWidth(), cornerRadius = AppCardRadius) {
         ArrowPreference(title = tr("theme.title"), summary = tr("settings.theme_summary"), onClick = onOpenTheme)
         if (Languages.current.isChinese) {
             SwitchPreference(title = tr("settings.quote_enable"), summary = tr("settings.quote_summary"),
@@ -94,11 +95,11 @@ internal fun SettingsPage(
         }
     }
     SmallTitle(text = tr("settings.backup"), insideMargin = SectionTitlePadding)
-    Card(Modifier.fillMaxWidth(), cornerRadius = 20.dp) {
+    Card(Modifier.fillMaxWidth(), cornerRadius = AppCardRadius) {
         ArrowPreference(title = tr("settings.import_export"), summary = tr("settings.import_export_summary"), onClick = onOpenBackup)
     }
     SmallTitle(text = tr("settings.app"), insideMargin = SectionTitlePadding)
-    Card(Modifier.fillMaxWidth(), cornerRadius = 20.dp) {
+    Card(Modifier.fillMaxWidth(), cornerRadius = AppCardRadius) {
         ArrowPreference(title = tr("about.title"), summary = tr("about.summary"), onClick = onOpenAbout)
         if (developerMode) {
             ArrowPreference(title = tr("settings.developer_options"),
@@ -134,7 +135,7 @@ internal fun ColumnScope.ThemeSettingsPage(
         onSelectMode = { value -> onUpdateAppearance { copy(themeMode = value) } },
     )
     SmallTitle(text = tr("settings.theme"), insideMargin = SectionTitlePadding)
-    Card(Modifier.fillMaxWidth(), cornerRadius = 20.dp) {
+    Card(Modifier.fillMaxWidth(), cornerRadius = AppCardRadius) {
         SwitchPreference(title = tr("theme.pure_black"), summary = tr("theme.pure_black_summary"),
             checked = appearance.pureBlackBackground,
             onCheckedChange = { value -> onUpdateAppearance { copy(pureBlackBackground = value) } })
@@ -178,7 +179,7 @@ internal fun ColumnScope.ThemeSettingsPage(
         }
     }
     SmallTitle(text = tr("settings.interaction"), insideMargin = SectionTitlePadding)
-    Card(Modifier.fillMaxWidth(), cornerRadius = 20.dp) {
+    Card(Modifier.fillMaxWidth(), cornerRadius = AppCardRadius) {
         SwitchPreference(title = tr("settings.floating_bar_enabled"), summary = tr("settings.floating_bar_summary"),
             checked = appearance.floatingNavBar,
             onCheckedChange = { value -> onUpdateAppearance { copy(floatingNavBar = value) } })
@@ -206,7 +207,7 @@ internal fun ColumnScope.ThemeSettingsPage(
         }
     }
     SmallTitle(text = tr("nav.home"), insideMargin = SectionTitlePadding)
-    Card(Modifier.fillMaxWidth(), cornerRadius = 20.dp) {
+    Card(Modifier.fillMaxWidth(), cornerRadius = AppCardRadius) {
         ArrowPreference(title = tr("settings.banner_decimals"),
             summary = tr("settings.banner_decimals_summary", appearance.bannerDecimals),
             onClick = onOpenBannerDecimals)
@@ -309,7 +310,7 @@ internal fun DeveloperOptionsPage(
     onIosBarBlurRadiusChange: (Int) -> Unit,
     onIosBarBlurRadiusChangeFinished: () -> Unit,
 ) {
-    Card(Modifier.fillMaxWidth(), cornerRadius = 20.dp) {
+    Card(Modifier.fillMaxWidth(), cornerRadius = AppCardRadius) {
         SwitchPreference(title = tr("settings.developer_options"),
             summary = tr("settings.developer_options_summary"),
             checked = developerMode,
@@ -317,7 +318,7 @@ internal fun DeveloperOptionsPage(
     }
     if (developerMode) {
         SmallTitle(text = tr("settings.developer_accounts"), insideMargin = SectionTitlePadding)
-        Card(Modifier.fillMaxWidth(), cornerRadius = 20.dp) {
+        Card(Modifier.fillMaxWidth(), cornerRadius = AppCardRadius) {
             SwitchPreference(title = tr("settings.webdav_balance"),
                 summary = tr("settings.webdav_balance_summary"),
                 checked = webDavMode,
@@ -331,7 +332,7 @@ internal fun DeveloperOptionsPage(
             onRadiusChangeFinished = onIosBarBlurRadiusChangeFinished,
         )
         SmallTitle(text = tr("settings.developer_more_info"), insideMargin = SectionTitlePadding)
-        Card(Modifier.fillMaxWidth(), cornerRadius = 20.dp) {
+        Card(Modifier.fillMaxWidth(), cornerRadius = AppCardRadius) {
             // Informational only: which branch and commit this copy was built from.
             BasicComponent(
                 title = tr("settings.developer_branch"),
