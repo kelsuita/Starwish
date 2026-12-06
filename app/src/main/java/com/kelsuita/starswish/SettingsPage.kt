@@ -60,6 +60,7 @@ import com.kelsuita.starswish.ui.SectionTitlePadding
 import com.kelsuita.starswish.ui.ThemeModePicker
 import com.kelsuita.starswish.ui.iconClose
 import com.kelsuita.starswish.ui.iconOk
+import kotlin.math.abs
 import kotlin.math.roundToInt
 import top.yukonga.miuix.kmp.basic.BasicComponent
 import top.yukonga.miuix.kmp.basic.Card
@@ -409,6 +410,34 @@ internal fun NavigationSettingsPage(
 }
 
 /**
+ * The preview sits inside the page's vertical scroller. Once a gesture clearly moves vertically,
+ * eat it so adjusting the specimen cannot also drag the settings page; horizontal drags and taps
+ * still reach the bar.
+ */
+private fun Modifier.blockPreviewVerticalScroll(): Modifier = pointerInput(Unit) {
+    val touchSlop = viewConfiguration.touchSlop
+    awaitEachGesture {
+        val down = awaitFirstDown(requireUnconsumed = false)
+        var lockedToVertical = false
+        var lockedToHorizontal = false
+        while (true) {
+            val event = awaitPointerEvent()
+            val change = event.changes.firstOrNull { it.id == down.id } ?: break
+            if (!change.pressed) break
+            if (!lockedToVertical && !lockedToHorizontal) {
+                val dx = change.position.x - down.position.x
+                val dy = change.position.y - down.position.y
+                when {
+                    abs(dy) > touchSlop && abs(dy) > abs(dx) -> lockedToVertical = true
+                    abs(dx) > touchSlop -> lockedToHorizontal = true
+                }
+            }
+            if (lockedToVertical) change.consume()
+        }
+    }
+}
+
+/**
  * A live specimen of the real bottom bar. Taps only move the preview selection; they never
  * navigate, so the page stays put while the user compares styles.
  */
@@ -450,23 +479,28 @@ private fun NavigationPreviewCard(
                         .layerBackdrop(previewBackdrop),
                 )
             }
-            StarwishNavigationBar(
-                items = navItems,
-                badges = navBadges,
-                selectedIndex = previewIndex,
-                onSelect = { previewIndex = it },
-                floating = appearance.floatingNavBar,
-                style = appearance.floatingNavBarStyle,
-                selectedColor = navSelectedColor,
-                background = pageBackground,
-                backdrop = previewBackdrop,
-                isBlurActive = previewBackdrop != null,
-                isDark = dark,
-                iosBarBlurRadiusPx = iosBarBlurRadius.toFloat(),
-                modifier = Modifier.align(Alignment.Center),
-                defaultWindowInsetsPadding = false,
-                iosBottomPadding = 0.dp,
-            )
+            Box(
+                modifier = Modifier
+                    .align(Alignment.Center)
+                    .blockPreviewVerticalScroll(),
+            ) {
+                StarwishNavigationBar(
+                    items = navItems,
+                    badges = navBadges,
+                    selectedIndex = previewIndex,
+                    onSelect = { previewIndex = it },
+                    floating = appearance.floatingNavBar,
+                    style = appearance.floatingNavBarStyle,
+                    selectedColor = navSelectedColor,
+                    background = pageBackground,
+                    backdrop = previewBackdrop,
+                    isBlurActive = previewBackdrop != null,
+                    isDark = dark,
+                    iosBarBlurRadiusPx = iosBarBlurRadius.toFloat(),
+                    defaultWindowInsetsPadding = false,
+                    iosBottomPadding = 0.dp,
+                )
+            }
         }
     }
 }
