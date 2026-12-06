@@ -716,11 +716,13 @@ private fun FontOption(
 }
 
 private const val SAMPLE_TEXT_CN = "天地玄黄 宇宙洪荒"
+private const val SAMPLE_TEXT_EN = "The Quick Brown Fox Jumps"
+private const val SAMPLE_TEXT_NUM = "0123456789 !@#$%&"
 
 /**
- * A single 24sp specimen of the demo's sample line. 全部生效 replaces the Miuix styles themselves,
- * while the partial scopes only hand the family to the banner or quote, so the specimen borrows
- * those locals to keep the line on the picked face either way.
+ * The demo's three-line 24sp specimen. 全部生效 replaces the Miuix styles themselves, while the
+ * partial scopes only hand the family to the banner or quote, so the specimen borrows those
+ * locals to keep every line on the picked face either way.
  */
 @Composable
 internal fun FontPreviewCard() {
@@ -731,14 +733,30 @@ internal fun FontPreviewCard() {
         cornerRadius = 16.dp,
         insideMargin = PaddingValues(horizontal = 16.dp),
     ) {
-        Text(
-            text = SAMPLE_TEXT_CN,
-            style = MiuixTheme.textStyles.title2,
-            color = MiuixTheme.colorScheme.onSurface,
-            fontFamily = scopedFamily,
+        Column(
             modifier = Modifier
                 .fillMaxWidth()
                 .padding(vertical = 16.dp),
-        )
+            verticalArrangement = Arrangement.spacedBy(2.dp),
+        ) {
+            Text(
+                text = SAMPLE_TEXT_CN,
+                style = MiuixTheme.textStyles.title2,
+                color = MiuixTheme.colorScheme.onSurface,
+                fontFamily = scopedFamily,
+            )
+            Text(
+                text = SAMPLE_TEXT_EN,
+                style = MiuixTheme.textStyles.title2,
+                color = MiuixTheme.colorScheme.onSurface,
+                fontFamily = scopedFamily,
+            )
+            Text(
+                text = SAMPLE_TEXT_NUM,
+                style = MiuixTheme.textStyles.title2,
+                color = MiuixTheme.colorScheme.onSurfaceVariantSummary,
+                fontFamily = scopedFamily,
+            )
+        }
     }
 }
