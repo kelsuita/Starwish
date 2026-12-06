@@ -94,7 +94,6 @@ import java.text.SimpleDateFormat
 import java.util.Date
 import java.util.Locale
 import top.yukonga.miuix.kmp.basic.*
-import top.yukonga.miuix.kmp.squircle.squircleBorder
 import top.yukonga.miuix.kmp.theme.MiuixTheme
 import com.kelsuita.starswish.ui.AccountEditor
 import com.kelsuita.starswish.ui.AppDialog
@@ -1271,18 +1270,23 @@ internal fun SavingsApp(
                         // The same banner and quote the home page draws, so the scoped fonts and
                         // the weight slider can be judged in place instead of on a mock card.
                         // Previews are display-only: no press feedback, clicks or long-press nav.
-                        // One outlined card frames the whole preview block, the way a card
-                        // grouping the banner and quote would read, instead of outlining each.
+                        // One Miuix card groups the whole preview block. It stays on the
+                        // standard surfaceContainer fill with no outline, so the grouping reads
+                        // from the card surface like every other card instead of a drawn frame.
                         BoxWithConstraints(Modifier.fillMaxWidth()) {
                             val density = LocalDensity.current
-                            // Shrink the preview as a whole just enough that the 8dp inset does not
-                            // change how the banner lays out its title at the same font weight.
-                            val scale = if (maxWidth > 16.dp) {
-                                ((maxWidth - 16.dp) / maxWidth).coerceIn(0.85f, 1f)
+                            // Shrink the preview as a whole just enough that the card's 12dp
+                            // inside margin does not change how the banner lays out its title.
+                            val scale = if (maxWidth > 24.dp) {
+                                ((maxWidth - 24.dp) / maxWidth).coerceIn(0.85f, 1f)
                             } else {
                                 1f
                             }
-                            Box(Modifier.fillMaxWidth().padding(8.dp)) {
+                            Card(
+                                modifier = Modifier.fillMaxWidth(),
+                                cornerRadius = AppCardRadius,
+                                insideMargin = PaddingValues(12.dp),
+                            ) {
                                 CompositionLocalProvider(
                                     LocalDensity provides Density(
                                         density = density.density * scale,
@@ -1302,10 +1306,6 @@ internal fun SavingsApp(
                                     }
                                 }
                             }
-                            // Drawn last so the single frame sits outside the preview cards and
-                            // keeps a little breathing room instead of touching their edges.
-                            Box(Modifier.matchParentSize().squircleBorder(
-                                1.dp, MiuixTheme.colorScheme.outline, AppCardRadius))
                         }
                     },
                 )
