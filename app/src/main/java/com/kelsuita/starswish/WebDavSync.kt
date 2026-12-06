@@ -365,13 +365,7 @@ internal class WebDavSync(
             Column(Modifier.fillMaxWidth().verticalScroll(rememberScrollState()).padding(innerPadding)
                 .navigationBarsPadding().padding(bottom = 16.dp)) {
                 SmallTitle(text = tr("webdav.account_config"), insideMargin = SectionTitlePadding)
-                GlassCard(
-                    Modifier.fillMaxWidth(),
-                    colors = CardDefaults.defaultColors(
-                        color = MiuixTheme.colorScheme.surfaceContainerHigh,
-                        contentColor = MiuixTheme.colorScheme.onSurfaceContainer,
-                    ),
-                ) {
+                GlassCard(Modifier.fillMaxWidth()) {
                     Column(Modifier.padding(start = 16.dp, end = 16.dp, top = 12.dp, bottom = 16.dp),
                         verticalArrangement = Arrangement.spacedBy(12.dp)) {
                         GlassTextField(state = webDavUrl, label = tr("webdav.url"),
