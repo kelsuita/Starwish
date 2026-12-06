@@ -381,35 +381,12 @@ private const val KnownCreationTime = 946_684_800_000L
     val progress = animateFloatAsState(shownProgress, tween(650), label = "goal-progress")
     val percentLabel = formatBannerPercent(shownProgress, decimals)
     Panel {
-        Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(12.dp)) {
-            IconTile("star")
-            Column(Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(2.dp)) {
-                Text(goal.title, style = MiuixTheme.textStyles.title4, fontWeight = FontWeight.Bold, maxLines = 1,
-                    overflow = androidx.compose.ui.text.style.TextOverflow.Ellipsis)
-                // The line under the name reads the goal's own dates: when it finished for a vault
-                // card, its deadline, or when it started counting. A balance goal has no start day
-                // to name, so it gets no line; deadlines only ever read as "…截止".
-                val subtitle = when {
-                    archived -> goal.archivedAt.takeIf { it > 0L }
-                        ?.let { tr("goal.achieved_on", achievedDate(it)) }
-                    goal.deadline.isNotBlank() -> tr("goal.deadline_on", dateLabel(goal.deadline))
-                    goal.mode == GoalMode.BALANCE -> null
-                    goal.createdAt >= KnownCreationTime -> tr("goal.count_from_creation", dateLabel(goal.createdAt))
-                    // Very old records synthesised a 1970 stamp instead of a real creation time.
-                    else -> tr("goal.count_from_creation_unknown")
-                }
-                if (subtitle != null) {
-                    Text(subtitle, style = MiuixTheme.textStyles.footnote2,
-                        color = MiuixTheme.colorScheme.onSurfaceVariantSummary, maxLines = 1,
-                        overflow = androidx.compose.ui.text.style.TextOverflow.Ellipsis)
-                }
-            }
-            // Collapsed cards hand the corner to the menu and drop the chip entirely, 已达成
-            // included: the vault is what marks a finished wish there.
-            if (!collapseActions) {
-                StatusPill(when { completed || archived -> tr("goal.completed"); saved == null -> tr("currency.unavailable"); else -> tr("goal.in_progress") })
-            }
-            if (collapseActions) {
+        // The account cards use Miuix's BasicComponent for this row, so the wish card does too:
+        // same 56dp row, 8dp icon gap and centred title block as the accounts list.
+        val headerActions: @Composable RowScope.() -> Unit = if (collapseActions) {
+            {
+                // Collapsed cards hand the corner to the menu and drop the chip entirely, 已达成
+                // included: the vault is what marks a finished wish there.
                 // 苦尽甘来 comes first: a finished wish is about to leave this list, so its one
                 // meaningful action should not sit under the routine ones.
                 val actions = buildList {
@@ -422,8 +399,36 @@ private const val KnownCreationTime = 946_684_800_000L
                 MoreMenu(
                     description = tr("goal.menu"),
                     entries = listOf(DropdownEntry(actions)),
-                    modifier = Modifier.padding(start = 4.dp),
                 )
+            }
+        } else {
+            {
+                StatusPill(when { completed || archived -> tr("goal.completed"); saved == null -> tr("currency.unavailable"); else -> tr("goal.in_progress") })
+            }
+        }
+        BasicComponent(
+            startAction = { IconTile("star") },
+            endActions = headerActions,
+            insideMargin = PaddingValues(0.dp),
+        ) {
+            Text(goal.title, style = MiuixTheme.textStyles.title4, fontWeight = FontWeight.Bold, maxLines = 1,
+                overflow = androidx.compose.ui.text.style.TextOverflow.Ellipsis)
+            // The line under the name reads the goal's own dates: when it finished for a vault
+            // card, its deadline, or when it started counting. A balance goal has no start day
+            // to name, so it gets no line; deadlines only ever read as "…截止".
+            val subtitle = when {
+                archived -> goal.archivedAt.takeIf { it > 0L }
+                    ?.let { tr("goal.achieved_on", achievedDate(it)) }
+                goal.deadline.isNotBlank() -> tr("goal.deadline_on", dateLabel(goal.deadline))
+                goal.mode == GoalMode.BALANCE -> null
+                goal.createdAt >= KnownCreationTime -> tr("goal.count_from_creation", dateLabel(goal.createdAt))
+                // Very old records synthesised a 1970 stamp instead of a real creation time.
+                else -> tr("goal.count_from_creation_unknown")
+            }
+            if (subtitle != null) {
+                Text(subtitle, style = MiuixTheme.textStyles.footnote2,
+                    color = MiuixTheme.colorScheme.onSurfaceVariantSummary, maxLines = 1,
+                    overflow = androidx.compose.ui.text.style.TextOverflow.Ellipsis)
             }
         }
         Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceBetween, verticalAlignment = Alignment.Bottom) {
