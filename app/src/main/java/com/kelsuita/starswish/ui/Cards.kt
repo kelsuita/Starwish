@@ -185,6 +185,36 @@ internal val SectionTitlePadding = PaddingValues(start = 16.dp, top = 8.dp, bott
 internal val AppCardRadius = 20.dp
 
 /**
+ * Puts a section heading and the card it introduces in the same layout node.
+ *
+ * SmallTitle already carries an 8dp bottom inset. The page's 12dp item spacing belongs between
+ * sections, so allowing it to separate the title from its own card adds up to a 20dp gap and makes
+ * the heading float between two groups. Nesting removes that extra 12dp without changing the gap
+ * between adjacent sections.
+ */
+@Composable
+internal fun CardSection(
+    title: String,
+    content: @Composable ColumnScope.() -> Unit,
+) {
+    CardSection(
+        header = { SmallTitle(text = title, insideMargin = SectionTitlePadding) },
+        content = content,
+    )
+}
+
+@Composable
+internal fun CardSection(
+    header: @Composable () -> Unit,
+    content: @Composable ColumnScope.() -> Unit,
+) {
+    Column {
+        header()
+        content()
+    }
+}
+
+/**
  * The read-only card surfaces: the banner, the wish card and the small pieces they are built
  * from (section headings, status pill, icon tile, empty state, help step).
  */

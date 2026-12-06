@@ -274,38 +274,40 @@ import top.yukonga.miuix.kmp.theme.ThemePaletteStyle
             keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Ascii),
             colors = dialogFieldColors(dateError.isNotEmpty()))
         FieldError(dateError)
-        SmallTitle(text = tr("goal.linked_accounts"), insideMargin = SectionTitlePadding)
-        if (accounts.isEmpty()) {
-            Note(tr("goal.no_accounts"))
-            Button(onClick = onAddAccount, modifier = Modifier.fillMaxWidth()) { Text(tr("account.add_savings")) }
-        } else {
-            GlassCard(Modifier.fillMaxWidth()) {
-                accounts.forEach { account ->
-                    CheckboxPreference(
-                        title = account.name,
-                        summary = Money.display(account.balance, account.currency),
-                        checked = account.id in selected,
-                        onCheckedChange = { isChecked ->
-                            selected = if (isChecked) selected + account.id else selected - account.id
-                        },
-                    )
+        CardSection(title = tr("goal.linked_accounts")) {
+            if (accounts.isEmpty()) {
+                Note(tr("goal.no_accounts"))
+                Button(onClick = onAddAccount, modifier = Modifier.fillMaxWidth()) { Text(tr("account.add_savings")) }
+            } else {
+                GlassCard(Modifier.fillMaxWidth()) {
+                    accounts.forEach { account ->
+                        CheckboxPreference(
+                            title = account.name,
+                            summary = Money.display(account.balance, account.currency),
+                            checked = account.id in selected,
+                            onCheckedChange = { isChecked ->
+                                selected = if (isChecked) selected + account.id else selected - account.id
+                            },
+                        )
+                    }
                 }
             }
         }
-        SmallTitle(text = tr("goal.calculation_mode"), insideMargin = SectionTitlePadding)
-        GlassCard(Modifier.fillMaxWidth()) {
-            RadioButtonPreference(
-                title = tr("goal.current_balance"),
-                summary = tr("goal.mode_balance_summary"),
-                selected = !growth,
-                onClick = { growth = false },
-            )
-            RadioButtonPreference(
-                title = tr("goal.start_now"),
-                summary = tr("goal.mode_growth_summary"),
-                selected = growth,
-                onClick = { growth = true },
-            )
+        CardSection(title = tr("goal.calculation_mode")) {
+            GlassCard(Modifier.fillMaxWidth()) {
+                RadioButtonPreference(
+                    title = tr("goal.current_balance"),
+                    summary = tr("goal.mode_balance_summary"),
+                    selected = !growth,
+                    onClick = { growth = false },
+                )
+                RadioButtonPreference(
+                    title = tr("goal.start_now"),
+                    summary = tr("goal.mode_growth_summary"),
+                    selected = growth,
+                    onClick = { growth = true },
+                )
+            }
         }
     }
 }
@@ -375,18 +377,19 @@ import top.yukonga.miuix.kmp.theme.ThemePaletteStyle
         // image of this list. Archived wishes are left out: they are no longer editable.
         val editableGoals = goals.filter { !it.archived }
         if (existing != null && editableGoals.isNotEmpty()) {
-            SmallTitle(text = tr("account.linked_goals"), insideMargin = SectionTitlePadding)
-            GlassCard(Modifier.fillMaxWidth()) {
-                editableGoals.forEach { goal ->
-                    val isLinked = goal.id in linkedGoalIds
-                    CheckboxPreference(
-                        title = goal.title,
-                        summary = tr("goal.target_amount_line", Money.display(goal.target, goal.currency)),
-                        checked = isLinked,
-                        onCheckedChange = { checked ->
-                            linkedGoalIds = if (checked) linkedGoalIds + goal.id else linkedGoalIds - goal.id
-                        },
-                    )
+            CardSection(title = tr("account.linked_goals")) {
+                GlassCard(Modifier.fillMaxWidth()) {
+                    editableGoals.forEach { goal ->
+                        val isLinked = goal.id in linkedGoalIds
+                        CheckboxPreference(
+                            title = goal.title,
+                            summary = tr("goal.target_amount_line", Money.display(goal.target, goal.currency)),
+                            checked = isLinked,
+                            onCheckedChange = { checked ->
+                                linkedGoalIds = if (checked) linkedGoalIds + goal.id else linkedGoalIds - goal.id
+                            },
+                        )
+                    }
                 }
             }
             Note(tr("account.linked_goals_note"))

@@ -9,9 +9,9 @@ import top.yukonga.miuix.kmp.preference.ArrowPreference
 import com.kelsuita.starswish.data.*
 import top.yukonga.miuix.kmp.basic.*
 import com.kelsuita.starswish.ui.AppCardRadius
+import com.kelsuita.starswish.ui.CardSection
 import com.kelsuita.starswish.ui.Note
 import com.kelsuita.starswish.ui.Panel
-import com.kelsuita.starswish.ui.SectionTitlePadding
 
 @Composable
 internal fun BackupPage(
@@ -26,9 +26,10 @@ internal fun BackupPage(
             enabled = !busy, onClick = onImport)
     }
     if (busy) Note(tr("backup.processing"))
-    SmallTitle(tr("common.notice"), insideMargin = SectionTitlePadding)
-    Panel {
-        Note(tr("backup.plain_json_note"))
-        Note(tr("backup.excludes_note"))
+    CardSection(title = tr("common.notice")) {
+        Panel {
+            Note(tr("backup.plain_json_note"))
+            Note(tr("backup.excludes_note"))
+        }
     }
 }

@@ -201,41 +201,41 @@ internal fun AboutPage(
                 // SmallTitle padding so it lines up with the card's text rather than its edge.
                 Column(Modifier.fillMaxWidth().padding(horizontal = 12.dp)) {
                     SmallTitle(text = tr("about.credits"), insideMargin = SectionTitlePadding)
-                }
-                GlassCard(
-                    modifier = Modifier.fillMaxWidth().padding(horizontal = 12.dp),
-                    colors = GlassCardDefaults.colors(color = glassFill),
-                ) {
-                    CreditRow(
-                        title = "Miuix",
-                        summary = tr("about.credits_miuix"),
-                        endLabel = "GitHub",
-                        url = "https://github.com/compose-miuix-ui/miuix",
-                    )
-                    CreditRow(
-                        title = "Jetpack Compose",
-                        summary = tr("about.credits_compose"),
-                        endLabel = "Android",
-                        url = "https://developer.android.com/jetpack/compose",
-                    )
-                    CreditRow(
-                        title = "kotlinx.serialization",
-                        summary = tr("about.credits_serialization"),
-                        endLabel = "GitHub",
-                        url = "https://github.com/Kotlin/kotlinx.serialization",
-                    )
-                    CreditRow(
-                        title = "OkHttp",
-                        summary = tr("about.credits_okhttp"),
-                        endLabel = "GitHub",
-                        url = "https://github.com/square/okhttp",
-                    )
-                    CreditRow(
-                        title = "Zip4j",
-                        summary = tr("about.credits_zip4j"),
-                        endLabel = "GitHub",
-                        url = "https://github.com/srikanth-lingala/zip4j",
-                    )
+                    GlassCard(
+                        modifier = Modifier.fillMaxWidth(),
+                        colors = GlassCardDefaults.colors(color = glassFill),
+                    ) {
+                        CreditRow(
+                            title = "Miuix",
+                            summary = tr("about.credits_miuix"),
+                            endLabel = "GitHub",
+                            url = "https://github.com/compose-miuix-ui/miuix",
+                        )
+                        CreditRow(
+                            title = "Jetpack Compose",
+                            summary = tr("about.credits_compose"),
+                            endLabel = "Android",
+                            url = "https://developer.android.com/jetpack/compose",
+                        )
+                        CreditRow(
+                            title = "kotlinx.serialization",
+                            summary = tr("about.credits_serialization"),
+                            endLabel = "GitHub",
+                            url = "https://github.com/Kotlin/kotlinx.serialization",
+                        )
+                        CreditRow(
+                            title = "OkHttp",
+                            summary = tr("about.credits_okhttp"),
+                            endLabel = "GitHub",
+                            url = "https://github.com/square/okhttp",
+                        )
+                        CreditRow(
+                            title = "Zip4j",
+                            summary = tr("about.credits_zip4j"),
+                            endLabel = "GitHub",
+                            url = "https://github.com/srikanth-lingala/zip4j",
+                        )
+                    }
                 }
             }
         }

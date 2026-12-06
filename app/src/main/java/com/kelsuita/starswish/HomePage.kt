@@ -10,6 +10,7 @@ import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import com.kelsuita.starswish.ui.AppCardRadius
+import com.kelsuita.starswish.ui.CardSection
 import com.kelsuita.starswish.ui.MoreMenu
 import com.kelsuita.starswish.data.*
 import top.yukonga.miuix.kmp.basic.*
@@ -72,7 +73,7 @@ internal fun LazyListScope.homePageItems(
         }
     }
     if (captureStatusShown) item { captureStatus() }
-    item {
+    val goalHeader: @Composable () -> Unit = {
         Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceBetween,
             verticalAlignment = Alignment.CenterVertically) {
             SmallTitle(tr("home.goal_list"), insideMargin = SectionTitlePadding)
@@ -90,24 +91,33 @@ internal fun LazyListScope.homePageItems(
             }
         }
     }
-    if (activeGoals.isEmpty()) {
-        item {
-            EmptyCard("star", tr("home.first_wish_here"), tr("goal.create_intro"), tr("goal.create_my_goal")) {
-                onAdd()
-            }
+    val goalRow: @Composable (List<SavingGoal>) -> Unit = { pair ->
+        Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(12.dp)) {
+            pair.forEach { goal -> Box(Modifier.weight(1f)) { goalCard(goal) } }
+            if (pair.size == 1) Spacer(Modifier.weight(1f))
         }
     }
-    if (goalGrid) {
-        // Wider windows use two card columns; the sort page remains a single
-        // column because its drag maths is slot based.
-        items(activeGoals.chunked(2), key = { pair -> pair.first().id }) { pair ->
-            Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(12.dp)) {
-                pair.forEach { goal -> Box(Modifier.weight(1f)) { goalCard(goal) } }
-                if (pair.size == 1) Spacer(Modifier.weight(1f))
+    if (activeGoals.isEmpty()) {
+        item {
+            CardSection(header = goalHeader) {
+                EmptyCard("star", tr("home.first_wish_here"), tr("goal.create_intro"), tr("goal.create_my_goal")) {
+                    onAdd()
+                }
             }
         }
+    } else if (goalGrid) {
+        // Wider windows use two card columns; the sort page remains a single
+        // column because its drag maths is slot based.
+        val rows = activeGoals.chunked(2)
+        item(key = "home_goals_header") {
+            CardSection(header = goalHeader) { goalRow(rows.first()) }
+        }
+        items(rows.drop(1), key = { pair -> pair.first().id }) { pair -> goalRow(pair) }
     } else {
-        items(activeGoals, key = { it.id }) { goal -> goalCard(goal) }
+        item(key = "home_goals_header") {
+            CardSection(header = goalHeader) { goalCard(activeGoals.first()) }
+        }
+        items(activeGoals.drop(1), key = { it.id }) { goal -> goalCard(goal) }
     }
 }
 

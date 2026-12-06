@@ -8,6 +8,7 @@ import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
+import com.kelsuita.starswish.ui.CardSection
 import com.kelsuita.starswish.ui.MoreMenu
 import com.kelsuita.starswish.data.*
 import com.kelsuita.starswish.ui.primaryButtonColors
@@ -127,7 +128,7 @@ internal fun LazyListScope.accountPageItems(
             }
         }
     }
-    item {
+    val accountHeader: @Composable () -> Unit = {
         Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceBetween,
             verticalAlignment = Alignment.CenterVertically) {
             SmallTitle(tr("account.my_accounts"), insideMargin = SectionTitlePadding)
@@ -137,21 +138,30 @@ internal fun LazyListScope.accountPageItems(
             ))))
         }
     }
-    if (accounts.isEmpty()) {
-        item {
-            EmptyCard("bank", tr("goal.connect_first"), tr("account.empty_intro"), tr("account.add_first_account")) {
-                onAdd()
-            }
+    val accountRow: @Composable (List<BankAccount>) -> Unit = { pair ->
+        Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(12.dp)) {
+            pair.forEach { account -> Box(Modifier.weight(1f)) { accountCard(account) } }
+            if (pair.size == 1) Spacer(Modifier.weight(1f))
         }
     }
-    if (accountGrid) {
-        items(accounts.chunked(2), key = { pair -> pair.first().id }) { pair ->
-            Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(12.dp)) {
-                pair.forEach { account -> Box(Modifier.weight(1f)) { accountCard(account) } }
-                if (pair.size == 1) Spacer(Modifier.weight(1f))
+    if (accounts.isEmpty()) {
+        item {
+            CardSection(header = accountHeader) {
+                EmptyCard("bank", tr("goal.connect_first"), tr("account.empty_intro"), tr("account.add_first_account")) {
+                    onAdd()
+                }
             }
         }
+    } else if (accountGrid) {
+        val rows = accounts.chunked(2)
+        item(key = "account_list_header") {
+            CardSection(header = accountHeader) { accountRow(rows.first()) }
+        }
+        items(rows.drop(1), key = { pair -> pair.first().id }) { pair -> accountRow(pair) }
     } else {
-        items(accounts, key = { it.id }) { account -> accountCard(account) }
+        item(key = "account_list_header") {
+            CardSection(header = accountHeader) { accountCard(accounts.first()) }
+        }
+        items(accounts.drop(1), key = { it.id }) { account -> accountCard(account) }
     }
 }
