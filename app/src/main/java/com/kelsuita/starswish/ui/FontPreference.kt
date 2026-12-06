@@ -344,6 +344,7 @@ internal fun FontPreference(
         enabled = choice != AppFonts.FOLLOW_SYSTEM,
         valueRange = AppFonts.MIN_WEIGHT.toFloat()..AppFonts.MAX_WEIGHT.toFloat(),
         steps = 7,
+        showKeyPoints = true,
         hapticEffect = SliderDefaults.SliderHapticEffect.Step,
     )
 
