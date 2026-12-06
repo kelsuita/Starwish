@@ -36,4 +36,6 @@ data class Appearance(
     val fontScope: Int = AppFonts.SCOPE_ALL,
     /** Base weight of a custom/Noto font; 400 is the stock regular. 100..900 in steps of 100. */
     val fontWeight: Int = AppFonts.DEFAULT_WEIGHT,
+    /** A single-weight custom font can only fake bold, so the quote body is bolded synthetically. */
+    val boldSingleWeightQuote: Boolean = false,
 )

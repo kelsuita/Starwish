@@ -329,13 +329,14 @@ internal fun ColumnScope.ThemeSettingsPage(
 @Composable
 internal fun FontSettingsPage(
     appearance: Appearance,
+    quoteEnabled: Boolean,
     onUpdateAppearance: (Appearance.() -> Appearance) -> Unit,
     onNotice: (String) -> Unit,
 ) {
     SmallTitle(text = tr("theme.font_preview"), insideMargin = SectionTitlePadding)
     FontPreviewCard()
     Card(Modifier.fillMaxWidth(), cornerRadius = AppCardRadius) {
-        FontPreference(appearance, onUpdateAppearance, onNotice)
+        FontPreference(appearance, quoteEnabled, onUpdateAppearance, onNotice)
     }
 }
 

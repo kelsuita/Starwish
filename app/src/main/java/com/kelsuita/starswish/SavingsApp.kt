@@ -1261,6 +1261,7 @@ internal fun SavingsApp(
                 )
                 11 -> FontSettingsPage(
                     appearance = appearance,
+                    quoteEnabled = quoteEnabled,
                     onUpdateAppearance = { transform ->
                         mutate { store.saveAppearance(store.appearance().transform()) }
                     },

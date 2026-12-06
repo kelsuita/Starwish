@@ -5,8 +5,13 @@ import android.content.pm.PackageManager
 import android.os.Build
 import androidx.activity.compose.rememberLauncherForActivityResult
 import androidx.activity.result.contract.ActivityResultContracts
+import androidx.compose.animation.AnimatedVisibility
 import androidx.compose.animation.EnterTransition
 import androidx.compose.animation.ExitTransition
+import androidx.compose.animation.expandVertically
+import androidx.compose.animation.fadeIn
+import androidx.compose.animation.fadeOut
+import androidx.compose.animation.shrinkVertically
 import androidx.compose.foundation.ExperimentalFoundationApi
 import androidx.compose.foundation.combinedClickable
 import androidx.compose.foundation.interaction.MutableInteractionSource
@@ -71,6 +76,7 @@ import top.yukonga.miuix.kmp.glass.GlassDialogButtonRole
 import top.yukonga.miuix.kmp.icon.MiuixIcons
 import top.yukonga.miuix.kmp.icon.symbol.Ok
 import top.yukonga.miuix.kmp.preference.SliderPreference
+import top.yukonga.miuix.kmp.preference.SwitchPreference
 import top.yukonga.miuix.kmp.symbol.SymbolWeights
 import top.yukonga.miuix.kmp.symbol.rememberSymbolPainter
 import top.yukonga.miuix.kmp.theme.MiuixTheme
@@ -126,6 +132,7 @@ internal fun fontChoiceName(choice: Int): String = when (choice) {
 @Composable
 internal fun FontPreference(
     appearance: Appearance,
+    quoteEnabled: Boolean,
     onUpdateAppearance: (Appearance.() -> Appearance) -> Unit,
     onNotice: (String) -> Unit,
 ) {
@@ -189,6 +196,10 @@ internal fun FontPreference(
     val singleWeight = remember(choice, fontVersion) {
         choice == AppFonts.CUSTOM && AppFonts.isSingleWeight(AppFonts.customFile(context))
     }
+    // The quote only carries the custom family when the scope reaches it, and the card is hidden
+    // entirely outside the Chinese copy. Offering the switch elsewhere would bold the system font.
+    val boldQuoteVisible = quoteEnabled && singleWeight && chinese &&
+        (fontScope == AppFonts.SCOPE_ALL || AppFonts.quoteScoped(fontScope))
 
     // The permission is requested when the dialog is moved to the background, not at download
     // start: the dialog shows the progress anyway, and a denied request still downloads — the
@@ -364,6 +375,20 @@ internal fun FontPreference(
         showKeyPoints = true,
         hapticEffect = SliderDefaults.SliderHapticEffect.Step,
     )
+    AnimatedVisibility(
+        visible = boldQuoteVisible,
+        enter = expandVertically(expandFrom = Alignment.Top) + fadeIn(),
+        exit = shrinkVertically(shrinkTowards = Alignment.Top) + fadeOut(),
+    ) {
+        SwitchPreference(
+            title = tr("theme.font_bold_quote"),
+            summary = tr("theme.font_bold_quote_summary"),
+            checked = appearance.boldSingleWeightQuote,
+            onCheckedChange = { value ->
+                onUpdateAppearance { copy(boldSingleWeightQuote = value) }
+            },
+        )
+    }
 
     if (mounted.value && anchorBounds != Rect.Zero) {
         PopupLayout(

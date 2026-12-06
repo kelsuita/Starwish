@@ -338,6 +338,8 @@
   "theme.font_weight_unavailable": "Choose Custom font or Noto Serif CJK to adjust",
   "theme.font_weight_single": "This font has only one weight",
   "theme.font_weight_value": "%1$d · %2$s",
+  "theme.font_bold_quote": "Bold quote",
+  "theme.font_bold_quote_summary": "The font has a single weight, so the quote text is bolded synthetically",
   "theme.light": "Light",
   "theme.material3_palette": "Material 3 color spec version",
   "theme.mode": "Theme mode",

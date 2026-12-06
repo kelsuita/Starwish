@@ -338,6 +338,8 @@
   "theme.font_weight_unavailable": "選擇自訂字型或 Noto Serif CJK 後可調整",
   "theme.font_weight_single": "此字型只有單一字重",
   "theme.font_weight_value": "%1$d · %2$s",
+  "theme.font_bold_quote": "加粗一言",
+  "theme.font_bold_quote_summary": "字型只有單一字重，開啟後會合成加粗一言正文",
   "theme.light": "淺色",
   "theme.material3_palette": "Material 3 色彩規範版本",
   "theme.mode": "主題模式",

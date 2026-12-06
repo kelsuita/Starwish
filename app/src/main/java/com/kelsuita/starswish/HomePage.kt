@@ -6,6 +6,7 @@ import androidx.compose.foundation.lazy.items
 import androidx.compose.runtime.*
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import com.kelsuita.starswish.ui.AppCardRadius
@@ -48,6 +49,10 @@ internal fun LazyListScope.homePageItems(
 ) {
     // 珍藏馆 keeps the finished wishes out of the active list (and the banner).
     val activeGoals = goals.filter { !it.archived }
+    // A single-weight custom font cannot vary its outline, so the quote gets synthetic bold when
+    // the user opts in; the switch is only offered while the chosen scope includes the quote.
+    val boldQuote = appearance.boldSingleWeightQuote &&
+        (appearance.fontScope == AppFonts.SCOPE_ALL || AppFonts.quoteScoped(appearance.fontScope))
     val goalCard: @Composable (SavingGoal) -> Unit = { goal ->
         GoalCard(goal, accounts, rates = rates,
             onEdit = { onEdit(goal) },
@@ -63,7 +68,7 @@ internal fun LazyListScope.homePageItems(
     }
     if (quoteShown) {
         item(key = "home_quote") {
-            QuoteCard(quoteText, quoteLoading, quoteError, onRefreshQuote)
+            QuoteCard(quoteText, quoteLoading, quoteError, onRefreshQuote, bold = boldQuote)
         }
     }
     if (captureStatusShown) item { captureStatus() }
@@ -113,6 +118,7 @@ internal fun QuoteCard(
     error: Boolean,
     onRefresh: () -> Unit,
     interactive: Boolean = true,
+    bold: Boolean = false,
 ) {
     Card(
         Modifier.fillMaxWidth(),
@@ -128,6 +134,7 @@ internal fun QuoteCard(
             style = MiuixTheme.textStyles.body2,
             color = MiuixTheme.colorScheme.onSurfaceContainer,
             fontFamily = LocalQuoteFont.current,
+            fontWeight = if (bold) FontWeight.Bold else null,
             letterSpacing = 0.8.sp,
         )
         if (loading || error) {

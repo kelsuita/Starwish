@@ -110,8 +110,14 @@ class SavingsStore(context: Context) {
         // A single-face custom font has no weight to adjust, so older builds could leave a stale
         // value behind. Fold it back to the stock weight once; the slider is disabled from now on.
         val singleWeight = fontChoice == AppFonts.CUSTOM && AppFonts.isSingleWeight(customFile)
-        if (singleWeight && storedWeight != AppFonts.DEFAULT_WEIGHT) {
-            prefs.edit().putInt("font_weight", AppFonts.DEFAULT_WEIGHT).apply()
+        val storedBoldQuote = prefs.getBoolean("bold_single_weight_quote", false)
+        val resetWeight = singleWeight && storedWeight != AppFonts.DEFAULT_WEIGHT
+        val resetBoldQuote = !singleWeight && storedBoldQuote
+        if (resetWeight || resetBoldQuote) {
+            prefs.edit().also {
+                if (resetWeight) it.putInt("font_weight", AppFonts.DEFAULT_WEIGHT)
+                if (resetBoldQuote) it.putBoolean("bold_single_weight_quote", false)
+            }.apply()
         }
         return Appearance(
             prefs.getInt("theme_mode", 0).coerceIn(0, 2),
@@ -132,6 +138,7 @@ class SavingsStore(context: Context) {
             fontChoice = fontChoice,
             fontScope = prefs.getInt("font_scope", AppFonts.SCOPE_ALL).coerceIn(0, 3),
             fontWeight = if (singleWeight) AppFonts.DEFAULT_WEIGHT else storedWeight,
+            boldSingleWeightQuote = singleWeight && storedBoldQuote,
         )
     }
     fun saveAppearance(value: Appearance) {
@@ -158,7 +165,8 @@ class SavingsStore(context: Context) {
             .putBoolean("banner_all_goals", value.bannerAllGoals)
             .putInt("font_choice", fontChoice)
             .putInt("font_scope", value.fontScope.coerceIn(0, 3))
-            .putInt("font_weight", value.fontWeight).apply()
+            .putInt("font_weight", value.fontWeight)
+            .putBoolean("bold_single_weight_quote", value.boldSingleWeightQuote).apply()
     }
 
     /**
@@ -240,6 +248,7 @@ class SavingsStore(context: Context) {
             .putInt("font_choice", value.fontChoice.coerceIn(0, 2))
             .putInt("font_scope", value.fontScope.coerceIn(0, 3))
             .putInt("font_weight", value.fontWeight)
+            .putBoolean("bold_single_weight_quote", value.boldSingleWeightQuote)
             .putBoolean("goal_links_v2", true)
             .putInt("language_v2", backup.language)
             .remove("goal_sort").remove("vault_sort").remove("account_sort")
