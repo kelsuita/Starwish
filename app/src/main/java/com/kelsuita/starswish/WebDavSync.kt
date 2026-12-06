@@ -11,7 +11,10 @@ import androidx.compose.runtime.*
 import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.draw.alpha
 import androidx.compose.ui.graphics.vector.ImageVector
+import androidx.compose.ui.semantics.disabled
+import androidx.compose.ui.semantics.semantics
 import top.yukonga.miuix.kmp.blur.Backdrop
 import top.yukonga.miuix.kmp.glass.GlassBottomSheet
 import top.yukonga.miuix.kmp.glass.GlassCard
@@ -475,14 +478,15 @@ private fun SheetAction(
     enabled: Boolean = true,
     onClick: () -> Unit,
 ) {
-    if (enabled) {
-        GlassIconButton(onClick = onClick) {
-            Icon(icon, contentDescription = description, tint = MiuixTheme.colorScheme.onSurface)
-        }
-    } else {
-        // The rc03 glass icon button does not expose an enabled parameter.
-        IconButton(onClick = onClick, enabled = false) {
-            Icon(icon, contentDescription = description, tint = MiuixTheme.colorScheme.onSurface.copy(alpha = 0.38f))
-        }
+    // GlassIconButton has no enabled parameter. Keep the same glass pill and dim the whole
+    // button instead of swapping to a plain IconButton, which visibly changed material while a
+    // WebDAV read was in flight.
+    GlassIconButton(
+        onClick = { if (enabled) onClick() },
+        modifier = Modifier
+            .alpha(if (enabled) 1f else 0.38f)
+            .semantics { if (!enabled) disabled() },
+    ) {
+        Icon(icon, contentDescription = description, tint = MiuixTheme.colorScheme.onSurface)
     }
 }
