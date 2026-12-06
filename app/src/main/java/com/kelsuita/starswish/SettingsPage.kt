@@ -231,6 +231,9 @@ internal fun ColumnScope.ThemeSettingsPage(
                 checked = appearance.predictiveBackFix,
                 onCheckedChange = { value -> onUpdateAppearance { copy(predictiveBackFix = value) } })
         }
+        SwitchPreference(title = tr("settings.swipe_back"), summary = tr("settings.swipe_back_summary"),
+            checked = appearance.swipeBackEnabled,
+            onCheckedChange = { value -> onUpdateAppearance { copy(swipeBackEnabled = value) } })
     }
     SmallTitle(text = tr("nav.home"), insideMargin = SectionTitlePadding)
     Card(Modifier.fillMaxWidth(), cornerRadius = AppCardRadius) {

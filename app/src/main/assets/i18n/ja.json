@@ -233,6 +233,8 @@
   "settings.predictive_back_fix": "予測ジェスチャーの修復",
   "settings.predictive_back_fix_summary": "予測型戻るジェスチャーが正常に動作しないとき、星願独自のアニメーションを使用します",
   "settings.predictive_back_summary": "システムの予測型戻るアニメーションを使用",
+  "settings.swipe_back": "スワイプバック",
+  "settings.swipe_back_summary": "画面端から横にスワイプして戻る",
     "settings.collapse_card_actions": "カードのボタンをまとめる",
     "settings.collapse_card_actions_summary": "「残高を更新」「編集」「削除」をカード右上のメニューにまとめます",
   "settings.quote_enable": "一言を有効にする",

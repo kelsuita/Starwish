@@ -233,6 +233,8 @@
   "settings.predictive_back_fix": "Predictive gesture fix",
   "settings.predictive_back_fix_summary": "If predictive back gestures are not working correctly, use Starwish’s own animation",
   "settings.predictive_back_summary": "Use the system predictive-back animation",
+  "settings.swipe_back": "Swipe back gesture",
+  "settings.swipe_back_summary": "Swipe in from the screen edge to go back",
     "settings.collapse_card_actions": "Compact card menu",
     "settings.collapse_card_actions_summary": "Move update / edit / delete into a menu in each wish card corner",
   "settings.quote_enable": "Enable quote",

@@ -21,7 +21,7 @@ data class Appearance(
     val floatingNavBar: Boolean = false,
     /** 0 is the Miuix floating bar, 1 is the iOS-like floating bar. */
     val floatingNavBarStyle: Int = 0,
-    /** Use the platform predictive-back animation for the tab pager. */
+    /** Use the platform predictive-back animation for system back gestures. */
     val predictiveBackEnabled: Boolean = true,
     /** Decimal places shown on the home banner progress, 0 means a whole percent. */
     val bannerDecimals: Int = 0,
@@ -38,4 +38,6 @@ data class Appearance(
     val fontWeight: Int = AppFonts.DEFAULT_WEIGHT,
     /** A single-weight custom font can only fake bold, so the quote body is bolded synthetically. */
     val boldSingleWeightQuote: Boolean = false,
+    /** Let an edge swipe dismiss the current route, independent of system predictive back. */
+    val swipeBackEnabled: Boolean = true,
 )

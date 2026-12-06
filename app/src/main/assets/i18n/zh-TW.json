@@ -233,6 +233,8 @@
   "settings.predictive_back_fix": "預測手勢修復",
   "settings.predictive_back_fix_summary": "預測性返回手勢異常時開啟，使用星願自己的動畫接管",
   "settings.predictive_back_summary": "使用系統的預測性返回動畫",
+  "settings.swipe_back": "橫移返回手勢",
+  "settings.swipe_back_summary": "從螢幕邊緣橫移返回上一頁",
     "settings.collapse_card_actions": "收合卡片按鈕",
     "settings.collapse_card_actions_summary": "把「更新餘額」「編輯」「刪除」收進心願卡右上角的三點選單",
   "settings.quote_enable": "啟用一言",

@@ -139,6 +139,7 @@ class SavingsStore(context: Context) {
             fontScope = prefs.getInt("font_scope", AppFonts.SCOPE_ALL).coerceIn(0, 3),
             fontWeight = if (singleWeight) AppFonts.DEFAULT_WEIGHT else storedWeight,
             boldSingleWeightQuote = singleWeight && storedBoldQuote,
+            swipeBackEnabled = prefs.getBoolean("swipe_back_enabled", true),
         )
     }
     fun saveAppearance(value: Appearance) {
@@ -166,7 +167,8 @@ class SavingsStore(context: Context) {
             .putInt("font_choice", fontChoice)
             .putInt("font_scope", value.fontScope.coerceIn(0, 3))
             .putInt("font_weight", value.fontWeight)
-            .putBoolean("bold_single_weight_quote", value.boldSingleWeightQuote).apply()
+            .putBoolean("bold_single_weight_quote", value.boldSingleWeightQuote)
+            .putBoolean("swipe_back_enabled", value.swipeBackEnabled).apply()
     }
 
     /**
@@ -249,6 +251,7 @@ class SavingsStore(context: Context) {
             .putInt("font_scope", value.fontScope.coerceIn(0, 3))
             .putInt("font_weight", value.fontWeight)
             .putBoolean("bold_single_weight_quote", value.boldSingleWeightQuote)
+            .putBoolean("swipe_back_enabled", value.swipeBackEnabled)
             .putBoolean("goal_links_v2", true)
             .putInt("language_v2", backup.language)
             .remove("goal_sort").remove("vault_sort").remove("account_sort")

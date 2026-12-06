@@ -773,10 +773,10 @@ internal fun SavingsApp(
         effects = navEffects,
     ) {
       // NavDisplay owns both system predictive back and in-content swipe dismissal, including
-      // cancellation and settling. Physical swipe directions must be selected explicitly for RTL.
+      // cancellation and settling. The swipe switch is independent of the predictive-back
+      // animation, matching KernelSU's two settings. Physical directions are explicit for RTL.
       entry<AppRoute>(
-          swipeDismiss = when {
-              !appearance.predictiveBackEnabled -> NavSwipeDirection.None
+          swipeDismiss = if (!appearance.swipeBackEnabled) NavSwipeDirection.None else when {
               layoutDirection == androidx.compose.ui.unit.LayoutDirection.Rtl -> NavSwipeDirection.RightToLeft
               else -> NavSwipeDirection.LeftToRight
           },
