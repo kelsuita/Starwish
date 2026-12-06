@@ -29,17 +29,21 @@ internal fun BackupImportDialog(
                 title = tr("backup.import_title"),
                 onDismiss = { if (!busy) onDismiss() },
                 onDismissFinished = { onDismissFinished(); finished() },
+                actionSpacing = 24.dp,
+                actions = {
+                    Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(12.dp)) {
+                        DialogAction(text = tr("common.cancel"), onClick = onDismiss,
+                            enabled = !busy, modifier = Modifier.weight(1f))
+                        DialogAction(text = tr("backup.confirm_import"), onClick = { onConfirm(backup) },
+                            enabled = !busy, modifier = Modifier.weight(1f),
+                            role = GlassDialogButtonRole.Primary)
+                    }
+                },
             ) {
                 Note(tr("backup.confirm_summary", backup.accounts.size, backup.goals.size))
                 if (backup.exportedAt > 0L) {
                     val date = java.text.DateFormat.getDateTimeInstance().format(Date(backup.exportedAt))
                     Note(tr("backup.created_at", date))
-                }
-                Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(12.dp)) {
-                    DialogAction(text = tr("common.cancel"), onClick = onDismiss,
-                        enabled = !busy, modifier = Modifier.weight(1f))
-                    DialogAction(text = tr("backup.confirm_import"), onClick = { onConfirm(backup) }, enabled = !busy, modifier = Modifier.weight(1f),
-                        role = GlassDialogButtonRole.Primary)
                 }
             }
         }

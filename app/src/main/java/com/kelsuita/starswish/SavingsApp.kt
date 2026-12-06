@@ -1409,17 +1409,21 @@ internal fun SavingsApp(
             title = tr("accessibility.read_ledger_balance"),
             onDismiss = { disclosure = false },
             onDismissFinished = finished,
+            actionSpacing = 24.dp,
+            actions = {
+                Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(12.dp)) {
+                    DialogAction(text = tr("common.not_now"), onClick = { disclosure = false },
+                        modifier = Modifier.weight(1f))
+                    DialogAction(text = tr("accessibility.learn_and_open_settings"), onClick = {
+                        disclosure = false
+                        openReaderSettings()
+                    }, modifier = Modifier.weight(1f), role = GlassDialogButtonRole.Primary)
+                }
+            },
         ) {
             Note(tr("accessibility.enable_in_settings_note"))
             Note(tr("accessibility.permission_summary"))
             Note(tr("accessibility.privacy_detail"))
-            Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(12.dp)) {
-                DialogAction(text = tr("common.not_now"), onClick = { disclosure = false }, modifier = Modifier.weight(1f))
-                DialogAction(text = tr("accessibility.learn_and_open_settings"), onClick = {
-                    disclosure = false
-                    openReaderSettings()
-                }, modifier = Modifier.weight(1f), role = GlassDialogButtonRole.Primary)
-            }
         }
     }
     DialogHost(archivingVisible) { finished ->
