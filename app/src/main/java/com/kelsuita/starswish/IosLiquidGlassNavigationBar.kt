@@ -570,6 +570,9 @@ internal fun IosLiquidGlassNavigationBar(
                                 translationX = if (isLtr) progressOffset + panelOffset else -progressOffset + panelOffset
                             }
                             .clip(pillShape)
+                            // Opaque base hides the unselected row underneath; otherwise its
+                            // anti-aliased icon edge shows through the tint as a mismatched rim.
+                            .background(containerColor, pillShape)
                             .background(accentColor.copy(alpha = 0.15f), pillShape)
                             .height(56.dp)
                             .width(tabWidthDp),
