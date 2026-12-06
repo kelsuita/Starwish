@@ -153,7 +153,9 @@ class MainActivity : ComponentActivity() {
                     LocalDensity provides uiDensity,
                     LocalContentColor provides MiuixTheme.colorScheme.onBackground,
                     LocalStockPalette provides (appearance.accentIndex == 0),
-                    LocalCmfPalette provides (paletteStyle == ThemePaletteStyle.Cmf),
+                    // The palette style is ignored by the stock scheme and by Monet when no seed
+                    // is available; in those cases the CMF chip colours must not leak in either.
+                    LocalCmfPalette provides (seed != null && paletteStyle == ThemePaletteStyle.Cmf),
                     LocalBannerFont provides bannerFont,
                     LocalQuoteFont provides quoteFont,
                     LocalBaseTextStyles provides baseStyles,
