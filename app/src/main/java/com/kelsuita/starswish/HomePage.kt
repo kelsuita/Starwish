@@ -106,14 +106,20 @@ internal fun LazyListScope.homePageItems(
 }
 
 @Composable
-internal fun QuoteCard(quote: String?, loading: Boolean, error: Boolean, onRefresh: () -> Unit) {
+internal fun QuoteCard(
+    quote: String?,
+    loading: Boolean,
+    error: Boolean,
+    onRefresh: () -> Unit,
+    interactive: Boolean = true,
+) {
     Card(
         Modifier.fillMaxWidth(),
         cornerRadius = AppCardRadius,
         insideMargin = PaddingValues(horizontal = 16.dp, vertical = 14.dp),
         pressFeedbackType = PressFeedbackType.Sink,
-        showIndication = true,
-        onClick = if (loading) null else onRefresh,
+        showIndication = interactive,
+        onClick = if (interactive && !loading) onRefresh else null,
     ) {
         Text(
             text = quote ?: tr("settings.quote_loading"),

@@ -208,7 +208,8 @@ internal val AppCardRadius = 20.dp
 }
 
 @Composable fun Overview(goals: List<SavingGoal>, accounts: List<BankAccount>, appearance: Appearance,
-    deviceAccountName: String?, onOpenVault: () -> Unit, rates: ExchangeRates, rateStatus: String?) {
+    deviceAccountName: String?, onOpenVault: () -> Unit, rates: ExchangeRates, rateStatus: String?,
+    interactive: Boolean = true) {
     // "Add everything up" replaces the featured wish with the merged progress of every wish.
     // It needs at least one wish, otherwise the empty-state banner stays as it is.
     val aggregate = appearance.bannerAllGoals && goals.isNotEmpty()
@@ -255,10 +256,12 @@ internal val AppCardRadius = 20.dp
             contentDescription = tr("home.banner_description", title,
                 when { completed -> tr("home.completed"); known -> percentText; else -> tr("currency.unavailable") })
             // A long press has no visual affordance, so offer it as an explicit action too.
-            customActions = listOf(CustomAccessibilityAction(tr("vault.title")) {
-                onOpenVault()
-                true
-            })
+            if (interactive) {
+                customActions = listOf(CustomAccessibilityAction(tr("vault.title")) {
+                    onOpenVault()
+                    true
+                })
+            }
         }
     // 浅色横幅 sits on the theme's own surface card, so a wallpaper or fixed accent, Monet and
     // the pure-black scene keep tinting it instead of a hard-coded white.
@@ -268,7 +271,7 @@ internal val AppCardRadius = 20.dp
         // of dropping the amount line silently.
         emptyHint = if (!aggregate && featured != null && featured.accountIds.isEmpty())
             tr("account.add_before_goal") else null,
-        onOpenVault)
+        if (interactive) onOpenVault else null)
 }
 
 /**
@@ -292,7 +295,7 @@ private fun LightBanner(
     needsRates: Boolean,
     rateStatus: String?,
     emptyHint: String?,
-    onOpenVault: () -> Unit,
+    onOpenVault: (() -> Unit)?,
 ) {
     val uriHandler = LocalUriHandler.current
     val contentColor = MiuixTheme.colorScheme.onSurfaceContainer

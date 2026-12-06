@@ -47,6 +47,7 @@ import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.platform.LocalLayoutDirection
 import androidx.compose.ui.semantics.contentDescription
 import androidx.compose.ui.text.font.FontWeight
+import androidx.compose.ui.unit.Density
 import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
 import kotlinx.serialization.Serializable
@@ -72,6 +73,7 @@ import top.yukonga.miuix.kmp.nav.core.rememberNavSystemCornerRadius
 import top.yukonga.miuix.kmp.nav.transition.NavSwipeDirection
 import top.yukonga.miuix.kmp.nav.transition.NavTransitions
 import com.kelsuita.starswish.ui.AboutBackground
+import com.kelsuita.starswish.ui.AppCardRadius
 import com.kelsuita.starswish.ui.iconBack
 import com.kelsuita.starswish.ui.LocalModalBackdrop
 import com.kelsuita.starswish.ui.iconBankCards
@@ -92,6 +94,7 @@ import java.text.SimpleDateFormat
 import java.util.Date
 import java.util.Locale
 import top.yukonga.miuix.kmp.basic.*
+import top.yukonga.miuix.kmp.squircle.squircleBorder
 import top.yukonga.miuix.kmp.theme.MiuixTheme
 import com.kelsuita.starswish.ui.AccountEditor
 import com.kelsuita.starswish.ui.AppDialog
@@ -1267,11 +1270,42 @@ internal fun SavingsApp(
                     preview = {
                         // The same banner and quote the home page draws, so the scoped fonts and
                         // the weight slider can be judged in place instead of on a mock card.
-                        Overview(goals.filter { !it.archived }, accounts, appearance, deviceAccountName,
-                            onOpenVault = { navigate(9) }, rates = rates, rateStatus = rateStatus)
-                        if (quoteShown) {
-                            QuoteCard(hitokoto, quoteLoading, quoteError,
-                                onRefresh = { scope.launch { loadQuote() } })
+                        // Previews are display-only: no press feedback, clicks or long-press nav.
+                        // One outlined card frames the whole preview block, the way a card
+                        // grouping the banner and quote would read, instead of outlining each.
+                        BoxWithConstraints(Modifier.fillMaxWidth()) {
+                            val density = LocalDensity.current
+                            // Shrink the preview as a whole just enough that the 8dp inset does not
+                            // change how the banner lays out its title at the same font weight.
+                            val scale = if (maxWidth > 16.dp) {
+                                ((maxWidth - 16.dp) / maxWidth).coerceIn(0.85f, 1f)
+                            } else {
+                                1f
+                            }
+                            Box(Modifier.fillMaxWidth().padding(8.dp)) {
+                                CompositionLocalProvider(
+                                    LocalDensity provides Density(
+                                        density = density.density * scale,
+                                        fontScale = density.fontScale,
+                                    ),
+                                ) {
+                                    Column(Modifier.fillMaxWidth()) {
+                                        Overview(goals.filter { !it.archived }, accounts, appearance,
+                                            deviceAccountName, onOpenVault = { navigate(9) }, rates = rates,
+                                            rateStatus = rateStatus, interactive = false)
+                                        if (quoteShown) {
+                                            Spacer(Modifier.height(12.dp))
+                                            QuoteCard(hitokoto, quoteLoading, quoteError,
+                                                onRefresh = { scope.launch { loadQuote() } },
+                                                interactive = false)
+                                        }
+                                    }
+                                }
+                            }
+                            // Drawn last so the single frame sits outside the preview cards and
+                            // keeps a little breathing room instead of touching their edges.
+                            Box(Modifier.matchParentSize().squircleBorder(
+                                1.dp, MiuixTheme.colorScheme.outline, AppCardRadius))
                         }
                     },
                 )
