@@ -206,11 +206,17 @@ internal fun FontPreference(
             try {
                 AppFonts.importCustom(context, uri)
                 fontVersion++
-                onUpdateAppearance { copy(fontChoice = AppFonts.CUSTOM) }
                 // A one-face file only has one outline, so the weight slider is disabled; say that
                 // plainly instead of leaving the user to wonder why the control stopped moving.
                 val imported = AppFonts.customFile(context)
-                if (AppFonts.isSingleWeight(imported)) {
+                val single = AppFonts.isSingleWeight(imported)
+                onUpdateAppearance {
+                    copy(
+                        fontChoice = AppFonts.CUSTOM,
+                        fontWeight = if (single) AppFonts.DEFAULT_WEIGHT else fontWeight,
+                    )
+                }
+                if (single) {
                     onNotice(tr("theme.font_weight_single"))
                 } else if (AppFonts.lacksUiWeights(imported, appearance.fontWeight)) {
                     onNotice(tr("theme.font_missing_weights"))

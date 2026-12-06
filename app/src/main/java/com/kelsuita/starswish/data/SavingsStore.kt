@@ -101,9 +101,17 @@ class SavingsStore(context: Context) {
         // choice is kept as stored: [reconcileNotoDownload] decides what an interrupted download
         // means, and the settings row needs the choice to offer the resume.
         val storedFont = prefs.getInt("font_choice", AppFonts.FOLLOW_SYSTEM).coerceIn(0, 2)
+        val customFile = AppFonts.customFile(appContext)
         val fontChoice = when (storedFont) {
-            AppFonts.CUSTOM -> if (AppFonts.customFile(appContext).isFile) storedFont else AppFonts.FOLLOW_SYSTEM
+            AppFonts.CUSTOM -> if (customFile.isFile) storedFont else AppFonts.FOLLOW_SYSTEM
             else -> storedFont
+        }
+        val storedWeight = AppFonts.normalizeWeight(prefs.getInt("font_weight", AppFonts.DEFAULT_WEIGHT))
+        // A single-face custom font has no weight to adjust, so older builds could leave a stale
+        // value behind. Fold it back to the stock weight once; the slider is disabled from now on.
+        val singleWeight = fontChoice == AppFonts.CUSTOM && AppFonts.isSingleWeight(customFile)
+        if (singleWeight && storedWeight != AppFonts.DEFAULT_WEIGHT) {
+            prefs.edit().putInt("font_weight", AppFonts.DEFAULT_WEIGHT).apply()
         }
         return Appearance(
             prefs.getInt("theme_mode", 0).coerceIn(0, 2),
@@ -123,7 +131,7 @@ class SavingsStore(context: Context) {
             predictiveBackFix = prefs.getBoolean("predictive_back_fix", false),
             fontChoice = fontChoice,
             fontScope = prefs.getInt("font_scope", AppFonts.SCOPE_ALL).coerceIn(0, 3),
-            fontWeight = AppFonts.normalizeWeight(prefs.getInt("font_weight", AppFonts.DEFAULT_WEIGHT)),
+            fontWeight = if (singleWeight) AppFonts.DEFAULT_WEIGHT else storedWeight,
         )
     }
     fun saveAppearance(value: Appearance) {
