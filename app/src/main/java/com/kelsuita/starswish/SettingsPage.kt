@@ -148,18 +148,6 @@ internal fun ColumnScope.ThemeSettingsPage(
     )
     SmallTitle(text = tr("settings.theme"), insideMargin = SectionTitlePadding)
     Card(Modifier.fillMaxWidth(), cornerRadius = AppCardRadius) {
-        SwitchPreference(title = tr("theme.pure_black"), summary = tr("theme.pure_black_summary"),
-            checked = appearance.pureBlackBackground,
-            onCheckedChange = { value -> onUpdateAppearance { copy(pureBlackBackground = value) } })
-        SwitchPreference(title = tr("theme.blur"), summary = if (Build.VERSION.SDK_INT >= 33) tr("settings.blur_summary") else tr("theme.needs_android13"),
-            enabled = Build.VERSION.SDK_INT >= 33,
-            checked = appearance.blurEnabled,
-            onCheckedChange = { value -> onUpdateAppearance { copy(blurEnabled = value) } })
-        ArrowPreference(
-            title = tr("theme.font"),
-            summary = fontChoiceName(appearance.fontChoice),
-            onClick = onOpenFont,
-        )
         ChoiceDropdownPreference(backdrop = modalBackdrop, title = tr("theme.accent"), summary = tr("theme.choose_accent"),
             choices = listOf(
                 DropdownChoice(tr("theme.palette_default")),
@@ -177,6 +165,18 @@ internal fun ColumnScope.ThemeSettingsPage(
             ),
             selectedIndex = appearance.accentIndex,
             onSelectedIndexChange = { value -> onUpdateAppearance { copy(accentIndex = value) } })
+        SwitchPreference(title = tr("theme.pure_black"), summary = tr("theme.pure_black_summary"),
+            checked = appearance.pureBlackBackground,
+            onCheckedChange = { value -> onUpdateAppearance { copy(pureBlackBackground = value) } })
+        SwitchPreference(title = tr("theme.blur"), summary = if (Build.VERSION.SDK_INT >= 33) tr("settings.blur_summary") else tr("theme.needs_android13"),
+            enabled = Build.VERSION.SDK_INT >= 33,
+            checked = appearance.blurEnabled,
+            onCheckedChange = { value -> onUpdateAppearance { copy(blurEnabled = value) } })
+        ArrowPreference(
+            title = tr("theme.font"),
+            summary = fontChoiceName(appearance.fontChoice),
+            onClick = onOpenFont,
+        )
         AnimatedVisibility(
             visible = appearance.accentIndex != 0,
             enter = expandVertically(expandFrom = Alignment.Top) + fadeIn(),
