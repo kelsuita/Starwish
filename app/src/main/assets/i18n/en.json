@@ -239,7 +239,7 @@
   "settings.swipe_back_summary": "Swipe in from the screen edge to go back",
   "settings.pager_gesture": "Page switch gesture",
   "settings.pager_gesture_summary": "Choose how swiping switches between pages",
-  "settings.pager_gesture_native": "Default",
+  "settings.pager_gesture_native": "Native Pager",
   "settings.pager_gesture_cross_axis": "Cross-axis interception",
   "settings.page_scale": "Interface scale",
   "settings.page_scale_summary": "Adjust the display scale of the whole interface",

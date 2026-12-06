@@ -239,7 +239,7 @@
   "settings.swipe_back_summary": "从屏幕边缘横移返回上一页",
   "settings.pager_gesture": "页面切换手势",
   "settings.pager_gesture_summary": "选择左右滑动切换页面的方式",
-  "settings.pager_gesture_native": "默认",
+  "settings.pager_gesture_native": "原生 Pager",
   "settings.pager_gesture_cross_axis": "跨轴拦截",
   "settings.page_scale": "界面缩放",
   "settings.page_scale_summary": "调整整个界面的显示比例",

@@ -239,7 +239,7 @@
   "settings.swipe_back_summary": "從螢幕邊緣橫移返回上一頁",
   "settings.pager_gesture": "頁面切換手勢",
   "settings.pager_gesture_summary": "選擇左右滑動切換頁面的方式",
-  "settings.pager_gesture_native": "預設",
+  "settings.pager_gesture_native": "原生 Pager",
   "settings.pager_gesture_cross_axis": "跨軸攔截",
   "settings.page_scale": "介面縮放",
   "settings.page_scale_summary": "調整整個介面的顯示比例",
