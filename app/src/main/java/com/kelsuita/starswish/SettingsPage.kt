@@ -134,6 +134,7 @@ internal fun ColumnScope.ThemeSettingsPage(
     onDismissBannerDecimals: () -> Unit,
     onConfirmBannerDecimals: (Int) -> Unit,
     onOpenFont: () -> Unit,
+    onOpenNavigation: () -> Unit,
     onNotice: (String) -> Unit,
 ) {
     val modalBackdrop = LocalModalBackdrop.current
@@ -208,20 +209,11 @@ internal fun ColumnScope.ThemeSettingsPage(
     }
     SmallTitle(text = tr("settings.interaction"), insideMargin = SectionTitlePadding)
     Card(Modifier.fillMaxWidth(), cornerRadius = AppCardRadius) {
-        SwitchPreference(title = tr("settings.floating_bar_enabled"), summary = tr("settings.floating_bar_summary"),
-            checked = appearance.floatingNavBar,
-            onCheckedChange = { value -> onUpdateAppearance { copy(floatingNavBar = value) } })
-        AnimatedVisibility(visible = appearance.floatingNavBar) {
-            Column {
-                GlassDropdownPreference(backdrop = modalBackdrop, title = tr("settings.floating_bar_style"),
-                    items = listOf(tr("theme.nav_style_miuix"), tr("theme.nav_style_glass"), tr("theme.nav_style_ios")),
-                    selectedIndex = appearance.floatingNavBarStyle,
-                    onSelectedIndexChange = { value -> onUpdateAppearance { copy(floatingNavBarStyle = value) } })
-            }
-        }
-        SwitchPreference(title = tr("settings.status_bar_badge"), summary = tr("settings.status_bar_badge_summary"),
-            checked = appearance.navBadgeEnabled,
-            onCheckedChange = { value -> onUpdateAppearance { copy(navBadgeEnabled = value) } })
+        ArrowPreference(
+            title = tr("settings.navigation"),
+            summary = tr("settings.navigation_summary"),
+            onClick = onOpenNavigation,
+        )
         SwitchPreference(title = tr("settings.predictive_back"),
             summary = if (predictiveBackAvailable) tr("settings.predictive_back_summary") else tr("theme.needs_android13"),
             enabled = predictiveBackAvailable,
@@ -358,6 +350,30 @@ internal fun FontSettingsPage(
     FontPreviewCard()
     Card(Modifier.fillMaxWidth(), cornerRadius = AppCardRadius) {
         FontPreference(appearance, quoteEnabled, onUpdateAppearance, onNotice)
+    }
+}
+
+@Composable
+internal fun NavigationSettingsPage(
+    appearance: Appearance,
+    onUpdateAppearance: (Appearance.() -> Appearance) -> Unit,
+) {
+    val modalBackdrop = LocalModalBackdrop.current
+    Card(Modifier.fillMaxWidth(), cornerRadius = AppCardRadius) {
+        SwitchPreference(title = tr("settings.floating_bar_enabled"), summary = tr("settings.floating_bar_summary"),
+            checked = appearance.floatingNavBar,
+            onCheckedChange = { value -> onUpdateAppearance { copy(floatingNavBar = value) } })
+        AnimatedVisibility(visible = appearance.floatingNavBar) {
+            Column {
+                GlassDropdownPreference(backdrop = modalBackdrop, title = tr("settings.floating_bar_style"),
+                    items = listOf(tr("theme.nav_style_miuix"), tr("theme.nav_style_glass"), tr("theme.nav_style_ios")),
+                    selectedIndex = appearance.floatingNavBarStyle,
+                    onSelectedIndexChange = { value -> onUpdateAppearance { copy(floatingNavBarStyle = value) } })
+            }
+        }
+        SwitchPreference(title = tr("settings.status_bar_badge"), summary = tr("settings.status_bar_badge_summary"),
+            checked = appearance.navBadgeEnabled,
+            onCheckedChange = { value -> onUpdateAppearance { copy(navBadgeEnabled = value) } })
     }
 }
 

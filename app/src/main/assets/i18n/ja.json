@@ -256,6 +256,8 @@
   "settings.theme": "テーマ",
   "settings.theme_summary": "テーマ、アクセント、ホームスタイル、ぼかし",
   "settings.interaction": "インタラクション",
+  "settings.navigation": "ナビゲーション",
+  "settings.navigation_summary": "フローティングナビゲーション、スタイル、バッジ",
   "settings.title": "設定",
   "settings.webdav_balance": "WebDAV で残高を読み取る",
   "settings.webdav_balance_summary": "WebDAV バックアップから残高を同期します。オフにするとページ読み取りに戻ります",

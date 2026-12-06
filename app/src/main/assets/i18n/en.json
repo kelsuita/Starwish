@@ -256,6 +256,8 @@
   "settings.theme": "Theme",
   "settings.theme_summary": "Theme, accent, home style and blur",
   "settings.interaction": "Interaction",
+  "settings.navigation": "Navigation",
+  "settings.navigation_summary": "Floating navigation, style and badges",
   "settings.title": "Settings",
   "settings.webdav_balance": "Read balances with WebDAV",
   "settings.webdav_balance_summary": "Sync balances from a WebDAV backup; turn off to go back to page reading",

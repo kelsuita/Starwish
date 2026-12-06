@@ -256,6 +256,8 @@
   "settings.theme": "主題",
   "settings.theme_summary": "主題、強調色、首頁樣式與模糊效果",
   "settings.interaction": "互動",
+  "settings.navigation": "導覽列",
+  "settings.navigation_summary": "懸浮導覽、樣式與角標",
   "settings.title": "設定",
   "settings.webdav_balance": "讀取餘額使用 WebDAV",
   "settings.webdav_balance_summary": "透過 WebDAV 備份同步帳戶餘額，關閉後恢復頁面讀取",

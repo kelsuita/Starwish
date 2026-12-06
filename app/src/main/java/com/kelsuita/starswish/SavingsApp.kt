@@ -950,7 +950,7 @@ internal fun SavingsApp(
                         aboutGradientGone -> MiuixTheme.colorScheme.surface
                         else -> Color.Transparent
                     },
-                    title = when (displayedPage) { 0 -> tr("app.name"); 1 -> tr("account.title"); 2 -> tr("settings.title"); 4 -> tr("theme.title"); 5 -> tr("settings.import_export"); 6 -> tr("sort.goals_title"); 7 -> tr("sort.accounts_title"); 8 -> tr("settings.developer_options"); 9 -> tr("vault.title"); 10 -> tr("vault.sort_title"); 11 -> tr("theme.font"); else -> tr("about.title") },
+                    title = when (displayedPage) { 0 -> tr("app.name"); 1 -> tr("account.title"); 2 -> tr("settings.title"); 4 -> tr("theme.title"); 5 -> tr("settings.import_export"); 6 -> tr("sort.goals_title"); 7 -> tr("sort.accounts_title"); 8 -> tr("settings.developer_options"); 9 -> tr("vault.title"); 10 -> tr("vault.sort_title"); 11 -> tr("theme.font"); 12 -> tr("settings.navigation"); else -> tr("about.title") },
                     subtitle = if (displayedPage == 2) versionName else "",
                     // Miuix's AdaptiveTopAppBar collapses on narrow windows; About is the one
                     // page that always keeps its compact bar because its own hero header is large.
@@ -1068,7 +1068,7 @@ internal fun SavingsApp(
                         val backDescription = if (displayedPage == 6 || displayedPage == 9) tr("common.back_to_goals")
                             else if (displayedPage == 10) tr("vault.back")
                             else if (displayedPage == 7) tr("common.back_to_accounts")
-                            else if (displayedPage == 11) tr("common.back_to_theme")
+                            else if (displayedPage == 11 || displayedPage == 12) tr("common.back_to_theme")
                             else tr("common.back_to_settings")
                         val backContent: @Composable () -> Unit = {
                             Icon(iconBack, contentDescription = backDescription, modifier = Modifier.size(28.dp))
@@ -1281,7 +1281,14 @@ internal fun SavingsApp(
                         bannerDecimalsSheet = false
                     },
                     onOpenFont = { navigate(11) },
+                    onOpenNavigation = { navigate(12) },
                     onNotice = ::notifyShort,
+                )
+                12 -> NavigationSettingsPage(
+                    appearance = appearance,
+                    onUpdateAppearance = { transform ->
+                        mutate { store.saveAppearance(store.appearance().transform()) }
+                    },
                 )
                 11 -> FontSettingsPage(
                     appearance = appearance,

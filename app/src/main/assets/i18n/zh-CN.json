@@ -256,6 +256,8 @@
   "settings.theme": "主题",
   "settings.theme_summary": "主题、强调色、首页样式与模糊效果",
   "settings.interaction": "交互",
+  "settings.navigation": "导航栏",
+  "settings.navigation_summary": "悬浮导航、样式与角标",
   "settings.title": "设置",
   "settings.webdav_balance": "读取余额使用WebDAV",
   "settings.webdav_balance_summary": "通过 WebDAV 备份同步账户余额，关闭后恢复页面读取",
