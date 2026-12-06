@@ -40,7 +40,12 @@ internal fun RootBackCoordinator(
         else activity?.finish()
     }
 
-    if (appearance.predictiveBackEnabled) {
+    // Android 14+ switches predictive back at the application level (ApplicationInfo), exactly
+    // like KernelSU; the platform then decides whether a gesture animates, so the app always uses
+    // the predictive-aware handler there. Where the flag cannot be changed, keep the in-app
+    // fallback below.
+    val systemPredictiveBack = PredictiveBack.isAvailable
+    if (systemPredictiveBack || appearance.predictiveBackEnabled) {
         NavigationBackHandler(
             state = pagerBackState,
             isBackEnabled = interceptActive || (rootBackEnabled && visibleTab != 0),
@@ -53,7 +58,8 @@ internal fun RootBackCoordinator(
     }
 
     // An unanimated platform callback also opts the NavDisplay routes out of predictive back.
-    if (!appearance.predictiveBackEnabled && !backDialogsOpen && activity != null &&
+    // Only used before Android 14, where the app-level switch is not available.
+    if (!systemPredictiveBack && !appearance.predictiveBackEnabled && !backDialogsOpen && activity != null &&
         Build.VERSION.SDK_INT >= Build.VERSION_CODES.TIRAMISU
     ) {
         val onBack by rememberUpdatedState<() -> Unit> {

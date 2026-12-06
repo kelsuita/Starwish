@@ -33,6 +33,7 @@ class SavingsStore(context: Context) {
     private val prefs = context.applicationContext.getSharedPreferences("savings_v1", Context.MODE_PRIVATE)
     private val appContext = context.applicationContext
 
+    fun predictiveBackEnabled(): Boolean = prefs.getBoolean("predictive_back_enabled", true)
     fun developerModeEnabled(): Boolean = prefs.getBoolean("developer_mode", false)
     fun setDeveloperMode(enabled: Boolean) {
         prefs.edit().putBoolean("developer_mode", enabled).apply()
@@ -130,7 +131,7 @@ class SavingsStore(context: Context) {
             prefs.getBoolean("pure_black_background", false),
             prefs.getBoolean("floating_nav_bar", false),
             prefs.getInt("floating_nav_bar_style", 0).coerceIn(0, 2),
-            prefs.getBoolean("predictive_back_enabled", true),
+            predictiveBackEnabled(),
             prefs.getInt("banner_decimals", 0).coerceIn(0, 5),
             prefs.getBoolean("banner_all_goals", false),
             prefs.getBoolean("collapse_card_actions", false),

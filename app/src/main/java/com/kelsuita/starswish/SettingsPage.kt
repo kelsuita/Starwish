@@ -1,6 +1,7 @@
 package com.kelsuita.starswish
 
 import android.os.Build
+import androidx.activity.compose.LocalActivity
 import androidx.compose.animation.AnimatedVisibility
 import androidx.compose.animation.CapturedAnimatedVisibility
 import androidx.compose.animation.expandVertically
@@ -137,6 +138,7 @@ internal fun ColumnScope.ThemeSettingsPage(
 ) {
     val modalBackdrop = LocalModalBackdrop.current
     val hapticFeedback = LocalHapticFeedback.current
+    val activity = LocalActivity.current
     // A disabled switch must not read as on. The stored choice is kept, only the rendering is
     // pulled down to off where the platform cannot run predictive back at all.
     val predictiveBackAvailable = Build.VERSION.SDK_INT >= 33
@@ -224,7 +226,14 @@ internal fun ColumnScope.ThemeSettingsPage(
             summary = if (predictiveBackAvailable) tr("settings.predictive_back_summary") else tr("theme.needs_android13"),
             enabled = predictiveBackAvailable,
             checked = predictiveBackAvailable && appearance.predictiveBackEnabled,
-            onCheckedChange = { value -> onUpdateAppearance { copy(predictiveBackEnabled = value) } })
+            onCheckedChange = { value ->
+                onUpdateAppearance { copy(predictiveBackEnabled = value) }
+                // Android 14+ mirrors KernelSU: flip the application-level flag, then recreate
+                // so the next Activity uses the new back dispatch path.
+                if (Build.VERSION.SDK_INT >= 34) activity?.let {
+                    if (PredictiveBack.apply(it.applicationInfo, value)) it.recreate()
+                }
+            })
         CapturedAnimatedVisibility(
             visible = appearance.predictiveBackEnabled && Build.VERSION.SDK_INT >= 34,
             enter = fadeIn() + expandVertically(),

@@ -184,6 +184,8 @@ dependencies {
     implementation("net.lingala.zip4j:zip4j:2.11.6")
     implementation("com.squareup.okhttp3:okhttp:5.5.1")
     implementation("androidx.activity:activity-compose:1.13.0")
+    // KernelSU-style runtime switch for ApplicationInfo.enableOnBackInvokedCallback.
+    implementation("org.lsposed.hiddenapibypass:hiddenapibypass:6.1")
     implementation("androidx.compose.foundation:foundation:1.13.1")
     implementation("androidx.compose.ui:ui:1.13.1")
     implementation("androidx.compose.ui:ui-tooling-preview:1.13.1")
