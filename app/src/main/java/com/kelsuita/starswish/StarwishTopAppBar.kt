@@ -23,6 +23,8 @@ import top.yukonga.miuix.kmp.theme.MiuixTheme
 @Composable
 internal fun StarwishTopAppBar(
     title: String,
+    subtitle: String = "",
+    expandable: Boolean = true,
     glass: Boolean,
     pageBackground: Color,
     backdrop: Backdrop?,
@@ -40,6 +42,8 @@ internal fun StarwishTopAppBar(
     if (glass) {
         GlassTopAppBar(
             title = title,
+            subtitle = subtitle,
+            expandable = expandable,
             backdrop = backdrop,
             isContentScrolled = isContentScrolled,
             progressiveBlur = progressiveBlur,
@@ -56,10 +60,11 @@ internal fun StarwishTopAppBar(
         val titleColor = MiuixTheme.colorScheme.onSurface.copy(alpha = titleAlpha())
         TopAppBar(
             title = title,
+            subtitle = subtitle,
             modifier = Modifier
                 .background(pageBackground)
                 .then(contentModifier),
-            expandable = true,
+            expandable = expandable,
             color = Color.Transparent,
             titleColor = titleColor,
             largeTitleColor = titleColor,

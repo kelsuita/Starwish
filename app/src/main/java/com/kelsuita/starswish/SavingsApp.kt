@@ -921,6 +921,10 @@ internal fun SavingsApp(
                         else -> Color.Transparent
                     },
                     title = when (displayedPage) { 0 -> tr("app.name"); 1 -> tr("account.title"); 2 -> tr("settings.title"); 4 -> tr("theme.title"); 5 -> tr("settings.import_export"); 6 -> tr("sort.goals_title"); 7 -> tr("sort.accounts_title"); 8 -> tr("settings.developer_options"); 9 -> tr("vault.title"); 10 -> tr("vault.sort_title"); else -> tr("about.title") },
+                    subtitle = if (displayedPage == 2) versionName else "",
+                    // Miuix's AdaptiveTopAppBar collapses on narrow windows; About is the one
+                    // page that always keeps its compact bar because its own hero header is large.
+                    expandable = displayedPage != 3 && !wideLayout,
                     backdrop = backdrop,
                     isContentScrolled = contentUnderTopBar,
                     progressiveBlur = backdrop != null,
