@@ -33,8 +33,10 @@ import androidx.compose.ui.unit.DpSize
 import androidx.compose.ui.unit.dp
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.Job
 import kotlinx.coroutines.withContext
 import kotlinx.coroutines.CancellationException
+import kotlinx.coroutines.isActive
 import kotlinx.coroutines.launch
 import top.yukonga.miuix.kmp.preference.CheckboxPreference
 import com.kelsuita.starswish.ui.iconClose
@@ -119,6 +121,20 @@ internal class WebDavSync(
     // Same reason as [pendingWebDavPlan]: the picker must wait for the credentials sheet to
     // finish hiding before it can animate in.
     private var pendingWebDavPicker by mutableStateOf<List<WebDavPickerAccount>?>(null)
+    private var webDavReadJob: Job? = null
+
+    /**
+     * Closes the credential sheet and stops the read it started. Cancelling the job is the
+     * difference between "hide the panel" and "abandon this read": without it the network call
+     * kept running and later re-opened the picker or confirmation after the user dismissed it.
+     */
+    private fun cancelWebDavRead() {
+        webDavReadJob?.cancel()
+        webDavSheet = false
+        webDavAccountIds = emptyList()
+        pendingWebDavPicker = null
+        pendingWebDavPlan = null
+    }
 
     private fun webDavReadBlocked(): Boolean = busy || webDavChangesVisible || webDavPickerVisible ||
         webDavPlan != null || webDavPicker.isNotEmpty() || pendingWebDavPlan != null || pendingWebDavPicker != null
@@ -195,7 +211,7 @@ internal class WebDavSync(
             webDavUrl.text.toString().trim() != store.webDavUrl() || webDavAccount.text.toString().trim() != store.webDavAccount())
         busy = true
         if (!saveCredentials && vaultRequest == null) notify(tr("webdav.reading_toast"))
-        scope.launch {
+        webDavReadJob = scope.launch {
             val temp = File(context.cacheDir, "webdav-${UUID.randomUUID()}").apply { mkdirs() }
             var client: WebDavClient? = null
             try {
@@ -212,6 +228,9 @@ internal class WebDavSync(
                 withContext(Dispatchers.IO) { webdav.download(backup, archive) }
                 withContext(Dispatchers.IO) { XiaoxingBackupDecryptor.decrypt(archive, database) }
                 val balances = SnapshotBalanceReader.read(database)
+                // A cancel can arrive while the download/decrypt is running on IO. Do not save
+                // credentials or show the next sheet after the user has abandoned the read.
+                if (!isActive) return@launch
                 if (saveCredentials) withContext(Dispatchers.IO) {
                     store.saveWebDavSettings(url, username, WebDavSettings.encryptPassword(password), credentialsEdited)
                 }
@@ -281,6 +300,7 @@ internal class WebDavSync(
             } finally {
                 client?.close()
                 temp.deleteRecursively()
+                webDavReadJob = null
                 busy = false
             }
         }
@@ -325,9 +345,9 @@ internal class WebDavSync(
             progressiveBlur = true,
             show = webDavSheet,
             title = tr("webdav.title"),
-            startAction = { SheetAction(iconClose, tr("common.cancel")) { webDavSheet = false } },
+            startAction = { SheetAction(iconClose, tr("common.cancel")) { cancelWebDavRead() } },
             endAction = { SheetAction(iconOk, tr("common.confirm"), enabled = !busy) { readWebDav() } },
-            onDismissRequest = { if (!busy) webDavSheet = false },
+            onDismissRequest = { cancelWebDavRead() },
             onDismissFinished = {
                 val picker = pendingWebDavPicker
                 val plan = pendingWebDavPlan
