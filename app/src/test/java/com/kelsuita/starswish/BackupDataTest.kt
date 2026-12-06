@@ -112,7 +112,8 @@ class BackupDataTest {
 
     @Test fun backupIncludesAllSettings() {
         val original = backup().copy(
-            appearance = backup().appearance.copy(bannerAllGoals = true, collapseCardActions = true, boldSingleWeightQuote = true),
+            appearance = backup().appearance.copy(bannerAllGoals = true, collapseCardActions = true,
+                boldSingleWeightQuote = true, uiScale = 1.1f),
             developerMode = false, webDavBalanceEnabled = true, iosBarBlurRadius = 0,
             goals = backup().goals.map { goal ->
                 goal.copy(links = listOf(GoalAccountLink("account", GoalMode.GROWTH, 100000L, 5L)))
@@ -125,6 +126,7 @@ class BackupDataTest {
         assertTrue(json.contains("\"predictiveBackEnabled\": false"))
         assertTrue(json.contains("\"collapseCardActions\": true"))
         assertTrue(json.contains("\"boldSingleWeightQuote\": true"))
+        assertTrue(json.contains("\"uiScale\": 1.1"))
     }
 
     @Test fun backupWithoutTheCardMenuSwitchStillImports() {
@@ -191,6 +193,8 @@ class BackupDataTest {
             original.copy(appearance = Appearance(bannerDecimals = 6)),
             original.copy(appearance = Appearance(fontWeight = 50)),
             original.copy(appearance = Appearance(fontWeight = 350)),
+            original.copy(appearance = Appearance(uiScale = 0.79f)),
+            original.copy(appearance = Appearance(uiScale = 1.11f)),
             original.copy(appearance = Appearance(featuredGoalId = "missing")),
             original.copy(language = AppLanguage.entries.size),
             original.copy(iosBarBlurRadius = -1),

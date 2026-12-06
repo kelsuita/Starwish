@@ -141,12 +141,14 @@ class SavingsStore(context: Context) {
             boldSingleWeightQuote = singleWeight && storedBoldQuote,
             swipeBackEnabled = prefs.getBoolean("swipe_back_enabled", true),
             pagerInterceptionMode = prefs.getInt("pager_interception_mode", 1).coerceIn(0, 1),
+            uiScale = normalizeUiScale(prefs.getFloat("ui_scale", UI_SCALE_DEFAULT)),
         )
     }
     fun saveAppearance(value: Appearance) {
         require(value.themeMode in 0..2 && value.accentIndex in 0..5 &&
             value.paletteStyle in 0..PALETTE_STYLE_MAX && value.colorSpec in 0..1 && value.floatingNavBarStyle in 0..2 &&
-            value.pagerInterceptionMode in 0..1 &&
+            value.pagerInterceptionMode in 0..1 && value.uiScale.isFinite() &&
+            value.uiScale in UI_SCALE_MIN..UI_SCALE_MAX &&
             value.bannerDecimals in 0..5 && value.fontWeight in AppFonts.MIN_WEIGHT..AppFonts.MAX_WEIGHT &&
             value.fontWeight % 100 == 0)
         // The choice is stored as picked, even while its download is still running; appearance()
@@ -171,7 +173,8 @@ class SavingsStore(context: Context) {
             .putInt("font_weight", value.fontWeight)
             .putBoolean("bold_single_weight_quote", value.boldSingleWeightQuote)
             .putBoolean("swipe_back_enabled", value.swipeBackEnabled)
-            .putInt("pager_interception_mode", value.pagerInterceptionMode).apply()
+            .putInt("pager_interception_mode", value.pagerInterceptionMode)
+            .putFloat("ui_scale", normalizeUiScale(value.uiScale)).apply()
     }
 
     /**
@@ -256,6 +259,7 @@ class SavingsStore(context: Context) {
             .putBoolean("bold_single_weight_quote", value.boldSingleWeightQuote)
             .putBoolean("swipe_back_enabled", value.swipeBackEnabled)
             .putInt("pager_interception_mode", value.pagerInterceptionMode)
+            .putFloat("ui_scale", normalizeUiScale(value.uiScale))
             .putBoolean("goal_links_v2", true)
             .putInt("language_v2", backup.language)
             .remove("goal_sort").remove("vault_sort").remove("account_sort")

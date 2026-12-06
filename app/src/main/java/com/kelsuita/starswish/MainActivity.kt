@@ -19,6 +19,8 @@ import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.platform.LocalDensity
+import androidx.compose.ui.unit.Density
 import androidx.core.view.WindowInsetsControllerCompat
 import com.kelsuita.starswish.data.AppLanguage
 import com.kelsuita.starswish.data.AppFonts
@@ -90,6 +92,11 @@ class MainActivity : ComponentActivity() {
         store.reconcileNotoDownload()
         setContent {
             val appearance = remember(revision) { store.appearance() }
+            // Scale every dp and sp in the app together; fontScale stays the user's system setting.
+            val systemDensity = LocalDensity.current
+            val uiDensity = remember(systemDensity, appearance.uiScale) {
+                Density(systemDensity.density * appearance.uiScale, systemDensity.fontScale)
+            }
             val dark = when (appearance.themeMode) {
                 1 -> false
                 2 -> true
@@ -142,6 +149,7 @@ class MainActivity : ComponentActivity() {
             MiuixTheme(controller = controller, textStyles = appStyles) {
                 val backInterceptor = remember { BackInterceptor() }
                 CompositionLocalProvider(
+                    LocalDensity provides uiDensity,
                     LocalContentColor provides MiuixTheme.colorScheme.onBackground,
                     LocalStockPalette provides (appearance.accentIndex == 0),
                     LocalBannerFont provides bannerFont,

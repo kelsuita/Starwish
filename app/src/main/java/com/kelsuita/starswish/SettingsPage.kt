@@ -239,6 +239,8 @@ internal fun ColumnScope.ThemeSettingsPage(
             items = listOf(tr("settings.pager_gesture_native"), tr("settings.pager_gesture_cross_axis")),
             selectedIndex = appearance.pagerInterceptionMode.coerceIn(0, 1),
             onSelectedIndexChange = { value -> onUpdateAppearance { copy(pagerInterceptionMode = value) } })
+        PageScalePreference(scale = appearance.uiScale,
+            onScaleChange = { value -> onUpdateAppearance { copy(uiScale = value) } })
     }
     SmallTitle(text = tr("nav.home"), insideMargin = SectionTitlePadding)
     Card(Modifier.fillMaxWidth(), cornerRadius = AppCardRadius) {

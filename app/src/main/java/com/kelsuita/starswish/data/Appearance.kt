@@ -8,6 +8,13 @@ import kotlinx.serialization.Serializable
  */
 const val PALETTE_STYLE_MAX = 9
 
+const val UI_SCALE_MIN = 0.8f
+const val UI_SCALE_MAX = 1.1f
+const val UI_SCALE_DEFAULT = 1f
+
+fun normalizeUiScale(value: Float): Float =
+    if (value.isFinite()) value.coerceIn(UI_SCALE_MIN, UI_SCALE_MAX) else UI_SCALE_DEFAULT
+
 /** Theme 0 follows system. */
 @Serializable
 data class Appearance(
@@ -42,4 +49,6 @@ data class Appearance(
     val swipeBackEnabled: Boolean = true,
     /** 0 lets the pager use Compose's native gestures, 1 uses Miuix's cross-axis interception. */
     val pagerInterceptionMode: Int = 1,
+    /** Density multiplier for the whole app, 0.8..1.1, 1 is the system scale. */
+    val uiScale: Float = UI_SCALE_DEFAULT,
 )
