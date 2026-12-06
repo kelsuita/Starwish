@@ -204,9 +204,10 @@ internal fun IosLiquidGlassNavigationBar(
     val pillShape = remember { CircleShape }
     val accentColor = MiuixTheme.colorScheme.primary
     val tabContentColor = MiuixTheme.colorScheme.onSurface
-    // Dark mode adds a touch of white so the glass doesn't read as flat grey.
+    // The white tint keeps the dark glass from reading as flat grey, but it must not lighten the
+    // opaque fallback: with blur off the bar should match the other surfaceContainer chrome.
     val surfaceContainer = MiuixTheme.colorScheme.surfaceContainer
-    val containerBase = if (isDark) lerpColor(surfaceContainer, Color.White, 0.08f) else surfaceContainer
+    val containerBase = if (isBlurActive && isDark) lerpColor(surfaceContainer, Color.White, 0.08f) else surfaceContainer
     val containerColor = if (isBlurActive) containerBase.copy(alpha = 0.4f) else containerBase
 
     val tabsBackdrop = rememberLayerBackdrop()
