@@ -110,7 +110,7 @@ class SavingsStore(context: Context) {
             prefs.getInt("accent_choice", if (prefs.contains("accent_index"))
                 prefs.getInt("accent_index", 0) + 2 else 0).coerceIn(0, 5),
             prefs.getString("featured_goal", "").orEmpty(),
-            prefs.getInt("palette_style", 0).coerceIn(0, 8),
+            prefs.getInt("palette_style", 0).coerceIn(0, PALETTE_STYLE_MAX),
             prefs.getInt("color_spec", 1).coerceIn(0, 1),
             prefs.getBoolean("blur_enabled", false),
             prefs.getBoolean("pure_black_background", false),
@@ -127,7 +127,7 @@ class SavingsStore(context: Context) {
     }
     fun saveAppearance(value: Appearance) {
         require(value.themeMode in 0..2 && value.accentIndex in 0..5 &&
-            value.paletteStyle in 0..8 && value.colorSpec in 0..1 && value.floatingNavBarStyle in 0..2 &&
+            value.paletteStyle in 0..PALETTE_STYLE_MAX && value.colorSpec in 0..1 && value.floatingNavBarStyle in 0..2 &&
             value.bannerDecimals in 0..5)
         // The choice is stored as picked, even while its download is still running; appearance()
         // decides whether the files are really there when the UI reads it back.

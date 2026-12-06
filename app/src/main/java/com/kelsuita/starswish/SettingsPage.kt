@@ -59,7 +59,15 @@ import top.yukonga.miuix.kmp.glass.GlassIconButton
 import top.yukonga.miuix.kmp.preference.ArrowPreference
 import top.yukonga.miuix.kmp.preference.SwitchPreference
 import top.yukonga.miuix.kmp.theme.MiuixTheme
+import top.yukonga.miuix.kmp.theme.ThemeColorSpec
 import top.yukonga.miuix.kmp.theme.ThemePaletteStyle
+
+private val Spec2025SupportedPaletteStyles = setOf(
+    ThemePaletteStyle.TonalSpot,
+    ThemePaletteStyle.Neutral,
+    ThemePaletteStyle.Vibrant,
+    ThemePaletteStyle.Expressive,
+)
 
 @Composable
 internal fun SettingsPage(
@@ -171,9 +179,19 @@ internal fun ColumnScope.ThemeSettingsPage(
                     enabled = appearance.accentIndex >= 2 || (appearance.accentIndex == 1 && monetAvailable),
                     items = ThemePaletteStyle.entries.map { it.name }, selectedIndex = appearance.paletteStyle,
                     onSelectedIndexChange = { value -> onUpdateAppearance { copy(paletteStyle = value) } })
+                val currentStyle = ThemePaletteStyle.entries.getOrNull(appearance.paletteStyle)
+                    ?: ThemePaletteStyle.TonalSpot
+                val isCmf = currentStyle == ThemePaletteStyle.Cmf
+                val isSpec2025Supported = currentStyle in Spec2025SupportedPaletteStyles
+                val (colorSpecItems, colorSpecIndex, colorSpecEnabled) = when {
+                    isCmf -> Triple(listOf("Spec2026"), 0, false)
+                    !isSpec2025Supported -> Triple(listOf(ThemeColorSpec.Spec2021.name), 0, false)
+                    else -> Triple(ThemeColorSpec.entries.map { it.name }, appearance.colorSpec, true)
+                }
                 GlassDropdownPreference(backdrop = modalBackdrop, title = tr("theme.color_spec"), summary = tr("theme.material3_palette"),
-                    enabled = appearance.accentIndex >= 2 || (appearance.accentIndex == 1 && monetAvailable),
-                    items = listOf("2021", "2025"), selectedIndex = appearance.colorSpec,
+                    enabled = (appearance.accentIndex >= 2 || (appearance.accentIndex == 1 && monetAvailable)) &&
+                        colorSpecEnabled,
+                    items = colorSpecItems, selectedIndex = colorSpecIndex,
                     onSelectedIndexChange = { value -> onUpdateAppearance { copy(colorSpec = value) } })
             }
         }

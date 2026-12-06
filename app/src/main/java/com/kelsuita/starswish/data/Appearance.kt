@@ -2,6 +2,12 @@ package com.kelsuita.starswish.data
 
 import kotlinx.serialization.Serializable
 
+/**
+ * Highest valid [ThemePaletteStyle] ordinal (0..9, including Cmf).
+ * Keep in sync with Miuix's `ThemePaletteStyle.entries.lastIndex`.
+ */
+const val PALETTE_STYLE_MAX = 9
+
 /** Theme 0 follows system. */
 @Serializable
 data class Appearance(
