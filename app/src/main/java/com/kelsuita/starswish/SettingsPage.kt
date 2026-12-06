@@ -165,15 +165,6 @@ internal fun ColumnScope.ThemeSettingsPage(
             ),
             selectedIndex = appearance.accentIndex,
             onSelectedIndexChange = { value -> onUpdateAppearance { copy(accentIndex = value) } })
-        SwitchPreference(title = tr("theme.blur"), summary = if (Build.VERSION.SDK_INT >= 33) tr("settings.blur_summary") else tr("theme.needs_android13"),
-            enabled = Build.VERSION.SDK_INT >= 33,
-            checked = appearance.blurEnabled,
-            onCheckedChange = { value -> onUpdateAppearance { copy(blurEnabled = value) } })
-        ArrowPreference(
-            title = tr("theme.font"),
-            summary = fontChoiceName(appearance.fontChoice),
-            onClick = onOpenFont,
-        )
         AnimatedVisibility(
             visible = appearance.accentIndex != 0,
             enter = expandVertically(expandFrom = Alignment.Top) + fadeIn(),
@@ -203,6 +194,15 @@ internal fun ColumnScope.ThemeSettingsPage(
                     onSelectedIndexChange = { value -> onUpdateAppearance { copy(colorSpec = value) } })
             }
         }
+        SwitchPreference(title = tr("theme.blur"), summary = if (Build.VERSION.SDK_INT >= 33) tr("settings.blur_summary") else tr("theme.needs_android13"),
+            enabled = Build.VERSION.SDK_INT >= 33,
+            checked = appearance.blurEnabled,
+            onCheckedChange = { value -> onUpdateAppearance { copy(blurEnabled = value) } })
+        ArrowPreference(
+            title = tr("theme.font"),
+            summary = fontChoiceName(appearance.fontChoice),
+            onClick = onOpenFont,
+        )
     }
     SmallTitle(text = tr("settings.interaction"), insideMargin = SectionTitlePadding)
     Card(Modifier.fillMaxWidth(), cornerRadius = AppCardRadius) {
