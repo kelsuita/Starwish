@@ -337,9 +337,10 @@ internal class WebDavSync(
                     webDavChangesVisible = true
                 }
             },
-            insideMargin = DpSize(24.dp, 48.dp),
+            insideMargin = DpSize(12.dp, 0.dp),
         ) { innerPadding ->
-            Column(Modifier.fillMaxWidth().verticalScroll(rememberScrollState()).padding(innerPadding)) {
+            Column(Modifier.fillMaxWidth().verticalScroll(rememberScrollState()).padding(innerPadding)
+                .navigationBarsPadding().padding(bottom = 16.dp)) {
                 SmallTitle(text = tr("webdav.account_config"), insideMargin = SectionTitlePadding)
                 GlassCard(
                     Modifier.fillMaxWidth(),
@@ -382,9 +383,10 @@ internal class WebDavSync(
                 webDavPicker = emptyList()
                 webDavPickerSelection = emptySet()
             },
-            insideMargin = DpSize(24.dp, 48.dp),
+            insideMargin = DpSize(12.dp, 0.dp),
         ) { innerPadding ->
-            Column(Modifier.fillMaxWidth().heightIn(max = 480.dp).verticalScroll(rememberScrollState()).padding(innerPadding),
+            Column(Modifier.fillMaxWidth().verticalScroll(rememberScrollState()).padding(innerPadding)
+                .navigationBarsPadding().padding(bottom = 16.dp),
                 verticalArrangement = Arrangement.spacedBy(12.dp)) {
                 Text(tr("webdav.picker_summary"), modifier = Modifier.padding(horizontal = 16.dp),
                     style = MiuixTheme.textStyles.footnote1,
@@ -424,12 +426,12 @@ internal class WebDavSync(
             endAction = { SheetAction(iconOk, tr("common.confirm")) { confirmWebDavChanges() } },
             onDismissRequest = { closeWebDavChanges() },
             onDismissFinished = { webDavPlan = null },
-            insideMargin = DpSize(24.dp, 48.dp),
+            insideMargin = DpSize(12.dp, 0.dp),
         ) { innerPadding ->
             val plan = webDavPlan
             Column(
-                Modifier.fillMaxWidth().heightIn(max = 480.dp)
-                    .verticalScroll(rememberScrollState()).padding(innerPadding),
+                Modifier.fillMaxWidth().verticalScroll(rememberScrollState()).padding(innerPadding)
+                    .navigationBarsPadding().padding(bottom = 16.dp),
             ) {
                 GlassCard(Modifier.fillMaxWidth()) {
                     Column(

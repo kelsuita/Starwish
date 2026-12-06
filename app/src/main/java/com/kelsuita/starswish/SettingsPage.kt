@@ -16,6 +16,7 @@ import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.ColumnScope
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.fillMaxWidth
+import androidx.compose.foundation.layout.navigationBarsPadding
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.verticalScroll
@@ -268,9 +269,10 @@ internal fun ColumnScope.ThemeSettingsPage(
             }
         },
         onDismissRequest = onDismissBannerDecimals,
-        insideMargin = DpSize(24.dp, 48.dp),
+        insideMargin = DpSize(12.dp, 0.dp),
     ) { innerPadding ->
-        Box(Modifier.fillMaxWidth().verticalScroll(rememberScrollState()).padding(innerPadding)) {
+        Box(Modifier.fillMaxWidth().verticalScroll(rememberScrollState()).padding(innerPadding)
+            .navigationBarsPadding().padding(bottom = 16.dp)) {
             GlassCard(Modifier.fillMaxWidth()) {
                 Column(Modifier.padding(16.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
                     Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceBetween,
