@@ -1085,7 +1085,7 @@ internal fun SavingsApp(
         // insets, yet a landscape camera cutout still occupies one edge. Take the largest of the
         // base margin, the scaffold inset and the cutout: the cutout is then applied exactly once
         // and the content never slides under the camera.
-        val baseSide = if (wideLayout) 32.dp else 16.dp
+        val baseSide = if (wideLayout) 32.dp else 12.dp
         // The page itself stays edge-to-edge so it can scroll and slide past an expanded glass
         // rail; the centred 880dp column is produced by this padding instead of by narrowing the
         // scrollable, which keeps the cards exactly where they sat when the rail took a column.

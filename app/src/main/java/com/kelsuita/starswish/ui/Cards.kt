@@ -176,7 +176,7 @@ import com.kelsuita.starswish.R
 import androidx.compose.foundation.Image
 import androidx.compose.ui.res.painterResource
 
-// Cards sit 16dp inside the page edge, so a 16dp title inset keeps section headings one grid step
+// Cards sit 12dp inside the page edge, so a 16dp title inset keeps section headings one grid step
 // to their right, like the Miuix settings examples. Shared so every page uses the same gutter.
 internal val SectionTitlePadding = PaddingValues(start = 16.dp, top = 8.dp, bottom = 8.dp)
 
