@@ -20,7 +20,7 @@
 
 ## 下載
 
-目前發布版本：[星願 Feixiao 2.5.0](https://github.com/kelsuita/Starwish/releases/tag/v2.5.0)
+目前發布版本：[星願 Lingsha 2.5.2](https://github.com/kelsuita/Starwish/releases/tag/v2.5.2)
 
 - `app-universal-release.apk`：通用架構包，不確定裝置架構時選擇此包
 - `app-armeabi-v7a-release.apk`：32 位元 ARM 裝置
