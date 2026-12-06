@@ -39,6 +39,7 @@ import androidx.compose.runtime.derivedStateOf
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableFloatStateOf
 import androidx.compose.runtime.mutableIntStateOf
+import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.rememberCoroutineScope
 import androidx.compose.runtime.rememberUpdatedState
@@ -88,8 +89,7 @@ import com.kelsuita.starswish.liquid.lens
 import com.kelsuita.starswish.liquid.rememberCombinedBackdrop
 import com.kelsuita.starswish.liquid.vibrancy
 import kotlinx.coroutines.launch
-import kotlinx.coroutines.flow.collect
-import kotlinx.coroutines.flow.distinctUntilChanged
+import kotlinx.coroutines.flow.first
 import top.yukonga.miuix.kmp.basic.BadgedBox
 import top.yukonga.miuix.kmp.basic.Icon
 import top.yukonga.miuix.kmp.basic.Text
@@ -233,6 +233,9 @@ internal fun IosLiquidGlassNavigationBar(
     }
 
     var currentIndex by remember { mutableIntStateOf(selectedIndex) }
+    // Haptics are queued only after the tab changes; the effect below fires once the indicator
+    // slides onto that tab instead of ticking for every tab it passes on the way.
+    var pendingHapticIndex by remember { mutableStateOf<Int?>(null) }
     val onItemClickUpdated by rememberUpdatedState(onItemClick)
 
     fun indexAt(positionX: Float): Int {
@@ -262,6 +265,7 @@ internal fun IosLiquidGlassNavigationBar(
                 val targetIndex = targetValue.roundToInt().coerceIn(0, tabsCount - 1)
                 if (currentIndex != targetIndex) {
                     currentIndex = targetIndex
+                    pendingHapticIndex = targetIndex
                     onItemClickUpdated(targetIndex)
                 }
                 updateValue(targetIndex.toFloat())
@@ -293,25 +297,24 @@ internal fun IosLiquidGlassNavigationBar(
         if (currentIndex != selectedIndex) {
             currentIndex = selectedIndex
             dampedDrag.animateToValue(selectedIndex.toFloat())
+            pendingHapticIndex = selectedIndex
         }
     }
 
-    // Match Miuix Switch haptics: one light toggle tick when the slider reaches another tab.
-    LaunchedEffect(dampedDrag) {
-        var lastIndex = dampedDrag.value.roundToInt()
-        snapshotFlow { dampedDrag.value.roundToInt() }
-            .distinctUntilChanged()
-            .collect { index ->
-                if (index != lastIndex) {
-                    lastIndex = index
-                    hapticFeedback.performHapticFeedback(HapticFeedbackType.ToggleOn)
-                }
-            }
+    // One light toggle tick as soon as the indicator slides onto the new tab, not after the spring
+    // finishes settling.
+    LaunchedEffect(pendingHapticIndex) {
+        val targetIndex = pendingHapticIndex ?: return@LaunchedEffect
+        snapshotFlow { dampedDrag.value.roundToInt() }.first { it == targetIndex }
+        hapticFeedback.performHapticFeedback(HapticFeedbackType.ToggleOn)
+        // A newer tab may have been queued while this one was reached; only clear our own request.
+        if (pendingHapticIndex == targetIndex) pendingHapticIndex = null
     }
 
     fun activateTab(index: Int) {
         if (currentIndex != index) {
             currentIndex = index
+            pendingHapticIndex = index
             onItemClickUpdated(index)
         }
         dampedDrag.animateToValue(index.toFloat())
