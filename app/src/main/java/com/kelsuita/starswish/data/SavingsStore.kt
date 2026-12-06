@@ -2,6 +2,7 @@ package com.kelsuita.starswish.data
 
 import android.content.Context
 import android.content.SharedPreferences
+import android.os.Build
 import com.kelsuita.starswish.sync.WebDavImportPlan
 import org.json.JSONArray
 import org.json.JSONObject
@@ -32,6 +33,7 @@ class SavingsStore(context: Context) {
     }
     private val prefs = context.applicationContext.getSharedPreferences("savings_v1", Context.MODE_PRIVATE)
     private val appContext = context.applicationContext
+    private val blurSupported: Boolean get() = Build.VERSION.SDK_INT >= Build.VERSION_CODES.TIRAMISU
 
     fun predictiveBackEnabled(): Boolean = prefs.getBoolean("predictive_back_enabled", true)
     fun developerModeEnabled(): Boolean = prefs.getBoolean("developer_mode", false)
@@ -120,6 +122,7 @@ class SavingsStore(context: Context) {
                 if (resetBoldQuote) it.putBoolean("bold_single_weight_quote", false)
             }.apply()
         }
+        val blurEnabled = blurSupported && prefs.getBoolean("blur_enabled", true)
         return Appearance(
             prefs.getInt("theme_mode", 0).coerceIn(0, 2),
             prefs.getInt("accent_choice", if (prefs.contains("accent_index"))
@@ -127,7 +130,7 @@ class SavingsStore(context: Context) {
             prefs.getString("featured_goal", "").orEmpty(),
             prefs.getInt("palette_style", 0).coerceIn(0, PALETTE_STYLE_MAX),
             prefs.getInt("color_spec", 1).coerceIn(0, 1),
-            prefs.getBoolean("blur_enabled", false),
+            blurEnabled,
             prefs.getBoolean("pure_black_background", false),
             prefs.getBoolean("floating_nav_bar", false),
             prefs.getInt("floating_nav_bar_style", 0).coerceIn(0, 2),
@@ -143,7 +146,7 @@ class SavingsStore(context: Context) {
             swipeBackEnabled = prefs.getBoolean("swipe_back_enabled", true),
             pagerInterceptionMode = prefs.getInt("pager_interception_mode", 1).coerceIn(0, 1),
             uiScale = normalizeUiScale(prefs.getFloat("ui_scale", UI_SCALE_DEFAULT)),
-            navBadgeEnabled = prefs.getBoolean("nav_badge_enabled", false),
+            navBadgeEnabled = prefs.getBoolean("nav_badge_enabled", true),
         )
     }
     fun saveAppearance(value: Appearance) {
@@ -161,7 +164,7 @@ class SavingsStore(context: Context) {
             .putString("featured_goal", value.featuredGoalId)
             .putInt("palette_style", value.paletteStyle)
             .putInt("color_spec", value.colorSpec)
-            .putBoolean("blur_enabled", value.blurEnabled)
+            .putBoolean("blur_enabled", value.blurEnabled && blurSupported)
             .putBoolean("pure_black_background", value.pureBlackBackground)
             .putBoolean("floating_nav_bar", value.floatingNavBar)
             .putInt("floating_nav_bar_style", value.floatingNavBarStyle)
@@ -247,7 +250,7 @@ class SavingsStore(context: Context) {
             .putInt("theme_mode", value.themeMode).putInt("accent_choice", value.accentIndex)
             .putString("featured_goal", value.featuredGoalId)
             .putInt("palette_style", value.paletteStyle)
-            .putInt("color_spec", value.colorSpec).putBoolean("blur_enabled", value.blurEnabled)
+            .putInt("color_spec", value.colorSpec).putBoolean("blur_enabled", value.blurEnabled && blurSupported)
             .putBoolean("pure_black_background", value.pureBlackBackground)
             .putBoolean("floating_nav_bar", value.floatingNavBar)
             .putInt("floating_nav_bar_style", value.floatingNavBarStyle)

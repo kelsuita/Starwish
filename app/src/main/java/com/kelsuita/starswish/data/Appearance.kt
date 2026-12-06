@@ -23,7 +23,11 @@ data class Appearance(
     val featuredGoalId: String = "",
     val paletteStyle: Int = 0,
     val colorSpec: Int = 1,
-    val blurEnabled: Boolean = false,
+    /**
+     * On by default. Devices without runtime-shader support read this back as false;
+     * [SavingsStore] only honours the stored value where blur can actually run.
+     */
+    val blurEnabled: Boolean = true,
     val pureBlackBackground: Boolean = false,
     val floatingNavBar: Boolean = false,
     /** 0 is the Miuix floating bar, 1 is the iOS-like floating bar. */
@@ -51,6 +55,6 @@ data class Appearance(
     val pagerInterceptionMode: Int = 1,
     /** Density multiplier for the whole app, 0.8..1.1, 1 is the system scale. */
     val uiScale: Float = UI_SCALE_DEFAULT,
-    /** Show the account count as a badge on the account navigation item. */
-    val navBadgeEnabled: Boolean = false,
+    /** Show wish/account counts as badges on the navigation items. */
+    val navBadgeEnabled: Boolean = true,
 )
