@@ -11,6 +11,8 @@ import java.io.File
 import java.io.IOException
 import java.net.HttpURLConnection
 import java.net.URL
+import kotlin.math.abs
+import kotlin.math.roundToInt
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.async
 import kotlinx.coroutines.awaitAll
@@ -168,9 +170,33 @@ object AppFonts {
     /**
      * The weight a UI slot asks for after [baseWeight] shifts the whole ladder. 400 stays the
      * regular slot, so a lower base lightens body text while titles remain heavier.
+     *
+     * [availableMax] is the font's top `wght`. A narrow variable font (many stop at 700) would
+     * otherwise pin the title at its maximum for every slider value above 300, so the black slot's
+     * extra step shrinks to fit the range. At 400 the resulting target still equals the font's
+     * previous top weight, so the default look does not change.
      */
-    private fun shiftedWeight(weight: Int, baseWeight: Int): Int =
-        (baseWeight + weight - DEFAULT_WEIGHT).coerceIn(MIN_WEIGHT, MAX_WEIGHT)
+    private fun shiftedWeight(
+        weight: Int,
+        baseWeight: Int,
+        availableMax: Int = MAX_WEIGHT,
+        scale: Float = 1f,
+    ): Int {
+        val offset = if (weight == FontWeight.Black.weight) {
+            (availableMax - DEFAULT_WEIGHT).coerceIn(300, 500)
+        } else {
+            weight - DEFAULT_WEIGHT
+        }
+        return (baseWeight + (offset * scale).roundToInt()).coerceIn(MIN_WEIGHT, MAX_WEIGHT)
+    }
+
+    /**
+     * Below 400 the whole ladder contracts toward the chosen base: titles stay heavier than body
+     * text but actually follow the slider, instead of sitting on the font's top weight for every
+     * value. At 400 and above the stock offsets stay untouched.
+     */
+    private fun ladderScale(baseWeight: Int): Float =
+        if (baseWeight < DEFAULT_WEIGHT) baseWeight.toFloat() / DEFAULT_WEIGHT else 1f
 
     /**
      * True when [file] cannot draw one of [UiWeights] after the chosen [baseWeight] shift: a static
@@ -179,7 +205,10 @@ object AppFonts {
      */
     fun lacksUiWeights(file: File, baseWeight: Int = DEFAULT_WEIGHT): Boolean {
         val range = wghtRange(file) ?: return true
-        return UiWeights.any { shiftedWeight(it.weight, baseWeight).toFloat() !in range }
+        val availableMax = range.endInclusive.toInt()
+        return UiWeights.any {
+            shiftedWeight(it.weight, baseWeight, availableMax, ladderScale(baseWeight)).toFloat() !in range
+        }
     }
 
     /** Removes every downloaded Noto file so the option offers a fresh download again. */
@@ -200,8 +229,9 @@ object AppFonts {
         if (range != null) {
             return FontFamily(
                 UiWeights.map { weight ->
-                    val target = shiftedWeight(weight.weight, baseWeight)
-                        .coerceIn(range.start.toInt(), range.endInclusive.toInt())
+                    val target = shiftedWeight(
+                        weight.weight, baseWeight, range.endInclusive.toInt(), ladderScale(baseWeight),
+                    ).coerceIn(range.start.toInt(), range.endInclusive.toInt())
                     Font(
                         file,
                         weight = weight,
@@ -214,9 +244,10 @@ object AppFonts {
     }
 
     /**
-     * Noto ships static files and has no face below 400, so lower slider values keep the stock
-     * ladder instead of flattening it. Above 400 pick the lightest face at or above each shifted
-     * UI weight, which keeps titles heavier than body text.
+     * Noto ships static files and has no face below 400, so the body face cannot get lighter than
+     * Regular. The shifted UI weights still pick the closest available face (preferring the lower
+     * one on a tie), which lets titles drop from Black toward Bold as the slider goes down instead
+     * of staying pinned to the top of the ladder.
      */
     private fun notoFamily(context: Context, baseWeight: Int): FontFamily? {
         // An install that predates a newly added weight still gets the weights it has, so bumping
@@ -224,12 +255,13 @@ object AppFonts {
         val usable = notoFiles(context).filter { (file, _) -> isUsable(file) }
             .sortedBy { (_, weight) -> weight.weight }
         if (usable.isEmpty()) return null
-        val effectiveBase = baseWeight.coerceAtLeast(DEFAULT_WEIGHT)
         return FontFamily(
             UiWeights.map { requested ->
-                val target = shiftedWeight(requested.weight, effectiveBase)
-                val file = usable.firstOrNull { (_, weight) -> weight.weight >= target }?.first
-                    ?: usable.last().first
+                val target = shiftedWeight(
+                    requested.weight, baseWeight, scale = ladderScale(baseWeight),
+                )
+                val file = usable.minByOrNull { (_, weight) -> abs(weight.weight - target) }?.first
+                    ?: usable.first().first
                 Font(file, weight = requested)
             },
         )
