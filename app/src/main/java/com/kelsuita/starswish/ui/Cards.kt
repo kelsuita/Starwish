@@ -420,7 +420,6 @@ private const val KnownCreationTime = 946_684_800_000L
                     description = tr("goal.menu"),
                     entries = listOf(DropdownEntry(actions)),
                     modifier = Modifier.padding(start = 4.dp),
-                    iconSize = 20.dp,
                 )
             }
         }

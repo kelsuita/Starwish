@@ -57,7 +57,6 @@ internal fun LazyListScope.accountPageItems(
                 if (collapseCardActions) {
                     MoreMenu(
                         description = tr("account.menu"),
-                        iconSize = 20.dp,
                         entries = listOf(DropdownEntry(listOf(
                             DropdownItem(tr("accessibility.read_balance"), onClick = readBalance),
                             DropdownItem(tr("common.edit"), onClick = { onEdit(account) }),
