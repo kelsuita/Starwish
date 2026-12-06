@@ -188,6 +188,8 @@ class BackupDataTest {
             original.copy(goals = listOf(original.goals.first().copy(deadline = "2027-13-30"))),
             original.copy(appearance = Appearance(accentIndex = 10)),
             original.copy(appearance = Appearance(bannerDecimals = 6)),
+            original.copy(appearance = Appearance(fontWeight = 50)),
+            original.copy(appearance = Appearance(fontWeight = 350)),
             original.copy(appearance = Appearance(featuredGoalId = "missing")),
             original.copy(language = AppLanguage.entries.size),
             original.copy(iosBarBlurRadius = -1),

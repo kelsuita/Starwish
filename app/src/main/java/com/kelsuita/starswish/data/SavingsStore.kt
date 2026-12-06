@@ -123,12 +123,14 @@ class SavingsStore(context: Context) {
             predictiveBackFix = prefs.getBoolean("predictive_back_fix", false),
             fontChoice = fontChoice,
             fontScope = prefs.getInt("font_scope", AppFonts.SCOPE_ALL).coerceIn(0, 3),
+            fontWeight = AppFonts.normalizeWeight(prefs.getInt("font_weight", AppFonts.DEFAULT_WEIGHT)),
         )
     }
     fun saveAppearance(value: Appearance) {
         require(value.themeMode in 0..2 && value.accentIndex in 0..5 &&
             value.paletteStyle in 0..PALETTE_STYLE_MAX && value.colorSpec in 0..1 && value.floatingNavBarStyle in 0..2 &&
-            value.bannerDecimals in 0..5)
+            value.bannerDecimals in 0..5 && value.fontWeight in AppFonts.MIN_WEIGHT..AppFonts.MAX_WEIGHT &&
+            value.fontWeight % 100 == 0)
         // The choice is stored as picked, even while its download is still running; appearance()
         // decides whether the files are really there when the UI reads it back.
         val fontChoice = value.fontChoice.coerceIn(0, 2)
@@ -147,7 +149,8 @@ class SavingsStore(context: Context) {
             .putInt("banner_decimals", value.bannerDecimals)
             .putBoolean("banner_all_goals", value.bannerAllGoals)
             .putInt("font_choice", fontChoice)
-            .putInt("font_scope", value.fontScope.coerceIn(0, 3)).apply()
+            .putInt("font_scope", value.fontScope.coerceIn(0, 3))
+            .putInt("font_weight", value.fontWeight).apply()
     }
 
     /**
@@ -228,6 +231,7 @@ class SavingsStore(context: Context) {
             .putBoolean("collapse_card_actions", value.collapseCardActions)
             .putInt("font_choice", value.fontChoice.coerceIn(0, 2))
             .putInt("font_scope", value.fontScope.coerceIn(0, 3))
+            .putInt("font_weight", value.fontWeight)
             .putBoolean("goal_links_v2", true)
             .putInt("language_v2", backup.language)
             .remove("goal_sort").remove("vault_sort").remove("account_sort")

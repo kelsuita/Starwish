@@ -63,6 +63,8 @@ data class BackupData(
             appearance.paletteStyle in 0..PALETTE_STYLE_MAX && appearance.colorSpec in 0..1 &&
             appearance.floatingNavBarStyle in 0..2 &&
             appearance.bannerDecimals in 0..5 &&
+            appearance.fontWeight in AppFonts.MIN_WEIGHT..AppFonts.MAX_WEIGHT &&
+            appearance.fontWeight % 100 == 0 &&
             (appearance.featuredGoalId.isEmpty() || appearance.featuredGoalId.length <= 128) &&
             (appearance.featuredGoalId.isEmpty() || goals.any { it.id == appearance.featuredGoalId })) {
             tr("backup.error_appearance")

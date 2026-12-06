@@ -34,4 +34,6 @@ data class Appearance(
     val fontChoice: Int = AppFonts.FOLLOW_SYSTEM,
     /** 0 applies the chosen font to the whole app, 1 only to the home banner title. */
     val fontScope: Int = AppFonts.SCOPE_ALL,
+    /** Base weight of a custom/Noto font; 400 is the stock regular. 100..900 in steps of 100. */
+    val fontWeight: Int = AppFonts.DEFAULT_WEIGHT,
 )

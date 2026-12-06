@@ -123,9 +123,9 @@ class MainActivity : ComponentActivity() {
             }
             // The chosen font is loaded from storage once and cached; 全部生效 hands it to every
             // Miuix style, 一言生效 / 横幅标题生效 only to that text through the two locals.
-            val chosenFont = remember(appearance.fontChoice, revision) {
+            val chosenFont = remember(appearance.fontChoice, appearance.fontWeight, revision) {
                 if (appearance.fontChoice == AppFonts.FOLLOW_SYSTEM) null
-                else AppFonts.load(this@MainActivity, appearance.fontChoice)
+                else AppFonts.load(this@MainActivity, appearance.fontChoice, appearance.fontWeight)
             }
             val baseStyles = MiuixTheme.textStyles
             // 一言 only exists in the Chinese copy; elsewhere a stored quote scope falls back so

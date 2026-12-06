@@ -40,6 +40,7 @@ import com.kelsuita.starswish.ui.AppCardRadius
 import com.kelsuita.starswish.ui.ChoiceDropdownPreference
 import com.kelsuita.starswish.ui.DropdownChoice
 import com.kelsuita.starswish.ui.FontPreference
+import com.kelsuita.starswish.ui.fontChoiceName
 import com.kelsuita.starswish.ui.LocalModalBackdrop
 import com.kelsuita.starswish.ui.SectionTitlePadding
 import com.kelsuita.starswish.ui.ThemeModePicker
@@ -130,6 +131,7 @@ internal fun ColumnScope.ThemeSettingsPage(
     onOpenBannerDecimals: () -> Unit,
     onDismissBannerDecimals: () -> Unit,
     onConfirmBannerDecimals: (Int) -> Unit,
+    onOpenFont: () -> Unit,
     onNotice: (String) -> Unit,
 ) {
     val modalBackdrop = LocalModalBackdrop.current
@@ -152,7 +154,11 @@ internal fun ColumnScope.ThemeSettingsPage(
             enabled = Build.VERSION.SDK_INT >= 33,
             checked = appearance.blurEnabled,
             onCheckedChange = { value -> onUpdateAppearance { copy(blurEnabled = value) } })
-        FontPreference(appearance, onUpdateAppearance, onNotice)
+        ArrowPreference(
+            title = tr("theme.font"),
+            summary = fontChoiceName(appearance.fontChoice),
+            onClick = onOpenFont,
+        )
         ChoiceDropdownPreference(backdrop = modalBackdrop, title = tr("theme.accent"), summary = tr("theme.choose_accent"),
             choices = listOf(
                 DropdownChoice(tr("theme.palette_default")),
@@ -316,6 +322,20 @@ internal fun ColumnScope.ThemeSettingsPage(
                 }
             }
         }
+    }
+}
+
+@Composable
+internal fun FontSettingsPage(
+    appearance: Appearance,
+    onUpdateAppearance: (Appearance.() -> Appearance) -> Unit,
+    onNotice: (String) -> Unit,
+    preview: @Composable () -> Unit,
+) {
+    SmallTitle(text = tr("theme.font_preview"), insideMargin = SectionTitlePadding)
+    preview()
+    Card(Modifier.fillMaxWidth(), cornerRadius = AppCardRadius) {
+        FontPreference(appearance, onUpdateAppearance, onNotice)
     }
 }
 

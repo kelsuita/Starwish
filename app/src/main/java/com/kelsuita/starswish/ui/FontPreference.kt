@@ -51,6 +51,7 @@ import com.kelsuita.starswish.data.Appearance
 import com.kelsuita.starswish.data.FontDownloads
 import com.kelsuita.starswish.data.Languages
 import com.kelsuita.starswish.data.tr
+import kotlin.math.roundToInt
 import kotlinx.coroutines.delay
 import kotlinx.coroutines.launch
 import top.yukonga.miuix.kmp.basic.BasicComponent
@@ -58,6 +59,7 @@ import top.yukonga.miuix.kmp.basic.DropdownArrowEndAction
 import top.yukonga.miuix.kmp.basic.HorizontalDivider
 import top.yukonga.miuix.kmp.basic.Icon
 import top.yukonga.miuix.kmp.basic.LinearProgressIndicator
+import top.yukonga.miuix.kmp.basic.SliderDefaults
 import top.yukonga.miuix.kmp.basic.Text
 import top.yukonga.miuix.kmp.glass.GlassDropdownPopup
 import top.yukonga.miuix.kmp.glass.GlassPopupDefaults
@@ -65,6 +67,7 @@ import top.yukonga.miuix.kmp.glass.GlassPopupItem
 import top.yukonga.miuix.kmp.glass.GlassDialogButtonRole
 import top.yukonga.miuix.kmp.icon.MiuixIcons
 import top.yukonga.miuix.kmp.icon.symbol.Ok
+import top.yukonga.miuix.kmp.preference.SliderPreference
 import top.yukonga.miuix.kmp.symbol.SymbolWeights
 import top.yukonga.miuix.kmp.symbol.rememberSymbolPainter
 import top.yukonga.miuix.kmp.theme.MiuixTheme
@@ -104,6 +107,13 @@ internal fun TextStyles.withFontFamily(family: FontFamily): TextStyles = TextSty
 
 /** The family name, never translated. */
 private const val NotoSerifName = "Noto Serif CJK"
+
+/** The label for the current font source, shared by the row and the settings entry. */
+internal fun fontChoiceName(choice: Int): String = when (choice) {
+    AppFonts.NOTO_SERIF -> NotoSerifName
+    AppFonts.CUSTOM -> tr("theme.font_custom")
+    else -> tr("theme.font_system")
+}
 
 /**
  * 自定义字体: one row opening a two-group dropdown — the font source, then the scope. Noto Serif
@@ -165,11 +175,11 @@ internal fun FontPreference(
         FontDownloads.reset()
     }
 
-    val notoFamily = remember(notoReady, fontVersion) {
-        if (notoReady) AppFonts.load(context, AppFonts.NOTO_SERIF) else null
+    val notoFamily = remember(notoReady, fontVersion, appearance.fontWeight) {
+        if (notoReady) AppFonts.load(context, AppFonts.NOTO_SERIF, appearance.fontWeight) else null
     }
-    val customFamily = remember(choice, fontVersion) {
-        if (choice == AppFonts.CUSTOM) AppFonts.load(context, AppFonts.CUSTOM) else null
+    val customFamily = remember(choice, fontVersion, appearance.fontWeight) {
+        if (choice == AppFonts.CUSTOM) AppFonts.load(context, AppFonts.CUSTOM, appearance.fontWeight) else null
     }
 
     // The permission is requested when the dialog is moved to the background, not at download
@@ -191,7 +201,7 @@ internal fun FontPreference(
                 onUpdateAppearance { copy(fontChoice = AppFonts.CUSTOM) }
                 // A one-face file only has 400, so the heavier styles are synthesised; say so once
                 // instead of leaving the user to wonder why bold looks lumpy.
-                if (AppFonts.lacksUiWeights(AppFonts.customFile(context))) {
+                if (AppFonts.lacksUiWeights(AppFonts.customFile(context), appearance.fontWeight)) {
                     onNotice(tr("theme.font_missing_weights"))
                 }
             } catch (_: AppFonts.FontTooLarge) {
@@ -305,11 +315,7 @@ internal fun FontPreference(
                 verticalAlignment = Alignment.CenterVertically,
             ) {
                 Text(
-                    when (choice) {
-                        AppFonts.NOTO_SERIF -> NotoSerifName
-                        AppFonts.CUSTOM -> tr("theme.font_custom")
-                        else -> tr("theme.font_system")
-                    },
+                    fontChoiceName(choice),
                     fontSize = MiuixTheme.textStyles.body2.fontSize,
                     color = actionColor,
                     textAlign = TextAlign.End,
@@ -317,6 +323,25 @@ internal fun FontPreference(
                 DropdownArrowEndAction(actionColor = actionColor)
             }
         },
+    )
+    SliderPreference(
+        value = appearance.fontWeight.toFloat(),
+        onValueChange = { value ->
+            val weight = (value / 100f).roundToInt() * 100
+            if (weight != appearance.fontWeight) onUpdateAppearance { copy(fontWeight = weight) }
+        },
+        title = tr("theme.font_weight"),
+        summary = if (choice == AppFonts.FOLLOW_SYSTEM) tr("theme.font_weight_unavailable")
+        else tr("theme.font_weight_summary"),
+        valueText = tr(
+            "theme.font_weight_value",
+            appearance.fontWeight,
+            tr("theme.font_weight_${appearance.fontWeight}"),
+        ),
+        enabled = choice != AppFonts.FOLLOW_SYSTEM,
+        valueRange = AppFonts.MIN_WEIGHT.toFloat()..AppFonts.MAX_WEIGHT.toFloat(),
+        steps = 7,
+        hapticEffect = SliderDefaults.SliderHapticEffect.Step,
     )
 
     if (mounted.value && anchorBounds != Rect.Zero) {

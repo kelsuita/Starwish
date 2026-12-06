@@ -98,6 +98,7 @@ import com.kelsuita.starswish.ui.AppDialog
 import com.kelsuita.starswish.ui.DialogHost
 import com.kelsuita.starswish.ui.GoalEditor
 import com.kelsuita.starswish.ui.Note
+import com.kelsuita.starswish.ui.Overview
 import com.kelsuita.starswish.ui.SortPageState
 import com.kelsuita.starswish.ui.SortSnapshot
 import com.kelsuita.starswish.ui.SortWriteQueue
@@ -131,6 +132,10 @@ internal fun SavingsApp(
     var rateSnapshot by remember { mutableStateOf(exchangeRateRepository.current()) }
     var rateError by remember { mutableStateOf(false) }
     val rates = remember(rateSnapshot) { rateSnapshot?.model() ?: ExchangeRates() }
+    val rateStatus = rateSnapshot?.let {
+        tr(if (rateError || it.nextUpdate <= System.currentTimeMillis() / 1000)
+            "currency.cached" else "currency.rates", com.kelsuita.starswish.ui.timeLabel(it.updatedAt * 1000))
+    }
     val backStack = rememberNavBackStack<AppRoute>(AppRoute(0))
     val pagerState = rememberPagerState(pageCount = { 3 })
     val pagerFlingBehavior = PagerDefaults.flingBehavior(pagerState, snapAnimationSpec = PagerNavigationSpringSpec)
@@ -920,7 +925,7 @@ internal fun SavingsApp(
                         aboutGradientGone -> MiuixTheme.colorScheme.surface
                         else -> Color.Transparent
                     },
-                    title = when (displayedPage) { 0 -> tr("app.name"); 1 -> tr("account.title"); 2 -> tr("settings.title"); 4 -> tr("theme.title"); 5 -> tr("settings.import_export"); 6 -> tr("sort.goals_title"); 7 -> tr("sort.accounts_title"); 8 -> tr("settings.developer_options"); 9 -> tr("vault.title"); 10 -> tr("vault.sort_title"); else -> tr("about.title") },
+                    title = when (displayedPage) { 0 -> tr("app.name"); 1 -> tr("account.title"); 2 -> tr("settings.title"); 4 -> tr("theme.title"); 5 -> tr("settings.import_export"); 6 -> tr("sort.goals_title"); 7 -> tr("sort.accounts_title"); 8 -> tr("settings.developer_options"); 9 -> tr("vault.title"); 10 -> tr("vault.sort_title"); 11 -> tr("theme.font"); else -> tr("about.title") },
                     subtitle = if (displayedPage == 2) versionName else "",
                     // Miuix's AdaptiveTopAppBar collapses on narrow windows; About is the one
                     // page that always keeps its compact bar because its own hero header is large.
@@ -1037,7 +1042,9 @@ internal fun SavingsApp(
                     if (displayedPage >= 3) {
                         val backDescription = if (displayedPage == 6 || displayedPage == 9) tr("common.back_to_goals")
                             else if (displayedPage == 10) tr("vault.back")
-                            else if (displayedPage == 7) tr("common.back_to_accounts") else tr("common.back_to_settings")
+                            else if (displayedPage == 7) tr("common.back_to_accounts")
+                            else if (displayedPage == 11) tr("common.back_to_theme")
+                            else tr("common.back_to_settings")
                         val backContent: @Composable () -> Unit = {
                             Icon(iconBack, contentDescription = backDescription, modifier = Modifier.size(28.dp))
                         }
@@ -1137,10 +1144,7 @@ internal fun SavingsApp(
                         onRefresh = if (webDavActive) ({ webDav.readWebDav(chooseAccounts = false) }) else null,
                         refreshBusy = webDav.busy,
                         rates = rates,
-                        rateStatus = rateSnapshot?.let {
-                            tr(if (rateError || it.nextUpdate <= System.currentTimeMillis() / 1000)
-                                "currency.cached" else "currency.rates", com.kelsuita.starswish.ui.timeLabel(it.updatedAt * 1000))
-                        },
+                        rateStatus = rateStatus,
                         onOpenVault = { navigate(9) }, onOpenSort = { navigate(6) },
                         onAdd = { editingGoalId = null; goalEditor = true },
                         onEdit = { editingGoalId = it.id; goalEditor = true },
@@ -1251,7 +1255,25 @@ internal fun SavingsApp(
                         mutate { store.saveAppearance(store.appearance().copy(bannerDecimals = value)) }
                         bannerDecimalsSheet = false
                     },
+                    onOpenFont = { navigate(11) },
                     onNotice = ::notifyShort,
+                )
+                11 -> FontSettingsPage(
+                    appearance = appearance,
+                    onUpdateAppearance = { transform ->
+                        mutate { store.saveAppearance(store.appearance().transform()) }
+                    },
+                    onNotice = ::notifyShort,
+                    preview = {
+                        // The same banner and quote the home page draws, so the scoped fonts and
+                        // the weight slider can be judged in place instead of on a mock card.
+                        Overview(goals.filter { !it.archived }, accounts, appearance, deviceAccountName,
+                            onOpenVault = { navigate(9) }, rates = rates, rateStatus = rateStatus)
+                        if (quoteShown) {
+                            QuoteCard(hitokoto, quoteLoading, quoteError,
+                                onRefresh = { scope.launch { loadQuote() } })
+                        }
+                    },
                 )
                 5 -> BackupPage(
                     busy = backupBusy,

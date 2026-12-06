@@ -37,6 +37,15 @@ object AppFonts {
     /** A font file the user picked and copied into the app. */
     const val CUSTOM = 2
 
+    /** The slider's stock value and the midpoint of the supported range. */
+    const val DEFAULT_WEIGHT = 400
+    const val MIN_WEIGHT = 100
+    const val MAX_WEIGHT = 900
+
+    /** Snaps a stored value onto the 100-step ladder the slider offers. */
+    fun normalizeWeight(weight: Int): Int =
+        ((weight.coerceIn(MIN_WEIGHT, MAX_WEIGHT) + 50) / 100 * 100).coerceIn(MIN_WEIGHT, MAX_WEIGHT)
+
     /** The whole app: every Miuix text style gets the family. */
     const val SCOPE_ALL = 0
     /** Only the home banner title gets the family. */
@@ -157,20 +166,20 @@ object AppFonts {
     }.getOrNull()
 
     /**
-     * True when the file carries a `wght` axis. Registering weights only makes sense for those:
-     * claiming a static file has a 700 face would stop Compose from synthesising bold for it,
-     * which is exactly what a one-face font needs.
+     * The weight a UI slot asks for after [baseWeight] shifts the whole ladder. 400 stays the
+     * regular slot, so a lower base lightens body text while titles remain heavier.
      */
-    private fun isVariable(file: File): Boolean = wghtRange(file) != null
+    private fun shiftedWeight(weight: Int, baseWeight: Int): Int =
+        (baseWeight + weight - DEFAULT_WEIGHT).coerceIn(MIN_WEIGHT, MAX_WEIGHT)
 
     /**
-     * True when [file] cannot draw one of [UiWeights]: a static file only has its default face,
-     * and a variable one may stop short of 500, 700 or 900. The UI then synthesises the missing
-     * weights, which is what the notice warns about.
+     * True when [file] cannot draw one of [UiWeights] after the chosen [baseWeight] shift: a static
+     * file only has its default face, and a variable one may stop short. The UI then synthesises the
+     * missing weights, which is what the notice warns about.
      */
-    fun lacksUiWeights(file: File): Boolean {
+    fun lacksUiWeights(file: File, baseWeight: Int = DEFAULT_WEIGHT): Boolean {
         val range = wghtRange(file) ?: return true
-        return UiWeights.any { it.weight.toFloat() !in range }
+        return UiWeights.any { shiftedWeight(it.weight, baseWeight).toFloat() !in range }
     }
 
     /** Removes every downloaded Noto file so the option offers a fresh download again. */
@@ -182,23 +191,52 @@ object AppFonts {
         cachedChoice = -1
     }
 
-    /** A variable font gets one instance per UI weight, so bold text is a real instance. */
-    private fun customFamily(file: File): FontFamily =
-        if (isVariable(file)) {
-            FontFamily(
+    /**
+     * A variable font gets one instance per UI weight, shifted by [baseWeight], so bold text stays
+     * bold while the whole ladder moves. A static file only has one face, so it becomes the base.
+     */
+    private fun customFamily(file: File, baseWeight: Int): FontFamily {
+        val range = wghtRange(file)
+        if (range != null) {
+            return FontFamily(
                 UiWeights.map { weight ->
+                    val target = shiftedWeight(weight.weight, baseWeight)
+                        .coerceIn(range.start.toInt(), range.endInclusive.toInt())
                     Font(
                         file,
                         weight = weight,
-                        variationSettings = FontVariation.Settings(FontVariation.weight(weight.weight)),
+                        variationSettings = FontVariation.Settings(FontVariation.weight(target)),
                     )
                 },
             )
-        } else {
-            FontFamily(Font(file))
         }
+        return FontFamily(Font(file, weight = FontWeight(baseWeight.coerceIn(MIN_WEIGHT, MAX_WEIGHT))))
+    }
+
+    /**
+     * Noto ships static files and has no face below 400, so lower slider values keep the stock
+     * ladder instead of flattening it. Above 400 pick the lightest face at or above each shifted
+     * UI weight, which keeps titles heavier than body text.
+     */
+    private fun notoFamily(context: Context, baseWeight: Int): FontFamily? {
+        // An install that predates a newly added weight still gets the weights it has, so bumping
+        // the set does not swap everyone back to the system font.
+        val usable = notoFiles(context).filter { (file, _) -> isUsable(file) }
+            .sortedBy { (_, weight) -> weight.weight }
+        if (usable.isEmpty()) return null
+        val effectiveBase = baseWeight.coerceAtLeast(DEFAULT_WEIGHT)
+        return FontFamily(
+            UiWeights.map { requested ->
+                val target = shiftedWeight(requested.weight, effectiveBase)
+                val file = usable.firstOrNull { (_, weight) -> weight.weight >= target }?.first
+                    ?: usable.last().first
+                Font(file, weight = requested)
+            },
+        )
+    }
 
     private var cachedChoice = -1
+    private var cachedWeight = DEFAULT_WEIGHT
     private var cachedStamp = Long.MIN_VALUE
     private var cachedFamily: FontFamily? = null
 
@@ -206,27 +244,23 @@ object AppFonts {
      * The family for [choice], or null when the system font should stay in use (including a choice
      * whose files are missing, so a wiped storage falls back instead of rendering tofu).
      */
-    fun load(context: Context, choice: Int): FontFamily? {
+    fun load(context: Context, choice: Int, baseWeight: Int = DEFAULT_WEIGHT): FontFamily? {
+        val weight = baseWeight.coerceIn(MIN_WEIGHT, MAX_WEIGHT)
         val files = when (choice) {
             NOTO_SERIF -> notoFiles(context).map { it.first }
             CUSTOM -> listOf(customFile(context))
             else -> return null
         }
         val stamp = files.fold(0L) { acc, file -> (acc * 31 + file.length()) xor file.lastModified() }
-        if (choice == cachedChoice && stamp == cachedStamp) return cachedFamily
+        if (choice == cachedChoice && weight == cachedWeight && stamp == cachedStamp) return cachedFamily
         val family = runCatching {
             when (choice) {
-                NOTO_SERIF -> {
-                    // An install that predates a newly added weight still gets the weights it has,
-                    // so bumping the set does not swap everyone back to the system font.
-                    val usable = notoFiles(context).filter { (file, _) -> isUsable(file) }
-                    if (usable.isEmpty()) null
-                    else FontFamily(usable.map { (file, weight) -> Font(file, weight) })
-                }
-                else -> if (!isUsable(files[0])) null else customFamily(files[0])
+                NOTO_SERIF -> notoFamily(context, weight)
+                else -> if (!isUsable(files[0])) null else customFamily(files[0], weight)
             }
         }.getOrNull()
         cachedChoice = choice
+        cachedWeight = weight
         cachedStamp = stamp
         cachedFamily = family
         return family

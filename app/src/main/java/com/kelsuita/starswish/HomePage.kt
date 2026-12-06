@@ -106,7 +106,7 @@ internal fun LazyListScope.homePageItems(
 }
 
 @Composable
-private fun QuoteCard(quote: String?, loading: Boolean, error: Boolean, onRefresh: () -> Unit) {
+internal fun QuoteCard(quote: String?, loading: Boolean, error: Boolean, onRefresh: () -> Unit) {
     Card(
         Modifier.fillMaxWidth(),
         cornerRadius = AppCardRadius,
