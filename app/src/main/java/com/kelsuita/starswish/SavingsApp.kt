@@ -904,6 +904,10 @@ internal fun SavingsApp(
         // so the gradient stays as a still image when the toggle is off.
         val aboutEffectActive = displayedPage == 3 &&
             android.os.Build.VERSION.SDK_INT >= 33 && isRuntimeShaderSupported()
+        // The About page keeps the demo's full-viewport tail, so its scroll range always runs past
+        // this distance and the fade can reach zero. On a tall portrait window the trimmed tail
+        // used to stop a few pixels short, which left the fade at 0.5% and the origin bar
+        // transparent for good; the bar could then only be seen on a wide window.
         val aboutFadeDistance = aboutHeaderHeight + with(density) { 126.dp.roundToPx() }
         val aboutGradientGone by remember(pageScrollState, aboutFadeDistance) {
             derivedStateOf { aboutFadeDistance > 0 && pageScrollState.value >= aboutFadeDistance }
@@ -1256,9 +1260,6 @@ internal fun SavingsApp(
                     versionName = versionName,
                     scrollState = pageScrollState,
                     viewportHeight = viewportHeight,
-                    contentTopInset = pagePadding.calculateTopPadding(),
-                    contentBottomInset = maxOf(padding.calculateBottomPadding(),
-                        pagePadding.calculateBottomPadding()),
                     titleBackdrop = aboutBackdrop,
                     onHeaderHeightChange = { aboutHeaderHeight = it },
                     onIconClick = {

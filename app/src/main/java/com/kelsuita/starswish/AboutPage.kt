@@ -45,17 +45,12 @@ import top.yukonga.miuix.kmp.theme.MiuixTheme
  *
  * @param titleBackdrop the background layer the demo's headline samples for its chromatic blur,
  *   or null when blur is off and the headline stays plain.
- * @param contentTopInset the top bar inset the page already pads its content by; the scroll
- *   travel is measured against the visible area it leaves.
- * @param contentBottomInset the bottom inset the page already pads its content by.
  */
 @Composable
 internal fun AboutPage(
     versionName: String,
     scrollState: ScrollState,
     viewportHeight: Float,
-    contentTopInset: Dp,
-    contentBottomInset: Dp,
     titleBackdrop: Backdrop?,
     onHeaderHeightChange: (Int) -> Unit,
     onIconClick: () -> Unit,
@@ -245,15 +240,15 @@ internal fun AboutPage(
             }
         }
         Spacer(Modifier.height(12.dp))
-        // The demo ends on a full-viewport item whose card sits at its top, so the scroll range
-        // stops exactly when the card reaches the top of the screen and the card never leaves it.
-        // Reserve that same travel here rather than a whole extra viewport, which let the card
-        // keep scrolling up and out after the fade finished. The 48dp covers the four 12dp gaps
-        // the page's spacedBy Column puts around these last elements on top of the card's own
-        // trailing spacer, which leaves the card just under the top bar instead of half behind it.
-        val insetsPx = with(density) { (contentTopInset + contentBottomInset).toPx() }
+        // The demo's last item is a full viewport tall, so once the background has faded there is
+        // still most of a screen of travel left. That travel is what slides the card under the
+        // opaque origin bar; without it the card simply stops flush beneath the bar and there is
+        // nothing behind the bar to see, which on a tall portrait window made the bar look like it
+        // never appeared. Keep the demo's full-viewport tail rather than stopping the card early.
+        // The 48dp covers the four 12dp gaps the page's spacedBy Column puts around these last
+        // elements on top of the card's own trailing spacer.
         val tailPx = with(density) { 48.dp.toPx() }
-        val travelPx = (viewportHeight - insetsPx - cardHeight.intValue - tailPx)
+        val travelPx = (viewportHeight - cardHeight.intValue - tailPx)
             .toInt().coerceAtLeast(0)
         Spacer(Modifier.height(with(density) { travelPx.toDp() }))
     }
