@@ -755,7 +755,7 @@ internal fun FontPreviewCard() {
     Card(
         modifier = Modifier.fillMaxWidth(),
         colors = CardDefaults.defaultColors(color = MiuixTheme.colorScheme.surfaceContainer),
-        cornerRadius = 16.dp,
+        cornerRadius = AppCardRadius,
         insideMargin = PaddingValues(horizontal = 16.dp),
     ) {
         Column(
