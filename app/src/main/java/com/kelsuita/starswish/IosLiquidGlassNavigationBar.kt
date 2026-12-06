@@ -117,6 +117,10 @@ import kotlin.math.sin
 
 private val LocalIosTabScale = staticCompositionLocalOf { { 1f } }
 
+// The tinted glass pass already renders the selected tab; hiding the base copy keeps a pressed
+// accent from showing as a second, lens-shifted label underneath it.
+private val LocalIosHideActiveTab = staticCompositionLocalOf { false }
+
 // Cap the capsule on wider windows and leave 28 dp on each side on narrow ones.
 internal fun floatingGlassBarWidth(availableWidth: Dp): Dp =
     (availableWidth - 56.dp).coerceIn(0.dp, 300.dp)
@@ -356,6 +360,7 @@ internal fun IosLiquidGlassNavigationBar(
 
     val tabsContent: @Composable RowScope.() -> Unit = {
         val tabScale = LocalIosTabScale.current
+        val hideActiveTab = LocalIosHideActiveTab.current
         items.forEachIndexed { index, item ->
             Column(
                 modifier = Modifier
@@ -385,6 +390,9 @@ internal fun IosLiquidGlassNavigationBar(
                         val s = tabScale()
                         scaleX = s
                         scaleY = s
+                        // Read the drag position at draw time so the hidden copy follows the
+                        // indicator while a new tab is being pressed.
+                        alpha = if (hideActiveTab && index == dampedDrag.value.roundToInt()) 0f else 1f
                     },
                 verticalArrangement = Arrangement.spacedBy(1.dp, Alignment.CenterVertically),
                 horizontalAlignment = CenterHorizontally,
@@ -419,7 +427,10 @@ internal fun IosLiquidGlassNavigationBar(
                 .width(surfaceWidth),
             contentAlignment = Alignment.CenterStart,
         ) {
-            CompositionLocalProvider(LocalContentColor provides tabContentColor) {
+            CompositionLocalProvider(
+                LocalContentColor provides tabContentColor,
+                LocalIosHideActiveTab provides (isBlurActive && backdrop != null),
+            ) {
                 Row(
                     modifier = Modifier
                         .fillMaxWidth()
