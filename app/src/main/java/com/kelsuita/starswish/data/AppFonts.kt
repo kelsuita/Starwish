@@ -199,6 +199,12 @@ object AppFonts {
         if (baseWeight < DEFAULT_WEIGHT) baseWeight.toFloat() / DEFAULT_WEIGHT else 1f
 
     /**
+     * True when [file] has no `wght` axis, so it carries exactly one face. The weight slider has
+     * nothing to move in that case and is disabled instead of pretending to change the outline.
+     */
+    fun isSingleWeight(file: File): Boolean = wghtRange(file) == null
+
+    /**
      * True when [file] cannot draw one of [UiWeights] after the chosen [baseWeight] shift: a static
      * file only has its default face, and a variable one may stop short. The UI then synthesises the
      * missing weights, which is what the notice warns about.

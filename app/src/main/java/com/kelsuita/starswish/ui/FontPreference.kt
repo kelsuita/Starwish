@@ -184,6 +184,11 @@ internal fun FontPreference(
     val customFamily = remember(choice, fontVersion, appearance.fontWeight) {
         if (choice == AppFonts.CUSTOM) AppFonts.load(context, AppFonts.CUSTOM, appearance.fontWeight) else null
     }
+    // A static custom file has one face, so the slider cannot change the outline; disable it and
+    // say why instead of offering a control that only writes a value nobody can see.
+    val singleWeight = remember(choice, fontVersion) {
+        choice == AppFonts.CUSTOM && AppFonts.isSingleWeight(AppFonts.customFile(context))
+    }
 
     // The permission is requested when the dialog is moved to the background, not at download
     // start: the dialog shows the progress anyway, and a denied request still downloads — the
@@ -202,9 +207,12 @@ internal fun FontPreference(
                 AppFonts.importCustom(context, uri)
                 fontVersion++
                 onUpdateAppearance { copy(fontChoice = AppFonts.CUSTOM) }
-                // A one-face file only has 400, so the heavier styles are synthesised; say so once
-                // instead of leaving the user to wonder why bold looks lumpy.
-                if (AppFonts.lacksUiWeights(AppFonts.customFile(context), appearance.fontWeight)) {
+                // A one-face file only has one outline, so the weight slider is disabled; say that
+                // plainly instead of leaving the user to wonder why the control stopped moving.
+                val imported = AppFonts.customFile(context)
+                if (AppFonts.isSingleWeight(imported)) {
+                    onNotice(tr("theme.font_weight_single"))
+                } else if (AppFonts.lacksUiWeights(imported, appearance.fontWeight)) {
                     onNotice(tr("theme.font_missing_weights"))
                 }
             } catch (_: AppFonts.FontTooLarge) {
@@ -334,14 +342,17 @@ internal fun FontPreference(
             if (weight != appearance.fontWeight) onUpdateAppearance { copy(fontWeight = weight) }
         },
         title = tr("theme.font_weight"),
-        summary = if (choice == AppFonts.FOLLOW_SYSTEM) tr("theme.font_weight_unavailable")
-        else tr("theme.font_weight_summary"),
-        valueText = tr(
+        summary = when {
+            choice == AppFonts.FOLLOW_SYSTEM -> tr("theme.font_weight_unavailable")
+            singleWeight -> tr("theme.font_weight_single")
+            else -> tr("theme.font_weight_summary")
+        },
+        valueText = if (singleWeight) null else tr(
             "theme.font_weight_value",
             appearance.fontWeight,
             tr("theme.font_weight_${appearance.fontWeight}"),
         ),
-        enabled = choice != AppFonts.FOLLOW_SYSTEM,
+        enabled = choice != AppFonts.FOLLOW_SYSTEM && !singleWeight,
         valueRange = AppFonts.MIN_WEIGHT.toFloat()..AppFonts.MAX_WEIGHT.toFloat(),
         steps = 7,
         showKeyPoints = true,

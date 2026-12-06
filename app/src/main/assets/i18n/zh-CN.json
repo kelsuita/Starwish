@@ -336,6 +336,7 @@
   "theme.font_weight_900": "黑体",
   "theme.font_weight_summary": "作为基础字重，标题和强调文字仍保留更粗的层级",
   "theme.font_weight_unavailable": "选择自定义字体或 Noto Serif CJK 后可调整",
+  "theme.font_weight_single": "此字体只有单一字重",
   "theme.font_weight_value": "%1$d · %2$s",
   "theme.light": "浅色",
   "theme.material3_palette": "Material 3 色彩规范版本",
