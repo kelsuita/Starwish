@@ -223,7 +223,7 @@
   "settings.floating_bar_style": "懸浮導覽樣式",
   "settings.floating_bar_summary": "窄螢幕使用懸浮底欄，Miuix 玻璃在寬螢幕使用側欄。",
   "settings.status_bar_badge": "狀態欄角標",
-  "settings.status_bar_badge_summary": "在導覽列的帳戶圖示上顯示帳戶數量",
+  "settings.status_bar_badge_summary": "在導覽列的首頁與帳戶圖示上顯示數量",
   "settings.follow_system": "跟隨系統",
   "settings.follow_system_language": "跟隨系統語言（%s）",
   "settings.import_export": "匯入與匯出",

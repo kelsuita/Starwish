@@ -352,6 +352,16 @@ internal fun SavingsApp(
             ) { Text(accounts.size.toString()) }
         }
     } else null
+    val homeBadge: (@Composable () -> Unit)? = if (appearance.navBadgeEnabled && goalIds.isNotEmpty()) {
+        {
+            Badge(
+                containerColor = badgeContainer,
+                contentColor = badgeContent,
+            ) { Text(goalIds.size.toString()) }
+        }
+    } else null
+    // Both badges follow the same navigation switch; the settings tab never carries one.
+    val navBadges: List<(@Composable () -> Unit)?> = listOf(homeBadge, accountBadge, null)
     val needsRates = accounts.any { it.currency != CNY } || goals.any { it.currency != CNY }
     val lifecycle = androidx.lifecycle.compose.LocalLifecycleOwner.current.lifecycle
     LaunchedEffect(exchangeRateRepository, needsRates, lifecycle) {
@@ -751,7 +761,7 @@ internal fun SavingsApp(
                     onClick = { navigate(index) },
                     icon = item.second,
                     label = item.first,
-                    badge = if (index == 1) accountBadge else null,
+                    badge = navBadges[index],
                 )
             }
         }
@@ -845,7 +855,7 @@ internal fun SavingsApp(
                                 // NavigationBarItem already applies weight(1f) inside its RowScope.
                                 NavigationBarItem(selected = navIndex == index, onClick = { navigate(index) },
                                     icon = item.second, label = item.first,
-                                    badge = if (index == 1) accountBadge else null,
+                                    badge = navBadges[index],
                                     colors = NavigationBarDefaults.navigationBarItemColors(selectedContentColor = navSelectedColor))
                             }
                         }
@@ -854,13 +864,13 @@ internal fun SavingsApp(
                         navItems.forEachIndexed { index, item ->
                             FloatingNavigationBarItem(selected = navIndex == index, onClick = { navigate(index) },
                                 icon = item.second, label = item.first,
-                                badge = if (index == 1) accountBadge else null,
+                                badge = navBadges[index],
                                 colors = NavigationBarDefaults.navigationBarItemColors(selectedContentColor = navSelectedColor))
                         }
                     }
                     useIosBar -> IosLiquidGlassNavigationBar(
                         items = navItems,
-                        badges = List(navItems.size) { index -> if (index == 1) accountBadge else null },
+                        badges = navBadges,
                         selectedIndex = navIndex,
                         onItemClick = { navigate(it) },
                         backdrop = bottomBackdrop,
@@ -875,7 +885,7 @@ internal fun SavingsApp(
                         GlassNavigationBar(
                             items = navItems.mapIndexed { index, (label, icon) ->
                                 GlassNavigationItem(icon, label, label,
-                                    badge = if (index == 1) accountBadge else null)
+                                    badge = navBadges[index])
                             },
                             selectedIndex = navIndex,
                             onSelect = { navigate(it) },
@@ -1371,7 +1381,7 @@ internal fun SavingsApp(
         GlassNavigationRail(
             items = navItems.mapIndexed { index, label ->
                 GlassNavigationItem(NavIcons[index], label, label,
-                    badge = if (index == 1) accountBadge else null)
+                    badge = navBadges[index])
             },
             selectedIndex = railPage,
             onSelect = { navigate(it) },

@@ -223,7 +223,7 @@
   "settings.floating_bar_style": "フローティングナビゲーションのスタイル",
   "settings.floating_bar_summary": "狭い画面では下部に表示します。広い画面では Miuix ガラスはサイドバーになります。",
   "settings.status_bar_badge": "ステータスバーのバッジ",
-  "settings.status_bar_badge_summary": "ナビゲーションバーのアカウントアイコンにアカウント数を表示",
+  "settings.status_bar_badge_summary": "ナビゲーションバーのホームとアカウントアイコンに件数を表示",
   "settings.follow_system": "システムに従う",
   "settings.follow_system_language": "システム言語に従う（%s）",
   "settings.import_export": "インポートとエクスポート",

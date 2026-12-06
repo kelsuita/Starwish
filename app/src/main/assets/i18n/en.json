@@ -223,7 +223,7 @@
   "settings.floating_bar_style": "Floating navigation style",
   "settings.floating_bar_summary": "Use a floating bottom bar on narrow screens. Miuix Glass uses a sidebar on wide screens.",
   "settings.status_bar_badge": "Status bar badge",
-  "settings.status_bar_badge_summary": "Show the account count on the account icon in the navigation bar",
+  "settings.status_bar_badge_summary": "Show counts on the home and account icons in the navigation bar",
   "settings.follow_system": "Follow system",
   "settings.follow_system_language": "Follow the system language (%s)",
   "settings.import_export": "Import and export",
