@@ -94,7 +94,7 @@ internal fun SettingsPage(
     quoteEnabled: Boolean,
     developerMode: Boolean,
     onLanguageChange: (Int) -> Unit,
-    onQuoteEnabledChange: (Boolean) -> Unit,
+    onOpenQuote: () -> Unit,
     onOpenTheme: () -> Unit,
     onOpenBackup: () -> Unit,
     onOpenAbout: () -> Unit,
@@ -117,9 +117,18 @@ internal fun SettingsPage(
     CardSection(title = tr("settings.appearance")) {
         Card(Modifier.fillMaxWidth(), cornerRadius = AppCardRadius) {
             ArrowPreference(title = tr("theme.title"), summary = tr("settings.theme_summary"), onClick = onOpenTheme)
-            SwitchPreference(title = tr("settings.quote_enable"), summary = tr("settings.quote_summary"),
-                checked = quoteEnabled,
-                onCheckedChange = onQuoteEnabledChange)
+            ArrowPreference(
+                title = tr("settings.quote"),
+                summary = tr("settings.quote_summary"),
+                endActions = {
+                    Text(
+                        text = if (quoteEnabled) tr("settings.quote_state_on") else tr("settings.quote_state_off"),
+                        fontSize = MiuixTheme.textStyles.body2.fontSize,
+                        color = MiuixTheme.colorScheme.onSurfaceVariantActions,
+                    )
+                },
+                onClick = onOpenQuote,
+            )
         }
     }
     CardSection(title = tr("settings.backup")) {
@@ -135,6 +144,25 @@ internal fun SettingsPage(
                     summary = tr("settings.developer_options_summary"), onClick = onOpenDeveloperOptions)
             }
         }
+    }
+}
+
+@Composable
+internal fun QuoteSettingsPage(
+    quoteEnabled: Boolean,
+    onQuoteEnabledChange: (Boolean) -> Unit,
+) {
+    Card(Modifier.fillMaxWidth(), cornerRadius = AppCardRadius) {
+        SwitchPreference(
+            title = tr("settings.quote_enable"),
+            summary = tr("settings.quote_summary"),
+            checked = quoteEnabled,
+            onCheckedChange = onQuoteEnabledChange,
+        )
+        BasicComponent(
+            title = tr("settings.quote_about"),
+            summary = tr("settings.quote_description"),
+        )
     }
 }
 

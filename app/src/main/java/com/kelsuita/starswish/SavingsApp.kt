@@ -938,7 +938,7 @@ internal fun SavingsApp(
                         aboutGradientGone -> MiuixTheme.colorScheme.surface
                         else -> Color.Transparent
                     },
-                    title = when (displayedPage) { 0 -> tr("app.name"); 1 -> tr("account.title"); 2 -> tr("settings.title"); 4 -> tr("theme.title"); 5 -> tr("settings.import_export"); 6 -> tr("sort.goals_title"); 7 -> tr("sort.accounts_title"); 8 -> tr("settings.developer_options"); 9 -> tr("vault.title"); 10 -> tr("vault.sort_title"); 11 -> tr("theme.font"); 12 -> tr("settings.navigation"); else -> tr("about.title") },
+                    title = when (displayedPage) { 0 -> tr("app.name"); 1 -> tr("account.title"); 2 -> tr("settings.title"); 4 -> tr("theme.title"); 5 -> tr("settings.import_export"); 6 -> tr("sort.goals_title"); 7 -> tr("sort.accounts_title"); 8 -> tr("settings.developer_options"); 9 -> tr("vault.title"); 10 -> tr("vault.sort_title"); 11 -> tr("theme.font"); 12 -> tr("settings.navigation"); 13 -> tr("settings.quote"); else -> tr("about.title") },
                     subtitle = if (displayedPage == 2) versionName else "",
                     // Miuix's AdaptiveTopAppBar collapses on narrow windows; About is the one
                     // page that always keeps its compact bar because its own hero header is large.
@@ -1237,16 +1237,20 @@ internal fun SavingsApp(
                             Languages.set(AppLanguage.entries[value])
                         }
                     },
+                    onOpenQuote = { navigate(13) },
+                    onOpenTheme = { navigate(4) },
+                    onOpenBackup = { navigate(5) },
+                    onOpenAbout = { navigate(3) },
+                    onOpenDeveloperOptions = { navigate(8) },
+                )
+                13 -> QuoteSettingsPage(
+                    quoteEnabled = quoteEnabled,
                     onQuoteEnabledChange = { value ->
                         mutate {
                             store.saveQuoteEnabled(value)
                             quoteChoice = value
                         }
                     },
-                    onOpenTheme = { navigate(4) },
-                    onOpenBackup = { navigate(5) },
-                    onOpenAbout = { navigate(3) },
-                    onOpenDeveloperOptions = { navigate(8) },
                 )
                 4 -> ThemeSettingsPage(
                     appearance = appearance,
