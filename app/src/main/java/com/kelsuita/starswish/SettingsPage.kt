@@ -646,21 +646,27 @@ internal fun ColumnScope.ThemeSettingsPage(
                 onClick = onOpenBannerDecimals)
             // Keep the entry visible while the aggregate is on even if every wish was
             // deleted; otherwise the user would have no way back to 自动选择.
-            if (goals.any { !it.archived } || appearance.bannerAllGoals) GlassDropdownPreference(backdrop = modalBackdrop, title = tr("home.banner_goal"),
-                items = listOf(tr("theme.auto"), tr("theme.all_goals")) + goals.filter { !it.archived }.map { it.title },
-                selectedIndex = when {
-                    appearance.bannerAllGoals -> 1
-                    else -> goals.filter { !it.archived }.indexOfFirst { it.id == appearance.featuredGoalId }
-                        .let { if (it < 0) 0 else it + 2 }
-                },
-                onSelectedIndexChange = { value ->
-                    onUpdateAppearance {
-                        copy(
-                            bannerAllGoals = value == 1,
-                            featuredGoalId = if (value >= 2) goals[value - 2].id else "",
-                        )
-                    }
-                })
+            AnimatedVisibility(
+                visible = goals.any { !it.archived } || appearance.bannerAllGoals,
+                enter = fadeIn() + expandVertically(expandFrom = Alignment.Top),
+                exit = fadeOut() + shrinkVertically(shrinkTowards = Alignment.Top),
+            ) {
+                GlassDropdownPreference(backdrop = modalBackdrop, title = tr("home.banner_goal"),
+                    items = listOf(tr("theme.auto"), tr("theme.all_goals")) + goals.filter { !it.archived }.map { it.title },
+                    selectedIndex = when {
+                        appearance.bannerAllGoals -> 1
+                        else -> goals.filter { !it.archived }.indexOfFirst { it.id == appearance.featuredGoalId }
+                            .let { if (it < 0) 0 else it + 2 }
+                    },
+                    onSelectedIndexChange = { value ->
+                        onUpdateAppearance {
+                            copy(
+                                bannerAllGoals = value == 1,
+                                featuredGoalId = if (value >= 2) goals[value - 2].id else "",
+                            )
+                        }
+                    })
+            }
             SwitchPreference(title = tr("settings.collapse_card_actions"), summary = tr("settings.collapse_card_actions_summary"),
                 checked = appearance.collapseCardActions,
                 onCheckedChange = { value -> onUpdateAppearance { copy(collapseCardActions = value) } })
