@@ -253,7 +253,7 @@ internal fun ColumnScope.QuoteSettingsPage(
                             GlassMenuChoice(
                                 text = tr("settings.quote_services_all"),
                                 selected = services.all,
-                                onClick = { onQuoteServicesChange(QuoteServiceSelection()) },
+                                onClick = { onQuoteServicesChange(services.toggledAll()) },
                             ),
                         ),
                         QuoteService.entries.map { service ->

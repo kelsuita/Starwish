@@ -66,6 +66,23 @@ class QuoteServiceSelectionTest {
         )
     }
 
+    @Test fun tappingAllAgainLeavesOnlyTheFirstService() {
+        val first = QuoteServiceSelection().toggledAll()
+        assertFalse(first.all)
+        assertEquals(setOf(QuoteService.entries.first()), first.selected)
+        assertEquals(listOf(QuoteService.entries.first()), first.services())
+    }
+
+    @Test fun tappingAllFromASubsetSelectsEveryService() {
+        val subset = QuoteServiceSelection(
+            all = false,
+            selected = setOf(QuoteService.ICIBA_DAILY),
+        )
+        val all = subset.toggledAll()
+        assertTrue(all.all)
+        assertEquals(QuoteService.entries, all.services())
+    }
+
     @Test fun theLastServiceCannotBeRemoved() {
         val only = QuoteServiceSelection(all = false, selected = setOf(QuoteService.HITOKOTO))
         assertEquals(only, only.toggled(QuoteService.HITOKOTO))

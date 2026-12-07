@@ -71,6 +71,19 @@ data class QuoteServiceSelection(
         }
     }
 
+    /**
+     * Toggles the "all services" row. Turning it off leaves the first service selected so the
+     * menu never ends up with every row unchecked.
+     */
+    fun toggledAll(): QuoteServiceSelection {
+        val current = normalized()
+        return if (current.all) {
+            QuoteServiceSelection(all = false, selected = setOf(QuoteService.entries.first()))
+        } else {
+            QuoteServiceSelection()
+        }
+    }
+
     /** Every service a refresh may use, in the menu's enum order. */
     fun services(): List<QuoteService> {
         val current = normalized()
