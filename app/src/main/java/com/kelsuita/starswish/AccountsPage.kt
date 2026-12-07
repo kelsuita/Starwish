@@ -1,14 +1,13 @@
 package com.kelsuita.starswish
 
 import androidx.compose.foundation.layout.*
-import androidx.compose.foundation.lazy.LazyListScope
-import androidx.compose.foundation.lazy.items
+import androidx.compose.foundation.lazy.grid.LazyGridScope
+import androidx.compose.foundation.lazy.grid.items
 import androidx.compose.runtime.*
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
-import com.kelsuita.starswish.ui.CardSection
 import com.kelsuita.starswish.ui.MoreMenu
 import com.kelsuita.starswish.data.*
 import com.kelsuita.starswish.ui.primaryButtonColors
@@ -20,14 +19,15 @@ import com.kelsuita.starswish.ui.IconTile
 import com.kelsuita.starswish.ui.XiaoxingIconTile
 import com.kelsuita.starswish.ui.Note
 import com.kelsuita.starswish.ui.Panel
+import com.kelsuita.starswish.ui.SectionCardItem
 import com.kelsuita.starswish.ui.SectionTitlePadding
 import com.kelsuita.starswish.ui.StatusPill
+import com.kelsuita.starswish.ui.fullWidthItem
 import com.kelsuita.starswish.ui.timeLabel
 
-internal fun LazyListScope.accountPageItems(
+internal fun LazyGridScope.accountPageItems(
     accounts: List<BankAccount>,
     collapseCardActions: Boolean,
-    accountGrid: Boolean,
     captureStatusShown: Boolean,
     captureStatus: @Composable () -> Unit,
     readerEnabled: Boolean,
@@ -85,8 +85,8 @@ internal fun LazyListScope.accountPageItems(
             }
         }
     }
-    if (captureStatusShown) item { captureStatus() }
-    item {
+    if (captureStatusShown) fullWidthItem { captureStatus() }
+    fullWidthItem {
         Panel(topPadding = 12.dp) {
             BasicComponent(
                 startAction = { XiaoxingIconTile() },
@@ -138,30 +138,18 @@ internal fun LazyListScope.accountPageItems(
             ))))
         }
     }
-    val accountRow: @Composable (List<BankAccount>) -> Unit = { pair ->
-        Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(12.dp)) {
-            pair.forEach { account -> Box(Modifier.weight(1f)) { accountCard(account) } }
-            if (pair.size == 1) Spacer(Modifier.weight(1f))
-        }
-    }
+    fullWidthItem(key = "account_list_header") { accountHeader() }
     if (accounts.isEmpty()) {
-        item {
-            CardSection(header = accountHeader) {
+        fullWidthItem(key = "account_list_empty") {
+            SectionCardItem {
                 EmptyCard("bank", tr("goal.connect_first"), tr("account.empty_intro"), tr("account.add_first_account")) {
                     onAdd()
                 }
             }
         }
-    } else if (accountGrid) {
-        val rows = accounts.chunked(2)
-        item(key = "account_list_header") {
-            CardSection(header = accountHeader) { accountRow(rows.first()) }
-        }
-        items(rows.drop(1), key = { pair -> pair.first().id }) { pair -> accountRow(pair) }
     } else {
-        item(key = "account_list_header") {
-            CardSection(header = accountHeader) { accountCard(accounts.first()) }
-        }
-        items(accounts.drop(1), key = { it.id }) { account -> accountCard(account) }
+        // The grid and the single-column list share this branch: each card is one
+        // lazy item, so deleting it animates in place in either layout.
+        items(accounts, key = { it.id }) { account -> SectionCardItem { accountCard(account) } }
     }
 }

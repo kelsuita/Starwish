@@ -11,9 +11,9 @@ import androidx.compose.foundation.pager.PagerDefaults
 import androidx.compose.foundation.pager.rememberPagerState
 import androidx.compose.foundation.background
 import androidx.compose.foundation.layout.*
-import androidx.compose.foundation.lazy.LazyColumn
-import androidx.compose.foundation.lazy.items
-import androidx.compose.foundation.lazy.rememberLazyListState
+import androidx.compose.foundation.lazy.grid.GridCells
+import androidx.compose.foundation.lazy.grid.LazyVerticalGrid
+import androidx.compose.foundation.lazy.grid.rememberLazyGridState
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.ScrollState
 import androidx.compose.foundation.verticalScroll
@@ -79,6 +79,7 @@ import com.kelsuita.starswish.ui.AboutBackground
 import com.kelsuita.starswish.ui.AppCardRadius
 import com.kelsuita.starswish.ui.iconBack
 import com.kelsuita.starswish.ui.LocalModalBackdrop
+import com.kelsuita.starswish.ui.fullWidthItem
 import com.kelsuita.starswish.ui.iconBankCards
 import com.kelsuita.starswish.ui.iconHome
 import com.kelsuita.starswish.ui.LocalMoreMenu
@@ -919,7 +920,7 @@ internal fun SavingsApp(
         val contentScrollBehavior = MiuixScrollBehavior()
         val topBarScrollState = contentScrollBehavior.state
         val usesLazyList = displayedPage == 0 || displayedPage == 1 || displayedPage == 9
-        val listState = if (usesLazyList) key(displayedPage) { rememberLazyListState() } else null
+        val listState = if (usesLazyList) key(displayedPage) { rememberLazyGridState() } else null
         val pageScrollState = key(displayedPage) { rememberScrollState() }
         val hasTopBarMenu = displayedPage in 6..7 || displayedPage in 9..10
         val contentUnderTopBar by remember(listState, pageScrollState, topBarScrollState, hasTopBarMenu) {
@@ -1167,19 +1168,26 @@ internal fun SavingsApp(
         // fit on screen. The other pages are short forms, and the sort pages keep the shared
         // ScrollState because their drag maths is expressed in scroll offsets.
         if (listState != null) {
-            LazyColumn(modifier = pageModifier, state = listState,
+            // The card pages are a grid with a variable column count instead of a list:
+            // one column in portrait, two on wide windows. Each card stays one grid item,
+            // so its delete animation also works in the two-column layout.
+            val gridColumns = when (displayedPage) {
+                0, 9 -> if (goalGrid) 2 else 1
+                else -> if (accountGrid) 2 else 1
+            }
+            LazyVerticalGrid(columns = GridCells.Fixed(gridColumns), modifier = pageModifier, state = listState,
                 contentPadding = PaddingValues(start = sideStart, end = sideEnd,
                     top = pagePadding.calculateTopPadding(),
                     bottom = maxOf(padding.calculateBottomPadding(), pagePadding.calculateBottomPadding())),
-                verticalArrangement = Arrangement.spacedBy(12.dp)) {
-                item { Spacer(Modifier.height(2.dp)) }
+                verticalArrangement = Arrangement.spacedBy(12.dp),
+                horizontalArrangement = Arrangement.spacedBy(12.dp)) {
+                fullWidthItem { Spacer(Modifier.height(2.dp)) }
                 when (displayedPage) {
                     0 -> homePageItems(
                         goals = goals,
                         accounts = accounts,
                         appearance = appearance,
                         deviceAccountName = deviceAccountName,
-                        goalGrid = goalGrid,
                         quoteShown = quoteEnabled && quotePlacement.showOnHome,
                         quoteText = hitokoto,
                         quoteLoading = quoteLoading,
@@ -1206,12 +1214,12 @@ internal fun SavingsApp(
                         onArchive = { archivingGoal = it; archivingVisible = true },
                     )
                     9 -> vaultPageItems(
-                        goals, accounts, appearance, goalGrid,
+                        goals, accounts, appearance,
                         onRestore = { removingGoal = it; removingVisible = true },
                         onDelete = { deletingGoal = it; deletingGoalVisible = true },
                     )
                     else -> accountPageItems(
-                        accounts, appearance.collapseCardActions, accountGrid,
+                        accounts, appearance.collapseCardActions,
                         captureStatusShown, captureStatus,
                         readerEnabled = enabled,
                         webDavActive = webDavActive,

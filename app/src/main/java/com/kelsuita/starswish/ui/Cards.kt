@@ -47,6 +47,10 @@ import androidx.compose.foundation.clickable
 import androidx.compose.foundation.isSystemInDarkTheme
 import androidx.compose.foundation.layout.*
 import androidx.compose.foundation.lazy.LazyColumn
+import androidx.compose.foundation.lazy.LazyItemScope
+import androidx.compose.foundation.lazy.grid.GridItemSpan
+import androidx.compose.foundation.lazy.grid.LazyGridItemScope
+import androidx.compose.foundation.lazy.grid.LazyGridScope
 import androidx.compose.foundation.lazy.items
 import androidx.compose.foundation.lazy.rememberLazyListState
 import androidx.compose.foundation.rememberScrollState
@@ -212,6 +216,36 @@ internal fun CardSection(
         header()
         content()
     }
+}
+
+/**
+ * A card that lives in its own lazy item, so deleting, archiving or restoring it fades and
+ * settles with Miuix's stock `animateItem` motion instead of vanishing in one frame.
+ *
+ * The card pages keep the section title in a separate item. The list's 12dp inter-item spacing
+ * would then open the title-to-first-card gap from 8dp to 20dp, so this pulls every card back by
+ * the same 12dp; the gaps between cards stay unchanged.
+ */
+@Composable
+internal fun LazyItemScope.SectionCardItem(content: @Composable () -> Unit) {
+    Box(Modifier.fillMaxWidth().animateItem().offset(y = (-12).dp)) { content() }
+}
+
+/**
+ * The grid counterpart of [SectionCardItem]. A card in a two-column page still owns its lazy
+ * item, so `animateItem` can fade it on delete and slide the cards that move into its place.
+ */
+@Composable
+internal fun LazyGridItemScope.SectionCardItem(content: @Composable () -> Unit) {
+    Box(Modifier.fillMaxWidth().animateItem().offset(y = (-12).dp)) { content() }
+}
+
+/** A section header or other block that must keep the full width in a two-column page. */
+internal fun LazyGridScope.fullWidthItem(
+    key: Any? = null,
+    content: @Composable LazyGridItemScope.() -> Unit,
+) {
+    item(key = key, span = { GridItemSpan(maxLineSpan) }, content = content)
 }
 
 /**

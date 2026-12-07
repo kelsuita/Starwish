@@ -1,8 +1,8 @@
 package com.kelsuita.starswish
 
 import androidx.compose.foundation.layout.*
-import androidx.compose.foundation.lazy.LazyListScope
-import androidx.compose.foundation.lazy.items
+import androidx.compose.foundation.lazy.grid.LazyGridScope
+import androidx.compose.foundation.lazy.grid.items
 import androidx.compose.runtime.*
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
@@ -16,7 +16,6 @@ import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.em
 import androidx.compose.ui.unit.sp
 import com.kelsuita.starswish.ui.AppCardRadius
-import com.kelsuita.starswish.ui.CardSection
 import com.kelsuita.starswish.ui.MoreMenu
 import com.kelsuita.starswish.data.*
 import top.yukonga.miuix.kmp.basic.*
@@ -24,19 +23,20 @@ import com.kelsuita.starswish.ui.EmptyCard
 import com.kelsuita.starswish.ui.GoalCard
 import com.kelsuita.starswish.ui.LocalQuoteFont
 import com.kelsuita.starswish.ui.Overview
+import com.kelsuita.starswish.ui.SectionCardItem
 import com.kelsuita.starswish.ui.SectionTitlePadding
+import com.kelsuita.starswish.ui.fullWidthItem
 import com.kelsuita.starswish.ui.iconRefresh
 import top.yukonga.miuix.kmp.theme.MiuixTheme
 import top.yukonga.miuix.kmp.utils.PressFeedbackType
 
-internal fun LazyListScope.homePageItems(
+internal fun LazyGridScope.homePageItems(
     goals: List<SavingGoal>,
     accounts: List<BankAccount>,
     rates: ExchangeRates,
     rateStatus: String?,
     appearance: Appearance,
     deviceAccountName: String?,
-    goalGrid: Boolean,
     quoteShown: Boolean,
     quoteText: String?,
     quoteLoading: Boolean,
@@ -72,18 +72,18 @@ internal fun LazyListScope.homePageItems(
             collapseActions = appearance.collapseCardActions,
             decimals = appearance.bannerDecimals)
     }
-    item {
+    fullWidthItem {
         Overview(activeGoals, accounts, appearance, deviceAccountName,
             onOpenVault = onOpenVault, rates = rates, rateStatus = rateStatus)
     }
     if (quoteShown) {
-        item(key = "home_quote") {
+        fullWidthItem(key = "home_quote") {
             QuoteCard(quoteText, quoteLoading, quoteError, onRefreshQuote, interactive = quoteTapToRefresh,
                 bold = boldQuote, style = quoteStyle, author = quoteAuthor, source = quoteSource,
                 translation = quoteTranslation)
         }
     }
-    if (captureStatusShown) item { captureStatus() }
+    if (captureStatusShown) fullWidthItem { captureStatus() }
     val goalHeader: @Composable () -> Unit = {
         Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceBetween,
             verticalAlignment = Alignment.CenterVertically) {
@@ -102,33 +102,19 @@ internal fun LazyListScope.homePageItems(
             }
         }
     }
-    val goalRow: @Composable (List<SavingGoal>) -> Unit = { pair ->
-        Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(12.dp)) {
-            pair.forEach { goal -> Box(Modifier.weight(1f)) { goalCard(goal) } }
-            if (pair.size == 1) Spacer(Modifier.weight(1f))
-        }
-    }
+    fullWidthItem(key = "home_goals_header") { goalHeader() }
     if (activeGoals.isEmpty()) {
-        item {
-            CardSection(header = goalHeader) {
+        fullWidthItem(key = "home_goals_empty") {
+            SectionCardItem {
                 EmptyCard("star", tr("home.first_wish_here"), tr("goal.create_intro"), tr("goal.create_my_goal")) {
                     onAdd()
                 }
             }
         }
-    } else if (goalGrid) {
-        // Wider windows use two card columns; the sort page remains a single
-        // column because its drag maths is slot based.
-        val rows = activeGoals.chunked(2)
-        item(key = "home_goals_header") {
-            CardSection(header = goalHeader) { goalRow(rows.first()) }
-        }
-        items(rows.drop(1), key = { pair -> pair.first().id }) { pair -> goalRow(pair) }
     } else {
-        item(key = "home_goals_header") {
-            CardSection(header = goalHeader) { goalCard(activeGoals.first()) }
-        }
-        items(activeGoals.drop(1), key = { it.id }) { goal -> goalCard(goal) }
+        // Each card owns its lazy item in both single- and two-column layouts, so
+        // animateItem can target the deleted card in a grid too.
+        items(activeGoals, key = { it.id }) { goal -> SectionCardItem { goalCard(goal) } }
     }
 }
 
