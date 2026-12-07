@@ -224,228 +224,235 @@ internal fun ColumnScope.QuoteSettingsPage(
             onCheckedChange = onQuoteEnabledChange,
         )
     }
-    if (!quoteEnabled) return
-    Card(Modifier.fillMaxWidth(), cornerRadius = AppCardRadius) {
-        ChoiceDropdownPreference(
-            title = tr("settings.quote_service"),
-            choices = QuoteService.entries.map { service -> DropdownChoice(quoteServiceName(service)) },
-            selectedIndex = QuoteService.entries.indexOf(quoteService),
-            onSelectedIndexChange = { index -> onQuoteServiceChange(QuoteService.entries[index]) },
-            backdrop = modalBackdrop,
-        )
-        if (quoteService == QuoteService.HITOKOTO) {
-            val sentenceTypes = quoteSentenceTypes.normalized()
-            GroupedChoiceDropdownPreference(
-                title = tr("settings.quote_types"),
-                valueText = if (sentenceTypes.all) {
-                    tr("settings.quote_types_all")
-                } else {
-                    tr("settings.quote_types_selected", sentenceTypes.selected.size)
-                },
-                groups = listOf(
-                    listOf(
-                        GlassMenuChoice(
-                            text = tr("settings.quote_types_all"),
-                            selected = sentenceTypes.all,
-                            onClick = { onQuoteSentenceTypesChange(QuoteSentenceTypes()) },
-                        ),
-                    ),
-                    HitokotoSentenceTypes.map { type ->
-                        GlassMenuChoice(
-                            text = tr(type.labelKey),
-                            selected = sentenceTypes.isSelected(type.code),
-                            onClick = { onQuoteSentenceTypesChange(sentenceTypes.toggled(type.code)) },
-                        )
-                    },
-                ),
-                backdrop = modalBackdrop,
-            )
-        }
-    }
-    CardSection(title = tr("settings.quote_style")) {
-        Card(Modifier.fillMaxWidth(), cornerRadius = AppCardRadius) {
-            QuoteStyleSliderPreference(
-                title = tr("settings.quote_style_font_size"),
-                summary = tr("settings.quote_style_font_size_summary"),
-                valueText = tr("settings.quote_style_font_size_value", quoteStyle.fontSizeSp.roundToInt()),
-                value = quoteStyle.fontSizeSp,
-                valueRange = QuoteStyle.MIN_FONT_SIZE_SP..QuoteStyle.MAX_FONT_SIZE_SP,
-                steps = (QuoteStyle.MAX_FONT_SIZE_SP - QuoteStyle.MIN_FONT_SIZE_SP).toInt() - 1,
-                defaultValue = QuoteStyle.DEFAULT_FONT_SIZE_SP,
-                rangeHint = tr("settings.quote_style_range_hint",
-                    quoteSp(QuoteStyle.DEFAULT_FONT_SIZE_SP),
-                    quoteSp(QuoteStyle.MIN_FONT_SIZE_SP),
-                    quoteSp(QuoteStyle.MAX_FONT_SIZE_SP)),
-                decimals = 0,
-                allowNegative = false,
-                onValueChange = { value ->
-                    onQuoteStyleChange(quoteStyle.copy(fontSizeSp = value.roundToInt().toFloat()))
-                },
-            )
-            SwitchPreference(
-                title = tr("settings.quote_style_bold"),
-                summary = tr("settings.quote_style_bold_summary"),
-                checked = quoteBold,
-                onCheckedChange = onQuoteBoldChange,
-            )
-            QuoteStyleSliderPreference(
-                title = tr("settings.quote_style_letter_spacing"),
-                summary = tr("settings.quote_style_letter_spacing_summary"),
-                valueText = tr("settings.quote_style_letter_spacing_value",
-                    quoteDecimal(quoteStyle.letterSpacingSp)),
-                value = quoteStyle.letterSpacingSp,
-                valueRange = QuoteStyle.MIN_LETTER_SPACING_SP..QuoteStyle.MAX_LETTER_SPACING_SP,
-                steps = ((QuoteStyle.MAX_LETTER_SPACING_SP - QuoteStyle.MIN_LETTER_SPACING_SP) * 10f).roundToInt() - 1,
-                defaultValue = QuoteStyle.DEFAULT_LETTER_SPACING_SP,
-                rangeHint = tr("settings.quote_style_range_hint",
-                    quoteSp(QuoteStyle.DEFAULT_LETTER_SPACING_SP),
-                    quoteSp(QuoteStyle.MIN_LETTER_SPACING_SP),
-                    quoteSp(QuoteStyle.MAX_LETTER_SPACING_SP)),
-                decimals = 1,
-                allowNegative = true,
-                onValueChange = { value ->
-                    val spacing = (value * 10f).roundToInt() / 10f
-                    onQuoteStyleChange(quoteStyle.copy(letterSpacingSp = spacing))
-                },
-            )
-            QuoteStyleSliderPreference(
-                title = tr("settings.quote_style_line_height"),
-                summary = tr("settings.quote_style_line_height_summary"),
-                valueText = tr("settings.quote_style_line_height_value",
-                    quoteDecimal(quoteStyle.lineHeightScale)),
-                value = quoteStyle.lineHeightScale,
-                valueRange = QuoteStyle.MIN_LINE_HEIGHT_SCALE..QuoteStyle.MAX_LINE_HEIGHT_SCALE,
-                steps = ((QuoteStyle.MAX_LINE_HEIGHT_SCALE - QuoteStyle.MIN_LINE_HEIGHT_SCALE) * 10f).roundToInt() - 1,
-                defaultValue = QuoteStyle.DEFAULT_LINE_HEIGHT_SCALE,
-                rangeHint = tr("settings.quote_style_range_hint",
-                    quoteScale(QuoteStyle.DEFAULT_LINE_HEIGHT_SCALE),
-                    quoteScale(QuoteStyle.MIN_LINE_HEIGHT_SCALE),
-                    quoteScale(QuoteStyle.MAX_LINE_HEIGHT_SCALE)),
-                decimals = 1,
-                allowNegative = false,
-                onValueChange = { value ->
-                    val scale = (value * 10f).roundToInt() / 10f
-                    onQuoteStyleChange(quoteStyle.copy(lineHeightScale = scale))
-                },
-            )
-            SwitchPreference(
-                title = tr("settings.quote_style_indent"),
-                summary = tr("settings.quote_style_indent_summary"),
-                checked = quoteStyle.indentFirstLine,
-                onCheckedChange = { onQuoteStyleChange(quoteStyle.copy(indentFirstLine = it)) },
-            )
-        }
-    }
-    CardSection(title = tr("settings.quote_signature")) {
-        Card(Modifier.fillMaxWidth(), cornerRadius = AppCardRadius) {
-            val signatureParts = buildList {
-                if (quoteStyle.showAuthor) add(tr("settings.quote_signature_author"))
-                if (quoteStyle.showSource) add(tr("settings.quote_signature_source"))
-            }
-            GroupedChoiceDropdownPreference(
-                title = tr("settings.quote_signature_content"),
-                summary = tr("settings.quote_signature_content_summary"),
-                valueText = if (signatureParts.isEmpty()) {
-                    tr("settings.quote_signature_none")
-                } else {
-                    signatureParts.joinToString(" · ")
-                },
-                groups = listOf(
-                    listOf(
-                        GlassMenuChoice(
-                            text = tr("settings.quote_signature_author"),
-                            selected = quoteStyle.showAuthor,
-                            onClick = {
-                                onQuoteStyleChange(quoteStyle.copy(showAuthor = !quoteStyle.showAuthor))
-                            },
-                        ),
-                        GlassMenuChoice(
-                            text = tr("settings.quote_signature_source"),
-                            selected = quoteStyle.showSource,
-                            onClick = {
-                                onQuoteStyleChange(quoteStyle.copy(showSource = !quoteStyle.showSource))
-                            },
-                        ),
-                    ),
-                ),
-                backdrop = modalBackdrop,
-            )
-            QuoteStyleSliderPreference(
-                title = tr("settings.quote_style_attribution_size"),
-                summary = tr("settings.quote_style_attribution_size_summary"),
-                valueText = tr("settings.quote_style_font_size_value",
-                    quoteStyle.attributionFontSizeSp.roundToInt()),
-                value = quoteStyle.attributionFontSizeSp,
-                valueRange = QuoteStyle.MIN_ATTRIBUTION_FONT_SIZE_SP..QuoteStyle.MAX_ATTRIBUTION_FONT_SIZE_SP,
-                steps = (QuoteStyle.MAX_ATTRIBUTION_FONT_SIZE_SP -
-                    QuoteStyle.MIN_ATTRIBUTION_FONT_SIZE_SP).toInt() - 1,
-                defaultValue = QuoteStyle.defaultAttributionFontSize(quoteStyle.fontSizeSp),
-                rangeHint = tr("settings.quote_style_range_hint",
-                    tr("settings.quote_style_attribution_default",
-                        quoteSp(QuoteStyle.defaultAttributionFontSize(quoteStyle.fontSizeSp))),
-                    quoteSp(QuoteStyle.MIN_ATTRIBUTION_FONT_SIZE_SP),
-                    quoteSp(QuoteStyle.MAX_ATTRIBUTION_FONT_SIZE_SP)),
-                decimals = 0,
-                allowNegative = false,
-                onValueChange = { value ->
-                    onQuoteStyleChange(quoteStyle.copy(attributionFontSizeSp = value.roundToInt().toFloat()))
-                },
-            )
-            SwitchPreference(
-                title = tr("settings.quote_style_italic"),
-                summary = tr("settings.quote_style_italic_summary"),
-                checked = quoteStyle.italicAttribution,
-                onCheckedChange = { onQuoteStyleChange(quoteStyle.copy(italicAttribution = it)) },
-            )
-        }
-    }
-    CardSection(title = tr("settings.quote_interaction")) {
-        Card(Modifier.fillMaxWidth(), cornerRadius = AppCardRadius) {
-            // The official multi-select menu keeps its own `selected` flags per item, so both
-            // spots can be on at once. The last remaining spot cannot be switched off.
-            val placementSummary = buildList {
-                if (quotePlacement.showOnHome) add(tr("settings.quote_placement_home"))
-                if (quotePlacement.showOnSettingsTop) add(tr("settings.quote_placement_settings"))
-            }.joinToString(" · ")
-            GroupedChoiceDropdownPreference(
-                title = tr("settings.quote_placement"),
-                valueText = placementSummary,
-                groups = listOf(
-                    listOf(
-                        GlassMenuChoice(
-                            text = tr("settings.quote_placement_home"),
-                            selected = quotePlacement.showOnHome,
-                            onClick = {
-                                val next = quotePlacement.copy(showOnHome = !quotePlacement.showOnHome)
-                                if (next.anySelected) onQuotePlacementChange(next)
-                            },
-                        ),
-                        GlassMenuChoice(
-                            text = tr("settings.quote_placement_settings"),
-                            selected = quotePlacement.showOnSettingsTop,
-                            onClick = {
-                                val next = quotePlacement.copy(
-                                    showOnSettingsTop = !quotePlacement.showOnSettingsTop,
+    AnimatedVisibility(
+        visible = quoteEnabled,
+        enter = fadeIn() + expandVertically(expandFrom = Alignment.Top),
+        exit = fadeOut() + shrinkVertically(shrinkTowards = Alignment.Top),
+    ) {
+        Column(Modifier.fillMaxWidth(), verticalArrangement = Arrangement.spacedBy(12.dp)) {
+            Card(Modifier.fillMaxWidth(), cornerRadius = AppCardRadius) {
+                ChoiceDropdownPreference(
+                    title = tr("settings.quote_service"),
+                    choices = QuoteService.entries.map { service -> DropdownChoice(quoteServiceName(service)) },
+                    selectedIndex = QuoteService.entries.indexOf(quoteService),
+                    onSelectedIndexChange = { index -> onQuoteServiceChange(QuoteService.entries[index]) },
+                    backdrop = modalBackdrop,
+                )
+                if (quoteService == QuoteService.HITOKOTO) {
+                    val sentenceTypes = quoteSentenceTypes.normalized()
+                    GroupedChoiceDropdownPreference(
+                        title = tr("settings.quote_types"),
+                        valueText = if (sentenceTypes.all) {
+                            tr("settings.quote_types_all")
+                        } else {
+                            tr("settings.quote_types_selected", sentenceTypes.selected.size)
+                        },
+                        groups = listOf(
+                            listOf(
+                                GlassMenuChoice(
+                                    text = tr("settings.quote_types_all"),
+                                    selected = sentenceTypes.all,
+                                    onClick = { onQuoteSentenceTypesChange(QuoteSentenceTypes()) },
+                                ),
+                            ),
+                            HitokotoSentenceTypes.map { type ->
+                                GlassMenuChoice(
+                                    text = tr(type.labelKey),
+                                    selected = sentenceTypes.isSelected(type.code),
+                                    onClick = { onQuoteSentenceTypesChange(sentenceTypes.toggled(type.code)) },
                                 )
-                                if (next.anySelected) onQuotePlacementChange(next)
                             },
                         ),
-                    ),
-                ),
-                backdrop = modalBackdrop,
-            )
-            SwitchPreference(
-                title = tr("settings.quote_refresh_on_launch"),
-                summary = tr("settings.quote_refresh_on_launch_summary"),
-                checked = quoteInteraction.refreshOnLaunch,
-                onCheckedChange = { onQuoteInteractionChange(quoteInteraction.copy(refreshOnLaunch = it)) },
-            )
-            SwitchPreference(
-                title = tr("settings.quote_tap_to_refresh"),
-                summary = tr("settings.quote_tap_to_refresh_summary"),
-                checked = quoteInteraction.tapToRefresh,
-                onCheckedChange = { onQuoteInteractionChange(quoteInteraction.copy(tapToRefresh = it)) },
-            )
+                        backdrop = modalBackdrop,
+                    )
+                }
+            }
+            CardSection(title = tr("settings.quote_style")) {
+                Card(Modifier.fillMaxWidth(), cornerRadius = AppCardRadius) {
+                    QuoteStyleSliderPreference(
+                        title = tr("settings.quote_style_font_size"),
+                        summary = tr("settings.quote_style_font_size_summary"),
+                        valueText = tr("settings.quote_style_font_size_value", quoteStyle.fontSizeSp.roundToInt()),
+                        value = quoteStyle.fontSizeSp,
+                        valueRange = QuoteStyle.MIN_FONT_SIZE_SP..QuoteStyle.MAX_FONT_SIZE_SP,
+                        steps = (QuoteStyle.MAX_FONT_SIZE_SP - QuoteStyle.MIN_FONT_SIZE_SP).toInt() - 1,
+                        defaultValue = QuoteStyle.DEFAULT_FONT_SIZE_SP,
+                        rangeHint = tr("settings.quote_style_range_hint",
+                            quoteSp(QuoteStyle.DEFAULT_FONT_SIZE_SP),
+                            quoteSp(QuoteStyle.MIN_FONT_SIZE_SP),
+                            quoteSp(QuoteStyle.MAX_FONT_SIZE_SP)),
+                        decimals = 0,
+                        allowNegative = false,
+                        onValueChange = { value ->
+                            onQuoteStyleChange(quoteStyle.copy(fontSizeSp = value.roundToInt().toFloat()))
+                        },
+                    )
+                    SwitchPreference(
+                        title = tr("settings.quote_style_bold"),
+                        summary = tr("settings.quote_style_bold_summary"),
+                        checked = quoteBold,
+                        onCheckedChange = onQuoteBoldChange,
+                    )
+                    QuoteStyleSliderPreference(
+                        title = tr("settings.quote_style_letter_spacing"),
+                        summary = tr("settings.quote_style_letter_spacing_summary"),
+                        valueText = tr("settings.quote_style_letter_spacing_value",
+                            quoteDecimal(quoteStyle.letterSpacingSp)),
+                        value = quoteStyle.letterSpacingSp,
+                        valueRange = QuoteStyle.MIN_LETTER_SPACING_SP..QuoteStyle.MAX_LETTER_SPACING_SP,
+                        steps = ((QuoteStyle.MAX_LETTER_SPACING_SP - QuoteStyle.MIN_LETTER_SPACING_SP) * 10f).roundToInt() - 1,
+                        defaultValue = QuoteStyle.DEFAULT_LETTER_SPACING_SP,
+                        rangeHint = tr("settings.quote_style_range_hint",
+                            quoteSp(QuoteStyle.DEFAULT_LETTER_SPACING_SP),
+                            quoteSp(QuoteStyle.MIN_LETTER_SPACING_SP),
+                            quoteSp(QuoteStyle.MAX_LETTER_SPACING_SP)),
+                        decimals = 1,
+                        allowNegative = true,
+                        onValueChange = { value ->
+                            val spacing = (value * 10f).roundToInt() / 10f
+                            onQuoteStyleChange(quoteStyle.copy(letterSpacingSp = spacing))
+                        },
+                    )
+                    QuoteStyleSliderPreference(
+                        title = tr("settings.quote_style_line_height"),
+                        summary = tr("settings.quote_style_line_height_summary"),
+                        valueText = tr("settings.quote_style_line_height_value",
+                            quoteDecimal(quoteStyle.lineHeightScale)),
+                        value = quoteStyle.lineHeightScale,
+                        valueRange = QuoteStyle.MIN_LINE_HEIGHT_SCALE..QuoteStyle.MAX_LINE_HEIGHT_SCALE,
+                        steps = ((QuoteStyle.MAX_LINE_HEIGHT_SCALE - QuoteStyle.MIN_LINE_HEIGHT_SCALE) * 10f).roundToInt() - 1,
+                        defaultValue = QuoteStyle.DEFAULT_LINE_HEIGHT_SCALE,
+                        rangeHint = tr("settings.quote_style_range_hint",
+                            quoteScale(QuoteStyle.DEFAULT_LINE_HEIGHT_SCALE),
+                            quoteScale(QuoteStyle.MIN_LINE_HEIGHT_SCALE),
+                            quoteScale(QuoteStyle.MAX_LINE_HEIGHT_SCALE)),
+                        decimals = 1,
+                        allowNegative = false,
+                        onValueChange = { value ->
+                            val scale = (value * 10f).roundToInt() / 10f
+                            onQuoteStyleChange(quoteStyle.copy(lineHeightScale = scale))
+                        },
+                    )
+                    SwitchPreference(
+                        title = tr("settings.quote_style_indent"),
+                        summary = tr("settings.quote_style_indent_summary"),
+                        checked = quoteStyle.indentFirstLine,
+                        onCheckedChange = { onQuoteStyleChange(quoteStyle.copy(indentFirstLine = it)) },
+                    )
+                }
+            }
+            CardSection(title = tr("settings.quote_signature")) {
+                Card(Modifier.fillMaxWidth(), cornerRadius = AppCardRadius) {
+                    val signatureParts = buildList {
+                        if (quoteStyle.showAuthor) add(tr("settings.quote_signature_author"))
+                        if (quoteStyle.showSource) add(tr("settings.quote_signature_source"))
+                    }
+                    GroupedChoiceDropdownPreference(
+                        title = tr("settings.quote_signature_content"),
+                        summary = tr("settings.quote_signature_content_summary"),
+                        valueText = if (signatureParts.isEmpty()) {
+                            tr("settings.quote_signature_none")
+                        } else {
+                            signatureParts.joinToString(" · ")
+                        },
+                        groups = listOf(
+                            listOf(
+                                GlassMenuChoice(
+                                    text = tr("settings.quote_signature_author"),
+                                    selected = quoteStyle.showAuthor,
+                                    onClick = {
+                                        onQuoteStyleChange(quoteStyle.copy(showAuthor = !quoteStyle.showAuthor))
+                                    },
+                                ),
+                                GlassMenuChoice(
+                                    text = tr("settings.quote_signature_source"),
+                                    selected = quoteStyle.showSource,
+                                    onClick = {
+                                        onQuoteStyleChange(quoteStyle.copy(showSource = !quoteStyle.showSource))
+                                    },
+                                ),
+                            ),
+                        ),
+                        backdrop = modalBackdrop,
+                    )
+                    QuoteStyleSliderPreference(
+                        title = tr("settings.quote_style_attribution_size"),
+                        summary = tr("settings.quote_style_attribution_size_summary"),
+                        valueText = tr("settings.quote_style_font_size_value",
+                            quoteStyle.attributionFontSizeSp.roundToInt()),
+                        value = quoteStyle.attributionFontSizeSp,
+                        valueRange = QuoteStyle.MIN_ATTRIBUTION_FONT_SIZE_SP..QuoteStyle.MAX_ATTRIBUTION_FONT_SIZE_SP,
+                        steps = (QuoteStyle.MAX_ATTRIBUTION_FONT_SIZE_SP -
+                            QuoteStyle.MIN_ATTRIBUTION_FONT_SIZE_SP).toInt() - 1,
+                        defaultValue = QuoteStyle.defaultAttributionFontSize(quoteStyle.fontSizeSp),
+                        rangeHint = tr("settings.quote_style_range_hint",
+                            tr("settings.quote_style_attribution_default",
+                                quoteSp(QuoteStyle.defaultAttributionFontSize(quoteStyle.fontSizeSp))),
+                            quoteSp(QuoteStyle.MIN_ATTRIBUTION_FONT_SIZE_SP),
+                            quoteSp(QuoteStyle.MAX_ATTRIBUTION_FONT_SIZE_SP)),
+                        decimals = 0,
+                        allowNegative = false,
+                        onValueChange = { value ->
+                            onQuoteStyleChange(quoteStyle.copy(attributionFontSizeSp = value.roundToInt().toFloat()))
+                        },
+                    )
+                    SwitchPreference(
+                        title = tr("settings.quote_style_italic"),
+                        summary = tr("settings.quote_style_italic_summary"),
+                        checked = quoteStyle.italicAttribution,
+                        onCheckedChange = { onQuoteStyleChange(quoteStyle.copy(italicAttribution = it)) },
+                    )
+                }
+            }
+            CardSection(title = tr("settings.quote_interaction")) {
+                Card(Modifier.fillMaxWidth(), cornerRadius = AppCardRadius) {
+                    // The official multi-select menu keeps its own `selected` flags per item, so both
+                    // spots can be on at once. The last remaining spot cannot be switched off.
+                    val placementSummary = buildList {
+                        if (quotePlacement.showOnHome) add(tr("settings.quote_placement_home"))
+                        if (quotePlacement.showOnSettingsTop) add(tr("settings.quote_placement_settings"))
+                    }.joinToString(" · ")
+                    GroupedChoiceDropdownPreference(
+                        title = tr("settings.quote_placement"),
+                        valueText = placementSummary,
+                        groups = listOf(
+                            listOf(
+                                GlassMenuChoice(
+                                    text = tr("settings.quote_placement_home"),
+                                    selected = quotePlacement.showOnHome,
+                                    onClick = {
+                                        val next = quotePlacement.copy(showOnHome = !quotePlacement.showOnHome)
+                                        if (next.anySelected) onQuotePlacementChange(next)
+                                    },
+                                ),
+                                GlassMenuChoice(
+                                    text = tr("settings.quote_placement_settings"),
+                                    selected = quotePlacement.showOnSettingsTop,
+                                    onClick = {
+                                        val next = quotePlacement.copy(
+                                            showOnSettingsTop = !quotePlacement.showOnSettingsTop,
+                                        )
+                                        if (next.anySelected) onQuotePlacementChange(next)
+                                    },
+                                ),
+                            ),
+                        ),
+                        backdrop = modalBackdrop,
+                    )
+                    SwitchPreference(
+                        title = tr("settings.quote_refresh_on_launch"),
+                        summary = tr("settings.quote_refresh_on_launch_summary"),
+                        checked = quoteInteraction.refreshOnLaunch,
+                        onCheckedChange = { onQuoteInteractionChange(quoteInteraction.copy(refreshOnLaunch = it)) },
+                    )
+                    SwitchPreference(
+                        title = tr("settings.quote_tap_to_refresh"),
+                        summary = tr("settings.quote_tap_to_refresh_summary"),
+                        checked = quoteInteraction.tapToRefresh,
+                        onCheckedChange = { onQuoteInteractionChange(quoteInteraction.copy(tapToRefresh = it)) },
+                    )
+                }
+            }
         }
     }
 }
