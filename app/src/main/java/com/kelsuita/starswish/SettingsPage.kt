@@ -48,6 +48,7 @@ import com.kelsuita.starswish.data.AppLanguage
 import com.kelsuita.starswish.data.Appearance
 import com.kelsuita.starswish.data.Languages
 import com.kelsuita.starswish.data.QuoteInteraction
+import com.kelsuita.starswish.data.QuotePlacement
 import com.kelsuita.starswish.data.QuoteStyle
 import com.kelsuita.starswish.data.SavingGoal
 import com.kelsuita.starswish.data.tr
@@ -69,6 +70,8 @@ import kotlin.math.roundToInt
 import java.util.Locale
 import top.yukonga.miuix.kmp.basic.BasicComponent
 import top.yukonga.miuix.kmp.basic.Card
+import top.yukonga.miuix.kmp.basic.DropdownEntry
+import top.yukonga.miuix.kmp.basic.DropdownItem
 import top.yukonga.miuix.kmp.basic.Icon
 import top.yukonga.miuix.kmp.basic.Slider
 import top.yukonga.miuix.kmp.basic.SliderDefaults
@@ -79,6 +82,7 @@ import top.yukonga.miuix.kmp.glass.GlassBottomSheet
 import top.yukonga.miuix.kmp.glass.GlassCard
 import top.yukonga.miuix.kmp.glass.GlassDropdownPreference
 import top.yukonga.miuix.kmp.glass.GlassIconButton
+import top.yukonga.miuix.kmp.menu.OverlayDropdownMenu
 import top.yukonga.miuix.kmp.preference.ArrowPreference
 import top.yukonga.miuix.kmp.preference.SwitchPreference
 import top.yukonga.miuix.kmp.theme.MiuixTheme
@@ -95,6 +99,16 @@ private val Spec2025SupportedPaletteStyles = setOf(
 @Composable
 internal fun SettingsPage(
     quoteEnabled: Boolean,
+    quoteText: String?,
+    quoteLoading: Boolean,
+    quoteError: Boolean,
+    quoteBold: Boolean,
+    quoteStyle: QuoteStyle,
+    quoteInteraction: QuoteInteraction,
+    quotePlacement: QuotePlacement,
+    quoteAuthor: String?,
+    quoteSource: String?,
+    onRefreshQuote: () -> Unit,
     developerMode: Boolean,
     onLanguageChange: (Int) -> Unit,
     onOpenQuote: () -> Unit,
@@ -104,6 +118,19 @@ internal fun SettingsPage(
     onOpenDeveloperOptions: () -> Unit,
 ) {
     val modalBackdrop = LocalModalBackdrop.current
+    if (quoteEnabled && quotePlacement.showOnSettingsTop) {
+        QuoteCard(
+            quote = quoteText,
+            loading = quoteLoading,
+            error = quoteError,
+            onRefresh = onRefreshQuote,
+            interactive = quoteInteraction.tapToRefresh,
+            bold = quoteBold,
+            style = quoteStyle,
+            author = quoteAuthor,
+            source = quoteSource,
+        )
+    }
     CardSection(title = tr("settings.language")) {
         Card(Modifier.fillMaxWidth(), cornerRadius = AppCardRadius) {
             GlassDropdownPreference(backdrop = modalBackdrop, title = tr("settings.language"),
@@ -159,12 +186,14 @@ internal fun ColumnScope.QuoteSettingsPage(
     quoteBold: Boolean,
     quoteStyle: QuoteStyle,
     quoteInteraction: QuoteInteraction,
+    quotePlacement: QuotePlacement,
     quoteAuthor: String?,
     quoteSource: String?,
     onRefreshQuote: () -> Unit,
     onQuoteEnabledChange: (Boolean) -> Unit,
     onQuoteStyleChange: (QuoteStyle) -> Unit,
     onQuoteInteractionChange: (QuoteInteraction) -> Unit,
+    onQuotePlacementChange: (QuotePlacement) -> Unit,
 ) {
     // A live specimen of the home quote card. When the switch is off it stays in place with a
     // placeholder in the same typography, but does not react to taps or fetch anything.
@@ -300,6 +329,41 @@ internal fun ColumnScope.QuoteSettingsPage(
     }
     CardSection(title = tr("settings.quote_interaction")) {
         Card(Modifier.fillMaxWidth(), cornerRadius = AppCardRadius) {
+            // The official multi-select menu keeps its own `selected` flags per item, so both
+            // spots can be on at once. The last remaining spot cannot be switched off.
+            val placementSummary = buildList {
+                if (quotePlacement.showOnHome) add(tr("settings.quote_placement_home"))
+                if (quotePlacement.showOnSettingsTop) add(tr("settings.quote_placement_settings"))
+            }.joinToString(" · ")
+            OverlayDropdownMenu(
+                title = tr("settings.quote_placement"),
+                summary = placementSummary,
+                entries = listOf(
+                    DropdownEntry(
+                        items = listOf(
+                            DropdownItem(
+                                text = tr("settings.quote_placement_home"),
+                                selected = quotePlacement.showOnHome,
+                                onClick = {
+                                    val next = quotePlacement.copy(showOnHome = !quotePlacement.showOnHome)
+                                    if (next.anySelected) onQuotePlacementChange(next)
+                                },
+                            ),
+                            DropdownItem(
+                                text = tr("settings.quote_placement_settings"),
+                                selected = quotePlacement.showOnSettingsTop,
+                                onClick = {
+                                    val next = quotePlacement.copy(
+                                        showOnSettingsTop = !quotePlacement.showOnSettingsTop,
+                                    )
+                                    if (next.anySelected) onQuotePlacementChange(next)
+                                },
+                            ),
+                        ),
+                    ),
+                ),
+                collapseOnSelection = false,
+            )
             SwitchPreference(
                 title = tr("settings.quote_refresh_on_launch"),
                 summary = tr("settings.quote_refresh_on_launch_summary"),

@@ -174,6 +174,28 @@ class BackupDataTest {
         assertNull(BackupData.fromJson(json).quoteInteraction)
     }
 
+    @Test fun quotePlacementSurvivesExportAndImport() {
+        val original = backup().copy(
+            quotePlacement = QuotePlacement(showOnHome = false, showOnSettingsTop = true),
+        )
+        val json = original.toJson()
+        assertTrue(json.contains("\"quotePlacement\""))
+        assertEquals(original, BackupData.fromJson(json))
+    }
+
+    @Test fun oldBackupWithoutQuotePlacementKeepsDeviceBehavior() {
+        val json = backup().copy(
+            quotePlacement = QuotePlacement(showOnHome = false, showOnSettingsTop = true),
+        ).toJson().replace(Regex(""",\s*"quotePlacement"\s*:\s*\{[^}]*\}"""), "")
+        assertFalse(json.contains("quotePlacement"))
+        assertNull(BackupData.fromJson(json).quotePlacement)
+    }
+
+    @Test fun quotePlacementKeepsAtLeastOneSpot() {
+        val placement = QuotePlacement(showOnHome = false, showOnSettingsTop = false).normalized()
+        assertEquals(QuotePlacement(showOnHome = true, showOnSettingsTop = false), placement)
+    }
+
     @Test fun backupIncludesAllSettings() {
         val original = backup().copy(
             appearance = backup().appearance.copy(bannerAllGoals = true, collapseCardActions = true,

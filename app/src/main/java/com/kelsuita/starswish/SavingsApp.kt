@@ -204,6 +204,7 @@ internal fun SavingsApp(
     var quoteSource by remember { mutableStateOf(store.hitokotoSource()) }
     var quoteStyle by remember { mutableStateOf(store.quoteStyle()) }
     var quoteInteraction by remember { mutableStateOf(store.quoteInteraction()) }
+    var quotePlacement by remember { mutableStateOf(store.quotePlacement()) }
     // The quote defaults on in Chinese and off elsewhere; an explicit choice is kept across
     // language switches. The card itself is available in every language, so the switch is the
     // only gate.
@@ -1161,7 +1162,7 @@ internal fun SavingsApp(
                         appearance = appearance,
                         deviceAccountName = deviceAccountName,
                         goalGrid = goalGrid,
-                        quoteShown = quoteShown,
+                        quoteShown = quoteEnabled && quotePlacement.showOnHome,
                         quoteText = hitokoto,
                         quoteLoading = quoteLoading,
                         quoteError = quoteError,
@@ -1250,6 +1251,16 @@ internal fun SavingsApp(
                 )
                 2 -> SettingsPage(
                     quoteEnabled = quoteEnabled,
+                    quoteText = hitokoto,
+                    quoteLoading = quoteLoading,
+                    quoteError = quoteError,
+                    quoteBold = appearance.boldQuote,
+                    quoteStyle = quoteStyle,
+                    quoteInteraction = quoteInteraction,
+                    quotePlacement = quotePlacement,
+                    quoteAuthor = quoteAuthor,
+                    quoteSource = quoteSource,
+                    onRefreshQuote = { scope.launch { loadQuote() } },
                     developerMode = developerMode,
                     onLanguageChange = { value ->
                         mutate {
@@ -1271,6 +1282,7 @@ internal fun SavingsApp(
                     quoteBold = appearance.boldQuote,
                     quoteStyle = quoteStyle,
                     quoteInteraction = quoteInteraction,
+                    quotePlacement = quotePlacement,
                     quoteAuthor = quoteAuthor,
                     quoteSource = quoteSource,
                     onRefreshQuote = { scope.launch { loadQuote() } },
@@ -1290,6 +1302,12 @@ internal fun SavingsApp(
                         mutate {
                             store.saveQuoteInteraction(value)
                             quoteInteraction = value
+                        }
+                    },
+                    onQuotePlacementChange = { value ->
+                        mutate {
+                            store.saveQuotePlacement(value)
+                            quotePlacement = value.normalized()
                         }
                     },
                 )
@@ -1452,6 +1470,7 @@ internal fun SavingsApp(
                     quoteSource = importedQuote?.source
                     quoteStyle = store.quoteStyle()
                     quoteInteraction = store.quoteInteraction()
+                    quotePlacement = store.quotePlacement()
                     quoteChoice = backup.quoteEnabled
                     Languages.set(AppLanguage.entries[backup.language])
                     importVisible = false

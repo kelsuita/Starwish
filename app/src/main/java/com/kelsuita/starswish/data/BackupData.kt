@@ -22,6 +22,8 @@ data class BackupData(
     val quoteStyle: QuoteStyle? = null,
     /** Absent in older backups; those keep the device's current fetch behavior. */
     val quoteInteraction: QuoteInteraction? = null,
+    /** Absent in older backups; those keep the device's current card placement. */
+    val quotePlacement: QuotePlacement? = null,
     /** Stored language choice; an index into [AppLanguage.entries]. */
     val language: Int = 0,
     /** Null means no manual quote choice; the language default then applies. */
