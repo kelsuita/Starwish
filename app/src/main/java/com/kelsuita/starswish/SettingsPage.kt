@@ -231,6 +231,20 @@ internal fun ColumnScope.QuoteSettingsPage(
                     onQuoteStyleChange(quoteStyle.copy(lineHeightScale = scale))
                 },
             )
+            SliderPreference(
+                title = tr("settings.quote_style_attribution_size"),
+                summary = tr("settings.quote_style_attribution_size_summary"),
+                valueText = tr("settings.quote_style_font_size_value",
+                    quoteStyle.attributionFontSizeSp.roundToInt()),
+                value = quoteStyle.attributionFontSizeSp,
+                valueRange = QuoteStyle.MIN_ATTRIBUTION_FONT_SIZE_SP..QuoteStyle.MAX_ATTRIBUTION_FONT_SIZE_SP,
+                steps = (QuoteStyle.MAX_ATTRIBUTION_FONT_SIZE_SP -
+                    QuoteStyle.MIN_ATTRIBUTION_FONT_SIZE_SP).toInt() - 1,
+                hapticEffect = SliderDefaults.SliderHapticEffect.Step,
+                onValueChange = { value ->
+                    onQuoteStyleChange(quoteStyle.copy(attributionFontSizeSp = value.roundToInt().toFloat()))
+                },
+            )
             SwitchPreference(
                 title = tr("settings.quote_style_indent"),
                 summary = tr("settings.quote_style_indent_summary"),

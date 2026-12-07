@@ -112,6 +112,7 @@ class BackupDataTest {
 
     @Test fun quoteStyleAndAttributionSurviveExportAndImport() {
         val style = QuoteStyle(fontSizeSp = 22f, letterSpacingSp = 1.2f, lineHeightScale = 1.8f,
+            attributionFontSizeSp = 18f,
             indentFirstLine = true, showAuthor = true, showSource = true, italicAttribution = true)
         val original = backup().copy(hitokotoAuthor = "寂落白", hitokotoSource = "被偷走的那五年", quoteStyle = style)
         val json = original.toJson()
@@ -124,10 +125,12 @@ class BackupDataTest {
             fontSizeSp = Float.NaN,
             letterSpacingSp = 9f,
             lineHeightScale = 0.2f,
+            attributionFontSizeSp = 40f,
         ).normalized()
         assertEquals(QuoteStyle.DEFAULT_FONT_SIZE_SP, normalized.fontSizeSp)
         assertEquals(QuoteStyle.MAX_LETTER_SPACING_SP, normalized.letterSpacingSp)
         assertEquals(QuoteStyle.MIN_LINE_HEIGHT_SCALE, normalized.lineHeightScale)
+        assertEquals(QuoteStyle.MAX_ATTRIBUTION_FONT_SIZE_SP, normalized.attributionFontSizeSp)
     }
 
     @Test fun invalidQuoteStyleIsRejected() {
@@ -139,6 +142,8 @@ class BackupDataTest {
             QuoteStyle(letterSpacingSp = -0.6f),
             QuoteStyle(lineHeightScale = 0.9f),
             QuoteStyle(lineHeightScale = 2.1f),
+            QuoteStyle(attributionFontSizeSp = 7f),
+            QuoteStyle(attributionFontSizeSp = 31f),
             QuoteStyle(fontSizeSp = Float.NaN),
         ).forEach { style ->
             assertThrows(IllegalArgumentException::class.java) {

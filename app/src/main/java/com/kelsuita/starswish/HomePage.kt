@@ -185,7 +185,7 @@ internal fun QuoteCard(
                 text = attribution,
                 modifier = Modifier.fillMaxWidth().padding(top = 8.dp),
                 style = bodyStyle.copy(
-                    fontSize = (style.fontSizeSp - 2f).coerceAtLeast(8f).sp,
+                    fontSize = style.attributionFontSizeSp.sp,
                     letterSpacing = 0.4.sp,
                     fontStyle = if (style.italicAttribution) FontStyle.Italic else FontStyle.Normal,
                 ),

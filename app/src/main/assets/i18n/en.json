@@ -272,6 +272,8 @@
   "settings.quote_style_line_height": "Line height",
   "settings.quote_style_line_height_summary": "Line spacing relative to the font size",
   "settings.quote_style_line_height_value": "%1$s×",
+  "settings.quote_style_attribution_size": "Attribution size",
+  "settings.quote_style_attribution_size_summary": "Size of the author and source line",
   "settings.quote_style_indent": "First-line indent",
   "settings.quote_style_indent_summary": "Indent the first line by two characters",
   "settings.quote_style_author": "Show author",

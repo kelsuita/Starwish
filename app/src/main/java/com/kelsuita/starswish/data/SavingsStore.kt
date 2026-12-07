@@ -85,21 +85,27 @@ class SavingsStore(context: Context) {
             .apply()
     }
 
-    fun quoteStyle(): QuoteStyle = QuoteStyle(
-        fontSizeSp = prefs.getFloat("quote_font_size", QuoteStyle.DEFAULT_FONT_SIZE_SP),
-        letterSpacingSp = prefs.getFloat("quote_letter_spacing", QuoteStyle.DEFAULT_LETTER_SPACING_SP),
-        lineHeightScale = prefs.getFloat("quote_line_height", QuoteStyle.DEFAULT_LINE_HEIGHT_SCALE),
-        indentFirstLine = prefs.getBoolean("quote_indent_first_line", false),
-        showAuthor = prefs.getBoolean("quote_show_author", false),
-        showSource = prefs.getBoolean("quote_show_source", false),
-        italicAttribution = prefs.getBoolean("quote_italic_attribution", false),
-    ).normalized()
+    fun quoteStyle(): QuoteStyle {
+        val fontSize = prefs.getFloat("quote_font_size", QuoteStyle.DEFAULT_FONT_SIZE_SP)
+        return QuoteStyle(
+            fontSizeSp = fontSize,
+            letterSpacingSp = prefs.getFloat("quote_letter_spacing", QuoteStyle.DEFAULT_LETTER_SPACING_SP),
+            lineHeightScale = prefs.getFloat("quote_line_height", QuoteStyle.DEFAULT_LINE_HEIGHT_SCALE),
+            attributionFontSizeSp = prefs.getFloat("quote_attribution_font_size",
+                (fontSize - 2f).coerceAtLeast(QuoteStyle.MIN_ATTRIBUTION_FONT_SIZE_SP)),
+            indentFirstLine = prefs.getBoolean("quote_indent_first_line", false),
+            showAuthor = prefs.getBoolean("quote_show_author", false),
+            showSource = prefs.getBoolean("quote_show_source", false),
+            italicAttribution = prefs.getBoolean("quote_italic_attribution", false),
+        ).normalized()
+    }
     fun saveQuoteStyle(value: QuoteStyle) {
         val style = value.normalized()
         prefs.edit()
             .putFloat("quote_font_size", style.fontSizeSp)
             .putFloat("quote_letter_spacing", style.letterSpacingSp)
             .putFloat("quote_line_height", style.lineHeightScale)
+            .putFloat("quote_attribution_font_size", style.attributionFontSizeSp)
             .putBoolean("quote_indent_first_line", style.indentFirstLine)
             .putBoolean("quote_show_author", style.showAuthor)
             .putBoolean("quote_show_source", style.showSource)
@@ -313,6 +319,7 @@ class SavingsStore(context: Context) {
             editor.putFloat("quote_font_size", style.fontSizeSp)
                 .putFloat("quote_letter_spacing", style.letterSpacingSp)
                 .putFloat("quote_line_height", style.lineHeightScale)
+                .putFloat("quote_attribution_font_size", style.attributionFontSizeSp)
                 .putBoolean("quote_indent_first_line", style.indentFirstLine)
                 .putBoolean("quote_show_author", style.showAuthor)
                 .putBoolean("quote_show_source", style.showSource)
