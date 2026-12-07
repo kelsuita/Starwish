@@ -87,7 +87,7 @@ internal fun LazyListScope.accountPageItems(
     }
     if (captureStatusShown) item { captureStatus() }
     item {
-        Panel {
+        Panel(topPadding = 12.dp) {
             BasicComponent(
                 startAction = { XiaoxingIconTile() },
                 endActions = {
