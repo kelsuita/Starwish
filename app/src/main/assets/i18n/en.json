@@ -276,7 +276,7 @@
   "settings.quote_services_all": "Select all",
   "settings.quote_services_selected": "%1$d selected",
   "settings.quote_services_summary": "A random selected service supplies each refresh",
-  "settings.quote_language": "Sentence language",
+  "settings.quote_language": "Behind the Quotes language",
   "settings.quote_types": "Hitokoto sentence types",
   "settings.quote_types_all": "Select all",
   "settings.quote_types_selected": "Selected: %1$d",
