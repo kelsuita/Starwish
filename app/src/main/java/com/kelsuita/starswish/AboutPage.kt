@@ -212,6 +212,12 @@ internal fun AboutPage(
                             url = "https://github.com/compose-miuix-ui/miuix",
                         )
                         CreditRow(
+                            title = "AndroidLiquidGlass",
+                            summary = tr("about.credits_liquid_glass"),
+                            endLabel = "GitHub",
+                            url = "https://github.com/Kyant0/AndroidLiquidGlass",
+                        )
+                        CreditRow(
                             title = "Jetpack Compose",
                             summary = tr("about.credits_compose"),
                             endLabel = "Android",

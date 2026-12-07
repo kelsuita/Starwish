@@ -1,6 +1,7 @@
 {
   "about.credits": "Acknowledgements",
   "about.credits_compose": "Declarative UI toolkit",
+  "about.credits_liquid_glass": "Liquid glass rendering for the iOS-style bar",
   "about.credits_miuix": "UI components and design language",
   "about.credits_okhttp": "Network requests for WebDAV sync",
   "about.credits_serialization": "Local data serialization",

@@ -1,6 +1,7 @@
 {
   "about.credits": "鳴謝",
   "about.credits_compose": "宣告式介面工具包",
+  "about.credits_liquid_glass": "iOS 液態玻璃底欄的渲染效果",
   "about.credits_miuix": "介面元件與設計語言",
   "about.credits_okhttp": "WebDAV 同步的網路請求",
   "about.credits_serialization": "本機資料序列化",

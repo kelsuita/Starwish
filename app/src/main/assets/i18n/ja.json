@@ -1,6 +1,7 @@
 {
   "about.credits": "謝辞",
   "about.credits_compose": "宣言型 UI ツールキット",
+  "about.credits_liquid_glass": "iOS スタイルバーのリキッドグラス描画",
   "about.credits_miuix": "UI コンポーネントとデザイン言語",
   "about.credits_okhttp": "WebDAV 同期の通信",
   "about.credits_serialization": "ローカルデータのシリアライズ",

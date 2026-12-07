@@ -1,6 +1,7 @@
 {
   "about.credits": "鸣谢",
   "about.credits_compose": "声明式界面工具包",
+  "about.credits_liquid_glass": "iOS 液态玻璃底栏的渲染效果",
   "about.credits_miuix": "界面组件与设计语言",
   "about.credits_okhttp": "WebDAV 同步的网络请求",
   "about.credits_serialization": "本地数据序列化",
