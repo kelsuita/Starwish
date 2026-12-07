@@ -79,7 +79,6 @@ import top.yukonga.miuix.kmp.glass.GlassCard
 import top.yukonga.miuix.kmp.glass.GlassDropdownPreference
 import top.yukonga.miuix.kmp.glass.GlassIconButton
 import top.yukonga.miuix.kmp.preference.ArrowPreference
-import top.yukonga.miuix.kmp.preference.SliderPreference
 import top.yukonga.miuix.kmp.preference.SwitchPreference
 import top.yukonga.miuix.kmp.theme.MiuixTheme
 import top.yukonga.miuix.kmp.theme.ThemeColorSpec
@@ -191,19 +190,25 @@ internal fun ColumnScope.QuoteSettingsPage(
     }
     CardSection(title = tr("settings.quote_style")) {
         Card(Modifier.fillMaxWidth(), cornerRadius = AppCardRadius) {
-            SliderPreference(
+            QuoteStyleSliderPreference(
                 title = tr("settings.quote_style_font_size"),
                 summary = tr("settings.quote_style_font_size_summary"),
                 valueText = tr("settings.quote_style_font_size_value", quoteStyle.fontSizeSp.roundToInt()),
                 value = quoteStyle.fontSizeSp,
                 valueRange = QuoteStyle.MIN_FONT_SIZE_SP..QuoteStyle.MAX_FONT_SIZE_SP,
                 steps = (QuoteStyle.MAX_FONT_SIZE_SP - QuoteStyle.MIN_FONT_SIZE_SP).toInt() - 1,
-                hapticEffect = SliderDefaults.SliderHapticEffect.Step,
+                defaultValue = QuoteStyle.DEFAULT_FONT_SIZE_SP,
+                rangeHint = tr("settings.quote_style_range_hint",
+                    quoteSp(QuoteStyle.DEFAULT_FONT_SIZE_SP),
+                    quoteSp(QuoteStyle.MIN_FONT_SIZE_SP),
+                    quoteSp(QuoteStyle.MAX_FONT_SIZE_SP)),
+                decimals = 0,
+                allowNegative = false,
                 onValueChange = { value ->
                     onQuoteStyleChange(quoteStyle.copy(fontSizeSp = value.roundToInt().toFloat()))
                 },
             )
-            SliderPreference(
+            QuoteStyleSliderPreference(
                 title = tr("settings.quote_style_letter_spacing"),
                 summary = tr("settings.quote_style_letter_spacing_summary"),
                 valueText = tr("settings.quote_style_letter_spacing_value",
@@ -211,13 +216,19 @@ internal fun ColumnScope.QuoteSettingsPage(
                 value = quoteStyle.letterSpacingSp,
                 valueRange = QuoteStyle.MIN_LETTER_SPACING_SP..QuoteStyle.MAX_LETTER_SPACING_SP,
                 steps = ((QuoteStyle.MAX_LETTER_SPACING_SP - QuoteStyle.MIN_LETTER_SPACING_SP) * 10f).roundToInt() - 1,
-                hapticEffect = SliderDefaults.SliderHapticEffect.Step,
+                defaultValue = QuoteStyle.DEFAULT_LETTER_SPACING_SP,
+                rangeHint = tr("settings.quote_style_range_hint",
+                    quoteSp(QuoteStyle.DEFAULT_LETTER_SPACING_SP),
+                    quoteSp(QuoteStyle.MIN_LETTER_SPACING_SP),
+                    quoteSp(QuoteStyle.MAX_LETTER_SPACING_SP)),
+                decimals = 1,
+                allowNegative = true,
                 onValueChange = { value ->
                     val spacing = (value * 10f).roundToInt() / 10f
                     onQuoteStyleChange(quoteStyle.copy(letterSpacingSp = spacing))
                 },
             )
-            SliderPreference(
+            QuoteStyleSliderPreference(
                 title = tr("settings.quote_style_line_height"),
                 summary = tr("settings.quote_style_line_height_summary"),
                 valueText = tr("settings.quote_style_line_height_value",
@@ -225,24 +236,16 @@ internal fun ColumnScope.QuoteSettingsPage(
                 value = quoteStyle.lineHeightScale,
                 valueRange = QuoteStyle.MIN_LINE_HEIGHT_SCALE..QuoteStyle.MAX_LINE_HEIGHT_SCALE,
                 steps = ((QuoteStyle.MAX_LINE_HEIGHT_SCALE - QuoteStyle.MIN_LINE_HEIGHT_SCALE) * 10f).roundToInt() - 1,
-                hapticEffect = SliderDefaults.SliderHapticEffect.Step,
+                defaultValue = QuoteStyle.DEFAULT_LINE_HEIGHT_SCALE,
+                rangeHint = tr("settings.quote_style_range_hint",
+                    quoteScale(QuoteStyle.DEFAULT_LINE_HEIGHT_SCALE),
+                    quoteScale(QuoteStyle.MIN_LINE_HEIGHT_SCALE),
+                    quoteScale(QuoteStyle.MAX_LINE_HEIGHT_SCALE)),
+                decimals = 1,
+                allowNegative = false,
                 onValueChange = { value ->
                     val scale = (value * 10f).roundToInt() / 10f
                     onQuoteStyleChange(quoteStyle.copy(lineHeightScale = scale))
-                },
-            )
-            SliderPreference(
-                title = tr("settings.quote_style_attribution_size"),
-                summary = tr("settings.quote_style_attribution_size_summary"),
-                valueText = tr("settings.quote_style_font_size_value",
-                    quoteStyle.attributionFontSizeSp.roundToInt()),
-                value = quoteStyle.attributionFontSizeSp,
-                valueRange = QuoteStyle.MIN_ATTRIBUTION_FONT_SIZE_SP..QuoteStyle.MAX_ATTRIBUTION_FONT_SIZE_SP,
-                steps = (QuoteStyle.MAX_ATTRIBUTION_FONT_SIZE_SP -
-                    QuoteStyle.MIN_ATTRIBUTION_FONT_SIZE_SP).toInt() - 1,
-                hapticEffect = SliderDefaults.SliderHapticEffect.Step,
-                onValueChange = { value ->
-                    onQuoteStyleChange(quoteStyle.copy(attributionFontSizeSp = value.roundToInt().toFloat()))
                 },
             )
             SwitchPreference(
@@ -262,6 +265,27 @@ internal fun ColumnScope.QuoteSettingsPage(
                 summary = tr("settings.quote_style_source_summary"),
                 checked = quoteStyle.showSource,
                 onCheckedChange = { onQuoteStyleChange(quoteStyle.copy(showSource = it)) },
+            )
+            QuoteStyleSliderPreference(
+                title = tr("settings.quote_style_attribution_size"),
+                summary = tr("settings.quote_style_attribution_size_summary"),
+                valueText = tr("settings.quote_style_font_size_value",
+                    quoteStyle.attributionFontSizeSp.roundToInt()),
+                value = quoteStyle.attributionFontSizeSp,
+                valueRange = QuoteStyle.MIN_ATTRIBUTION_FONT_SIZE_SP..QuoteStyle.MAX_ATTRIBUTION_FONT_SIZE_SP,
+                steps = (QuoteStyle.MAX_ATTRIBUTION_FONT_SIZE_SP -
+                    QuoteStyle.MIN_ATTRIBUTION_FONT_SIZE_SP).toInt() - 1,
+                defaultValue = QuoteStyle.defaultAttributionFontSize(quoteStyle.fontSizeSp),
+                rangeHint = tr("settings.quote_style_range_hint",
+                    tr("settings.quote_style_attribution_default",
+                        quoteSp(QuoteStyle.defaultAttributionFontSize(quoteStyle.fontSizeSp))),
+                    quoteSp(QuoteStyle.MIN_ATTRIBUTION_FONT_SIZE_SP),
+                    quoteSp(QuoteStyle.MAX_ATTRIBUTION_FONT_SIZE_SP)),
+                decimals = 0,
+                allowNegative = false,
+                onValueChange = { value ->
+                    onQuoteStyleChange(quoteStyle.copy(attributionFontSizeSp = value.roundToInt().toFloat()))
+                },
             )
             SwitchPreference(
                 title = tr("settings.quote_style_italic"),
@@ -732,3 +756,7 @@ internal fun DeveloperOptionsPage(
 private fun quoteDecimal(value: Float): String =
     if (value == value.toInt().toFloat()) value.toInt().toString()
     else String.format(Locale.ROOT, "%.1f", value)
+
+private fun quoteSp(value: Float): String = "${quoteDecimal(value)}sp"
+
+private fun quoteScale(value: Float): String = "${quoteDecimal(value)}×"

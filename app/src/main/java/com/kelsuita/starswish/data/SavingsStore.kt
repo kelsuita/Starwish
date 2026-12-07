@@ -92,7 +92,7 @@ class SavingsStore(context: Context) {
             letterSpacingSp = prefs.getFloat("quote_letter_spacing", QuoteStyle.DEFAULT_LETTER_SPACING_SP),
             lineHeightScale = prefs.getFloat("quote_line_height", QuoteStyle.DEFAULT_LINE_HEIGHT_SCALE),
             attributionFontSizeSp = prefs.getFloat("quote_attribution_font_size",
-                (fontSize - 2f).coerceAtLeast(QuoteStyle.MIN_ATTRIBUTION_FONT_SIZE_SP)),
+                QuoteStyle.defaultAttributionFontSize(fontSize)),
             indentFirstLine = prefs.getBoolean("quote_indent_first_line", false),
             showAuthor = prefs.getBoolean("quote_show_author", false),
             showSource = prefs.getBoolean("quote_show_source", false),

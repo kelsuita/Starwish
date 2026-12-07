@@ -46,5 +46,8 @@ data class QuoteStyle(
         const val MIN_ATTRIBUTION_FONT_SIZE_SP = 8f
         const val MAX_ATTRIBUTION_FONT_SIZE_SP = 30f
         const val DEFAULT_ATTRIBUTION_FONT_SIZE_SP = 12f
+
+        fun defaultAttributionFontSize(fontSizeSp: Float): Float =
+            (fontSizeSp - 2f).coerceAtLeast(MIN_ATTRIBUTION_FONT_SIZE_SP)
     }
 }

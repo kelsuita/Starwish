@@ -274,6 +274,8 @@
   "settings.quote_style_line_height_value": "%1$s×",
   "settings.quote_style_attribution_size": "署名の文字サイズ",
   "settings.quote_style_attribution_size_summary": "作者と出典の文字サイズ",
+  "settings.quote_style_range_hint": "既定 %1$s・調整範囲 %2$s ~ %3$s",
+  "settings.quote_style_attribution_default": "本文サイズから 2sp 引いた値（現在 %1$s）",
   "settings.quote_style_indent": "先頭行のインデント",
   "settings.quote_style_indent_summary": "先頭行を二文字分空ける",
   "settings.quote_style_author": "作者を表示",
