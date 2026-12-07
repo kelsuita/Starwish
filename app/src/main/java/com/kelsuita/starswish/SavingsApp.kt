@@ -207,6 +207,8 @@ internal fun SavingsApp(
     var quoteInteraction by remember { mutableStateOf(store.quoteInteraction()) }
     var quotePlacement by remember { mutableStateOf(store.quotePlacement()) }
     var quoteService by remember { mutableStateOf(store.quoteService()) }
+    var quoteLanguage by remember { mutableStateOf(store.quoteLanguage()) }
+    val effectiveQuoteLanguage = quoteLanguage ?: QuoteLanguage.forAppLanguage(Languages.current)
     var quoteSentenceTypes by remember { mutableStateOf(store.quoteSentenceTypes()) }
     // The quote defaults on in Chinese and off elsewhere; an explicit choice is kept across
     // language switches. The card itself is available in every language, so the switch is the
@@ -224,7 +226,12 @@ internal fun SavingsApp(
         quoteLoading = true
         quoteError = false
         try {
-            val fetched = fetchQuote(quoteService, quoteSentenceTypes, Languages.current.isChinese)
+            val fetched = fetchQuote(
+                quoteService,
+                quoteSentenceTypes,
+                Languages.current.isChinese,
+                effectiveQuoteLanguage,
+            )
             if (fetched != null) {
                 store.saveQuote(fetched)
                 hitokoto = fetched.text
@@ -1290,6 +1297,7 @@ internal fun SavingsApp(
                     quoteInteraction = quoteInteraction,
                     quotePlacement = quotePlacement,
                     quoteService = quoteService,
+                    quoteLanguage = effectiveQuoteLanguage,
                     quoteSentenceTypes = quoteSentenceTypes,
                     quoteAuthor = quoteAuthor,
                     quoteSource = quoteSource,
@@ -1301,6 +1309,12 @@ internal fun SavingsApp(
                             quoteService = value
                         }
                         if (hitokoto == null) scope.launch { loadQuote() }
+                    },
+                    onQuoteLanguageChange = { value ->
+                        mutate {
+                            store.saveQuoteLanguage(value)
+                            quoteLanguage = value
+                        }
                     },
                     onQuoteSentenceTypesChange = { value ->
                         mutate {
@@ -1500,6 +1514,7 @@ internal fun SavingsApp(
                     quoteInteraction = store.quoteInteraction()
                     quotePlacement = store.quotePlacement()
                     quoteService = store.quoteService()
+                    quoteLanguage = store.quoteLanguage()
                     quoteSentenceTypes = store.quoteSentenceTypes()
                     quoteChoice = backup.quoteEnabled
                     Languages.set(AppLanguage.entries[backup.language])

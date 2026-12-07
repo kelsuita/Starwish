@@ -157,6 +157,15 @@ class SavingsStore(context: Context) {
         prefs.edit().putInt("quote_service", value.storedValue).apply()
     }
 
+    /** Null means the Behind the Quotes language follows the app language. */
+    fun quoteLanguage(): QuoteLanguage? =
+        prefs.getString("quote_language", null)?.let { name ->
+            QuoteLanguage.entries.firstOrNull { it.name == name }
+        }
+    fun saveQuoteLanguage(value: QuoteLanguage) {
+        prefs.edit().putString("quote_language", value.name).apply()
+    }
+
     fun quoteSentenceTypes(): QuoteSentenceTypes = QuoteSentenceTypes(
         all = prefs.getBoolean("quote_sentence_types_all", true),
         selected = prefs.getStringSet("quote_sentence_types", emptySet()).orEmpty().toSet(),
@@ -314,6 +323,7 @@ class SavingsStore(context: Context) {
             quoteInteraction = quoteInteraction(),
             quotePlacement = quotePlacement(),
             quoteService = quoteService(),
+            quoteLanguage = quoteLanguage(),
             quoteSentenceTypes = quoteSentenceTypes(),
             quoteEnabled = quoteEnabled(), developerMode = developerModeEnabled(),
             webDavBalanceEnabled = webDavBalanceEnabled(), iosBarBlurRadius = iosBarBlurRadius()).validate()
@@ -381,6 +391,9 @@ class SavingsStore(context: Context) {
         }
         backup.quoteService?.let { service ->
             editor.putInt("quote_service", service.storedValue)
+        }
+        backup.quoteLanguage?.let { language ->
+            editor.putString("quote_language", language.name)
         }
         backup.quoteSentenceTypes?.let { types ->
             val normalized = types.normalized()

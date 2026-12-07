@@ -28,6 +28,8 @@ data class BackupData(
     val quotePlacement: QuotePlacement? = null,
     /** Absent in older backups; those keep the device's current sentence service. */
     val quoteService: QuoteService? = null,
+    /** Absent in older backups or when the language follows the app; null keeps the current value. */
+    val quoteLanguage: QuoteLanguage? = null,
     /** Absent in older backups; those keep the device's current sentence categories. */
     val quoteSentenceTypes: QuoteSentenceTypes? = null,
     /** Stored language choice; an index into [AppLanguage.entries]. */

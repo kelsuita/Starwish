@@ -232,6 +232,20 @@ class BackupDataTest {
         assertNull(BackupData.fromJson(json).hitokotoTranslation)
     }
 
+    @Test fun quoteLanguageSurvivesExportAndImport() {
+        val original = backup().copy(quoteLanguage = QuoteLanguage.TRADITIONAL_CHINESE)
+        val json = original.toJson()
+        assertTrue(json.contains("\"quoteLanguage\""))
+        assertEquals(original, BackupData.fromJson(json))
+    }
+
+    @Test fun oldBackupWithoutQuoteLanguageKeepsDeviceBehavior() {
+        val json = backup().toJson()
+            .replace(Regex(""",\s*"quoteLanguage"\s*:\s*(null|"[^"]*")"""), "")
+        assertFalse(json.contains("quoteLanguage"))
+        assertNull(BackupData.fromJson(json).quoteLanguage)
+    }
+
     @Test fun quoteServicesUseDistinctStoredValues() {
         assertEquals(
             QuoteService.entries.size,

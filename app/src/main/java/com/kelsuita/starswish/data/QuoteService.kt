@@ -17,6 +17,7 @@ enum class QuoteService(val storedValue: Int) {
     HITOKOTO(0),
     INBOX_CARD(1),
     ICIBA_DAILY(3),
+    BEHIND_THE_QUOTES(4),
 }
 
 /** One sentence category exposed by the Hitokoto API. [labelKey] points at the localized name. */

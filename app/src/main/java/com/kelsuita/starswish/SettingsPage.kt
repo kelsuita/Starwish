@@ -49,6 +49,7 @@ import com.kelsuita.starswish.data.Appearance
 import com.kelsuita.starswish.data.HitokotoSentenceTypes
 import com.kelsuita.starswish.data.Languages
 import com.kelsuita.starswish.data.QuoteInteraction
+import com.kelsuita.starswish.data.QuoteLanguage
 import com.kelsuita.starswish.data.QuotePlacement
 import com.kelsuita.starswish.data.QuoteSentenceTypes
 import com.kelsuita.starswish.data.QuoteService
@@ -192,12 +193,14 @@ internal fun ColumnScope.QuoteSettingsPage(
     quoteInteraction: QuoteInteraction,
     quotePlacement: QuotePlacement,
     quoteService: QuoteService,
+    quoteLanguage: QuoteLanguage,
     quoteSentenceTypes: QuoteSentenceTypes,
     quoteAuthor: String?,
     quoteSource: String?,
     quoteTranslation: String?,
     onRefreshQuote: () -> Unit,
     onQuoteServiceChange: (QuoteService) -> Unit,
+    onQuoteLanguageChange: (QuoteLanguage) -> Unit,
     onQuoteSentenceTypesChange: (QuoteSentenceTypes) -> Unit,
     onQuoteEnabledChange: (Boolean) -> Unit,
     onQuoteBoldChange: (Boolean) -> Unit,
@@ -242,33 +245,49 @@ internal fun ColumnScope.QuoteSettingsPage(
                     onSelectedIndexChange = { index -> onQuoteServiceChange(QuoteService.entries[index]) },
                     backdrop = modalBackdrop,
                 )
-                if (quoteService == QuoteService.HITOKOTO) {
-                    val sentenceTypes = quoteSentenceTypes.normalized()
-                    GroupedChoiceDropdownPreference(
-                        title = tr("settings.quote_types"),
-                        valueText = if (sentenceTypes.all) {
-                            tr("settings.quote_types_all")
-                        } else {
-                            tr("settings.quote_types_selected", sentenceTypes.selected.size)
-                        },
-                        groups = listOf(
-                            listOf(
-                                GlassMenuChoice(
-                                    text = tr("settings.quote_types_all"),
-                                    selected = sentenceTypes.all,
-                                    onClick = { onQuoteSentenceTypesChange(QuoteSentenceTypes()) },
-                                ),
-                            ),
-                            HitokotoSentenceTypes.map { type ->
-                                GlassMenuChoice(
-                                    text = tr(type.labelKey),
-                                    selected = sentenceTypes.isSelected(type.code),
-                                    onClick = { onQuoteSentenceTypesChange(sentenceTypes.toggled(type.code)) },
-                                )
+                when (quoteService) {
+                    QuoteService.HITOKOTO -> {
+                        val sentenceTypes = quoteSentenceTypes.normalized()
+                        GroupedChoiceDropdownPreference(
+                            title = tr("settings.quote_types"),
+                            valueText = if (sentenceTypes.all) {
+                                tr("settings.quote_types_all")
+                            } else {
+                                tr("settings.quote_types_selected", sentenceTypes.selected.size)
                             },
-                        ),
-                        backdrop = modalBackdrop,
-                    )
+                            groups = listOf(
+                                listOf(
+                                    GlassMenuChoice(
+                                        text = tr("settings.quote_types_all"),
+                                        selected = sentenceTypes.all,
+                                        onClick = { onQuoteSentenceTypesChange(QuoteSentenceTypes()) },
+                                    ),
+                                ),
+                                HitokotoSentenceTypes.map { type ->
+                                    GlassMenuChoice(
+                                        text = tr(type.labelKey),
+                                        selected = sentenceTypes.isSelected(type.code),
+                                        onClick = { onQuoteSentenceTypesChange(sentenceTypes.toggled(type.code)) },
+                                    )
+                                },
+                            ),
+                            backdrop = modalBackdrop,
+                        )
+                    }
+                    QuoteService.BEHIND_THE_QUOTES -> {
+                        ChoiceDropdownPreference(
+                            title = tr("settings.quote_language"),
+                            choices = QuoteLanguage.entries.map { language ->
+                                DropdownChoice(language.nativeName)
+                            },
+                            selectedIndex = QuoteLanguage.entries.indexOf(quoteLanguage),
+                            onSelectedIndexChange = { index ->
+                                onQuoteLanguageChange(QuoteLanguage.entries[index])
+                            },
+                            backdrop = modalBackdrop,
+                        )
+                    }
+                    else -> Unit
                 }
             }
             CardSection(title = tr("settings.quote_style")) {
@@ -920,6 +939,7 @@ private fun quoteServiceName(service: QuoteService): String = when (service) {
     QuoteService.HITOKOTO -> tr("settings.quote_service_hitokoto")
     QuoteService.INBOX_CARD -> tr("settings.quote_service_inbox_card")
     QuoteService.ICIBA_DAILY -> tr("settings.quote_service_iciba")
+    QuoteService.BEHIND_THE_QUOTES -> tr("settings.quote_service_behind_the_quotes")
 }
 
 private fun quoteDecimal(value: Float): String =

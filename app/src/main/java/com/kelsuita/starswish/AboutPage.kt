@@ -259,6 +259,12 @@ internal fun AboutPage(
                             endLabel = "API",
                             url = "https://api.timelessq.com/docs/api-284508262",
                         )
+                        CreditRow(
+                            title = "Behind the Quotes",
+                            summary = tr("about.credits_behind_the_quotes"),
+                            endLabel = "API",
+                            url = "https://behindthequotes.com/en/developers",
+                        )
                     }
                 }
             }
