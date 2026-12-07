@@ -214,6 +214,7 @@
   "settings.developer_more_info": "More info",
   "settings.developer_branch": "Branch",
   "settings.developer_commit": "Commit",
+  "settings.developer_build_time": "Build time",
   "settings.ios_bar_blur": "Liquid glass blur",
   "settings.ios_bar_blur_summary": "Background blur of the glass navigation bar. Defaults to 25f.",
   "settings.ios_bar_blur_unavailable": "Requires the glass navigation bar and background blur.",

@@ -214,6 +214,7 @@
   "settings.developer_more_info": "更多資訊",
   "settings.developer_branch": "分支",
   "settings.developer_commit": "提交",
+  "settings.developer_build_time": "編譯時間",
   "settings.ios_bar_blur": "液態玻璃模糊",
   "settings.ios_bar_blur_summary": "玻璃底欄背景的模糊程度，預設為 25f",
   "settings.ios_bar_blur_unavailable": "開啟玻璃底欄與背景模糊後可用",

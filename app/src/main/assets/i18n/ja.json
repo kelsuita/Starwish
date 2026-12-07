@@ -214,6 +214,7 @@
   "settings.developer_more_info": "詳細情報",
   "settings.developer_branch": "ブランチ",
   "settings.developer_commit": "コミット",
+  "settings.developer_build_time": "ビルド時刻",
   "settings.ios_bar_blur": "リキッドガラスのぼかし",
   "settings.ios_bar_blur_summary": "ガラスナビゲーションバーの背景ぼかし。既定値は 25f です。",
   "settings.ios_bar_blur_unavailable": "ガラスナビゲーションバーと背景ぼかしを有効にすると使用できます。",

@@ -603,7 +603,7 @@ internal fun DeveloperOptionsPage(
         }
         CardSection(title = tr("settings.developer_more_info")) {
             Card(Modifier.fillMaxWidth(), cornerRadius = AppCardRadius) {
-                // Informational only: which branch and commit this copy was built from.
+                // Informational only: which branch and commit this copy was built from, and when.
                 BasicComponent(
                     title = tr("settings.developer_branch"),
                     endActions = {
@@ -615,6 +615,13 @@ internal fun DeveloperOptionsPage(
                     title = tr("settings.developer_commit"),
                     endActions = {
                         Text(BuildConfig.BUILD_COMMIT, style = MiuixTheme.textStyles.body2,
+                            color = MiuixTheme.colorScheme.onSurfaceVariantSummary)
+                    },
+                )
+                BasicComponent(
+                    title = tr("settings.developer_build_time"),
+                    endActions = {
+                        Text(BuildConfig.BUILD_TIME, style = MiuixTheme.textStyles.body2,
                             color = MiuixTheme.colorScheme.onSurfaceVariantSummary)
                     },
                 )
