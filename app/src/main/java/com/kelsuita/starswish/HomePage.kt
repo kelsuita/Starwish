@@ -25,6 +25,7 @@ import com.kelsuita.starswish.ui.LocalQuoteFont
 import com.kelsuita.starswish.ui.Overview
 import com.kelsuita.starswish.ui.SectionCardItem
 import com.kelsuita.starswish.ui.SectionTitlePadding
+import com.kelsuita.starswish.ui.StandaloneCardItem
 import com.kelsuita.starswish.ui.fullWidthItem
 import com.kelsuita.starswish.ui.iconRefresh
 import top.yukonga.miuix.kmp.theme.MiuixTheme
@@ -72,9 +73,11 @@ internal fun LazyGridScope.homePageItems(
             collapseActions = appearance.collapseCardActions,
             decimals = appearance.bannerDecimals)
     }
-    fullWidthItem {
-        Overview(activeGoals, accounts, appearance, deviceAccountName,
-            onOpenVault = onOpenVault, rates = rates, rateStatus = rateStatus)
+    fullWidthItem(key = "home_overview") {
+        StandaloneCardItem {
+            Overview(activeGoals, accounts, appearance, deviceAccountName,
+                onOpenVault = onOpenVault, rates = rates, rateStatus = rateStatus)
+        }
     }
     if (quoteShown) {
         fullWidthItem(key = "home_quote") {

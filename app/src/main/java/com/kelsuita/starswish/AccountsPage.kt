@@ -21,6 +21,7 @@ import com.kelsuita.starswish.ui.Note
 import com.kelsuita.starswish.ui.Panel
 import com.kelsuita.starswish.ui.SectionCardItem
 import com.kelsuita.starswish.ui.SectionTitlePadding
+import com.kelsuita.starswish.ui.StandaloneCardItem
 import com.kelsuita.starswish.ui.StatusPill
 import com.kelsuita.starswish.ui.fullWidthItem
 import com.kelsuita.starswish.ui.timeLabel
@@ -86,43 +87,45 @@ internal fun LazyGridScope.accountPageItems(
         }
     }
     if (captureStatusShown) fullWidthItem { captureStatus() }
-    fullWidthItem {
-        Panel(topPadding = 12.dp) {
-            BasicComponent(
-                startAction = { XiaoxingIconTile() },
-                endActions = {
-                    StatusPill(when {
-                        webDavActive -> if (webDavConnected) tr("account.webdav_connected")
-                            else tr("account.webdav_not_connected")
-                        readerEnabled -> tr("accessibility.granted")
-                        else -> tr("accessibility.not_granted")
-                    })
-                },
-                insideMargin = PaddingValues(0.dp),
-            ) {
-                Text(tr("app.xiaoxing"), style = MiuixTheme.textStyles.title4, fontWeight = FontWeight.Bold)
-                Text(when {
-                    webDavActive -> tr("account.webdav_read_summary")
-                    readerEnabled -> tr("accessibility.read_enabled")
-                    else -> tr("accessibility.enable_read_summary")
-                }, style = MiuixTheme.textStyles.footnote2,
-                    color = MiuixTheme.colorScheme.onSurfaceVariantSummary)
-            }
-            if (!webDavActive) {
-                Note(tr("accessibility.no_public_api_note"))
-                Button(onClick = onReaderSettings, modifier = Modifier.fillMaxWidth(),
-                    colors = if (readerEnabled) primaryButtonColors()
-                    else ButtonDefaults.buttonColors()) {
-                    Text(if (readerEnabled) tr("accessibility.disable_service") else tr("accessibility.set_up_permission"))
+    fullWidthItem(key = "accounts_xiaoxing") {
+        StandaloneCardItem {
+            Panel(topPadding = 12.dp) {
+                BasicComponent(
+                    startAction = { XiaoxingIconTile() },
+                    endActions = {
+                        StatusPill(when {
+                            webDavActive -> if (webDavConnected) tr("account.webdav_connected")
+                                else tr("account.webdav_not_connected")
+                            readerEnabled -> tr("accessibility.granted")
+                            else -> tr("accessibility.not_granted")
+                        })
+                    },
+                    insideMargin = PaddingValues(0.dp),
+                ) {
+                    Text(tr("app.xiaoxing"), style = MiuixTheme.textStyles.title4, fontWeight = FontWeight.Bold)
+                    Text(when {
+                        webDavActive -> tr("account.webdav_read_summary")
+                        readerEnabled -> tr("accessibility.read_enabled")
+                        else -> tr("accessibility.enable_read_summary")
+                    }, style = MiuixTheme.textStyles.footnote2,
+                        color = MiuixTheme.colorScheme.onSurfaceVariantSummary)
                 }
-            } else {
-                Button(onClick = onConnectWebDav, modifier = Modifier.fillMaxWidth(),
-                    colors = primaryButtonColors(), enabled = !webDavBusy) {
-                    Text(tr("webdav.button"))
-                }
-                if (webDavConnected) {
-                    Button(onClick = onRereadWebDav, modifier = Modifier.fillMaxWidth(), enabled = !webDavBusy) {
-                        Text(tr("webdav.reread"))
+                if (!webDavActive) {
+                    Note(tr("accessibility.no_public_api_note"))
+                    Button(onClick = onReaderSettings, modifier = Modifier.fillMaxWidth(),
+                        colors = if (readerEnabled) primaryButtonColors()
+                        else ButtonDefaults.buttonColors()) {
+                        Text(if (readerEnabled) tr("accessibility.disable_service") else tr("accessibility.set_up_permission"))
+                    }
+                } else {
+                    Button(onClick = onConnectWebDav, modifier = Modifier.fillMaxWidth(),
+                        colors = primaryButtonColors(), enabled = !webDavBusy) {
+                        Text(tr("webdav.button"))
+                    }
+                    if (webDavConnected) {
+                        Button(onClick = onRereadWebDav, modifier = Modifier.fillMaxWidth(), enabled = !webDavBusy) {
+                            Text(tr("webdav.reread"))
+                        }
                     }
                 }
             }

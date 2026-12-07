@@ -240,6 +240,22 @@ internal fun LazyGridItemScope.SectionCardItem(content: @Composable () -> Unit) 
     Box(Modifier.fillMaxWidth().animateItem().offset(y = (-12).dp)) { content() }
 }
 
+/**
+ * A full-width card that is not tied to a section title, such as the home banner or the
+ * Xiaoxing Ledger card. It keeps the page's normal 12dp spacing but still participates in
+ * item placement, so a status panel appearing above it does not shove it down in one frame.
+ */
+@Composable
+internal fun LazyItemScope.StandaloneCardItem(content: @Composable () -> Unit) {
+    Box(Modifier.fillMaxWidth().animateItem()) { content() }
+}
+
+/** The grid counterpart of [StandaloneCardItem]; no negative offset is needed here. */
+@Composable
+internal fun LazyGridItemScope.StandaloneCardItem(content: @Composable () -> Unit) {
+    Box(Modifier.fillMaxWidth().animateItem()) { content() }
+}
+
 /** A section header or other block that must keep the full width in a two-column page. */
 internal fun LazyGridScope.fullWidthItem(
     key: Any? = null,
