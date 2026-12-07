@@ -8,6 +8,7 @@
   "about.credits_zip4j": "インポート／エクスポートの ZIP 読み書き",
   "about.credits_hitokoto": "ホームのフレーズを取得する API",
   "about.credits_inbox_card": "フレーズカード用のランダム知識カード API",
+  "about.credits_quote_slate": "フレーズカード用のランダム英語引用 API",
   "about.data_stays_local": "データは端末内に保存されます",
   "about.donate": "支援する",
   "about.donate_summary": "Kelsuitaにおやつを",
