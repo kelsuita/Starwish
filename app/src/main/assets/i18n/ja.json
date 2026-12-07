@@ -1,5 +1,6 @@
 {
   "about.credits": "謝辞",
+  "about.credits_summary": "オープンソースライブラリとフレーズサービスの提供元",
   "about.credits_compose": "宣言型 UI ツールキット",
   "about.credits_liquid_glass": "iOS スタイルバーのリキッドグラス描画",
   "about.credits_miuix": "UI コンポーネントとデザイン言語",
@@ -124,6 +125,7 @@
   "backup.plain_json_note": "バックアップは口座名と残高を含むプレーンなJSONです。安全に保管してください。インポートすると現在の口座、目標、すべての設定が置き換わります。先に現在のデータをエクスポートしてください。",
   "backup.processing": "バックアップを処理中…",
   "common.back_to_accounts": "口座に戻る",
+  "common.back_to_about": "概要に戻る",
   "common.back_to_goals": "目標に戻る",
   "common.back_to_settings": "設定に戻る",
   "common.back_to_theme": "テーマ設定に戻る",

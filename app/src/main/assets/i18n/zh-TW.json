@@ -1,5 +1,6 @@
 {
   "about.credits": "鳴謝",
+  "about.credits_summary": "開源元件與句子服務來源",
   "about.credits_compose": "宣告式介面工具包",
   "about.credits_liquid_glass": "iOS 液態玻璃底欄的渲染效果",
   "about.credits_miuix": "介面元件與設計語言",
@@ -124,6 +125,7 @@
   "backup.plain_json_note": "備份檔案為明文 JSON，包含帳戶名稱與餘額，請妥善保存。匯入會取代現有帳戶、目標和全部設定，建議先匯出目前資料。",
   "backup.processing": "正在處理備份，請稍候…",
   "common.back_to_accounts": "返回帳戶列表",
+  "common.back_to_about": "返回關於",
   "common.back_to_goals": "返回目標列表",
   "common.back_to_settings": "返回設定",
   "common.back_to_theme": "返回主題設定",

@@ -972,7 +972,7 @@ internal fun SavingsApp(
                         aboutGradientGone -> MiuixTheme.colorScheme.surface
                         else -> Color.Transparent
                     },
-                    title = when (displayedPage) { 0 -> tr("app.name"); 1 -> tr("account.title"); 2 -> tr("settings.title"); 4 -> tr("theme.title"); 5 -> tr("settings.import_export"); 6 -> tr("sort.goals_title"); 7 -> tr("sort.accounts_title"); 8 -> tr("settings.developer_options"); 9 -> tr("vault.title"); 10 -> tr("vault.sort_title"); 11 -> tr("theme.font"); 12 -> tr("settings.navigation"); 13 -> tr("settings.quote"); else -> tr("about.title") },
+                    title = when (displayedPage) { 0 -> tr("app.name"); 1 -> tr("account.title"); 2 -> tr("settings.title"); 4 -> tr("theme.title"); 5 -> tr("settings.import_export"); 6 -> tr("sort.goals_title"); 7 -> tr("sort.accounts_title"); 8 -> tr("settings.developer_options"); 9 -> tr("vault.title"); 10 -> tr("vault.sort_title"); 11 -> tr("theme.font"); 12 -> tr("settings.navigation"); 13 -> tr("settings.quote"); 14 -> tr("about.credits"); else -> tr("about.title") },
                     subtitle = if (displayedPage == 2) versionName else "",
                     // Miuix's AdaptiveTopAppBar collapses on narrow windows; About is the one
                     // page that always keeps its compact bar because its own hero header is large.
@@ -1091,6 +1091,7 @@ internal fun SavingsApp(
                             else if (displayedPage == 10) tr("vault.back")
                             else if (displayedPage == 7) tr("common.back_to_accounts")
                             else if (displayedPage == 11 || displayedPage == 12) tr("common.back_to_theme")
+                            else if (displayedPage == 14) tr("common.back_to_about")
                             else tr("common.back_to_settings")
                         val backContent: @Composable () -> Unit = {
                             Icon(iconBack, contentDescription = backDescription, modifier = Modifier.size(28.dp))
@@ -1424,7 +1425,9 @@ internal fun SavingsApp(
                             if (mutate { store.setDeveloperMode(true) }) notify(tr("webdav.developer_enabled"))
                         }
                     },
+                    onOpenCredits = { navigate(14) },
                 )
+                14 -> CreditsPage()
                 8 -> DeveloperOptionsPage(
                     developerMode = developerMode,
                     webDavMode = webDavMode,

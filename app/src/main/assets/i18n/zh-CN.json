@@ -1,5 +1,6 @@
 {
   "about.credits": "鸣谢",
+  "about.credits_summary": "开源组件与句子服务来源",
   "about.credits_compose": "声明式界面工具包",
   "about.credits_liquid_glass": "iOS 液态玻璃底栏的渲染效果",
   "about.credits_miuix": "界面组件与设计语言",
@@ -124,6 +125,7 @@
   "backup.plain_json_note": "备份文件为明文 JSON，包含账户名称与余额，请妥善保存。导入会替换现有账户、目标和全部设置，建议先导出当前数据。",
   "backup.processing": "正在处理备份，请稍候…",
   "common.back_to_accounts": "返回账户列表",
+  "common.back_to_about": "返回关于",
   "common.back_to_goals": "返回目标列表",
   "common.back_to_settings": "返回设置",
   "common.back_to_theme": "返回主题设置",
