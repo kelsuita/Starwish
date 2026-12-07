@@ -49,7 +49,15 @@ data class QuoteServiceSelection(
     /** Adds or removes one service, refusing to drop the last concrete service. */
     fun toggled(service: QuoteService): QuoteServiceSelection {
         val current = normalized()
-        if (current.all) return QuoteServiceSelection(all = false, selected = setOf(service))
+        // "Select all" shows every row checked, so tapping one there unchecks it and keeps the
+        // rest. Switching to a single service would make the multi-select menu behave like a
+        // radio group and drop the other ticks the user can see.
+        if (current.all) {
+            return QuoteServiceSelection(
+                all = false,
+                selected = QuoteService.entries.toSet() - service,
+            )
+        }
         val next = if (service in current.selected) current.selected - service else current.selected + service
         return if (next.isEmpty()) current else QuoteServiceSelection(all = false, selected = next)
     }

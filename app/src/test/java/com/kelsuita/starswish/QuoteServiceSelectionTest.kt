@@ -29,10 +29,10 @@ class QuoteServiceSelectionTest {
         assertFalse(selection.isSelected(QuoteService.HITOKOTO))
     }
 
-    @Test fun pickingFromAllSelectsOnlyThatService() {
+    @Test fun uncheckingFromAllKeepsTheOtherServices() {
         val selection = QuoteServiceSelection().toggled(QuoteService.INBOX_CARD)
         assertFalse(selection.all)
-        assertEquals(listOf(QuoteService.INBOX_CARD), selection.services())
+        assertEquals(QuoteService.entries.toSet() - QuoteService.INBOX_CARD, selection.selected)
     }
 
     @Test fun togglingAddsAndRemoves() {
