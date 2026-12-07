@@ -331,6 +331,10 @@ internal fun ColumnScope.QuoteSettingsPage(
                 checked = quoteStyle.indentFirstLine,
                 onCheckedChange = { onQuoteStyleChange(quoteStyle.copy(indentFirstLine = it)) },
             )
+        }
+    }
+    CardSection(title = tr("settings.quote_signature")) {
+        Card(Modifier.fillMaxWidth(), cornerRadius = AppCardRadius) {
             SwitchPreference(
                 title = tr("settings.quote_style_author"),
                 summary = tr("settings.quote_style_author_summary"),
