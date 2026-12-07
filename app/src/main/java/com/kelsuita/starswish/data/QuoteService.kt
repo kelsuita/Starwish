@@ -37,10 +37,13 @@ data class QuoteServiceSelection(
     fun normalized(): QuoteServiceSelection {
         if (all) return QuoteServiceSelection()
         val valid = QuoteService.entries.filterTo(linkedSetOf()) { it in selected }
-        return if (valid.isEmpty()) {
-            QuoteServiceSelection(all = false, selected = setOf(QuoteService.HITOKOTO))
-        } else {
-            QuoteServiceSelection(all = false, selected = valid)
+        return when {
+            valid.size == QuoteService.entries.size -> QuoteServiceSelection()
+            valid.isEmpty() -> QuoteServiceSelection(
+                all = false,
+                selected = setOf(QuoteService.HITOKOTO),
+            )
+            else -> QuoteServiceSelection(all = false, selected = valid)
         }
     }
 
@@ -59,7 +62,13 @@ data class QuoteServiceSelection(
             )
         }
         val next = if (service in current.selected) current.selected - service else current.selected + service
-        return if (next.isEmpty()) current else QuoteServiceSelection(all = false, selected = next)
+        return when {
+            next.isEmpty() -> current
+            // Picking the last missing service is the same state as "select all"; reflect that in
+            // the menu instead of leaving "all" unchecked with four separate ticks.
+            next.size == QuoteService.entries.size -> QuoteServiceSelection()
+            else -> QuoteServiceSelection(all = false, selected = next)
+        }
     }
 
     /** Every service a refresh may use, in the menu's enum order. */

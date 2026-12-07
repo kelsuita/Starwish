@@ -48,6 +48,24 @@ class QuoteServiceSelectionTest {
         )
     }
 
+    @Test fun selectingEveryServiceTurnsOnAll() {
+        val three = QuoteServiceSelection(
+            all = false,
+            selected = QuoteService.entries.toSet() - QuoteService.BEHIND_THE_QUOTES,
+        )
+        val all = three.toggled(QuoteService.BEHIND_THE_QUOTES)
+        assertTrue(all.all)
+        assertEquals(emptySet<QuoteService>(), all.selected)
+        assertEquals(QuoteService.entries, all.services())
+    }
+
+    @Test fun allFourStoredConcretelyNormalizeToAll() {
+        assertEquals(
+            QuoteServiceSelection(),
+            QuoteServiceSelection(all = false, selected = QuoteService.entries.toSet()).normalized(),
+        )
+    }
+
     @Test fun theLastServiceCannotBeRemoved() {
         val only = QuoteServiceSelection(all = false, selected = setOf(QuoteService.HITOKOTO))
         assertEquals(only, only.toggled(QuoteService.HITOKOTO))
