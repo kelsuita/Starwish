@@ -253,12 +253,6 @@ internal fun AboutPage(
                             endLabel = "Web",
                             url = "https://card.gudong.site/#/developer",
                         )
-                        CreditRow(
-                            title = "QuoteSlate",
-                            summary = tr("about.credits_quote_slate"),
-                            endLabel = "GitHub",
-                            url = "https://github.com/Musheer360/QuoteSlate",
-                        )
                     }
                 }
             }

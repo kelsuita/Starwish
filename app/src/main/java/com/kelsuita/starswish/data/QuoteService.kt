@@ -1,13 +1,18 @@
 package com.kelsuita.starswish.data
 
+import kotlinx.serialization.ExperimentalSerializationApi
 import kotlinx.serialization.Serializable
+import kotlinx.serialization.json.JsonNames
 
 /** The service that supplies sentences. The enum order is persisted by ordinal. */
+@OptIn(ExperimentalSerializationApi::class)
 @Serializable
 enum class QuoteService {
+    // Older development builds stored QuoteSlate under this name; restore those backups as Hitokoto
+    // now that the service is gone.
+    @JsonNames("QUOTE_SLATE")
     HITOKOTO,
     INBOX_CARD,
-    QUOTE_SLATE,
 }
 
 /** One sentence category exposed by the Hitokoto API. [labelKey] points at the localized name. */

@@ -205,6 +205,12 @@ class BackupDataTest {
         }
     }
 
+    @Test fun retiredQuoteSlateBackupRestoresAsHitokoto() {
+        val json = backup().copy(quoteService = QuoteService.HITOKOTO).toJson()
+            .replace("\"quoteService\": \"HITOKOTO\"", "\"quoteService\": \"QUOTE_SLATE\"")
+        assertEquals(QuoteService.HITOKOTO, BackupData.fromJson(json).quoteService)
+    }
+
     @Test fun oldBackupWithoutQuoteServiceKeepsDeviceBehavior() {
         val json = backup().copy(quoteService = QuoteService.HITOKOTO).toJson()
             .replace(Regex(""",\s*"quoteService"\s*:\s*"[^"]*""""), "")
