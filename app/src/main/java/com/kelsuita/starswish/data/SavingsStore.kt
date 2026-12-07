@@ -76,8 +76,8 @@ class SavingsStore(context: Context) {
 
     /**
      * Quote (一言) choice. Null means the user has not chosen yet, so the effective default
-     * follows the UI language (on for Chinese). A stored value is the user's explicit choice and
-     * is preserved when the language changes; non-Chinese UI hides the quote regardless.
+     * follows the UI language (on for Chinese, off elsewhere). A stored value is the user's
+     * explicit choice and is preserved when the language changes.
      */
     fun quoteEnabled(): Boolean? =
         if (prefs.contains("quote_enabled")) prefs.getBoolean("quote_enabled", true) else null

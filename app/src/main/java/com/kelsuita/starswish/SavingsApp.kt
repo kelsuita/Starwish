@@ -196,13 +196,12 @@ internal fun SavingsApp(
     // Only used by the "add everything up" banner; null when the platform hides system accounts.
     val deviceAccountName = remember { DeviceAccountName.resolve(context) }
     var hitokoto by remember { mutableStateOf(store.hitokoto()) }
-    // The quote is a Chinese-only extra. A null choice follows the language default (on for
-    // Chinese); once the user toggles it, that stored choice is kept across language switches.
-    // Switching away from Chinese hides and effectively disables the quote without overwriting
-    // the user's choice, so returning to Chinese can restore it unless it was manually disabled.
+    // The quote defaults on in Chinese and off elsewhere; an explicit choice is kept across
+    // language switches. The card itself is available in every language, so the switch is the
+    // only gate.
     var quoteChoice by remember { mutableStateOf(store.quoteEnabled()) }
     val quoteEnabled = quoteChoice ?: Languages.current.isChinese
-    val quoteShown = Languages.current.isChinese && quoteEnabled
+    val quoteShown = quoteEnabled
     var quoteLoading by remember { mutableStateOf(false) }
     // A failed refresh keeps the sentence the user is already reading and reports the failure
     // inside the card instead of silently leaving the old text on screen.

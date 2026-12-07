@@ -55,7 +55,7 @@ import com.kelsuita.starswish.InterceptBack
 import com.kelsuita.starswish.data.AppFonts
 import com.kelsuita.starswish.data.Appearance
 import com.kelsuita.starswish.data.FontDownloads
-import com.kelsuita.starswish.data.Languages
+
 import com.kelsuita.starswish.data.tr
 import kotlin.math.roundToInt
 import kotlinx.coroutines.delay
@@ -168,10 +168,9 @@ internal fun FontPreference(
     var confirmNotoDownload by remember { mutableStateOf(false) }
     var notoDownloadMb by remember { mutableStateOf(AppFonts.NOTO_DOWNLOAD_MB) }
     val choice = appearance.fontChoice
-    // 一言 only exists in the Chinese copy, so the quote row is not offered elsewhere and a stored
-    // quote scope falls back to one with a visible target (see AppFonts.effectiveScope).
-    val chinese = Languages.current.isChinese
-    val fontScope = AppFonts.effectiveScope(appearance.fontScope, chinese)
+    // The quote scope is offered in every language: the quote card itself is available everywhere,
+// so its font scope needs no fallback.
+    val fontScope = appearance.fontScope
 
     // A cancel from the notification arrives while the theme page can still be composed behind the
     // shade: the service has already put the stored choice back to the system font, and this drops
@@ -196,9 +195,9 @@ internal fun FontPreference(
     val singleWeight = remember(choice, fontVersion) {
         choice == AppFonts.CUSTOM && AppFonts.isSingleWeight(AppFonts.customFile(context))
     }
-    // The quote only carries the custom family when the scope reaches it, and the card is hidden
-    // entirely outside the Chinese copy. Offering the switch elsewhere would bold the system font.
-    val boldQuoteVisible = quoteEnabled && singleWeight && chinese &&
+    // The quote only carries the custom family when the scope reaches it. Offering the switch only
+    // while the quote is enabled keeps it from bolding a card nobody can see.
+    val boldQuoteVisible = quoteEnabled && singleWeight &&
         (fontScope == AppFonts.SCOPE_ALL || AppFonts.quoteScoped(fontScope))
 
     // The permission is requested when the dialog is moved to the background, not at download
@@ -477,8 +476,8 @@ internal fun FontPreference(
                     // the group would be a choice between identical system faces.
                     if (choice != AppFonts.FOLLOW_SYSTEM) {
                         // 全部生效 stands as its own group; the partial scopes form the third group
-                        // and can be ticked together. 一言生效 is Chinese-only: the quote card it
-                        // targets is not offered in the other languages.
+                        // and can be ticked together. 一言生效 targets the quote card, which is
+                        // available in every language.
                         HorizontalDivider(
                             Modifier.padding(horizontal = GlassPopupDefaults.DividerPaddingHorizontal),
                             color = MiuixTheme.colorScheme.dividerLine,
@@ -492,13 +491,11 @@ internal fun FontPreference(
                             Modifier.padding(horizontal = GlassPopupDefaults.DividerPaddingHorizontal),
                             color = MiuixTheme.colorScheme.dividerLine,
                         )
-                        if (chinese) {
-                            FontOption(
-                                text = tr("theme.font_scope_quote"),
-                                selected = AppFonts.quoteScoped(fontScope),
-                                onClick = { toggleQuote() },
-                            )
-                        }
+                        FontOption(
+                            text = tr("theme.font_scope_quote"),
+                            selected = AppFonts.quoteScoped(fontScope),
+                            onClick = { toggleQuote() },
+                        )
                         FontOption(
                             text = tr("theme.font_scope_banner"),
                             selected = AppFonts.bannerScoped(fontScope),

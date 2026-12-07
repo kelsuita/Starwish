@@ -117,11 +117,9 @@ internal fun SettingsPage(
     CardSection(title = tr("settings.appearance")) {
         Card(Modifier.fillMaxWidth(), cornerRadius = AppCardRadius) {
             ArrowPreference(title = tr("theme.title"), summary = tr("settings.theme_summary"), onClick = onOpenTheme)
-            if (Languages.current.isChinese) {
-                SwitchPreference(title = tr("settings.quote_enable"), summary = tr("settings.quote_summary"),
-                    checked = quoteEnabled,
-                    onCheckedChange = onQuoteEnabledChange)
-            }
+            SwitchPreference(title = tr("settings.quote_enable"), summary = tr("settings.quote_summary"),
+                checked = quoteEnabled,
+                onCheckedChange = onQuoteEnabledChange)
         }
     }
     CardSection(title = tr("settings.backup")) {

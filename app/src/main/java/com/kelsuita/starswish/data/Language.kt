@@ -18,7 +18,7 @@ enum class AppLanguage(val nativeName: String, val pack: String) {
     Japanese("日本語", "ja"),
     ;
 
-    /** Chinese copy is the only place the quote (一言) is offered. */
+    /** Chinese copy turns the quote (一言) on by default; other languages can enable it. */
     val isChinese: Boolean get() = this == SimplifiedChinese || this == TraditionalChinese
 }
 
