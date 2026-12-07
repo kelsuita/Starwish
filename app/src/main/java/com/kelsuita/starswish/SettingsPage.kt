@@ -335,17 +335,37 @@ internal fun ColumnScope.QuoteSettingsPage(
     }
     CardSection(title = tr("settings.quote_signature")) {
         Card(Modifier.fillMaxWidth(), cornerRadius = AppCardRadius) {
-            SwitchPreference(
-                title = tr("settings.quote_style_author"),
-                summary = tr("settings.quote_style_author_summary"),
-                checked = quoteStyle.showAuthor,
-                onCheckedChange = { onQuoteStyleChange(quoteStyle.copy(showAuthor = it)) },
-            )
-            SwitchPreference(
-                title = tr("settings.quote_style_source"),
-                summary = tr("settings.quote_style_source_summary"),
-                checked = quoteStyle.showSource,
-                onCheckedChange = { onQuoteStyleChange(quoteStyle.copy(showSource = it)) },
+            val signatureParts = buildList {
+                if (quoteStyle.showAuthor) add(tr("settings.quote_signature_author"))
+                if (quoteStyle.showSource) add(tr("settings.quote_signature_source"))
+            }
+            GroupedChoiceDropdownPreference(
+                title = tr("settings.quote_signature_content"),
+                summary = tr("settings.quote_signature_content_summary"),
+                valueText = if (signatureParts.isEmpty()) {
+                    tr("settings.quote_signature_none")
+                } else {
+                    signatureParts.joinToString(" · ")
+                },
+                groups = listOf(
+                    listOf(
+                        GlassMenuChoice(
+                            text = tr("settings.quote_signature_author"),
+                            selected = quoteStyle.showAuthor,
+                            onClick = {
+                                onQuoteStyleChange(quoteStyle.copy(showAuthor = !quoteStyle.showAuthor))
+                            },
+                        ),
+                        GlassMenuChoice(
+                            text = tr("settings.quote_signature_source"),
+                            selected = quoteStyle.showSource,
+                            onClick = {
+                                onQuoteStyleChange(quoteStyle.copy(showSource = !quoteStyle.showSource))
+                            },
+                        ),
+                    ),
+                ),
+                backdrop = modalBackdrop,
             )
             QuoteStyleSliderPreference(
                 title = tr("settings.quote_style_attribution_size"),
