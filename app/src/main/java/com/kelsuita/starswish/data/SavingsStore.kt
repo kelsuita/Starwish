@@ -74,10 +74,10 @@ class SavingsStore(context: Context) {
     fun hitokoto(): String? = prefs.getString("hitokoto", null)
     fun hitokotoAuthor(): String? = prefs.getString("hitokoto_author", null)
     fun hitokotoSource(): String? = prefs.getString("hitokoto_source", null)
-    fun hitokotoQuote(): HitokotoQuote? = hitokoto()?.let {
-        HitokotoQuote(it, hitokotoAuthor(), hitokotoSource())
+    fun savedQuote(): SentenceQuote? = hitokoto()?.let {
+        SentenceQuote(it, hitokotoAuthor(), hitokotoSource())
     }
-    fun saveHitokoto(value: HitokotoQuote) {
+    fun saveQuote(value: SentenceQuote) {
         prefs.edit()
             .putString("hitokoto", value.text)
             .putString("hitokoto_author", value.author)

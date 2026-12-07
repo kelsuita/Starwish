@@ -91,7 +91,7 @@ import com.kelsuita.starswish.ui.isMiuixWideWindow
 import com.kelsuita.starswish.ui.MoreMenuState
 import com.kelsuita.starswish.ui.iconSettings
 import com.kelsuita.starswish.data.*
-import com.kelsuita.starswish.data.fetchHitokoto
+import com.kelsuita.starswish.data.fetchQuote
 import java.text.Collator
 import java.text.SimpleDateFormat
 import java.util.Date
@@ -223,9 +223,9 @@ internal fun SavingsApp(
         quoteLoading = true
         quoteError = false
         try {
-            val fetched = fetchHitokoto(quoteSentenceTypes)
+            val fetched = fetchQuote(quoteService, quoteSentenceTypes)
             if (fetched != null) {
-                store.saveHitokoto(fetched)
+                store.saveQuote(fetched)
                 hitokoto = fetched.text
                 quoteAuthor = fetched.author
                 quoteSource = fetched.source
@@ -1295,6 +1295,7 @@ internal fun SavingsApp(
                             store.saveQuoteService(value)
                             quoteService = value
                         }
+                        if (hitokoto == null) scope.launch { loadQuote() }
                     },
                     onQuoteSentenceTypesChange = { value ->
                         mutate {
@@ -1485,7 +1486,7 @@ internal fun SavingsApp(
                     }
                     sortDataVersion++
                     iosBarBlurRadius = store.iosBarBlurRadius()
-                    val importedQuote = store.hitokotoQuote()
+                    val importedQuote = store.savedQuote()
                     hitokoto = importedQuote?.text
                     quoteAuthor = importedQuote?.author
                     quoteSource = importedQuote?.source

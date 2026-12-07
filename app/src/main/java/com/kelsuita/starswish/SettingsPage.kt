@@ -914,6 +914,7 @@ internal fun DeveloperOptionsPage(
 
 private fun quoteServiceName(service: QuoteService): String = when (service) {
     QuoteService.HITOKOTO -> tr("settings.quote_service_hitokoto")
+    QuoteService.INBOX_CARD -> tr("settings.quote_service_inbox_card")
 }
 
 private fun quoteDecimal(value: Float): String =

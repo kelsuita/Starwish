@@ -197,10 +197,12 @@ class BackupDataTest {
     }
 
     @Test fun quoteServiceSurvivesExportAndImport() {
-        val original = backup().copy(quoteService = QuoteService.HITOKOTO)
-        val json = original.toJson()
-        assertTrue(json.contains("\"quoteService\": \"HITOKOTO\""))
-        assertEquals(original, BackupData.fromJson(json))
+        QuoteService.entries.forEach { service ->
+            val original = backup().copy(quoteService = service)
+            val json = original.toJson()
+            assertTrue(json.contains("\"quoteService\": \"${service.name}\""))
+            assertEquals(original, BackupData.fromJson(json))
+        }
     }
 
     @Test fun oldBackupWithoutQuoteServiceKeepsDeviceBehavior() {

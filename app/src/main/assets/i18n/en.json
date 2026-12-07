@@ -261,6 +261,7 @@
   "settings.quote_state_off": "Off",
   "settings.quote_service": "Choose sentence service",
   "settings.quote_service_hitokoto": "Hitokoto",
+  "settings.quote_service_inbox_card": "inBox Card",
   "settings.quote_types": "Sentence types",
   "settings.quote_types_all": "Select all",
   "settings.quote_types_selected": "Selected: %1$d",

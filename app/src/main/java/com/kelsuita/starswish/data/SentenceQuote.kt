@@ -1,0 +1,16 @@
+package com.kelsuita.starswish.data
+
+/** A sentence plus the optional attribution shown under it, independent of the service. */
+data class SentenceQuote(val text: String, val author: String?, val source: String?)
+
+/**
+ * Fetches one sentence from [service]. Hitokoto honors [types]; inBox Card has no categories
+ * and always returns a random knowledge card.
+ */
+suspend fun fetchQuote(
+    service: QuoteService,
+    types: QuoteSentenceTypes = QuoteSentenceTypes(),
+): SentenceQuote? = when (service) {
+    QuoteService.HITOKOTO -> fetchHitokoto(types)
+    QuoteService.INBOX_CARD -> fetchInboxCard()
+}

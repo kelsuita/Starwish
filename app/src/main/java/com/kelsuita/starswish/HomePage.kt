@@ -218,6 +218,12 @@ private fun quoteAttribution(
     return buildString {
         append("\u2014\u2014")
         if (who != null) append(' ').append(who)
-        if (from != null) append('\u300a').append(from).append('\u300b')
+        if (from != null) {
+            if (from.startsWith('\u300a') && from.endsWith('\u300b')) {
+                append(from)
+            } else {
+                append('\u300a').append(from).append('\u300b')
+            }
+        }
     }
 }

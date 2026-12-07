@@ -2,10 +2,11 @@ package com.kelsuita.starswish.data
 
 import kotlinx.serialization.Serializable
 
-/** The service that supplies sentences. Only Hitokoto exists for now. */
+/** The service that supplies sentences. The enum order is persisted by ordinal. */
 @Serializable
 enum class QuoteService {
     HITOKOTO,
+    INBOX_CARD,
 }
 
 /** One sentence category exposed by the Hitokoto API. [labelKey] points at the localized name. */
