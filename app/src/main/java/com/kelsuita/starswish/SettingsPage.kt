@@ -60,6 +60,8 @@ import com.kelsuita.starswish.ui.LocalModalBackdrop
 import com.kelsuita.starswish.ui.ThemeModePicker
 import com.kelsuita.starswish.ui.iconClose
 import com.kelsuita.starswish.ui.iconOk
+import com.kyant.backdrop.backdrops.layerBackdrop as iosLayerBackdrop
+import com.kyant.backdrop.backdrops.rememberLayerBackdrop as rememberIosLayerBackdrop
 import kotlin.math.abs
 import kotlin.math.roundToInt
 import top.yukonga.miuix.kmp.basic.BasicComponent
@@ -465,6 +467,12 @@ private fun NavigationPreviewCard(
             drawContent()
         }
     } else null
+    val previewIosBackdrop = if (blurActive) {
+        rememberIosLayerBackdrop {
+            drawRect(pageBackground)
+            drawContent()
+        }
+    } else null
     Card(
         modifier = Modifier.fillMaxWidth(),
         cornerRadius = AppCardRadius,
@@ -477,14 +485,19 @@ private fun NavigationPreviewCard(
                 .clip(RoundedCornerShape(16.dp))
                 .background(pageBackground),
         ) {
-            if (previewBackdrop != null) {
-                // Record only the page colour behind the bar, never the bar itself.
-                Box(
-                    modifier = Modifier
-                        .fillMaxSize()
-                        .layerBackdrop(previewBackdrop),
-                )
-            }
+            // Record only the page colour behind the bar, never the bar itself.
+            Box(
+                modifier = Modifier
+                    .fillMaxSize()
+                    .then(if (previewBackdrop != null) Modifier.layerBackdrop(previewBackdrop) else Modifier)
+                    .then(
+                        if (previewIosBackdrop != null) {
+                            Modifier.iosLayerBackdrop(previewIosBackdrop)
+                        } else {
+                            Modifier
+                        },
+                    ),
+            )
             Box(
                 modifier = Modifier
                     .align(Alignment.Center)
@@ -500,7 +513,8 @@ private fun NavigationPreviewCard(
                     selectedColor = navSelectedColor,
                     background = pageBackground,
                     backdrop = previewBackdrop,
-                    isBlurActive = previewBackdrop != null,
+                    iosBackdrop = previewIosBackdrop,
+                    isBlurActive = previewBackdrop != null || previewIosBackdrop != null,
                     isDark = dark,
                     iosBarBlurRadiusPx = iosBarBlurRadius.toFloat(),
                     defaultWindowInsetsPadding = false,

@@ -1,7 +1,7 @@
-﻿// Copyright 2026, compose-miuix-ui contributors
+// Copyright 2026, compose-miuix-ui contributors
 // SPDX-License-Identifier: Apache-2.0
 
-package com.kelsuita.starswish.liquid
+package com.kelsuita.starswish.iosnav
 
 // Adapted from Kyant0/AndroidLiquidGlass - https://github.com/Kyant0/AndroidLiquidGlass (Apache 2.0).
 
@@ -14,14 +14,15 @@ import androidx.compose.ui.draw.drawWithContent
 import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.geometry.Size
 import androidx.compose.ui.graphics.BlendMode
-import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.graphics.ShaderBrush
 import androidx.compose.ui.input.pointer.pointerInput
+import androidx.compose.ui.util.fastCoerceIn
+import com.kyant.backdrop.RuntimeShader
+import com.kyant.backdrop.asComposeShader
+import com.kyant.backdrop.isRuntimeShaderSupported
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.launch
-import top.yukonga.miuix.kmp.material.RuntimeShader
-import top.yukonga.miuix.kmp.material.asBrush
-import top.yukonga.miuix.kmp.material.isRuntimeShaderSupported
 
 internal class InteractiveHighlight(
     private val animationScope: CoroutineScope,
@@ -32,51 +33,61 @@ internal class InteractiveHighlight(
     private val positionAnimationSpec = spring(0.5f, 300f, Offset.VisibilityThreshold)
 
     private val pressProgressAnimation = Animatable(0f, 0.001f)
-    private val positionAnimation = Animatable(Offset.Zero, Offset.VectorConverter, Offset.VisibilityThreshold)
+    private val positionAnimation =
+        Animatable(Offset.Zero, Offset.VectorConverter, Offset.VisibilityThreshold)
+
     private var startPosition = Offset.Zero
 
-    // Smoothstep press spot; without runtime shader support, falls back to a radialGradient
-    // approximation (linear instead of S-curve falloff - barely distinguishable).
-    private val spotShader: RuntimeShader? =
-        if (isRuntimeShaderSupported()) RuntimeShader(SPOT_SHADER) else null
+    private val shader =
+        if (isRuntimeShaderSupported()) {
+            RuntimeShader(
+                """
+                uniform float2 size;
+                layout(color) uniform half4 color;
+                uniform float radius;
+                uniform float2 position;
+
+                half4 main(float2 coord) {
+                    float dist = distance(coord, position);
+                    float intensity = smoothstep(radius, radius * 0.5, dist);
+                    return color * intensity;
+                }""",
+            )
+        } else {
+            null
+        }
 
     val modifier: Modifier = Modifier.drawWithContent {
         val progress = pressProgressAnimation.value
         if (progress > 0f) {
-            drawRect(
-                color = Color.White.copy(alpha = 0.06f * progress),
-                blendMode = BlendMode.Plus,
-            )
-            val pos = position(size, positionAnimation.value)
-            val radius = (size.minDimension * 1.2f).coerceAtLeast(1f)
-            val center = Offset(
-                x = pos.x.coerceIn(0f, size.width),
-                y = pos.y.coerceIn(0f, size.height),
-            )
-            val spotColor = Color.White.copy(alpha = 0.12f * progress)
-            if (spotShader != null) {
-                spotShader.setColorUniform("color", spotColor)
-                spotShader.setFloatUniform("radius", radius)
-                spotShader.setFloatUniform("position", center.x, center.y)
+            if (shader != null) {
                 drawRect(
-                    brush = spotShader.asBrush(),
+                    Color.White.copy(alpha = 0.08f * progress),
+                    blendMode = BlendMode.Plus,
+                )
+                shader.apply {
+                    val spot = position(size, positionAnimation.value)
+                    setFloatUniform("size", size.width, size.height)
+                    setColorUniform("color", Color.White.copy(alpha = 0.15f * progress))
+                    setFloatUniform("radius", size.minDimension * 1.5f)
+                    setFloatUniform(
+                        "position",
+                        spot.x.fastCoerceIn(0f, size.width),
+                        spot.y.fastCoerceIn(0f, size.height),
+                    )
+                }
+                drawRect(
+                    ShaderBrush(shader.asComposeShader()),
                     blendMode = BlendMode.Plus,
                 )
             } else {
                 drawRect(
-                    brush = Brush.radialGradient(
-                        colorStops = arrayOf(
-                            0.0f to spotColor,
-                            0.5f to spotColor,
-                            1.0f to Color.White.copy(alpha = 0f),
-                        ),
-                        center = center,
-                        radius = radius,
-                    ),
+                    Color.White.copy(alpha = 0.25f * progress),
                     blendMode = BlendMode.Plus,
                 )
             }
         }
+
         drawContent()
     }
 
@@ -96,7 +107,6 @@ internal class InteractiveHighlight(
         }
     }
 
-    // On release the spot springs back to the press-down point while the press fades out.
     private fun release() {
         animationScope.launch {
             launch { pressProgressAnimation.animateTo(0f, pressProgressAnimationSpec) }
@@ -104,15 +114,3 @@ internal class InteractiveHighlight(
         }
     }
 }
-
-// Press spot: solid within half the radius, smoothstep falloff toward the edge.
-private const val SPOT_SHADER = """
-    layout(color) uniform half4 color;
-    uniform float radius;
-    uniform float2 position;
-
-    half4 main(float2 coord) {
-        float dist = distance(coord, position);
-        float intensity = smoothstep(radius, radius * 0.5, dist);
-        return color * intensity;
-    }"""

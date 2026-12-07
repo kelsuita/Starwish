@@ -24,6 +24,8 @@ import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.RectangleShape
+import com.kyant.backdrop.backdrops.layerBackdrop as iosLayerBackdrop
+import com.kyant.backdrop.backdrops.rememberLayerBackdrop as rememberIosLayerBackdrop
 import top.yukonga.miuix.kmp.blur.BlendColorEntry
 import top.yukonga.miuix.kmp.blur.BlurDefaults
 import top.yukonga.miuix.kmp.material.isRuntimeShaderSupported
@@ -835,9 +837,19 @@ internal fun SavingsApp(
         }
         // The bottom bar samples the pager's stable parent, not an individual page.
         // A page's layer can be detached during tab animation or a rapid second tap.
-        val bottomBackdrop = if (blurActive && !wideLayout && route.page < 3) rememberLayerBackdrop {
-            drawRect(pageBackground)
-            drawContent()
+        val bottomBackdrop = if (blurActive && !wideLayout && route.page < 3 && !useIosBar) {
+            rememberLayerBackdrop {
+                drawRect(pageBackground)
+                drawContent()
+            }
+        } else null
+        // The Backdrop implementation needs its own recording owner; the Miuix layers above are not
+        // interchangeable with it.
+        val iosBottomBackdrop = if (blurActive && !wideLayout && route.page < 3 && useIosBar) {
+            rememberIosLayerBackdrop {
+                drawRect(pageBackground)
+                drawContent()
+            }
         } else null
         // The stock palette's primary is Miuix blue. In the default theme the selected tab stays
         // neutral instead, so the bottom bar matches the rest of the chrome (this reads as black in
@@ -857,7 +869,8 @@ internal fun SavingsApp(
                     selectedColor = navSelectedColor,
                     background = pageBackground,
                     backdrop = bottomBackdrop,
-                    isBlurActive = bottomBackdrop != null,
+                    iosBackdrop = iosBottomBackdrop,
+                    isBlurActive = bottomBackdrop != null || iosBottomBackdrop != null,
                     isDark = dark,
                     iosBarBlurRadiusPx = iosBarBlurRadius.toFloat(),
                 )
@@ -1321,7 +1334,8 @@ internal fun SavingsApp(
         }
         Box(Modifier.fillMaxSize()) {
         Box(Modifier.fillMaxSize()
-            .then(if (bottomBackdrop != null) Modifier.layerBackdrop(bottomBackdrop) else Modifier)) {
+            .then(if (bottomBackdrop != null) Modifier.layerBackdrop(bottomBackdrop) else Modifier)
+            .then(if (iosBottomBackdrop != null) Modifier.iosLayerBackdrop(iosBottomBackdrop) else Modifier)) {
                 if (route.page >= 3) pageContent(route.page)
                 else HorizontalPager(
                     state = pagerState,

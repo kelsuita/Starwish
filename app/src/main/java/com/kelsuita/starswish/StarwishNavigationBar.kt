@@ -15,6 +15,8 @@ import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.RectangleShape
 import androidx.compose.ui.graphics.vector.ImageVector
 import androidx.compose.ui.unit.Dp
+import androidx.compose.ui.unit.dp
+import com.kyant.backdrop.Backdrop as IosBackdrop
 import top.yukonga.miuix.kmp.basic.FloatingNavigationBar
 import top.yukonga.miuix.kmp.basic.FloatingNavigationBarItem
 import top.yukonga.miuix.kmp.basic.NavigationBar
@@ -45,6 +47,7 @@ internal fun StarwishNavigationBar(
     selectedColor: Color,
     background: Color,
     backdrop: LayerBackdrop?,
+    iosBackdrop: IosBackdrop? = null,
     isBlurActive: Boolean,
     isDark: Boolean,
     iosBarBlurRadiusPx: Float,
@@ -115,8 +118,8 @@ internal fun StarwishNavigationBar(
             badges = badges,
             selectedIndex = selectedIndex,
             onItemClick = onSelect,
-            backdrop = backdrop,
-            isBlurActive = isBlurActive,
+            backdrop = iosBackdrop,
+            isBlurActive = isBlurActive && iosBackdrop != null,
             isDark = isDark,
             barBlurRadiusPx = iosBarBlurRadiusPx,
             modifier = modifier.fillMaxWidth(),
@@ -141,3 +144,7 @@ internal fun StarwishNavigationBar(
         }
     }
 }
+
+// Cap the capsule on wider windows and leave 28 dp on each side on narrow ones.
+internal fun floatingGlassBarWidth(availableWidth: Dp): Dp =
+    (availableWidth - 56.dp).coerceIn(0.dp, 300.dp)

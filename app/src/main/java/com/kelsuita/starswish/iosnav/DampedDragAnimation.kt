@@ -1,7 +1,7 @@
-﻿// Copyright 2026, compose-miuix-ui contributors
+// Copyright 2026, compose-miuix-ui contributors
 // SPDX-License-Identifier: Apache-2.0
 
-package com.kelsuita.starswish.liquid
+package com.kelsuita.starswish.iosnav
 
 // Adapted from Kyant0/AndroidLiquidGlass - https://github.com/Kyant0/AndroidLiquidGlass (Apache 2.0).
 
