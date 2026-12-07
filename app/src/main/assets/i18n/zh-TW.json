@@ -260,7 +260,7 @@
   "settings.quote_state_on": "已開啟",
   "settings.quote_state_off": "已關閉",
   "settings.quote_service": "選擇句子服務",
-  "settings.quote_service_hitokoto": "一言（Hitokoto）",
+  "settings.quote_service_hitokoto": "一言",
   "settings.quote_types": "句子類型",
   "settings.quote_types_all": "全部選擇",
   "settings.quote_types_selected": "已選 %1$d 類",
