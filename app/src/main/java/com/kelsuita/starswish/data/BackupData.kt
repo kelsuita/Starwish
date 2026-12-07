@@ -28,6 +28,8 @@ data class BackupData(
     val quotePlacement: QuotePlacement? = null,
     /** Absent in older backups; those keep the device's current sentence service. */
     val quoteService: QuoteService? = null,
+    /** Absent in older backups; [quoteService] is then restored as a single selection. */
+    val quoteServices: QuoteServiceSelection? = null,
     /** Absent in older backups or when the language follows the app; null keeps the current value. */
     val quoteLanguage: QuoteLanguage? = null,
     /** Absent in older backups; those keep the device's current sentence categories. */
@@ -98,6 +100,7 @@ data class BackupData(
         require(hitokotoTranslation == null || (hitokotoTranslation.isNotBlank() && hitokotoTranslation.length <= 8192)) { tr("backup.error_quote") }
         require(quoteStyle == null || quoteStyle.isValid) { tr("backup.error_settings") }
         require(quoteSentenceTypes == null || quoteSentenceTypes.isValid) { tr("backup.error_settings") }
+        require(quoteServices == null || quoteServices.isValid) { tr("backup.error_settings") }
         return this
     }
 

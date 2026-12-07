@@ -53,6 +53,7 @@ import com.kelsuita.starswish.data.QuoteLanguage
 import com.kelsuita.starswish.data.QuotePlacement
 import com.kelsuita.starswish.data.QuoteSentenceTypes
 import com.kelsuita.starswish.data.QuoteService
+import com.kelsuita.starswish.data.QuoteServiceSelection
 import com.kelsuita.starswish.data.QuoteStyle
 import com.kelsuita.starswish.data.SavingGoal
 import com.kelsuita.starswish.data.tr
@@ -192,14 +193,14 @@ internal fun ColumnScope.QuoteSettingsPage(
     quoteStyle: QuoteStyle,
     quoteInteraction: QuoteInteraction,
     quotePlacement: QuotePlacement,
-    quoteService: QuoteService,
+    quoteServices: QuoteServiceSelection,
     quoteLanguage: QuoteLanguage,
     quoteSentenceTypes: QuoteSentenceTypes,
     quoteAuthor: String?,
     quoteSource: String?,
     quoteTranslation: String?,
     onRefreshQuote: () -> Unit,
-    onQuoteServiceChange: (QuoteService) -> Unit,
+    onQuoteServicesChange: (QuoteServiceSelection) -> Unit,
     onQuoteLanguageChange: (QuoteLanguage) -> Unit,
     onQuoteSentenceTypesChange: (QuoteSentenceTypes) -> Unit,
     onQuoteEnabledChange: (Boolean) -> Unit,
@@ -238,56 +239,74 @@ internal fun ColumnScope.QuoteSettingsPage(
     ) {
         Column(Modifier.fillMaxWidth(), verticalArrangement = Arrangement.spacedBy(12.dp)) {
             Card(Modifier.fillMaxWidth(), cornerRadius = AppCardRadius) {
-                ChoiceDropdownPreference(
+                val services = quoteServices.normalized()
+                GroupedChoiceDropdownPreference(
                     title = tr("settings.quote_service"),
-                    choices = QuoteService.entries.map { service -> DropdownChoice(quoteServiceName(service)) },
-                    selectedIndex = QuoteService.entries.indexOf(quoteService),
-                    onSelectedIndexChange = { index -> onQuoteServiceChange(QuoteService.entries[index]) },
+                    valueText = if (services.all) {
+                        tr("settings.quote_services_all")
+                    } else {
+                        tr("settings.quote_services_selected", services.selected.size)
+                    },
+                    summary = tr("settings.quote_services_summary"),
+                    groups = listOf(
+                        listOf(
+                            GlassMenuChoice(
+                                text = tr("settings.quote_services_all"),
+                                selected = services.all,
+                                onClick = { onQuoteServicesChange(QuoteServiceSelection()) },
+                            ),
+                        ),
+                        QuoteService.entries.map { service ->
+                            GlassMenuChoice(
+                                text = quoteServiceName(service),
+                                summary = quoteServiceLanguages(service),
+                                selected = services.isSelected(service),
+                                onClick = { onQuoteServicesChange(services.toggled(service)) },
+                            )
+                        },
+                    ),
                     backdrop = modalBackdrop,
                 )
-                when (quoteService) {
-                    QuoteService.HITOKOTO -> {
-                        val sentenceTypes = quoteSentenceTypes.normalized()
-                        GroupedChoiceDropdownPreference(
-                            title = tr("settings.quote_types"),
-                            valueText = if (sentenceTypes.all) {
-                                tr("settings.quote_types_all")
-                            } else {
-                                tr("settings.quote_types_selected", sentenceTypes.selected.size)
-                            },
-                            groups = listOf(
-                                listOf(
-                                    GlassMenuChoice(
-                                        text = tr("settings.quote_types_all"),
-                                        selected = sentenceTypes.all,
-                                        onClick = { onQuoteSentenceTypesChange(QuoteSentenceTypes()) },
-                                    ),
+                if (services.all || services.isSelected(QuoteService.HITOKOTO)) {
+                    val sentenceTypes = quoteSentenceTypes.normalized()
+                    GroupedChoiceDropdownPreference(
+                        title = tr("settings.quote_types"),
+                        valueText = if (sentenceTypes.all) {
+                            tr("settings.quote_types_all")
+                        } else {
+                            tr("settings.quote_types_selected", sentenceTypes.selected.size)
+                        },
+                        groups = listOf(
+                            listOf(
+                                GlassMenuChoice(
+                                    text = tr("settings.quote_types_all"),
+                                    selected = sentenceTypes.all,
+                                    onClick = { onQuoteSentenceTypesChange(QuoteSentenceTypes()) },
                                 ),
-                                HitokotoSentenceTypes.map { type ->
-                                    GlassMenuChoice(
-                                        text = tr(type.labelKey),
-                                        selected = sentenceTypes.isSelected(type.code),
-                                        onClick = { onQuoteSentenceTypesChange(sentenceTypes.toggled(type.code)) },
-                                    )
-                                },
                             ),
-                            backdrop = modalBackdrop,
-                        )
-                    }
-                    QuoteService.BEHIND_THE_QUOTES -> {
-                        ChoiceDropdownPreference(
-                            title = tr("settings.quote_language"),
-                            choices = QuoteLanguage.entries.map { language ->
-                                DropdownChoice(language.nativeName)
+                            HitokotoSentenceTypes.map { type ->
+                                GlassMenuChoice(
+                                    text = tr(type.labelKey),
+                                    selected = sentenceTypes.isSelected(type.code),
+                                    onClick = { onQuoteSentenceTypesChange(sentenceTypes.toggled(type.code)) },
+                                )
                             },
-                            selectedIndex = QuoteLanguage.entries.indexOf(quoteLanguage),
-                            onSelectedIndexChange = { index ->
-                                onQuoteLanguageChange(QuoteLanguage.entries[index])
-                            },
-                            backdrop = modalBackdrop,
-                        )
-                    }
-                    else -> Unit
+                        ),
+                        backdrop = modalBackdrop,
+                    )
+                }
+                if (services.all || services.isSelected(QuoteService.BEHIND_THE_QUOTES)) {
+                    ChoiceDropdownPreference(
+                        title = tr("settings.quote_language"),
+                        choices = QuoteLanguage.entries.map { language ->
+                            DropdownChoice(language.nativeName)
+                        },
+                        selectedIndex = QuoteLanguage.entries.indexOf(quoteLanguage),
+                        onSelectedIndexChange = { index ->
+                            onQuoteLanguageChange(QuoteLanguage.entries[index])
+                        },
+                        backdrop = modalBackdrop,
+                    )
                 }
             }
             CardSection(title = tr("settings.quote_style")) {
@@ -940,6 +959,14 @@ private fun quoteServiceName(service: QuoteService): String = when (service) {
     QuoteService.INBOX_CARD -> tr("settings.quote_service_inbox_card")
     QuoteService.ICIBA_DAILY -> tr("settings.quote_service_iciba")
     QuoteService.BEHIND_THE_QUOTES -> tr("settings.quote_service_behind_the_quotes")
+}
+
+/** The languages each service can actually return, shown under its row in the menu. */
+private fun quoteServiceLanguages(service: QuoteService): String = when (service) {
+    QuoteService.HITOKOTO -> tr("settings.quote_service_hitokoto_languages")
+    QuoteService.INBOX_CARD -> tr("settings.quote_service_inbox_card_languages")
+    QuoteService.ICIBA_DAILY -> tr("settings.quote_service_iciba_languages")
+    QuoteService.BEHIND_THE_QUOTES -> tr("settings.quote_service_behind_the_quotes_languages")
 }
 
 private fun quoteDecimal(value: Float): String =

@@ -206,7 +206,7 @@ internal fun SavingsApp(
     var quoteStyle by remember { mutableStateOf(store.quoteStyle()) }
     var quoteInteraction by remember { mutableStateOf(store.quoteInteraction()) }
     var quotePlacement by remember { mutableStateOf(store.quotePlacement()) }
-    var quoteService by remember { mutableStateOf(store.quoteService()) }
+    var quoteServices by remember { mutableStateOf(store.quoteServices()) }
     var quoteLanguage by remember { mutableStateOf(store.quoteLanguage()) }
     val effectiveQuoteLanguage = quoteLanguage ?: QuoteLanguage.forAppLanguage(Languages.current)
     var quoteSentenceTypes by remember { mutableStateOf(store.quoteSentenceTypes()) }
@@ -226,12 +226,18 @@ internal fun SavingsApp(
         quoteLoading = true
         quoteError = false
         try {
-            val fetched = fetchQuote(
-                quoteService,
-                quoteSentenceTypes,
-                Languages.current.isChinese,
-                effectiveQuoteLanguage,
-            )
+            // One refresh uses one randomly ordered service: the first success wins, and a
+            // failure falls through to the other selected services before reporting an error.
+            var fetched: SentenceQuote? = null
+            for (service in quoteServices.shuffledServices()) {
+                fetched = fetchQuote(
+                    service,
+                    quoteSentenceTypes,
+                    Languages.current.isChinese,
+                    effectiveQuoteLanguage,
+                )
+                if (fetched != null) break
+            }
             if (fetched != null) {
                 store.saveQuote(fetched)
                 hitokoto = fetched.text
@@ -1296,17 +1302,18 @@ internal fun SavingsApp(
                     quoteStyle = quoteStyle,
                     quoteInteraction = quoteInteraction,
                     quotePlacement = quotePlacement,
-                    quoteService = quoteService,
+                    quoteServices = quoteServices,
                     quoteLanguage = effectiveQuoteLanguage,
                     quoteSentenceTypes = quoteSentenceTypes,
                     quoteAuthor = quoteAuthor,
                     quoteSource = quoteSource,
                     quoteTranslation = quoteTranslation,
                     onRefreshQuote = { scope.launch { loadQuote() } },
-                    onQuoteServiceChange = { value ->
+                    onQuoteServicesChange = { value ->
+                        val normalized = value.normalized()
                         mutate {
-                            store.saveQuoteService(value)
-                            quoteService = value
+                            store.saveQuoteServices(normalized)
+                            quoteServices = normalized
                         }
                         if (hitokoto == null) scope.launch { loadQuote() }
                     },
@@ -1513,7 +1520,7 @@ internal fun SavingsApp(
                     quoteStyle = store.quoteStyle()
                     quoteInteraction = store.quoteInteraction()
                     quotePlacement = store.quotePlacement()
-                    quoteService = store.quoteService()
+                    quoteServices = store.quoteServices()
                     quoteLanguage = store.quoteLanguage()
                     quoteSentenceTypes = store.quoteSentenceTypes()
                     quoteChoice = backup.quoteEnabled

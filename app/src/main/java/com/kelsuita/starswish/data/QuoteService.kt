@@ -3,6 +3,7 @@ package com.kelsuita.starswish.data
 import kotlinx.serialization.ExperimentalSerializationApi
 import kotlinx.serialization.Serializable
 import kotlinx.serialization.json.JsonNames
+import kotlin.random.Random
 
 /**
  * The service that supplies sentences. [storedValue] is the integer kept in preferences, with a
@@ -18,6 +19,50 @@ enum class QuoteService(val storedValue: Int) {
     INBOX_CARD(1),
     ICIBA_DAILY(3),
     BEHIND_THE_QUOTES(4),
+}
+
+/**
+ * Which services may supply a sentence. `all` is a separate state from an empty [selected] set:
+ * it lets the UI show every service row unchecked while "all services" is the active choice.
+ */
+@Serializable
+data class QuoteServiceSelection(
+    val all: Boolean = true,
+    val selected: Set<QuoteService> = emptySet(),
+) {
+    val isValid: Boolean
+        get() = all || selected.isNotEmpty()
+
+    /** Drops contradictory stored values and guarantees at least one service. */
+    fun normalized(): QuoteServiceSelection {
+        if (all) return QuoteServiceSelection()
+        val valid = QuoteService.entries.filterTo(linkedSetOf()) { it in selected }
+        return if (valid.isEmpty()) {
+            QuoteServiceSelection(all = false, selected = setOf(QuoteService.HITOKOTO))
+        } else {
+            QuoteServiceSelection(all = false, selected = valid)
+        }
+    }
+
+    fun isSelected(service: QuoteService): Boolean = !all && service in selected
+
+    /** Adds or removes one service, refusing to drop the last concrete service. */
+    fun toggled(service: QuoteService): QuoteServiceSelection {
+        val current = normalized()
+        if (current.all) return QuoteServiceSelection(all = false, selected = setOf(service))
+        val next = if (service in current.selected) current.selected - service else current.selected + service
+        return if (next.isEmpty()) current else QuoteServiceSelection(all = false, selected = next)
+    }
+
+    /** Every service a refresh may use, in the menu's enum order. */
+    fun services(): List<QuoteService> {
+        val current = normalized()
+        return if (current.all) QuoteService.entries else QuoteService.entries.filter { it in current.selected }
+    }
+
+    /** A random order so a refresh tries one service first and falls back through the rest. */
+    fun shuffledServices(random: Random = Random.Default): List<QuoteService> =
+        services().shuffled(random)
 }
 
 /** One sentence category exposed by the Hitokoto API. [labelKey] points at the localized name. */

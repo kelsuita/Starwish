@@ -149,12 +149,27 @@ class SavingsStore(context: Context) {
             .apply()
     }
 
-    fun quoteService(): QuoteService {
-        val stored = prefs.getInt("quote_service", QuoteService.HITOKOTO.storedValue)
-        return QuoteService.entries.firstOrNull { it.storedValue == stored } ?: QuoteService.HITOKOTO
+    /** Older installs stored one service; that choice becomes the initial single selection. */
+    fun quoteServices(): QuoteServiceSelection {
+        if (!prefs.contains("quote_services_all") && !prefs.contains("quote_services")) {
+            val stored = prefs.getInt("quote_service", QuoteService.HITOKOTO.storedValue)
+            val legacy = QuoteService.entries.firstOrNull { it.storedValue == stored } ?: QuoteService.HITOKOTO
+            return QuoteServiceSelection(all = false, selected = setOf(legacy))
+        }
+        val all = prefs.getBoolean("quote_services_all", true)
+        val selected = prefs.getStringSet("quote_services", emptySet()).orEmpty()
+            .mapNotNull { name -> QuoteService.entries.firstOrNull { it.name == name } }
+            .toSet()
+        return QuoteServiceSelection(all = all, selected = selected).normalized()
     }
-    fun saveQuoteService(value: QuoteService) {
-        prefs.edit().putInt("quote_service", value.storedValue).apply()
+    fun saveQuoteServices(value: QuoteServiceSelection) {
+        val normalized = value.normalized()
+        prefs.edit()
+            .putBoolean("quote_services_all", normalized.all)
+            .putStringSet("quote_services", normalized.selected.map { it.name }.toSet())
+            // Keep the legacy integer current so an older build still opens on a usable service.
+            .putInt("quote_service", normalized.services().first().storedValue)
+            .apply()
     }
 
     /** Null means the Behind the Quotes language follows the app language. */
@@ -322,7 +337,7 @@ class SavingsStore(context: Context) {
             hitokotoTranslation = hitokotoTranslation(), quoteStyle = quoteStyle(),
             quoteInteraction = quoteInteraction(),
             quotePlacement = quotePlacement(),
-            quoteService = quoteService(),
+            quoteServices = quoteServices(),
             quoteLanguage = quoteLanguage(),
             quoteSentenceTypes = quoteSentenceTypes(),
             quoteEnabled = quoteEnabled(), developerMode = developerModeEnabled(),
@@ -389,8 +404,16 @@ class SavingsStore(context: Context) {
             editor.putBoolean("quote_show_on_home", normalized.showOnHome)
                 .putBoolean("quote_show_on_settings_top", normalized.showOnSettingsTop)
         }
-        backup.quoteService?.let { service ->
-            editor.putInt("quote_service", service.storedValue)
+        backup.quoteServices?.let { selection ->
+            val normalized = selection.normalized()
+            editor.putBoolean("quote_services_all", normalized.all)
+                .putStringSet("quote_services", normalized.selected.map { it.name }.toSet())
+                .putInt("quote_service", normalized.services().first().storedValue)
+        } ?: backup.quoteService?.let { service ->
+            // Older backups carry one service; restore it as a single selection.
+            editor.putBoolean("quote_services_all", false)
+                .putStringSet("quote_services", setOf(service.name))
+                .putInt("quote_service", service.storedValue)
         }
         backup.quoteLanguage?.let { language ->
             editor.putString("quote_language", language.name)

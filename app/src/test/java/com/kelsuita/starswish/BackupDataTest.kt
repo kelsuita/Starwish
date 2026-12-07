@@ -196,13 +196,38 @@ class BackupDataTest {
         assertEquals(QuotePlacement(showOnHome = true, showOnSettingsTop = false), placement)
     }
 
-    @Test fun quoteServiceSurvivesExportAndImport() {
+    @Test fun legacyQuoteServiceStillSerializes() {
         QuoteService.entries.forEach { service ->
             val original = backup().copy(quoteService = service)
             val json = original.toJson()
             assertTrue(json.contains("\"quoteService\": \"${service.name}\""))
             assertEquals(original, BackupData.fromJson(json))
         }
+    }
+
+    @Test fun quoteServicesSurviveExportAndImport() {
+        val original = backup().copy(
+            quoteServices = QuoteServiceSelection(
+                all = false,
+                selected = setOf(QuoteService.HITOKOTO, QuoteService.BEHIND_THE_QUOTES),
+            ),
+        )
+        val json = original.toJson()
+        assertTrue(json.contains("\"quoteServices\""))
+        assertEquals(original, BackupData.fromJson(json))
+    }
+
+    @Test fun allQuoteServicesSurviveExportAndImport() {
+        val original = backup().copy(quoteServices = QuoteServiceSelection())
+        val json = original.toJson()
+        assertEquals(original, BackupData.fromJson(json))
+    }
+
+    @Test fun emptyQuoteServicesAreRejected() {
+        val empty = backup().copy(
+            quoteServices = QuoteServiceSelection(all = false, selected = emptySet()),
+        )
+        assertThrows(IllegalArgumentException::class.java) { empty.toJson() }
     }
 
     @Test fun retiredQuoteSlateBackupRestoresAsHitokoto() {
@@ -214,7 +239,7 @@ class BackupDataTest {
     @Test fun oldBackupWithoutQuoteServiceKeepsDeviceBehavior() {
         val json = backup().copy(quoteService = QuoteService.HITOKOTO).toJson()
             .replace(Regex(""",\s*"quoteService"\s*:\s*"[^"]*""""), "")
-        assertFalse(json.contains("quoteService"))
+        assertFalse(json.contains("\"quoteService\":"))
         assertNull(BackupData.fromJson(json).quoteService)
     }
 
