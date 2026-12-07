@@ -272,10 +272,14 @@ class BackupDataTest {
 
     @Test fun quoteSentenceTypesNormalizeAllAndUnknownCodes() {
         assertEquals(QuoteSentenceTypes(), QuoteSentenceTypes(all = true, selected = setOf("a")).normalized())
-        assertEquals(QuoteSentenceTypes(), QuoteSentenceTypes(all = false, selected = setOf("j")).normalized())
+        assertEquals(QuoteSentenceTypes(), QuoteSentenceTypes(all = false, selected = setOf("z")).normalized())
         assertEquals(QuoteSentenceTypes(), QuoteSentenceTypes(all = false, selected = emptySet()).normalized())
         assertEquals(
             QuoteSentenceTypes(all = false, selected = setOf("a")),
+            QuoteSentenceTypes(all = false, selected = setOf("a", "z")).normalized(),
+        )
+        assertEquals(
+            QuoteSentenceTypes(all = false, selected = setOf("a", "j")),
             QuoteSentenceTypes(all = false, selected = setOf("a", "j")).normalized(),
         )
     }

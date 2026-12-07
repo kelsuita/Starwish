@@ -23,10 +23,7 @@ enum class QuoteService(val storedValue: Int) {
 /** One sentence category exposed by the Hitokoto API. [labelKey] points at the localized name. */
 data class QuoteSentenceType(val code: String, val labelKey: String)
 
-/**
- * The sentence categories the Hitokoto API documents, minus 网易云 (`j`): the upstream docs mark
- * that feed as discontinued, so offering it would produce a switch that can never fetch anything.
- */
+/** The sentence categories the Hitokoto API documents, including 网易云 (`j`). */
 val HitokotoSentenceTypes: List<QuoteSentenceType> = listOf(
     QuoteSentenceType("a", "settings.quote_type_animation"),
     QuoteSentenceType("b", "settings.quote_type_comic"),
@@ -37,6 +34,7 @@ val HitokotoSentenceTypes: List<QuoteSentenceType> = listOf(
     QuoteSentenceType("g", "settings.quote_type_other"),
     QuoteSentenceType("h", "settings.quote_type_film"),
     QuoteSentenceType("i", "settings.quote_type_poetry"),
+    QuoteSentenceType("j", "settings.quote_type_netease"),
     QuoteSentenceType("k", "settings.quote_type_philosophy"),
     QuoteSentenceType("l", "settings.quote_type_witty"),
 )
