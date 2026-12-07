@@ -241,6 +241,12 @@ internal fun AboutPage(
                             endLabel = "GitHub",
                             url = "https://github.com/srikanth-lingala/zip4j",
                         )
+                        CreditRow(
+                            title = "Hitokoto",
+                            summary = tr("about.credits_hitokoto"),
+                            endLabel = "Web",
+                            url = "https://hitokoto.cn/",
+                        )
                     }
                 }
             }

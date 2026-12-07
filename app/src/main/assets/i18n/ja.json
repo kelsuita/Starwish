@@ -6,6 +6,7 @@
   "about.credits_okhttp": "WebDAV 同期の通信",
   "about.credits_serialization": "ローカルデータのシリアライズ",
   "about.credits_zip4j": "インポート／エクスポートの ZIP 読み書き",
+  "about.credits_hitokoto": "ホームの一言を取得する API",
   "about.data_stays_local": "データは端末内に保存されます",
   "about.donate": "支援する",
   "about.donate_summary": "Kelsuitaにおやつを",

@@ -6,6 +6,7 @@
   "about.credits_okhttp": "WebDAV 同步的网络请求",
   "about.credits_serialization": "本地数据序列化",
   "about.credits_zip4j": "导入导出的压缩包读写",
+  "about.credits_hitokoto": "首页随机一言的接口",
   "about.data_stays_local": "数据留在你的手机",
   "about.donate": "捐助我",
   "about.donate_summary": "请Kelsuita吃包辣条",
