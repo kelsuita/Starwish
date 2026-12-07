@@ -410,7 +410,7 @@ private const val KnownCreationTime = 946_684_800_000L
     // Passed down unread so the count-up only recomposes the bar and the percentage text.
     val progress = animateFloatAsState(shownProgress, tween(650), label = "goal-progress")
     val percentLabel = formatBannerPercent(shownProgress, decimals)
-    Panel {
+    Panel(topPadding = 12.dp) {
         // The account cards use Miuix's BasicComponent for this row, so the wish card does too:
         // same 56dp row, 8dp icon gap and centred title block as the accounts list.
         val headerActions: @Composable RowScope.() -> Unit = if (collapseActions) {
@@ -512,10 +512,15 @@ private const val KnownCreationTime = 946_684_800_000L
     }
 }
 
-@Composable fun Panel(content: @Composable ColumnScope.() -> Unit) {
+@Composable fun Panel(
+    topPadding: Dp = 16.dp,
+    content: @Composable ColumnScope.() -> Unit,
+) {
     Card(Modifier.fillMaxWidth().animateContentSize(),
         cornerRadius = AppCardRadius,
-        insideMargin = PaddingValues(16.dp)) {
+        // The wish and account cards sit a little tighter at the top; every other side keeps the
+        // 16dp Miuix card inset.
+        insideMargin = PaddingValues(start = 16.dp, top = topPadding, end = 16.dp, bottom = 16.dp)) {
         Column(verticalArrangement = Arrangement.spacedBy(12.dp), content = content)
     }
 }

@@ -47,7 +47,7 @@ internal fun LazyListScope.accountPageItems(
         // 读取小星余额 / 编辑 / 删除 live here in both layouts; the corner menu only
         // decides whether they are rendered inline or folded away.
         val readBalance = { onReadBalance(account) }
-        Panel {
+        Panel(topPadding = 12.dp) {
             BasicComponent(
                 startAction = { IconTile("bank") },
                 endActions = if (collapseCardActions) {
