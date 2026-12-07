@@ -61,6 +61,8 @@ import com.kelsuita.starswish.ui.ChoiceDropdownPreference
 import com.kelsuita.starswish.ui.DropdownChoice
 import com.kelsuita.starswish.ui.FontPreference
 import com.kelsuita.starswish.ui.FontPreviewCard
+import com.kelsuita.starswish.ui.GlassMenuChoice
+import com.kelsuita.starswish.ui.GroupedChoiceDropdownPreference
 import com.kelsuita.starswish.ui.fontChoiceName
 import com.kelsuita.starswish.ui.LocalModalBackdrop
 import com.kelsuita.starswish.ui.ThemeModePicker
@@ -73,8 +75,6 @@ import kotlin.math.roundToInt
 import java.util.Locale
 import top.yukonga.miuix.kmp.basic.BasicComponent
 import top.yukonga.miuix.kmp.basic.Card
-import top.yukonga.miuix.kmp.basic.DropdownEntry
-import top.yukonga.miuix.kmp.basic.DropdownItem
 import top.yukonga.miuix.kmp.basic.Icon
 import top.yukonga.miuix.kmp.basic.Slider
 import top.yukonga.miuix.kmp.basic.SliderDefaults
@@ -85,7 +85,6 @@ import top.yukonga.miuix.kmp.glass.GlassBottomSheet
 import top.yukonga.miuix.kmp.glass.GlassCard
 import top.yukonga.miuix.kmp.glass.GlassDropdownPreference
 import top.yukonga.miuix.kmp.glass.GlassIconButton
-import top.yukonga.miuix.kmp.menu.OverlayDropdownMenu
 import top.yukonga.miuix.kmp.preference.ArrowPreference
 import top.yukonga.miuix.kmp.preference.SwitchPreference
 import top.yukonga.miuix.kmp.theme.MiuixTheme
@@ -204,6 +203,7 @@ internal fun ColumnScope.QuoteSettingsPage(
 ) {
     // A live specimen of the home quote card. When the switch is off it stays in place with a
     // placeholder in the same typography, but does not react to taps or fetch anything.
+    val modalBackdrop = LocalModalBackdrop.current
     QuoteCard(
         quote = if (quoteEnabled) quoteText else tr("settings.quote_off_placeholder"),
         loading = quoteEnabled && quoteLoading,
@@ -222,51 +222,39 @@ internal fun ColumnScope.QuoteSettingsPage(
             checked = quoteEnabled,
             onCheckedChange = onQuoteEnabledChange,
         )
-        OverlayDropdownMenu(
+        ChoiceDropdownPreference(
             title = tr("settings.quote_service"),
-            summary = quoteServiceName(quoteService),
-            entries = listOf(
-                DropdownEntry(
-                    items = QuoteService.entries.map { service ->
-                        DropdownItem(
-                            text = quoteServiceName(service),
-                            selected = service == quoteService,
-                            onClick = { onQuoteServiceChange(service) },
-                        )
-                    },
-                ),
-            ),
+            choices = QuoteService.entries.map { service -> DropdownChoice(quoteServiceName(service)) },
+            selectedIndex = QuoteService.entries.indexOf(quoteService),
+            onSelectedIndexChange = { index -> onQuoteServiceChange(QuoteService.entries[index]) },
+            backdrop = modalBackdrop,
         )
         if (quoteService == QuoteService.HITOKOTO) {
             val sentenceTypes = quoteSentenceTypes.normalized()
-            OverlayDropdownMenu(
+            GroupedChoiceDropdownPreference(
                 title = tr("settings.quote_types"),
-                summary = if (sentenceTypes.all) {
+                valueText = if (sentenceTypes.all) {
                     tr("settings.quote_types_all")
                 } else {
                     tr("settings.quote_types_selected", sentenceTypes.selected.size)
                 },
-                entries = listOf(
-                    DropdownEntry(
-                        items = listOf(
-                            DropdownItem(
-                                text = tr("settings.quote_types_all"),
-                                selected = sentenceTypes.all,
-                                onClick = { onQuoteSentenceTypesChange(QuoteSentenceTypes()) },
-                            ),
+                groups = listOf(
+                    listOf(
+                        GlassMenuChoice(
+                            text = tr("settings.quote_types_all"),
+                            selected = sentenceTypes.all,
+                            onClick = { onQuoteSentenceTypesChange(QuoteSentenceTypes()) },
                         ),
                     ),
-                    DropdownEntry(
-                        items = HitokotoSentenceTypes.map { type ->
-                            DropdownItem(
-                                text = tr(type.labelKey),
-                                selected = sentenceTypes.isSelected(type.code),
-                                onClick = { onQuoteSentenceTypesChange(sentenceTypes.toggled(type.code)) },
-                            )
-                        },
-                    ),
+                    HitokotoSentenceTypes.map { type ->
+                        GlassMenuChoice(
+                            text = tr(type.labelKey),
+                            selected = sentenceTypes.isSelected(type.code),
+                            onClick = { onQuoteSentenceTypesChange(sentenceTypes.toggled(type.code)) },
+                        )
+                    },
                 ),
-                collapseOnSelection = false,
+                backdrop = modalBackdrop,
             )
         }
     }
@@ -385,34 +373,32 @@ internal fun ColumnScope.QuoteSettingsPage(
                 if (quotePlacement.showOnHome) add(tr("settings.quote_placement_home"))
                 if (quotePlacement.showOnSettingsTop) add(tr("settings.quote_placement_settings"))
             }.joinToString(" · ")
-            OverlayDropdownMenu(
+            GroupedChoiceDropdownPreference(
                 title = tr("settings.quote_placement"),
-                summary = placementSummary,
-                entries = listOf(
-                    DropdownEntry(
-                        items = listOf(
-                            DropdownItem(
-                                text = tr("settings.quote_placement_home"),
-                                selected = quotePlacement.showOnHome,
-                                onClick = {
-                                    val next = quotePlacement.copy(showOnHome = !quotePlacement.showOnHome)
-                                    if (next.anySelected) onQuotePlacementChange(next)
-                                },
-                            ),
-                            DropdownItem(
-                                text = tr("settings.quote_placement_settings"),
-                                selected = quotePlacement.showOnSettingsTop,
-                                onClick = {
-                                    val next = quotePlacement.copy(
-                                        showOnSettingsTop = !quotePlacement.showOnSettingsTop,
-                                    )
-                                    if (next.anySelected) onQuotePlacementChange(next)
-                                },
-                            ),
+                valueText = placementSummary,
+                groups = listOf(
+                    listOf(
+                        GlassMenuChoice(
+                            text = tr("settings.quote_placement_home"),
+                            selected = quotePlacement.showOnHome,
+                            onClick = {
+                                val next = quotePlacement.copy(showOnHome = !quotePlacement.showOnHome)
+                                if (next.anySelected) onQuotePlacementChange(next)
+                            },
+                        ),
+                        GlassMenuChoice(
+                            text = tr("settings.quote_placement_settings"),
+                            selected = quotePlacement.showOnSettingsTop,
+                            onClick = {
+                                val next = quotePlacement.copy(
+                                    showOnSettingsTop = !quotePlacement.showOnSettingsTop,
+                                )
+                                if (next.anySelected) onQuotePlacementChange(next)
+                            },
                         ),
                     ),
                 ),
-                collapseOnSelection = false,
+                backdrop = modalBackdrop,
             )
             SwitchPreference(
                 title = tr("settings.quote_refresh_on_launch"),
