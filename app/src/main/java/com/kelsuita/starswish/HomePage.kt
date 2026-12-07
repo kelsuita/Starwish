@@ -52,8 +52,7 @@ internal fun LazyListScope.homePageItems(
     val activeGoals = goals.filter { !it.archived }
     // A single-weight custom font cannot vary its outline, so the quote gets synthetic bold when
     // the user opts in; the switch is only offered while the chosen scope includes the quote.
-    val boldQuote = appearance.boldSingleWeightQuote &&
-        (appearance.fontScope == AppFonts.SCOPE_ALL || AppFonts.quoteScoped(appearance.fontScope))
+    val boldQuote = appearance.boldQuote
     val goalCard: @Composable (SavingGoal) -> Unit = { goal ->
         GoalCard(goal, accounts, rates = rates,
             onEdit = { onEdit(goal) },

@@ -260,6 +260,7 @@
   "settings.quote_description": "オンにすると、ホームに Hitokoto から取得したランダムな中国語の一言が表示され、いつでも更新できます。",
   "settings.quote_state_on": "オン",
   "settings.quote_state_off": "オフ",
+  "settings.quote_off_placeholder": "一言はオフです",
   "settings.theme": "テーマ",
   "settings.theme_summary": "テーマ、アクセント、ホームスタイル、ぼかし",
   "settings.interaction": "インタラクション",

@@ -148,10 +148,25 @@ internal fun SettingsPage(
 }
 
 @Composable
-internal fun QuoteSettingsPage(
+internal fun ColumnScope.QuoteSettingsPage(
     quoteEnabled: Boolean,
+    quoteText: String?,
+    quoteLoading: Boolean,
+    quoteError: Boolean,
+    quoteBold: Boolean,
+    onRefreshQuote: () -> Unit,
     onQuoteEnabledChange: (Boolean) -> Unit,
 ) {
+    // A live specimen of the home quote card. When the switch is off it stays in place with a
+    // placeholder in the same typography, but does not react to taps or fetch anything.
+    QuoteCard(
+        quote = if (quoteEnabled) quoteText else tr("settings.quote_off_placeholder"),
+        loading = quoteEnabled && quoteLoading,
+        error = quoteEnabled && quoteError,
+        onRefresh = onRefreshQuote,
+        interactive = quoteEnabled,
+        bold = quoteBold,
+    )
     Card(Modifier.fillMaxWidth(), cornerRadius = AppCardRadius) {
         SwitchPreference(
             title = tr("settings.quote_enable"),

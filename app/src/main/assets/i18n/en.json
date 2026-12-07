@@ -260,6 +260,7 @@
   "settings.quote_description": "When on, the home page shows a random Chinese quote from Hitokoto. You can refresh it anytime.",
   "settings.quote_state_on": "On",
   "settings.quote_state_off": "Off",
+  "settings.quote_off_placeholder": "Quote is off",
   "settings.theme": "Theme",
   "settings.theme_summary": "Theme, accent, home style and blur",
   "settings.interaction": "Interaction",

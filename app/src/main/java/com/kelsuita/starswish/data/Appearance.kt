@@ -58,3 +58,11 @@ data class Appearance(
     /** Show wish/account counts as badges on the navigation items. */
     val navBadgeEnabled: Boolean = true,
 )
+
+/**
+ * A single-weight font can only fake bold, so the quote opts into synthetic bold explicitly.
+ * Scope rules match the quote card: the whole-app scope covers it, and so do the quote-only scopes.
+ */
+val Appearance.boldQuote: Boolean
+    get() = boldSingleWeightQuote &&
+        (fontScope == AppFonts.SCOPE_ALL || AppFonts.quoteScoped(fontScope))

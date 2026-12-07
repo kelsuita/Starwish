@@ -1245,6 +1245,11 @@ internal fun SavingsApp(
                 )
                 13 -> QuoteSettingsPage(
                     quoteEnabled = quoteEnabled,
+                    quoteText = hitokoto,
+                    quoteLoading = quoteLoading,
+                    quoteError = quoteError,
+                    quoteBold = appearance.boldQuote,
+                    onRefreshQuote = { scope.launch { loadQuote() } },
                     onQuoteEnabledChange = { value ->
                         mutate {
                             store.saveQuoteEnabled(value)

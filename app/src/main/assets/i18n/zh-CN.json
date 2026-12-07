@@ -260,6 +260,7 @@
   "settings.quote_description": "开启后，首页会显示来自 Hitokoto 的随机中文句子，可随时刷新。",
   "settings.quote_state_on": "已开启",
   "settings.quote_state_off": "已关闭",
+  "settings.quote_off_placeholder": "未启用一言",
   "settings.theme": "主题",
   "settings.theme_summary": "主题、强调色、首页样式与模糊效果",
   "settings.interaction": "交互",
