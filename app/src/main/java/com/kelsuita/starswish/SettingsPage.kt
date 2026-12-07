@@ -110,6 +110,7 @@ internal fun SettingsPage(
     quotePlacement: QuotePlacement,
     quoteAuthor: String?,
     quoteSource: String?,
+    quoteTranslation: String?,
     onRefreshQuote: () -> Unit,
     developerMode: Boolean,
     onLanguageChange: (Int) -> Unit,
@@ -131,6 +132,7 @@ internal fun SettingsPage(
             style = quoteStyle,
             author = quoteAuthor,
             source = quoteSource,
+            translation = quoteTranslation,
         )
     }
     CardSection(title = tr("settings.language")) {
@@ -193,6 +195,7 @@ internal fun ColumnScope.QuoteSettingsPage(
     quoteSentenceTypes: QuoteSentenceTypes,
     quoteAuthor: String?,
     quoteSource: String?,
+    quoteTranslation: String?,
     onRefreshQuote: () -> Unit,
     onQuoteServiceChange: (QuoteService) -> Unit,
     onQuoteSentenceTypesChange: (QuoteSentenceTypes) -> Unit,
@@ -215,6 +218,7 @@ internal fun ColumnScope.QuoteSettingsPage(
         style = quoteStyle,
         author = if (quoteEnabled) quoteAuthor else null,
         source = if (quoteEnabled) quoteSource else null,
+        translation = if (quoteEnabled) quoteTranslation else null,
     )
     Card(Modifier.fillMaxWidth(), cornerRadius = AppCardRadius) {
         SwitchPreference(
@@ -915,6 +919,7 @@ internal fun DeveloperOptionsPage(
 private fun quoteServiceName(service: QuoteService): String = when (service) {
     QuoteService.HITOKOTO -> tr("settings.quote_service_hitokoto")
     QuoteService.INBOX_CARD -> tr("settings.quote_service_inbox_card")
+    QuoteService.ICIBA_DAILY -> tr("settings.quote_service_iciba")
 }
 
 private fun quoteDecimal(value: Float): String =

@@ -18,6 +18,8 @@ data class BackupData(
     /** Attribution fetched together with [hitokoto]; null when the sentence has none. */
     val hitokotoAuthor: String? = null,
     val hitokotoSource: String? = null,
+    /** The Chinese line paired with an English daily sentence; null for other services. */
+    val hitokotoTranslation: String? = null,
     /** Absent in older backups; those keep the device's current typography. */
     val quoteStyle: QuoteStyle? = null,
     /** Absent in older backups; those keep the device's current fetch behavior. */
@@ -91,6 +93,7 @@ data class BackupData(
         require(hitokoto == null || (hitokoto.isNotBlank() && hitokoto.length <= 8192)) { tr("backup.error_quote") }
         require(hitokotoAuthor == null || (hitokotoAuthor.isNotBlank() && hitokotoAuthor.length <= 200)) { tr("backup.error_quote") }
         require(hitokotoSource == null || (hitokotoSource.isNotBlank() && hitokotoSource.length <= 200)) { tr("backup.error_quote") }
+        require(hitokotoTranslation == null || (hitokotoTranslation.isNotBlank() && hitokotoTranslation.length <= 8192)) { tr("backup.error_quote") }
         require(quoteStyle == null || quoteStyle.isValid) { tr("backup.error_settings") }
         require(quoteSentenceTypes == null || quoteSentenceTypes.isValid) { tr("backup.error_settings") }
         return this

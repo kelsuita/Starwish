@@ -4,15 +4,19 @@ import kotlinx.serialization.ExperimentalSerializationApi
 import kotlinx.serialization.Serializable
 import kotlinx.serialization.json.JsonNames
 
-/** The service that supplies sentences. The enum order is persisted by ordinal. */
+/**
+ * The service that supplies sentences. [storedValue] is the integer kept in preferences, with a
+ * gap at 2 for the retired QuoteSlate service.
+ */
 @OptIn(ExperimentalSerializationApi::class)
 @Serializable
-enum class QuoteService {
+enum class QuoteService(val storedValue: Int) {
     // Older development builds stored QuoteSlate under this name; restore those backups as Hitokoto
     // now that the service is gone.
     @JsonNames("QUOTE_SLATE")
-    HITOKOTO,
-    INBOX_CARD,
+    HITOKOTO(0),
+    INBOX_CARD(1),
+    ICIBA_DAILY(3),
 }
 
 /** One sentence category exposed by the Hitokoto API. [labelKey] points at the localized name. */

@@ -202,6 +202,7 @@ internal fun SavingsApp(
     var hitokoto by remember { mutableStateOf(store.hitokoto()) }
     var quoteAuthor by remember { mutableStateOf(store.hitokotoAuthor()) }
     var quoteSource by remember { mutableStateOf(store.hitokotoSource()) }
+    var quoteTranslation by remember { mutableStateOf(store.hitokotoTranslation()) }
     var quoteStyle by remember { mutableStateOf(store.quoteStyle()) }
     var quoteInteraction by remember { mutableStateOf(store.quoteInteraction()) }
     var quotePlacement by remember { mutableStateOf(store.quotePlacement()) }
@@ -229,6 +230,7 @@ internal fun SavingsApp(
                 hitokoto = fetched.text
                 quoteAuthor = fetched.author
                 quoteSource = fetched.source
+                quoteTranslation = fetched.translation
             } else if (hitokoto == null) {
                 // Keep the failure in memory only: the next launch should retry instead of
                 // treating an error message as saved content (and exporting it in backups).
@@ -1172,6 +1174,7 @@ internal fun SavingsApp(
                         quoteTapToRefresh = quoteInteraction.tapToRefresh,
                         quoteAuthor = quoteAuthor,
                         quoteSource = quoteSource,
+                        quoteTranslation = quoteTranslation,
                         onRefreshQuote = { scope.launch { loadQuote() } },
                         captureStatusShown = captureStatusShown,
                         captureStatus = captureStatus,
@@ -1262,6 +1265,7 @@ internal fun SavingsApp(
                     quotePlacement = quotePlacement,
                     quoteAuthor = quoteAuthor,
                     quoteSource = quoteSource,
+                    quoteTranslation = quoteTranslation,
                     onRefreshQuote = { scope.launch { loadQuote() } },
                     developerMode = developerMode,
                     onLanguageChange = { value ->
@@ -1289,6 +1293,7 @@ internal fun SavingsApp(
                     quoteSentenceTypes = quoteSentenceTypes,
                     quoteAuthor = quoteAuthor,
                     quoteSource = quoteSource,
+                    quoteTranslation = quoteTranslation,
                     onRefreshQuote = { scope.launch { loadQuote() } },
                     onQuoteServiceChange = { value ->
                         mutate {
@@ -1490,6 +1495,7 @@ internal fun SavingsApp(
                     hitokoto = importedQuote?.text
                     quoteAuthor = importedQuote?.author
                     quoteSource = importedQuote?.source
+                    quoteTranslation = importedQuote?.translation
                     quoteStyle = store.quoteStyle()
                     quoteInteraction = store.quoteInteraction()
                     quotePlacement = store.quotePlacement()

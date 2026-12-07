@@ -74,14 +74,16 @@ class SavingsStore(context: Context) {
     fun hitokoto(): String? = prefs.getString("hitokoto", null)
     fun hitokotoAuthor(): String? = prefs.getString("hitokoto_author", null)
     fun hitokotoSource(): String? = prefs.getString("hitokoto_source", null)
+    fun hitokotoTranslation(): String? = prefs.getString("hitokoto_translation", null)
     fun savedQuote(): SentenceQuote? = hitokoto()?.let {
-        SentenceQuote(it, hitokotoAuthor(), hitokotoSource())
+        SentenceQuote(it, hitokotoAuthor(), hitokotoSource(), hitokotoTranslation())
     }
     fun saveQuote(value: SentenceQuote) {
         prefs.edit()
             .putString("hitokoto", value.text)
             .putString("hitokoto_author", value.author)
             .putString("hitokoto_source", value.source)
+            .putString("hitokoto_translation", value.translation)
             .apply()
     }
 
@@ -147,10 +149,12 @@ class SavingsStore(context: Context) {
             .apply()
     }
 
-    fun quoteService(): QuoteService =
-        QuoteService.entries.getOrElse(prefs.getInt("quote_service", 0)) { QuoteService.HITOKOTO }
+    fun quoteService(): QuoteService {
+        val stored = prefs.getInt("quote_service", QuoteService.HITOKOTO.storedValue)
+        return QuoteService.entries.firstOrNull { it.storedValue == stored } ?: QuoteService.HITOKOTO
+    }
     fun saveQuoteService(value: QuoteService) {
-        prefs.edit().putInt("quote_service", value.ordinal).apply()
+        prefs.edit().putInt("quote_service", value.storedValue).apply()
     }
 
     fun quoteSentenceTypes(): QuoteSentenceTypes = QuoteSentenceTypes(
@@ -305,7 +309,8 @@ class SavingsStore(context: Context) {
         val version = if (accounts.any { it.currency != CNY } || goals.any { it.currency != CNY }) 2 else 1
         return BackupData(version = version, exportedAt = System.currentTimeMillis(), accounts = accounts, goals = goals,
             appearance = appearance, hitokoto = hitokoto(), language = language(),
-            hitokotoAuthor = hitokotoAuthor(), hitokotoSource = hitokotoSource(), quoteStyle = quoteStyle(),
+            hitokotoAuthor = hitokotoAuthor(), hitokotoSource = hitokotoSource(),
+            hitokotoTranslation = hitokotoTranslation(), quoteStyle = quoteStyle(),
             quoteInteraction = quoteInteraction(),
             quotePlacement = quotePlacement(),
             quoteService = quoteService(),
@@ -375,7 +380,7 @@ class SavingsStore(context: Context) {
                 .putBoolean("quote_show_on_settings_top", normalized.showOnSettingsTop)
         }
         backup.quoteService?.let { service ->
-            editor.putInt("quote_service", service.ordinal)
+            editor.putInt("quote_service", service.storedValue)
         }
         backup.quoteSentenceTypes?.let { types ->
             val normalized = types.normalized()
@@ -386,12 +391,15 @@ class SavingsStore(context: Context) {
         else editor.putBoolean("quote_enabled", backup.quoteEnabled)
         if (backup.hitokoto == null) {
             editor.remove("hitokoto").remove("hitokoto_author").remove("hitokoto_source")
+                .remove("hitokoto_translation")
         } else {
             editor.putString("hitokoto", backup.hitokoto)
             if (backup.hitokotoAuthor == null) editor.remove("hitokoto_author")
             else editor.putString("hitokoto_author", backup.hitokotoAuthor)
             if (backup.hitokotoSource == null) editor.remove("hitokoto_source")
             else editor.putString("hitokoto_source", backup.hitokotoSource)
+            if (backup.hitokotoTranslation == null) editor.remove("hitokoto_translation")
+            else editor.putString("hitokoto_translation", backup.hitokotoTranslation)
         }
         check(editor.commit()) { tr("backup.error_import_save") }
         invalidateAccounts()

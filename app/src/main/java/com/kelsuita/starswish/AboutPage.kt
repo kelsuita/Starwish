@@ -253,6 +253,12 @@ internal fun AboutPage(
                             endLabel = "Web",
                             url = "https://card.gudong.site/#/developer",
                         )
+                        CreditRow(
+                            title = "词霸每日一句",
+                            summary = tr("about.credits_iciba"),
+                            endLabel = "API",
+                            url = "https://api.timelessq.com/docs/api-284508262",
+                        )
                     }
                 }
             }

@@ -45,6 +45,7 @@ internal fun LazyListScope.homePageItems(
     quoteTapToRefresh: Boolean,
     quoteAuthor: String?,
     quoteSource: String?,
+    quoteTranslation: String?,
     onRefreshQuote: () -> Unit,
     captureStatusShown: Boolean,
     captureStatus: @Composable () -> Unit,
@@ -78,7 +79,8 @@ internal fun LazyListScope.homePageItems(
     if (quoteShown) {
         item(key = "home_quote") {
             QuoteCard(quoteText, quoteLoading, quoteError, onRefreshQuote, interactive = quoteTapToRefresh,
-                bold = boldQuote, style = quoteStyle, author = quoteAuthor, source = quoteSource)
+                bold = boldQuote, style = quoteStyle, author = quoteAuthor, source = quoteSource,
+                translation = quoteTranslation)
         }
     }
     if (captureStatusShown) item { captureStatus() }
@@ -141,23 +143,18 @@ internal fun QuoteCard(
     style: QuoteStyle = QuoteStyle(),
     author: String? = null,
     source: String? = null,
+    translation: String? = null,
 ) {
     val shown = quote ?: tr("settings.quote_loading")
-    val bodyText = if (style.indentFirstLine && quote != null) {
-        val end = quote.indexOf('\n').let { if (it < 0) quote.length else it }
-        if (end > 0) {
-            AnnotatedString(
-                text = quote,
-                paragraphStyles = listOf(
-                    AnnotatedString.Range(
-                        ParagraphStyle(textIndent = TextIndent(firstLine = 2.em)),
-                        0,
-                        end,
-                    )
-                ),
-            )
-        } else AnnotatedString(quote)
-    } else AnnotatedString(shown)
+    val translationLine = translation?.trim()?.takeIf { it.isNotEmpty() && it != quote?.trim() }
+    val composed = when {
+        quote == null -> null
+        translationLine == null -> quote
+        else -> quote.trimEnd() + "\n" + translationLine
+    }
+    val bodyText = if (style.indentFirstLine && composed != null) {
+        indentedQuote(composed)
+    } else AnnotatedString(composed ?: shown)
     val bodyStyle = MiuixTheme.textStyles.body2.copy(
         fontSize = style.fontSizeSp.sp,
         letterSpacing = style.letterSpacingSp.sp,
@@ -210,6 +207,35 @@ internal fun QuoteCard(
             )
         }
     }
+}
+
+/**
+ * Indents the first line of every paragraph. The iciba daily sentence is two paragraphs (English
+ * and Chinese), so both lines need the same first-line indent.
+ */
+private fun indentedQuote(text: String): AnnotatedString {
+    val ranges = mutableListOf<AnnotatedString.Range<ParagraphStyle>>()
+    var start = 0
+    for (index in text.indices) {
+        if (text[index] == '\n') {
+            if (index > start) {
+                ranges += AnnotatedString.Range(
+                    ParagraphStyle(textIndent = TextIndent(firstLine = 2.em)),
+                    start,
+                    index,
+                )
+            }
+            start = index + 1
+        }
+    }
+    if (start < text.length) {
+        ranges += AnnotatedString.Range(
+            ParagraphStyle(textIndent = TextIndent(firstLine = 2.em)),
+            start,
+            text.length,
+        )
+    }
+    return AnnotatedString(text, paragraphStyles = ranges)
 }
 
 internal fun quoteAttribution(
