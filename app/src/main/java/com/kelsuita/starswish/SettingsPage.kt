@@ -919,54 +919,60 @@ internal fun DeveloperOptionsPage(
             checked = developerMode,
             onCheckedChange = onDeveloperModeChange)
     }
-    if (developerMode) {
-        CardSection(title = tr("settings.developer_accounts")) {
-            Card(Modifier.fillMaxWidth(), cornerRadius = AppCardRadius) {
-                SwitchPreference(title = tr("settings.webdav_balance"),
-                    summary = tr("settings.webdav_balance_summary"),
-                    checked = webDavMode,
-                    onCheckedChange = onWebDavModeChange)
+    AnimatedVisibility(
+        visible = developerMode,
+        enter = fadeIn() + expandVertically(expandFrom = Alignment.Top),
+        exit = fadeOut() + shrinkVertically(shrinkTowards = Alignment.Top),
+    ) {
+        Column(Modifier.fillMaxWidth(), verticalArrangement = Arrangement.spacedBy(12.dp)) {
+            CardSection(title = tr("settings.developer_accounts")) {
+                Card(Modifier.fillMaxWidth(), cornerRadius = AppCardRadius) {
+                    SwitchPreference(title = tr("settings.webdav_balance"),
+                        summary = tr("settings.webdav_balance_summary"),
+                        checked = webDavMode,
+                        onCheckedChange = onWebDavModeChange)
+                }
             }
-        }
-        CardSection(title = tr("settings.developer_interface")) {
-            IosBarBlurPreference(
-                enabled = iosBarBlurEnabled,
-                radius = iosBarBlurRadius,
-                onRadiusChange = onIosBarBlurRadiusChange,
-                onRadiusChangeFinished = onIosBarBlurRadiusChangeFinished,
-            )
-        }
-        CardSection(title = tr("settings.developer_more_info")) {
-            Card(Modifier.fillMaxWidth(), cornerRadius = AppCardRadius) {
-                // Informational only: which branch and commit this copy was built from, and when.
-                BasicComponent(
-                    title = tr("settings.developer_branch"),
-                    endActions = {
-                        Text(BuildConfig.BUILD_CHANNEL, style = MiuixTheme.textStyles.body2,
-                            color = MiuixTheme.colorScheme.onSurfaceVariantSummary)
-                    },
+            CardSection(title = tr("settings.developer_interface")) {
+                IosBarBlurPreference(
+                    enabled = iosBarBlurEnabled,
+                    radius = iosBarBlurRadius,
+                    onRadiusChange = onIosBarBlurRadiusChange,
+                    onRadiusChangeFinished = onIosBarBlurRadiusChangeFinished,
                 )
-                BasicComponent(
-                    title = tr("settings.developer_commit"),
-                    endActions = {
-                        Text(BuildConfig.BUILD_COMMIT, style = MiuixTheme.textStyles.body2,
-                            color = MiuixTheme.colorScheme.onSurfaceVariantSummary)
-                    },
-                )
-                BasicComponent(
-                    title = tr("settings.developer_build_time"),
-                    endActions = {
-                        Text(BuildConfig.BUILD_TIME, style = MiuixTheme.textStyles.body2,
-                            color = MiuixTheme.colorScheme.onSurfaceVariantSummary)
-                    },
-                )
-                BasicComponent(
-                    title = "Version code",
-                    endActions = {
-                        Text(BuildConfig.VERSION_CODE.toString(), style = MiuixTheme.textStyles.body2,
-                            color = MiuixTheme.colorScheme.onSurfaceVariantSummary)
-                    },
-                )
+            }
+            CardSection(title = tr("settings.developer_more_info")) {
+                Card(Modifier.fillMaxWidth(), cornerRadius = AppCardRadius) {
+                    // Informational only: which branch and commit this copy was built from, and when.
+                    BasicComponent(
+                        title = tr("settings.developer_branch"),
+                        endActions = {
+                            Text(BuildConfig.BUILD_CHANNEL, style = MiuixTheme.textStyles.body2,
+                                color = MiuixTheme.colorScheme.onSurfaceVariantSummary)
+                        },
+                    )
+                    BasicComponent(
+                        title = tr("settings.developer_commit"),
+                        endActions = {
+                            Text(BuildConfig.BUILD_COMMIT, style = MiuixTheme.textStyles.body2,
+                                color = MiuixTheme.colorScheme.onSurfaceVariantSummary)
+                        },
+                    )
+                    BasicComponent(
+                        title = tr("settings.developer_build_time"),
+                        endActions = {
+                            Text(BuildConfig.BUILD_TIME, style = MiuixTheme.textStyles.body2,
+                                color = MiuixTheme.colorScheme.onSurfaceVariantSummary)
+                        },
+                    )
+                    BasicComponent(
+                        title = "Version code",
+                        endActions = {
+                            Text(BuildConfig.VERSION_CODE.toString(), style = MiuixTheme.textStyles.body2,
+                                color = MiuixTheme.colorScheme.onSurfaceVariantSummary)
+                        },
+                    )
+                }
             }
         }
     }
