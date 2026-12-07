@@ -7,6 +7,7 @@ import kotlinx.serialization.Serializable
 enum class QuoteService {
     HITOKOTO,
     INBOX_CARD,
+    QUOTE_SLATE,
 }
 
 /** One sentence category exposed by the Hitokoto API. [labelKey] points at the localized name. */

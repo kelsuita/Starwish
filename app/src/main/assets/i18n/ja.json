@@ -263,6 +263,7 @@
   "settings.quote_service": "フレーズサービスを選択",
   "settings.quote_service_hitokoto": "Hitokoto",
   "settings.quote_service_inbox_card": "inBox Card",
+  "settings.quote_service_quote_slate": "QuoteSlate",
   "settings.quote_types": "フレーズの種類",
   "settings.quote_types_all": "すべて選択",
   "settings.quote_types_selected": "%1$d 種類を選択中",
