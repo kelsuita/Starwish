@@ -34,7 +34,7 @@ background sync, no transaction history is read, and nothing is confirmed on you
 
 ## Download
 
-Current release: [Starwish Lingsha 2.5.2](https://github.com/kelsuita/Starwish/releases/tag/v2.5.2)
+Current release: [Starwish Rappa 2.6.5](https://github.com/kelsuita/Starwish/releases/tag/v2.6.5)
 
 - `app-universal-release.apk`: universal package, choose this if you are unsure about the ABI
 - `app-armeabi-v7a-release.apk`: 32-bit ARM devices

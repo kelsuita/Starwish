@@ -20,7 +20,7 @@
 
 ## 下载
 
-当前发布版本：[星愿 Lingsha 2.5.2](https://github.com/kelsuita/Starwish/releases/tag/v2.5.2)
+当前发布版本：[星愿 Rappa 2.6.5](https://github.com/kelsuita/Starwish/releases/tag/v2.6.5)
 
 - `app-universal-release.apk`：通用架构包，不确定设备架构时选择此包
 - `app-armeabi-v7a-release.apk`：32 位 ARM 设备
