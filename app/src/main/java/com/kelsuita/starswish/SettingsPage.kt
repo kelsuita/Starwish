@@ -267,7 +267,15 @@ internal fun ColumnScope.QuoteSettingsPage(
                     ),
                     backdrop = modalBackdrop,
                 )
-                if (services.all || services.isSelected(QuoteService.HITOKOTO)) {
+                val showHitokotoTypes =
+                    services.all || services.isSelected(QuoteService.HITOKOTO)
+                val showQuoteLanguage =
+                    services.all || services.isSelected(QuoteService.BEHIND_THE_QUOTES)
+                AnimatedVisibility(
+                    visible = showHitokotoTypes,
+                    enter = fadeIn() + expandVertically(expandFrom = Alignment.Top),
+                    exit = fadeOut() + shrinkVertically(shrinkTowards = Alignment.Top),
+                ) {
                     val sentenceTypes = quoteSentenceTypes.normalized()
                     GroupedChoiceDropdownPreference(
                         title = tr("settings.quote_types"),
@@ -295,7 +303,11 @@ internal fun ColumnScope.QuoteSettingsPage(
                         backdrop = modalBackdrop,
                     )
                 }
-                if (services.all || services.isSelected(QuoteService.BEHIND_THE_QUOTES)) {
+                AnimatedVisibility(
+                    visible = showQuoteLanguage,
+                    enter = fadeIn() + expandVertically(expandFrom = Alignment.Top),
+                    exit = fadeOut() + shrinkVertically(shrinkTowards = Alignment.Top),
+                ) {
                     ChoiceDropdownPreference(
                         title = tr("settings.quote_language"),
                         choices = QuoteLanguage.entries.map { language ->
