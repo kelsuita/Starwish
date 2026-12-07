@@ -47,6 +47,7 @@ import androidx.compose.ui.unit.dp
 import com.kelsuita.starswish.data.AppLanguage
 import com.kelsuita.starswish.data.Appearance
 import com.kelsuita.starswish.data.Languages
+import com.kelsuita.starswish.data.QuoteInteraction
 import com.kelsuita.starswish.data.QuoteStyle
 import com.kelsuita.starswish.data.SavingGoal
 import com.kelsuita.starswish.data.tr
@@ -157,11 +158,13 @@ internal fun ColumnScope.QuoteSettingsPage(
     quoteError: Boolean,
     quoteBold: Boolean,
     quoteStyle: QuoteStyle,
+    quoteInteraction: QuoteInteraction,
     quoteAuthor: String?,
     quoteSource: String?,
     onRefreshQuote: () -> Unit,
     onQuoteEnabledChange: (Boolean) -> Unit,
     onQuoteStyleChange: (QuoteStyle) -> Unit,
+    onQuoteInteractionChange: (QuoteInteraction) -> Unit,
 ) {
     // A live specimen of the home quote card. When the switch is off it stays in place with a
     // placeholder in the same typography, but does not react to taps or fetch anything.
@@ -170,7 +173,7 @@ internal fun ColumnScope.QuoteSettingsPage(
         loading = quoteEnabled && quoteLoading,
         error = quoteEnabled && quoteError,
         onRefresh = onRefreshQuote,
-        interactive = quoteEnabled,
+        interactive = quoteEnabled && quoteInteraction.tapToRefresh,
         bold = quoteBold,
         style = quoteStyle,
         author = if (quoteEnabled) quoteAuthor else null,
@@ -292,6 +295,22 @@ internal fun ColumnScope.QuoteSettingsPage(
                 summary = tr("settings.quote_style_italic_summary"),
                 checked = quoteStyle.italicAttribution,
                 onCheckedChange = { onQuoteStyleChange(quoteStyle.copy(italicAttribution = it)) },
+            )
+        }
+    }
+    CardSection(title = tr("settings.quote_interaction")) {
+        Card(Modifier.fillMaxWidth(), cornerRadius = AppCardRadius) {
+            SwitchPreference(
+                title = tr("settings.quote_refresh_on_launch"),
+                summary = tr("settings.quote_refresh_on_launch_summary"),
+                checked = quoteInteraction.refreshOnLaunch,
+                onCheckedChange = { onQuoteInteractionChange(quoteInteraction.copy(refreshOnLaunch = it)) },
+            )
+            SwitchPreference(
+                title = tr("settings.quote_tap_to_refresh"),
+                summary = tr("settings.quote_tap_to_refresh_summary"),
+                checked = quoteInteraction.tapToRefresh,
+                onCheckedChange = { onQuoteInteractionChange(quoteInteraction.copy(tapToRefresh = it)) },
             )
         }
     }

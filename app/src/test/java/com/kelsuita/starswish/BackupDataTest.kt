@@ -158,6 +158,22 @@ class BackupDataTest {
         assertNull(BackupData.fromJson(json).quoteStyle)
     }
 
+    @Test fun quoteInteractionSurvivesExportAndImport() {
+        val original = backup().copy(
+            quoteInteraction = QuoteInteraction(refreshOnLaunch = false, tapToRefresh = false),
+        )
+        val json = original.toJson()
+        assertTrue(json.contains("\"quoteInteraction\""))
+        assertEquals(original, BackupData.fromJson(json))
+    }
+
+    @Test fun oldBackupWithoutQuoteInteractionKeepsDeviceBehavior() {
+        val json = backup().copy(quoteInteraction = QuoteInteraction(false, false)).toJson()
+            .replace(Regex(""",\s*"quoteInteraction"\s*:\s*\{[^}]*\}"""), "")
+        assertFalse(json.contains("quoteInteraction"))
+        assertNull(BackupData.fromJson(json).quoteInteraction)
+    }
+
     @Test fun backupIncludesAllSettings() {
         val original = backup().copy(
             appearance = backup().appearance.copy(bannerAllGoals = true, collapseCardActions = true,

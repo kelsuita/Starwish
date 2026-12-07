@@ -20,6 +20,8 @@ data class BackupData(
     val hitokotoSource: String? = null,
     /** Absent in older backups; those keep the device's current typography. */
     val quoteStyle: QuoteStyle? = null,
+    /** Absent in older backups; those keep the device's current fetch behavior. */
+    val quoteInteraction: QuoteInteraction? = null,
     /** Stored language choice; an index into [AppLanguage.entries]. */
     val language: Int = 0,
     /** Null means no manual quote choice; the language default then applies. */

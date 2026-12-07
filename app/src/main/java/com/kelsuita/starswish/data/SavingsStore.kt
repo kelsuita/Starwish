@@ -124,6 +124,17 @@ class SavingsStore(context: Context) {
         prefs.edit().putBoolean("quote_enabled", value).apply()
     }
 
+    fun quoteInteraction(): QuoteInteraction = QuoteInteraction(
+        refreshOnLaunch = prefs.getBoolean("quote_refresh_on_launch", true),
+        tapToRefresh = prefs.getBoolean("quote_tap_to_refresh", true),
+    )
+    fun saveQuoteInteraction(value: QuoteInteraction) {
+        prefs.edit()
+            .putBoolean("quote_refresh_on_launch", value.refreshOnLaunch)
+            .putBoolean("quote_tap_to_refresh", value.tapToRefresh)
+            .apply()
+    }
+
     /** UI language index: an index into [AppLanguage.entries]. */
     fun language(): Int {
         if (prefs.contains("language_v2")) return prefs.getInt("language_v2", 0).coerceIn(0, AppLanguage.entries.lastIndex)
@@ -270,6 +281,7 @@ class SavingsStore(context: Context) {
         return BackupData(version = version, exportedAt = System.currentTimeMillis(), accounts = accounts, goals = goals,
             appearance = appearance, hitokoto = hitokoto(), language = language(),
             hitokotoAuthor = hitokotoAuthor(), hitokotoSource = hitokotoSource(), quoteStyle = quoteStyle(),
+            quoteInteraction = quoteInteraction(),
             quoteEnabled = quoteEnabled(), developerMode = developerModeEnabled(),
             webDavBalanceEnabled = webDavBalanceEnabled(), iosBarBlurRadius = iosBarBlurRadius()).validate()
     }
@@ -324,6 +336,10 @@ class SavingsStore(context: Context) {
                 .putBoolean("quote_show_author", style.showAuthor)
                 .putBoolean("quote_show_source", style.showSource)
                 .putBoolean("quote_italic_attribution", style.italicAttribution)
+        }
+        backup.quoteInteraction?.let { interaction ->
+            editor.putBoolean("quote_refresh_on_launch", interaction.refreshOnLaunch)
+                .putBoolean("quote_tap_to_refresh", interaction.tapToRefresh)
         }
         if (backup.quoteEnabled == null) editor.remove("quote_enabled")
         else editor.putBoolean("quote_enabled", backup.quoteEnabled)

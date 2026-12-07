@@ -121,6 +121,10 @@ private val PendingBackupSaver = Saver<String?, String>(
     restore = { it },
 )
 
+// "Refresh on launch" only fires once per process. Activity recreation (rotation, theme reload)
+// must keep the sentence the user is already reading; process death resets this naturally.
+private var quoteColdStartHandled = false
+
 @SuppressLint("NewApi")
 @Composable
 internal fun SavingsApp(
@@ -199,6 +203,7 @@ internal fun SavingsApp(
     var quoteAuthor by remember { mutableStateOf(store.hitokotoAuthor()) }
     var quoteSource by remember { mutableStateOf(store.hitokotoSource()) }
     var quoteStyle by remember { mutableStateOf(store.quoteStyle()) }
+    var quoteInteraction by remember { mutableStateOf(store.quoteInteraction()) }
     // The quote defaults on in Chinese and off elsewhere; an explicit choice is kept across
     // language switches. The card itself is available in every language, so the switch is the
     // only gate.
@@ -233,8 +238,14 @@ internal fun SavingsApp(
         }
     }
     LaunchedEffect(quoteShown) {
-        if (!quoteShown || hitokoto != null) return@LaunchedEffect
-        loadQuote()
+        val coldStart = !quoteColdStartHandled
+        quoteColdStartHandled = true
+        if (!quoteShown) return@LaunchedEffect
+        // The first sentence still needs a request even when launch refresh is off. After that,
+        // only the launch preference decides whether a cached sentence is replaced.
+        if (hitokoto == null || (coldStart && quoteInteraction.refreshOnLaunch)) {
+            loadQuote()
+        }
     }
     fun navigate(page: Int) {
         if (page >= 3) {
@@ -1155,6 +1166,7 @@ internal fun SavingsApp(
                         quoteLoading = quoteLoading,
                         quoteError = quoteError,
                         quoteStyle = quoteStyle,
+                        quoteTapToRefresh = quoteInteraction.tapToRefresh,
                         quoteAuthor = quoteAuthor,
                         quoteSource = quoteSource,
                         onRefreshQuote = { scope.launch { loadQuote() } },
@@ -1258,6 +1270,7 @@ internal fun SavingsApp(
                     quoteError = quoteError,
                     quoteBold = appearance.boldQuote,
                     quoteStyle = quoteStyle,
+                    quoteInteraction = quoteInteraction,
                     quoteAuthor = quoteAuthor,
                     quoteSource = quoteSource,
                     onRefreshQuote = { scope.launch { loadQuote() } },
@@ -1271,6 +1284,12 @@ internal fun SavingsApp(
                         mutate {
                             store.saveQuoteStyle(value)
                             quoteStyle = value.normalized()
+                        }
+                    },
+                    onQuoteInteractionChange = { value ->
+                        mutate {
+                            store.saveQuoteInteraction(value)
+                            quoteInteraction = value
                         }
                     },
                 )
@@ -1432,6 +1451,7 @@ internal fun SavingsApp(
                     quoteAuthor = importedQuote?.author
                     quoteSource = importedQuote?.source
                     quoteStyle = store.quoteStyle()
+                    quoteInteraction = store.quoteInteraction()
                     quoteChoice = backup.quoteEnabled
                     Languages.set(AppLanguage.entries[backup.language])
                     importVisible = false

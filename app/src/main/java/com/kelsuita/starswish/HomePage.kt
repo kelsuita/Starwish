@@ -42,6 +42,7 @@ internal fun LazyListScope.homePageItems(
     quoteLoading: Boolean,
     quoteError: Boolean,
     quoteStyle: QuoteStyle,
+    quoteTapToRefresh: Boolean,
     quoteAuthor: String?,
     quoteSource: String?,
     onRefreshQuote: () -> Unit,
@@ -77,8 +78,8 @@ internal fun LazyListScope.homePageItems(
     }
     if (quoteShown) {
         item(key = "home_quote") {
-            QuoteCard(quoteText, quoteLoading, quoteError, onRefreshQuote, bold = boldQuote,
-                style = quoteStyle, author = quoteAuthor, source = quoteSource)
+            QuoteCard(quoteText, quoteLoading, quoteError, onRefreshQuote, interactive = quoteTapToRefresh,
+                bold = boldQuote, style = quoteStyle, author = quoteAuthor, source = quoteSource)
         }
     }
     if (captureStatusShown) item { captureStatus() }
