@@ -44,7 +44,7 @@ data class QuoteServiceSelection(
         }
     }
 
-    fun isSelected(service: QuoteService): Boolean = !all && service in selected
+    fun isSelected(service: QuoteService): Boolean = all || service in selected
 
     /** Adds or removes one service, refusing to drop the last concrete service. */
     fun toggled(service: QuoteService): QuoteServiceSelection {

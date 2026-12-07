@@ -13,7 +13,7 @@ class QuoteServiceSelectionTest {
         val selection = QuoteServiceSelection()
         assertTrue(selection.all)
         assertEquals(QuoteService.entries, selection.services())
-        QuoteService.entries.forEach { assertFalse(selection.isSelected(it)) }
+        QuoteService.entries.forEach { assertTrue(selection.isSelected(it)) }
     }
 
     @Test fun aSubsetOnlyFetchesItsOwnServices() {
