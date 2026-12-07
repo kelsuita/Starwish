@@ -247,6 +247,12 @@ internal fun AboutPage(
                             endLabel = "Web",
                             url = "https://hitokoto.cn/",
                         )
+                        CreditRow(
+                            title = "inBox Card",
+                            summary = tr("about.credits_inbox_card"),
+                            endLabel = "Web",
+                            url = "https://card.gudong.site/#/developer",
+                        )
                     }
                 }
             }

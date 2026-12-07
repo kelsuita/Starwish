@@ -223,7 +223,7 @@ internal fun SavingsApp(
         quoteLoading = true
         quoteError = false
         try {
-            val fetched = fetchQuote(quoteService, quoteSentenceTypes)
+            val fetched = fetchQuote(quoteService, quoteSentenceTypes, Languages.current.isChinese)
             if (fetched != null) {
                 store.saveQuote(fetched)
                 hitokoto = fetched.text

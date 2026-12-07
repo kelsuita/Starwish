@@ -179,7 +179,13 @@ internal fun QuoteCard(
             fontFamily = LocalQuoteFont.current,
             fontWeight = if (bold) FontWeight.Bold else null,
         )
-        val attribution = quoteAttribution(author, source, style.showAuthor, style.showSource)
+        val attribution = quoteAttribution(
+            author = author,
+            source = source,
+            showAuthor = style.showAuthor,
+            showSource = style.showSource,
+            chinese = Languages.current.isChinese,
+        )
         if (quote != null && attribution != null) {
             Text(
                 text = attribution,
@@ -206,11 +212,12 @@ internal fun QuoteCard(
     }
 }
 
-private fun quoteAttribution(
+internal fun quoteAttribution(
     author: String?,
     source: String?,
     showAuthor: Boolean,
     showSource: Boolean,
+    chinese: Boolean,
 ): String? {
     val who = author?.trim()?.takeIf { it.isNotEmpty() }?.takeIf { showAuthor }
     val from = source?.trim()?.takeIf { it.isNotEmpty() }?.takeIf { showSource }
@@ -219,10 +226,16 @@ private fun quoteAttribution(
         append("\u2014\u2014")
         if (who != null) append(' ').append(who)
         if (from != null) {
-            if (from.startsWith('\u300a') && from.endsWith('\u300b')) {
-                append(from)
+            if (who == null) append(' ')
+            if (chinese) {
+                if (from.startsWith('\u300a') && from.endsWith('\u300b')) {
+                    append(from)
+                } else {
+                    append('\u300a').append(from).append('\u300b')
+                }
             } else {
-                append('\u300a').append(from).append('\u300b')
+                if (who != null) append(", ")
+                append(from)
             }
         }
     }
