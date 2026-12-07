@@ -110,6 +110,49 @@ class BackupDataTest {
         }
     }
 
+    @Test fun quoteStyleAndAttributionSurviveExportAndImport() {
+        val style = QuoteStyle(fontSizeSp = 22f, letterSpacingSp = 1.2f, lineHeightScale = 1.8f,
+            indentFirstLine = true, showAuthor = true, showSource = true)
+        val original = backup().copy(hitokotoAuthor = "寂落白", hitokotoSource = "被偷走的那五年", quoteStyle = style)
+        val json = original.toJson()
+        assertTrue(json.contains("\"quoteStyle\""))
+        assertEquals(original, BackupData.fromJson(json))
+    }
+
+    @Test fun invalidQuoteStyleIsClampedOrResetWhenNormalized() {
+        val normalized = QuoteStyle(
+            fontSizeSp = Float.NaN,
+            letterSpacingSp = 9f,
+            lineHeightScale = 0.2f,
+        ).normalized()
+        assertEquals(QuoteStyle.DEFAULT_FONT_SIZE_SP, normalized.fontSizeSp)
+        assertEquals(QuoteStyle.MAX_LETTER_SPACING_SP, normalized.letterSpacingSp)
+        assertEquals(QuoteStyle.MIN_LINE_HEIGHT_SCALE, normalized.lineHeightScale)
+    }
+
+    @Test fun invalidQuoteStyleIsRejected() {
+        val original = backup()
+        listOf(
+            QuoteStyle(fontSizeSp = 31f),
+            QuoteStyle(fontSizeSp = 9f),
+            QuoteStyle(letterSpacingSp = 2.1f),
+            QuoteStyle(letterSpacingSp = -0.6f),
+            QuoteStyle(lineHeightScale = 0.9f),
+            QuoteStyle(lineHeightScale = 2.1f),
+            QuoteStyle(fontSizeSp = Float.NaN),
+        ).forEach { style ->
+            assertThrows(IllegalArgumentException::class.java) {
+                original.copy(quoteStyle = style).toJson()
+            }
+        }
+    }
+
+    @Test fun oldBackupWithoutQuoteStyleStillImports() {
+        val json = backup().toJson().replace(Regex(""",\s*"quoteStyle"\s*:\s*(?:\{[^}]*\}|null)"""), "")
+        assertFalse(json.contains("quoteStyle"))
+        assertNull(BackupData.fromJson(json).quoteStyle)
+    }
+
     @Test fun backupIncludesAllSettings() {
         val original = backup().copy(
             appearance = backup().appearance.copy(bannerAllGoals = true, collapseCardActions = true,

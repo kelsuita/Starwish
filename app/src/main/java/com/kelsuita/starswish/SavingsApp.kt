@@ -196,6 +196,9 @@ internal fun SavingsApp(
     // Only used by the "add everything up" banner; null when the platform hides system accounts.
     val deviceAccountName = remember { DeviceAccountName.resolve(context) }
     var hitokoto by remember { mutableStateOf(store.hitokoto()) }
+    var quoteAuthor by remember { mutableStateOf(store.hitokotoAuthor()) }
+    var quoteSource by remember { mutableStateOf(store.hitokotoSource()) }
+    var quoteStyle by remember { mutableStateOf(store.quoteStyle()) }
     // The quote defaults on in Chinese and off elsewhere; an explicit choice is kept across
     // language switches. The card itself is available in every language, so the switch is the
     // only gate.
@@ -215,7 +218,9 @@ internal fun SavingsApp(
             val fetched = fetchHitokoto()
             if (fetched != null) {
                 store.saveHitokoto(fetched)
-                hitokoto = fetched
+                hitokoto = fetched.text
+                quoteAuthor = fetched.author
+                quoteSource = fetched.source
             } else if (hitokoto == null) {
                 // Keep the failure in memory only: the next launch should retry instead of
                 // treating an error message as saved content (and exporting it in backups).
@@ -1149,6 +1154,9 @@ internal fun SavingsApp(
                         quoteText = hitokoto,
                         quoteLoading = quoteLoading,
                         quoteError = quoteError,
+                        quoteStyle = quoteStyle,
+                        quoteAuthor = quoteAuthor,
+                        quoteSource = quoteSource,
                         onRefreshQuote = { scope.launch { loadQuote() } },
                         captureStatusShown = captureStatusShown,
                         captureStatus = captureStatus,
@@ -1249,11 +1257,20 @@ internal fun SavingsApp(
                     quoteLoading = quoteLoading,
                     quoteError = quoteError,
                     quoteBold = appearance.boldQuote,
+                    quoteStyle = quoteStyle,
+                    quoteAuthor = quoteAuthor,
+                    quoteSource = quoteSource,
                     onRefreshQuote = { scope.launch { loadQuote() } },
                     onQuoteEnabledChange = { value ->
                         mutate {
                             store.saveQuoteEnabled(value)
                             quoteChoice = value
+                        }
+                    },
+                    onQuoteStyleChange = { value ->
+                        mutate {
+                            store.saveQuoteStyle(value)
+                            quoteStyle = value.normalized()
                         }
                     },
                 )
@@ -1410,7 +1427,11 @@ internal fun SavingsApp(
                     }
                     sortDataVersion++
                     iosBarBlurRadius = store.iosBarBlurRadius()
-                    hitokoto = backup.hitokoto
+                    val importedQuote = store.hitokotoQuote()
+                    hitokoto = importedQuote?.text
+                    quoteAuthor = importedQuote?.author
+                    quoteSource = importedQuote?.source
+                    quoteStyle = store.quoteStyle()
                     quoteChoice = backup.quoteEnabled
                     Languages.set(AppLanguage.entries[backup.language])
                     importVisible = false

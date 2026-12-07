@@ -15,6 +15,11 @@ data class BackupData(
     val goals: List<SavingGoal>,
     val appearance: Appearance,
     val hitokoto: String? = null,
+    /** Attribution fetched together with [hitokoto]; null when the sentence has none. */
+    val hitokotoAuthor: String? = null,
+    val hitokotoSource: String? = null,
+    /** Absent in older backups; those keep the device's current typography. */
+    val quoteStyle: QuoteStyle? = null,
     /** Stored language choice; an index into [AppLanguage.entries]. */
     val language: Int = 0,
     /** Null means no manual quote choice; the language default then applies. */
@@ -76,6 +81,9 @@ data class BackupData(
             tr("backup.error_settings")
         }
         require(hitokoto == null || (hitokoto.isNotBlank() && hitokoto.length <= 8192)) { tr("backup.error_quote") }
+        require(hitokotoAuthor == null || (hitokotoAuthor.isNotBlank() && hitokotoAuthor.length <= 200)) { tr("backup.error_quote") }
+        require(hitokotoSource == null || (hitokotoSource.isNotBlank() && hitokotoSource.length <= 200)) { tr("backup.error_quote") }
+        require(quoteStyle == null || quoteStyle.isValid) { tr("backup.error_settings") }
         return this
     }
 

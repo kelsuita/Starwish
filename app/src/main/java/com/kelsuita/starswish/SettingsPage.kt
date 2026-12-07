@@ -47,6 +47,7 @@ import androidx.compose.ui.unit.dp
 import com.kelsuita.starswish.data.AppLanguage
 import com.kelsuita.starswish.data.Appearance
 import com.kelsuita.starswish.data.Languages
+import com.kelsuita.starswish.data.QuoteStyle
 import com.kelsuita.starswish.data.SavingGoal
 import com.kelsuita.starswish.data.tr
 import com.kelsuita.starswish.ui.AppCardRadius
@@ -64,6 +65,7 @@ import com.kyant.backdrop.backdrops.layerBackdrop as iosLayerBackdrop
 import com.kyant.backdrop.backdrops.rememberLayerBackdrop as rememberIosLayerBackdrop
 import kotlin.math.abs
 import kotlin.math.roundToInt
+import java.util.Locale
 import top.yukonga.miuix.kmp.basic.BasicComponent
 import top.yukonga.miuix.kmp.basic.Card
 import top.yukonga.miuix.kmp.basic.Icon
@@ -77,6 +79,7 @@ import top.yukonga.miuix.kmp.glass.GlassCard
 import top.yukonga.miuix.kmp.glass.GlassDropdownPreference
 import top.yukonga.miuix.kmp.glass.GlassIconButton
 import top.yukonga.miuix.kmp.preference.ArrowPreference
+import top.yukonga.miuix.kmp.preference.SliderPreference
 import top.yukonga.miuix.kmp.preference.SwitchPreference
 import top.yukonga.miuix.kmp.theme.MiuixTheme
 import top.yukonga.miuix.kmp.theme.ThemeColorSpec
@@ -154,8 +157,12 @@ internal fun ColumnScope.QuoteSettingsPage(
     quoteLoading: Boolean,
     quoteError: Boolean,
     quoteBold: Boolean,
+    quoteStyle: QuoteStyle,
+    quoteAuthor: String?,
+    quoteSource: String?,
     onRefreshQuote: () -> Unit,
     onQuoteEnabledChange: (Boolean) -> Unit,
+    onQuoteStyleChange: (QuoteStyle) -> Unit,
 ) {
     // A live specimen of the home quote card. When the switch is off it stays in place with a
     // placeholder in the same typography, but does not react to taps or fetch anything.
@@ -166,6 +173,9 @@ internal fun ColumnScope.QuoteSettingsPage(
         onRefresh = onRefreshQuote,
         interactive = quoteEnabled,
         bold = quoteBold,
+        style = quoteStyle,
+        author = if (quoteEnabled) quoteAuthor else null,
+        source = if (quoteEnabled) quoteSource else null,
     )
     Card(Modifier.fillMaxWidth(), cornerRadius = AppCardRadius) {
         SwitchPreference(
@@ -178,6 +188,68 @@ internal fun ColumnScope.QuoteSettingsPage(
             title = tr("settings.quote_about"),
             summary = tr("settings.quote_description"),
         )
+    }
+    CardSection(title = tr("settings.quote_style")) {
+        Card(Modifier.fillMaxWidth(), cornerRadius = AppCardRadius) {
+            SliderPreference(
+                title = tr("settings.quote_style_font_size"),
+                summary = tr("settings.quote_style_font_size_summary"),
+                valueText = tr("settings.quote_style_font_size_value", quoteStyle.fontSizeSp.roundToInt()),
+                value = quoteStyle.fontSizeSp,
+                valueRange = QuoteStyle.MIN_FONT_SIZE_SP..QuoteStyle.MAX_FONT_SIZE_SP,
+                steps = (QuoteStyle.MAX_FONT_SIZE_SP - QuoteStyle.MIN_FONT_SIZE_SP).toInt() - 1,
+                hapticEffect = SliderDefaults.SliderHapticEffect.Step,
+                onValueChange = { value ->
+                    onQuoteStyleChange(quoteStyle.copy(fontSizeSp = value.roundToInt().toFloat()))
+                },
+            )
+            SliderPreference(
+                title = tr("settings.quote_style_letter_spacing"),
+                summary = tr("settings.quote_style_letter_spacing_summary"),
+                valueText = tr("settings.quote_style_letter_spacing_value",
+                    quoteDecimal(quoteStyle.letterSpacingSp)),
+                value = quoteStyle.letterSpacingSp,
+                valueRange = QuoteStyle.MIN_LETTER_SPACING_SP..QuoteStyle.MAX_LETTER_SPACING_SP,
+                steps = ((QuoteStyle.MAX_LETTER_SPACING_SP - QuoteStyle.MIN_LETTER_SPACING_SP) * 10f).roundToInt() - 1,
+                hapticEffect = SliderDefaults.SliderHapticEffect.Step,
+                onValueChange = { value ->
+                    val spacing = (value * 10f).roundToInt() / 10f
+                    onQuoteStyleChange(quoteStyle.copy(letterSpacingSp = spacing))
+                },
+            )
+            SliderPreference(
+                title = tr("settings.quote_style_line_height"),
+                summary = tr("settings.quote_style_line_height_summary"),
+                valueText = tr("settings.quote_style_line_height_value",
+                    quoteDecimal(quoteStyle.lineHeightScale)),
+                value = quoteStyle.lineHeightScale,
+                valueRange = QuoteStyle.MIN_LINE_HEIGHT_SCALE..QuoteStyle.MAX_LINE_HEIGHT_SCALE,
+                steps = ((QuoteStyle.MAX_LINE_HEIGHT_SCALE - QuoteStyle.MIN_LINE_HEIGHT_SCALE) * 10f).roundToInt() - 1,
+                hapticEffect = SliderDefaults.SliderHapticEffect.Step,
+                onValueChange = { value ->
+                    val scale = (value * 10f).roundToInt() / 10f
+                    onQuoteStyleChange(quoteStyle.copy(lineHeightScale = scale))
+                },
+            )
+            SwitchPreference(
+                title = tr("settings.quote_style_indent"),
+                summary = tr("settings.quote_style_indent_summary"),
+                checked = quoteStyle.indentFirstLine,
+                onCheckedChange = { onQuoteStyleChange(quoteStyle.copy(indentFirstLine = it)) },
+            )
+            SwitchPreference(
+                title = tr("settings.quote_style_author"),
+                summary = tr("settings.quote_style_author_summary"),
+                checked = quoteStyle.showAuthor,
+                onCheckedChange = { onQuoteStyleChange(quoteStyle.copy(showAuthor = it)) },
+            )
+            SwitchPreference(
+                title = tr("settings.quote_style_source"),
+                summary = tr("settings.quote_style_source_summary"),
+                checked = quoteStyle.showSource,
+                onCheckedChange = { onQuoteStyleChange(quoteStyle.copy(showSource = it)) },
+            )
+        }
     }
 }
 
@@ -636,3 +708,7 @@ internal fun DeveloperOptionsPage(
         }
     }
 }
+
+private fun quoteDecimal(value: Float): String =
+    if (value == value.toInt().toFloat()) value.toInt().toString()
+    else String.format(Locale.ROOT, "%.1f", value)

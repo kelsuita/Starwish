@@ -6,8 +6,11 @@ import org.json.JSONObject
 import java.net.HttpURLConnection
 import java.net.URL
 
+/** A Hitokoto sentence and the attribution the endpoint optionally provides. */
+data class HitokotoQuote(val text: String, val author: String?, val source: String?)
+
 /** Request a sentence only on first launch or an explicit tap; never block the UI thread. */
-suspend fun fetchHitokoto(): String? = withContext(Dispatchers.IO) {
+suspend fun fetchHitokoto(): HitokotoQuote? = withContext(Dispatchers.IO) {
     var connection: HttpURLConnection? = null
     try {
         connection = (URL("https://v1.hitokoto.cn/").openConnection() as HttpURLConnection).apply {
@@ -27,7 +30,14 @@ suspend fun fetchHitokoto(): String? = withContext(Dispatchers.IO) {
             }
             builder.toString()
         }
-        JSONObject(body).optString("hitokoto").trim().takeIf { it.isNotEmpty() }
+        val json = JSONObject(body)
+        val text = json.optString("hitokoto").trim().takeIf { it.isNotEmpty() }
+            ?: return@withContext null
+        HitokotoQuote(
+            text = text,
+            author = json.optString("from_who").trim().takeIf { it.isNotEmpty() && it != "null" },
+            source = json.optString("from").trim().takeIf { it.isNotEmpty() && it != "null" },
+        )
     } catch (_: Exception) {
         null
     } finally {

@@ -6,8 +6,13 @@ import androidx.compose.foundation.lazy.items
 import androidx.compose.runtime.*
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.text.AnnotatedString
+import androidx.compose.ui.text.ParagraphStyle
 import androidx.compose.ui.text.font.FontWeight
+import androidx.compose.ui.text.style.TextAlign
+import androidx.compose.ui.text.style.TextIndent
 import androidx.compose.ui.unit.dp
+import androidx.compose.ui.unit.em
 import androidx.compose.ui.unit.sp
 import com.kelsuita.starswish.ui.AppCardRadius
 import com.kelsuita.starswish.ui.CardSection
@@ -35,6 +40,9 @@ internal fun LazyListScope.homePageItems(
     quoteText: String?,
     quoteLoading: Boolean,
     quoteError: Boolean,
+    quoteStyle: QuoteStyle,
+    quoteAuthor: String?,
+    quoteSource: String?,
     onRefreshQuote: () -> Unit,
     captureStatusShown: Boolean,
     captureStatus: @Composable () -> Unit,
@@ -68,7 +76,8 @@ internal fun LazyListScope.homePageItems(
     }
     if (quoteShown) {
         item(key = "home_quote") {
-            QuoteCard(quoteText, quoteLoading, quoteError, onRefreshQuote, bold = boldQuote)
+            QuoteCard(quoteText, quoteLoading, quoteError, onRefreshQuote, bold = boldQuote,
+                style = quoteStyle, author = quoteAuthor, source = quoteSource)
         }
     }
     if (captureStatusShown) item { captureStatus() }
@@ -128,7 +137,31 @@ internal fun QuoteCard(
     onRefresh: () -> Unit,
     interactive: Boolean = true,
     bold: Boolean = false,
+    style: QuoteStyle = QuoteStyle(),
+    author: String? = null,
+    source: String? = null,
 ) {
+    val shown = quote ?: tr("settings.quote_loading")
+    val bodyText = if (style.indentFirstLine && quote != null) {
+        val end = quote.indexOf('\n').let { if (it < 0) quote.length else it }
+        if (end > 0) {
+            AnnotatedString(
+                text = quote,
+                paragraphStyles = listOf(
+                    AnnotatedString.Range(
+                        ParagraphStyle(textIndent = TextIndent(firstLine = 2.em)),
+                        0,
+                        end,
+                    )
+                ),
+            )
+        } else AnnotatedString(quote)
+    } else AnnotatedString(shown)
+    val bodyStyle = MiuixTheme.textStyles.body2.copy(
+        fontSize = style.fontSizeSp.sp,
+        letterSpacing = style.letterSpacingSp.sp,
+        lineHeight = (style.fontSizeSp * style.lineHeightScale).sp,
+    )
     Card(
         Modifier.fillMaxWidth(),
         cornerRadius = AppCardRadius,
@@ -138,14 +171,27 @@ internal fun QuoteCard(
         onClick = if (interactive && !loading) onRefresh else null,
     ) {
         Text(
-            text = quote ?: tr("settings.quote_loading"),
+            text = bodyText,
             modifier = Modifier.fillMaxWidth(),
-            style = MiuixTheme.textStyles.body2,
+            style = bodyStyle,
             color = MiuixTheme.colorScheme.onSurfaceContainer,
             fontFamily = LocalQuoteFont.current,
             fontWeight = if (bold) FontWeight.Bold else null,
-            letterSpacing = 0.8.sp,
         )
+        val attribution = quoteAttribution(author, source, style.showAuthor, style.showSource)
+        if (quote != null && attribution != null) {
+            Text(
+                text = attribution,
+                modifier = Modifier.fillMaxWidth().padding(top = 8.dp),
+                style = bodyStyle.copy(
+                    fontSize = (style.fontSizeSp - 2f).coerceAtLeast(8f).sp,
+                    letterSpacing = 0.4.sp,
+                ),
+                color = MiuixTheme.colorScheme.onSurfaceVariantSummary,
+                fontFamily = LocalQuoteFont.current,
+                textAlign = TextAlign.End,
+            )
+        }
         if (loading || error) {
             Text(
                 text = if (loading) tr("settings.quote_refreshing") else tr("settings.quote_failed"),
@@ -155,5 +201,21 @@ internal fun QuoteCard(
                     else MiuixTheme.colorScheme.error,
             )
         }
+    }
+}
+
+private fun quoteAttribution(
+    author: String?,
+    source: String?,
+    showAuthor: Boolean,
+    showSource: Boolean,
+): String? {
+    val who = author?.trim()?.takeIf { it.isNotEmpty() }?.takeIf { showAuthor }
+    val from = source?.trim()?.takeIf { it.isNotEmpty() }?.takeIf { showSource }
+    if (who == null && from == null) return null
+    return buildString {
+        append("\u2014\u2014")
+        if (who != null) append(' ').append(who)
+        if (from != null) append('\u300a').append(from).append('\u300b')
     }
 }
