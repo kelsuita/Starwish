@@ -223,6 +223,9 @@ internal fun ColumnScope.QuoteSettingsPage(
             checked = quoteEnabled,
             onCheckedChange = onQuoteEnabledChange,
         )
+    }
+    if (!quoteEnabled) return
+    Card(Modifier.fillMaxWidth(), cornerRadius = AppCardRadius) {
         ChoiceDropdownPreference(
             title = tr("settings.quote_service"),
             choices = QuoteService.entries.map { service -> DropdownChoice(quoteServiceName(service)) },
