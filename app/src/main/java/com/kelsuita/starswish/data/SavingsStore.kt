@@ -193,14 +193,9 @@ class SavingsStore(context: Context) {
         // A single-face custom font has no weight to adjust, so older builds could leave a stale
         // value behind. Fold it back to the stock weight once; the slider is disabled from now on.
         val singleWeight = fontChoice == AppFonts.CUSTOM && AppFonts.isSingleWeight(customFile)
-        val storedBoldQuote = prefs.getBoolean("bold_single_weight_quote", false)
         val resetWeight = singleWeight && storedWeight != AppFonts.DEFAULT_WEIGHT
-        val resetBoldQuote = !singleWeight && storedBoldQuote
-        if (resetWeight || resetBoldQuote) {
-            prefs.edit().also {
-                if (resetWeight) it.putInt("font_weight", AppFonts.DEFAULT_WEIGHT)
-                if (resetBoldQuote) it.putBoolean("bold_single_weight_quote", false)
-            }.apply()
+        if (resetWeight) {
+            prefs.edit().putInt("font_weight", AppFonts.DEFAULT_WEIGHT).apply()
         }
         val blurEnabled = blurSupported && prefs.getBoolean("blur_enabled", true)
         return Appearance(
@@ -222,7 +217,7 @@ class SavingsStore(context: Context) {
             fontChoice = fontChoice,
             fontScope = prefs.getInt("font_scope", AppFonts.SCOPE_ALL).coerceIn(0, 3),
             fontWeight = if (singleWeight) AppFonts.DEFAULT_WEIGHT else storedWeight,
-            boldSingleWeightQuote = singleWeight && storedBoldQuote,
+            boldSingleWeightQuote = prefs.getBoolean("bold_single_weight_quote", false),
             swipeBackEnabled = prefs.getBoolean("swipe_back_enabled", true),
             pagerInterceptionMode = prefs.getInt("pager_interception_mode", 1).coerceIn(0, 1),
             uiScale = normalizeUiScale(prefs.getFloat("ui_scale", UI_SCALE_DEFAULT)),

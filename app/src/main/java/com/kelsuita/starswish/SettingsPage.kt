@@ -197,6 +197,7 @@ internal fun ColumnScope.QuoteSettingsPage(
     onQuoteServiceChange: (QuoteService) -> Unit,
     onQuoteSentenceTypesChange: (QuoteSentenceTypes) -> Unit,
     onQuoteEnabledChange: (Boolean) -> Unit,
+    onQuoteBoldChange: (Boolean) -> Unit,
     onQuoteStyleChange: (QuoteStyle) -> Unit,
     onQuoteInteractionChange: (QuoteInteraction) -> Unit,
     onQuotePlacementChange: (QuotePlacement) -> Unit,
@@ -277,6 +278,12 @@ internal fun ColumnScope.QuoteSettingsPage(
                 onValueChange = { value ->
                     onQuoteStyleChange(quoteStyle.copy(fontSizeSp = value.roundToInt().toFloat()))
                 },
+            )
+            SwitchPreference(
+                title = tr("settings.quote_style_bold"),
+                summary = tr("settings.quote_style_bold_summary"),
+                checked = quoteBold,
+                onCheckedChange = onQuoteBoldChange,
             )
             QuoteStyleSliderPreference(
                 title = tr("settings.quote_style_letter_spacing"),
@@ -642,13 +649,12 @@ internal fun ColumnScope.ThemeSettingsPage(
 @Composable
 internal fun FontSettingsPage(
     appearance: Appearance,
-    quoteEnabled: Boolean,
     onUpdateAppearance: (Appearance.() -> Appearance) -> Unit,
     onNotice: (String) -> Unit,
 ) {
     FontPreviewCard()
     Card(Modifier.fillMaxWidth(), cornerRadius = AppCardRadius) {
-        FontPreference(appearance, quoteEnabled, onUpdateAppearance, onNotice)
+        FontPreference(appearance, onUpdateAppearance, onNotice)
     }
 }
 

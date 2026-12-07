@@ -60,8 +60,7 @@ internal fun LazyListScope.homePageItems(
 ) {
     // 珍藏馆 keeps the finished wishes out of the active list (and the banner).
     val activeGoals = goals.filter { !it.archived }
-    // A single-weight custom font cannot vary its outline, so the quote gets synthetic bold when
-    // the user opts in; the switch is only offered while the chosen scope includes the quote.
+    // The sentence style card owns the bold toggle; the same value drives the home and settings cards.
     val boldQuote = appearance.boldQuote
     val goalCard: @Composable (SavingGoal) -> Unit = { goal ->
         GoalCard(goal, accounts, rates = rates,

@@ -1309,6 +1309,11 @@ internal fun SavingsApp(
                             quoteChoice = value
                         }
                     },
+                    onQuoteBoldChange = { value ->
+                        mutate {
+                            store.saveAppearance(store.appearance().copy(boldSingleWeightQuote = value))
+                        }
+                    },
                     onQuoteStyleChange = { value ->
                         mutate {
                             store.saveQuoteStyle(value)
@@ -1367,7 +1372,6 @@ internal fun SavingsApp(
                 )
                 11 -> FontSettingsPage(
                     appearance = appearance,
-                    quoteEnabled = quoteEnabled,
                     onUpdateAppearance = { transform ->
                         mutate { store.saveAppearance(store.appearance().transform()) }
                     },

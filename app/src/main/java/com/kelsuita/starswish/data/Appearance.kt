@@ -47,7 +47,7 @@ data class Appearance(
     val fontScope: Int = AppFonts.SCOPE_ALL,
     /** Base weight of a custom/Noto font; 400 is the stock regular. 100..900 in steps of 100. */
     val fontWeight: Int = AppFonts.DEFAULT_WEIGHT,
-    /** A single-weight custom font can only fake bold, so the quote body is bolded synthetically. */
+    /** Bold the quote body. The legacy field name is kept so existing backups still restore it. */
     val boldSingleWeightQuote: Boolean = false,
     /** Let an edge swipe dismiss the current route, independent of system predictive back. */
     val swipeBackEnabled: Boolean = true,
@@ -59,10 +59,6 @@ data class Appearance(
     val navBadgeEnabled: Boolean = true,
 )
 
-/**
- * A single-weight font can only fake bold, so the quote opts into synthetic bold explicitly.
- * Scope rules match the quote card: the whole-app scope covers it, and so do the quote-only scopes.
- */
+/** The quote body is bolded on request; the setting is shared by the home and settings cards. */
 val Appearance.boldQuote: Boolean
-    get() = boldSingleWeightQuote &&
-        (fontScope == AppFonts.SCOPE_ALL || AppFonts.quoteScoped(fontScope))
+    get() = boldSingleWeightQuote
