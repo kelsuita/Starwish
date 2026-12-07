@@ -22,6 +22,7 @@ import androidx.compose.runtime.setValue
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.text.input.KeyboardType
 import androidx.compose.ui.unit.dp
+import com.kelsuita.starswish.data.UI_SCALE_DEFAULT
 import com.kelsuita.starswish.data.UI_SCALE_MAX
 import com.kelsuita.starswish.data.UI_SCALE_MIN
 import com.kelsuita.starswish.data.normalizeUiScale
@@ -98,7 +99,12 @@ internal fun PageScalePreference(
         backdrop = LocalModalBackdrop.current,
         show = showDialog,
         title = tr("settings.page_scale"),
-        summary = tr("settings.page_scale_range"),
+        summary = tr(
+            "settings.page_scale_range",
+            (UI_SCALE_DEFAULT * 100f).roundToInt(),
+            (UI_SCALE_MIN * 100f).roundToInt(),
+            (UI_SCALE_MAX * 100f).roundToInt(),
+        ),
         onDismissRequest = { showDialog = false },
         onDismissFinished = { holdDown = false },
     ) {
@@ -122,7 +128,10 @@ internal fun PageScalePreference(
             TextButton(
                 text = tr("common.confirm"),
                 onClick = {
-                    commit(input.text.toString().toFloatOrNull() ?: draft)
+                    commit(
+                        input.text.toString().toFloatOrNull()
+                            ?: (UI_SCALE_DEFAULT * 100f).roundToInt().toFloat(),
+                    )
                     showDialog = false
                 },
                 modifier = Modifier.weight(1f),

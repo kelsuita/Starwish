@@ -20,12 +20,19 @@ import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.layout.Row
+import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
+import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.shape.RoundedCornerShape
+import androidx.compose.foundation.text.KeyboardOptions
+import androidx.compose.foundation.text.input.InputTransformation
+import androidx.compose.foundation.text.input.TextFieldLineLimits
+import androidx.compose.foundation.text.input.rememberTextFieldState
+import androidx.compose.foundation.text.input.setTextAndPlaceCursorAtEnd
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.collectAsState
@@ -33,6 +40,7 @@ import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.rememberCoroutineScope
+import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
 import androidx.compose.runtime.staticCompositionLocalOf
 import androidx.compose.ui.Alignment
@@ -48,6 +56,7 @@ import androidx.compose.ui.platform.LocalHapticFeedback
 import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.text.font.FontFamily
 import androidx.compose.ui.text.font.FontWeight
+import androidx.compose.ui.text.input.KeyboardType
 import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
@@ -61,6 +70,7 @@ import kotlin.math.roundToInt
 import kotlinx.coroutines.delay
 import kotlinx.coroutines.launch
 import top.yukonga.miuix.kmp.basic.BasicComponent
+import top.yukonga.miuix.kmp.basic.ButtonDefaults
 import top.yukonga.miuix.kmp.basic.Card
 import top.yukonga.miuix.kmp.basic.CardDefaults
 import top.yukonga.miuix.kmp.basic.DropdownArrowEndAction
@@ -69,6 +79,9 @@ import top.yukonga.miuix.kmp.basic.Icon
 import top.yukonga.miuix.kmp.basic.LinearProgressIndicator
 import top.yukonga.miuix.kmp.basic.SliderDefaults
 import top.yukonga.miuix.kmp.basic.Text
+import top.yukonga.miuix.kmp.basic.TextButton
+import top.yukonga.miuix.kmp.glass.GlassDialog
+import top.yukonga.miuix.kmp.glass.GlassTextField
 import top.yukonga.miuix.kmp.glass.GlassDropdownPopup
 import top.yukonga.miuix.kmp.glass.GlassPopupDefaults
 import top.yukonga.miuix.kmp.glass.GlassPopupItem
@@ -195,6 +208,10 @@ internal fun FontPreference(
     val singleWeight = remember(choice, fontVersion) {
         choice == AppFonts.CUSTOM && AppFonts.isSingleWeight(AppFonts.customFile(context))
     }
+    val weightEnabled = choice != AppFonts.FOLLOW_SYSTEM && !singleWeight
+    var weightDialog by rememberSaveable { mutableStateOf(false) }
+    var weightHoldDown by rememberSaveable { mutableStateOf(false) }
+    val weightInput = rememberTextFieldState()
     // The quote only carries the custom family when the scope reaches it. Offering the switch only
     // while the quote is enabled keeps it from bolding a card nobody can see.
     val boldQuoteVisible = quoteEnabled && singleWeight &&
@@ -368,12 +385,69 @@ internal fun FontPreference(
             appearance.fontWeight,
             tr("theme.font_weight_${appearance.fontWeight}"),
         ),
-        enabled = choice != AppFonts.FOLLOW_SYSTEM && !singleWeight,
+        onClick = if (weightEnabled) {
+            {
+                weightInput.setTextAndPlaceCursorAtEnd(appearance.fontWeight.toString())
+                weightHoldDown = true
+                weightDialog = true
+            }
+        } else {
+            null
+        },
+        holdDownState = weightHoldDown,
+        enabled = weightEnabled,
         valueRange = AppFonts.MIN_WEIGHT.toFloat()..AppFonts.MAX_WEIGHT.toFloat(),
         steps = 7,
         showKeyPoints = true,
         hapticEffect = SliderDefaults.SliderHapticEffect.Step,
     )
+    GlassDialog(
+        backdrop = backdrop,
+        show = weightEnabled && weightDialog,
+        title = tr("theme.font_weight"),
+        summary = tr(
+            "theme.font_weight_range",
+            AppFonts.DEFAULT_WEIGHT,
+            tr("theme.font_weight_${AppFonts.DEFAULT_WEIGHT}"),
+            AppFonts.MIN_WEIGHT,
+            AppFonts.MAX_WEIGHT,
+            100,
+        ),
+        onDismissRequest = { weightDialog = false },
+        onDismissFinished = { weightHoldDown = false },
+    ) {
+        GlassTextField(
+            state = weightInput,
+            inputTransformation = InputTransformation {
+                val text = asCharSequence()
+                if (text.length > 3 || !text.all { it.isDigit() }) revertAllChanges()
+            },
+            modifier = Modifier.fillMaxWidth().padding(bottom = 16.dp),
+            label = tr("theme.font_weight"),
+            lineLimits = TextFieldLineLimits.SingleLine,
+            keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Number),
+        )
+        Row(horizontalArrangement = Arrangement.SpaceBetween) {
+            TextButton(
+                text = tr("common.cancel"),
+                onClick = { weightDialog = false },
+                modifier = Modifier.weight(1f),
+            )
+            Spacer(Modifier.width(20.dp))
+            TextButton(
+                text = tr("common.confirm"),
+                onClick = {
+                    val weight = AppFonts.normalizeWeight(
+                        weightInput.text.toString().toIntOrNull() ?: AppFonts.DEFAULT_WEIGHT,
+                    )
+                    if (weight != appearance.fontWeight) onUpdateAppearance { copy(fontWeight = weight) }
+                    weightDialog = false
+                },
+                modifier = Modifier.weight(1f),
+                colors = ButtonDefaults.textButtonColorsPrimary(),
+            )
+        }
+    }
     AnimatedVisibility(
         visible = boldQuoteVisible,
         enter = expandVertically(expandFrom = Alignment.Top) + fadeIn(),
