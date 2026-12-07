@@ -278,6 +278,8 @@
   "settings.quote_style_author_summary": "在正文下方显示「—— 作者」",
   "settings.quote_style_source": "显示出处",
   "settings.quote_style_source_summary": "在作者后显示《出处》",
+  "settings.quote_style_italic": "署名斜体",
+  "settings.quote_style_italic_summary": "作者与出处使用斜体",
   "settings.theme": "主题",
   "settings.theme_summary": "主题、强调色、首页样式与模糊效果",
   "settings.interaction": "交互",

@@ -11,6 +11,7 @@ data class QuoteStyle(
     val indentFirstLine: Boolean = false,
     val showAuthor: Boolean = false,
     val showSource: Boolean = false,
+    val italicAttribution: Boolean = false,
 ) {
     val isValid: Boolean
         get() = fontSizeSp.isFinite() && fontSizeSp in MIN_FONT_SIZE_SP..MAX_FONT_SIZE_SP &&

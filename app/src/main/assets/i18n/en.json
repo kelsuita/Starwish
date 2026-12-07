@@ -278,6 +278,8 @@
   "settings.quote_style_author_summary": "Show the author below the quote",
   "settings.quote_style_source": "Show source",
   "settings.quote_style_source_summary": "Show the source after the author",
+  "settings.quote_style_italic": "Italic attribution",
+  "settings.quote_style_italic_summary": "Show the author and source in italics",
   "settings.theme": "Theme",
   "settings.theme_summary": "Theme, accent, home style and blur",
   "settings.interaction": "Interaction",

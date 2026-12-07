@@ -8,6 +8,7 @@ import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.text.AnnotatedString
 import androidx.compose.ui.text.ParagraphStyle
+import androidx.compose.ui.text.font.FontStyle
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.text.style.TextIndent
@@ -186,6 +187,7 @@ internal fun QuoteCard(
                 style = bodyStyle.copy(
                     fontSize = (style.fontSizeSp - 2f).coerceAtLeast(8f).sp,
                     letterSpacing = 0.4.sp,
+                    fontStyle = if (style.italicAttribution) FontStyle.Italic else FontStyle.Normal,
                 ),
                 color = MiuixTheme.colorScheme.onSurfaceVariantSummary,
                 fontFamily = LocalQuoteFont.current,

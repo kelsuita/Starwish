@@ -112,7 +112,7 @@ class BackupDataTest {
 
     @Test fun quoteStyleAndAttributionSurviveExportAndImport() {
         val style = QuoteStyle(fontSizeSp = 22f, letterSpacingSp = 1.2f, lineHeightScale = 1.8f,
-            indentFirstLine = true, showAuthor = true, showSource = true)
+            indentFirstLine = true, showAuthor = true, showSource = true, italicAttribution = true)
         val original = backup().copy(hitokotoAuthor = "寂落白", hitokotoSource = "被偷走的那五年", quoteStyle = style)
         val json = original.toJson()
         assertTrue(json.contains("\"quoteStyle\""))

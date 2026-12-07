@@ -249,6 +249,12 @@ internal fun ColumnScope.QuoteSettingsPage(
                 checked = quoteStyle.showSource,
                 onCheckedChange = { onQuoteStyleChange(quoteStyle.copy(showSource = it)) },
             )
+            SwitchPreference(
+                title = tr("settings.quote_style_italic"),
+                summary = tr("settings.quote_style_italic_summary"),
+                checked = quoteStyle.italicAttribution,
+                onCheckedChange = { onQuoteStyleChange(quoteStyle.copy(italicAttribution = it)) },
+            )
         }
     }
 }

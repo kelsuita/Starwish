@@ -92,6 +92,7 @@ class SavingsStore(context: Context) {
         indentFirstLine = prefs.getBoolean("quote_indent_first_line", false),
         showAuthor = prefs.getBoolean("quote_show_author", false),
         showSource = prefs.getBoolean("quote_show_source", false),
+        italicAttribution = prefs.getBoolean("quote_italic_attribution", false),
     ).normalized()
     fun saveQuoteStyle(value: QuoteStyle) {
         val style = value.normalized()
@@ -102,6 +103,7 @@ class SavingsStore(context: Context) {
             .putBoolean("quote_indent_first_line", style.indentFirstLine)
             .putBoolean("quote_show_author", style.showAuthor)
             .putBoolean("quote_show_source", style.showSource)
+            .putBoolean("quote_italic_attribution", style.italicAttribution)
             .apply()
     }
 
@@ -314,6 +316,7 @@ class SavingsStore(context: Context) {
                 .putBoolean("quote_indent_first_line", style.indentFirstLine)
                 .putBoolean("quote_show_author", style.showAuthor)
                 .putBoolean("quote_show_source", style.showSource)
+                .putBoolean("quote_italic_attribution", style.italicAttribution)
         }
         if (backup.quoteEnabled == null) editor.remove("quote_enabled")
         else editor.putBoolean("quote_enabled", backup.quoteEnabled)
