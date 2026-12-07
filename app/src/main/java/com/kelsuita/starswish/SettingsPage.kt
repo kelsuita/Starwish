@@ -625,6 +625,13 @@ internal fun DeveloperOptionsPage(
                             color = MiuixTheme.colorScheme.onSurfaceVariantSummary)
                     },
                 )
+                BasicComponent(
+                    title = "Version code",
+                    endActions = {
+                        Text(BuildConfig.VERSION_CODE.toString(), style = MiuixTheme.textStyles.body2,
+                            color = MiuixTheme.colorScheme.onSurfaceVariantSummary)
+                    },
+                )
             }
         }
     }
