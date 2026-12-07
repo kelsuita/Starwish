@@ -49,7 +49,9 @@ import androidx.compose.ui.Alignment.Companion.CenterHorizontally
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.alpha
 import androidx.compose.ui.draw.clip
-import androidx.compose.ui.geometry.Offset
+
+import androidx.compose.ui.graphics.BlendMode
+import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.ColorFilter
 import androidx.compose.ui.graphics.graphicsLayer
@@ -79,7 +81,6 @@ import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import androidx.compose.ui.util.lerp
 import com.kelsuita.starswish.iosnav.DampedDragAnimation
-import com.kelsuita.starswish.iosnav.InteractiveHighlight
 import com.kyant.backdrop.Backdrop
 import com.kyant.backdrop.backdrops.layerBackdrop
 import com.kyant.backdrop.backdrops.rememberCombinedBackdrop
@@ -127,6 +128,12 @@ internal fun IosLiquidGlassNavigationBar(
     modifier: Modifier = Modifier,
     /** Overrides the system-navigation spacing when the bar is embedded in a preview card. */
     bottomPadding: Dp? = null,
+    /**
+     * Clips the pressed pill to the bar's own capsule. Only used by the settings preview:
+     * there the pill would otherwise overhang into the card background and show the bar's
+     * rounded end inside the magnified pill. The real bar draws the actual page behind it.
+     */
+    clipPillToBar: Boolean = false,
 ) {
     if (items.isEmpty()) return
 
@@ -251,23 +258,6 @@ internal fun IosLiquidGlassNavigationBar(
         dampedDrag.animateToValue(index.toFloat())
     }
 
-    // Keyed on dampedDrag: the position lambda captures it; a stale capture would freeze the press spot.
-    val interactiveHighlight = remember(animationScope, isLtr, dampedDrag) {
-        InteractiveHighlight(
-            animationScope = animationScope,
-            position = { layerSize, _ ->
-                Offset(
-                    x = if (isLtr) {
-                        (dampedDrag.value + 0.5f) * tabWidthPx + panelOffset
-                    } else {
-                        layerSize.width - (dampedDrag.value + 0.5f) * tabWidthPx + panelOffset
-                    },
-                    y = layerSize.height / 2f,
-                )
-            },
-        )
-    }
-
     val navBarBottomPadding =
         WindowInsets.navigationBars.only(WindowInsetsSides.Bottom).asPaddingValues()
             .calculateBottomPadding()
@@ -330,7 +320,6 @@ internal fun IosLiquidGlassNavigationBar(
                                     val width = size.width.coerceAtLeast(1f)
                                     val scale = lerp(1f, 1f + 16.dp.toPx() / width, progress)
                                     scaleX = scale
-                                    scaleY = scale
                                 },
                                 onDrawSurface = { drawRect(containerColor) },
                             )
@@ -356,13 +345,6 @@ internal fun IosLiquidGlassNavigationBar(
                             tabWidthPx = (contentWidthPx / tabsCount).coerceAtLeast(0f)
                         }
                         .graphicsLayer { translationX = panelOffset }
-                        .then(
-                            if (glassActive) {
-                                interactiveHighlight.modifier.then(interactiveHighlight.gestureModifier)
-                            } else {
-                                Modifier
-                            },
-                        )
                         .then(dampedDrag.modifier)
                         .padding(4.dp),
                     verticalAlignment = Alignment.CenterVertically,
@@ -414,7 +396,13 @@ internal fun IosLiquidGlassNavigationBar(
                 }
             }
 
-            if (indicatorTabWidthPx > 0f) {
+            Box(
+                modifier = Modifier
+                    .matchParentSize()
+                    .then(if (clipPillToBar) Modifier.clip(Capsule()) else Modifier),
+                contentAlignment = Alignment.CenterStart,
+            ) {
+                if (indicatorTabWidthPx > 0f) {
                 val tabWidthDp = with(density) { indicatorTabWidthPx.toDp() }
                 Box(
                     modifier = Modifier
@@ -466,6 +454,24 @@ internal fun IosLiquidGlassNavigationBar(
                                             alpha = 1f - progress,
                                         )
                                         drawRect(Color.Black.copy(alpha = 0.03f * progress))
+                                        if (progress > 0f) {
+                                            // Press highlight lives on the magnified capsule only.
+                                            drawRect(
+                                                color = Color.White.copy(alpha = 0.08f * progress),
+                                                blendMode = BlendMode.Plus,
+                                            )
+                                            drawRect(
+                                                brush = Brush.radialGradient(
+                                                    colors = listOf(
+                                                        Color.White.copy(alpha = 0.15f * progress),
+                                                        Color.Transparent,
+                                                    ),
+                                                    center = center,
+                                                    radius = size.minDimension * 1.5f,
+                                                ),
+                                                blendMode = BlendMode.Plus,
+                                            )
+                                        }
                                     },
                                 )
                             } else {
@@ -477,6 +483,7 @@ internal fun IosLiquidGlassNavigationBar(
                         .height(56.dp)
                         .width(tabWidthDp),
                 )
+                }
             }
         }
     }

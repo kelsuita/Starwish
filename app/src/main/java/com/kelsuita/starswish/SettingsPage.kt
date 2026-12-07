@@ -519,6 +519,7 @@ private fun NavigationPreviewCard(
                     iosBarBlurRadiusPx = iosBarBlurRadius.toFloat(),
                     defaultWindowInsetsPadding = false,
                     iosBottomPadding = 0.dp,
+                    iosClipPillToBar = true,
                 )
             }
         }

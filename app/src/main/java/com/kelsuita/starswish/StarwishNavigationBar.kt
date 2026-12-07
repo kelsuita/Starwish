@@ -54,6 +54,8 @@ internal fun StarwishNavigationBar(
     modifier: Modifier = Modifier,
     defaultWindowInsetsPadding: Boolean = true,
     iosBottomPadding: Dp? = null,
+    /** Preview-only: clip the iOS pressed pill to the bar so its rounded end cannot show inside it. */
+    iosClipPillToBar: Boolean = false,
 ) {
     // With a backdrop the stock bar's own fill must stay clear; the texture blur sits underneath.
     val barColor = if (backdrop != null) Color.Transparent else background
@@ -124,6 +126,7 @@ internal fun StarwishNavigationBar(
             barBlurRadiusPx = iosBarBlurRadiusPx,
             modifier = modifier.fillMaxWidth(),
             bottomPadding = iosBottomPadding,
+            clipPillToBar = iosClipPillToBar,
         )
 
         else -> BoxWithConstraints(
