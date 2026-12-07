@@ -132,19 +132,41 @@ data class QuoteSentenceTypes(
     fun normalized(): QuoteSentenceTypes {
         if (all) return QuoteSentenceTypes()
         val valid = selected.filterTo(linkedSetOf()) { it in HitokotoSentenceTypeCodes }
-        return if (valid.isEmpty()) QuoteSentenceTypes() else QuoteSentenceTypes(all = false, selected = valid)
+        return when {
+            valid.size == HitokotoSentenceTypeCodes.size -> QuoteSentenceTypes()
+            valid.isEmpty() -> QuoteSentenceTypes()
+            else -> QuoteSentenceTypes(all = false, selected = valid)
+        }
     }
 
-    /** True only when a concrete category is picked; "全部选择" leaves every category unchecked. */
-    fun isSelected(code: String): Boolean = !all && code in selected
+    /** True for every row while "全部选择" is active, matching the service menu. */
+    fun isSelected(code: String): Boolean = all || code in selected
 
     /** Adds or removes one category, refusing to drop the last concrete category. */
     fun toggled(code: String): QuoteSentenceTypes {
         require(code in HitokotoSentenceTypeCodes)
         val current = normalized()
-        if (current.all) return QuoteSentenceTypes(all = false, selected = setOf(code))
+        // "全部选择" shows every row checked; unchecking one keeps the remaining categories.
+        if (current.all) {
+            return QuoteSentenceTypes(all = false, selected = HitokotoSentenceTypeCodes - code)
+        }
         val next = if (code in current.selected) current.selected - code else current.selected + code
-        return if (next.isEmpty()) current else QuoteSentenceTypes(all = false, selected = next)
+        return when {
+            next.isEmpty() -> current
+            // Picking the last missing category is the same state as "全部选择".
+            next.size == HitokotoSentenceTypeCodes.size -> QuoteSentenceTypes()
+            else -> QuoteSentenceTypes(all = false, selected = next)
+        }
+    }
+
+    /** Toggles "全部选择"; turning it off leaves the first category selected. */
+    fun toggledAll(): QuoteSentenceTypes {
+        val current = normalized()
+        return if (current.all) {
+            QuoteSentenceTypes(all = false, selected = setOf(HitokotoSentenceTypes.first().code))
+        } else {
+            QuoteSentenceTypes()
+        }
     }
 
     /** Null means "do not send `c` at all", which is how the API requests every category. */

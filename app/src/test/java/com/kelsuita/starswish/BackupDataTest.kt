@@ -309,15 +309,18 @@ class BackupDataTest {
         )
     }
 
-    @Test fun quoteSentenceTypesKeepTheLastCategoryAndLeaveAllUnchecked() {
-        assertEquals(QuoteSentenceTypes(all = false, selected = setOf("c")), QuoteSentenceTypes().toggled("c"))
+    @Test fun quoteSentenceTypesKeepTheLastCategoryAndShowAllChecked() {
+        assertEquals(
+            QuoteSentenceTypes(all = false, selected = HitokotoSentenceTypeCodes - "c"),
+            QuoteSentenceTypes().toggled("c"),
+        )
         assertEquals(
             QuoteSentenceTypes(all = false, selected = setOf("a", "b")),
             QuoteSentenceTypes(all = false, selected = setOf("a")).toggled("b"),
         )
         val only = QuoteSentenceTypes(all = false, selected = setOf("a"))
         assertEquals(only, only.toggled("a"))
-        assertFalse(QuoteSentenceTypes().isSelected("a"))
+        assertTrue(QuoteSentenceTypes().isSelected("a"))
         assertTrue(QuoteSentenceTypes(all = false, selected = setOf("a")).isSelected("a"))
     }
 

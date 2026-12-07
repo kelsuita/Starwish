@@ -289,7 +289,7 @@ internal fun ColumnScope.QuoteSettingsPage(
                                 GlassMenuChoice(
                                     text = tr("settings.quote_types_all"),
                                     selected = sentenceTypes.all,
-                                    onClick = { onQuoteSentenceTypesChange(QuoteSentenceTypes()) },
+                                    onClick = { onQuoteSentenceTypesChange(sentenceTypes.toggledAll()) },
                                 ),
                             ),
                             HitokotoSentenceTypes.map { type ->
@@ -401,29 +401,33 @@ internal fun ColumnScope.QuoteSettingsPage(
                         if (quoteStyle.showAuthor) add(tr("settings.quote_signature_author"))
                         if (quoteStyle.showSource) add(tr("settings.quote_signature_source"))
                     }
+                    val allSignature = quoteStyle.allAttribution
                     GroupedChoiceDropdownPreference(
                         title = tr("settings.quote_signature_content"),
                         summary = tr("settings.quote_signature_content_summary"),
-                        valueText = if (signatureParts.isEmpty()) {
-                            tr("settings.quote_signature_none")
-                        } else {
-                            signatureParts.joinToString(" · ")
+                        valueText = when {
+                            allSignature -> tr("settings.quote_signature_all")
+                            signatureParts.isEmpty() -> tr("settings.quote_signature_none")
+                            else -> signatureParts.joinToString(" · ")
                         },
                         groups = listOf(
                             listOf(
                                 GlassMenuChoice(
+                                    text = tr("settings.quote_signature_all"),
+                                    selected = allSignature,
+                                    onClick = { onQuoteStyleChange(quoteStyle.toggledAllAttribution()) },
+                                ),
+                            ),
+                            listOf(
+                                GlassMenuChoice(
                                     text = tr("settings.quote_signature_author"),
                                     selected = quoteStyle.showAuthor,
-                                    onClick = {
-                                        onQuoteStyleChange(quoteStyle.copy(showAuthor = !quoteStyle.showAuthor))
-                                    },
+                                    onClick = { onQuoteStyleChange(quoteStyle.toggledAttributionAuthor()) },
                                 ),
                                 GlassMenuChoice(
                                     text = tr("settings.quote_signature_source"),
                                     selected = quoteStyle.showSource,
-                                    onClick = {
-                                        onQuoteStyleChange(quoteStyle.copy(showSource = !quoteStyle.showSource))
-                                    },
+                                    onClick = { onQuoteStyleChange(quoteStyle.toggledAttributionSource()) },
                                 ),
                             ),
                         ),
@@ -462,32 +466,37 @@ internal fun ColumnScope.QuoteSettingsPage(
                 Card(Modifier.fillMaxWidth(), cornerRadius = AppCardRadius) {
                     // The official multi-select menu keeps its own `selected` flags per item, so both
                     // spots can be on at once. The last remaining spot cannot be switched off.
+                    val placement = quotePlacement.normalized()
                     val placementSummary = buildList {
-                        if (quotePlacement.showOnHome) add(tr("settings.quote_placement_home"))
-                        if (quotePlacement.showOnSettingsTop) add(tr("settings.quote_placement_settings"))
+                        if (placement.showOnHome) add(tr("settings.quote_placement_home"))
+                        if (placement.showOnSettingsTop) add(tr("settings.quote_placement_settings"))
                     }.joinToString(" · ")
+                    val allPlacement = placement.all
                     GroupedChoiceDropdownPreference(
                         title = tr("settings.quote_placement"),
-                        valueText = placementSummary,
+                        valueText = if (allPlacement) {
+                            tr("settings.quote_placement_all")
+                        } else {
+                            placementSummary
+                        },
                         groups = listOf(
                             listOf(
                                 GlassMenuChoice(
+                                    text = tr("settings.quote_placement_all"),
+                                    selected = allPlacement,
+                                    onClick = { onQuotePlacementChange(placement.toggledAll()) },
+                                ),
+                            ),
+                            listOf(
+                                GlassMenuChoice(
                                     text = tr("settings.quote_placement_home"),
-                                    selected = quotePlacement.showOnHome,
-                                    onClick = {
-                                        val next = quotePlacement.copy(showOnHome = !quotePlacement.showOnHome)
-                                        if (next.anySelected) onQuotePlacementChange(next)
-                                    },
+                                    selected = placement.showOnHome,
+                                    onClick = { onQuotePlacementChange(placement.toggledHome()) },
                                 ),
                                 GlassMenuChoice(
                                     text = tr("settings.quote_placement_settings"),
-                                    selected = quotePlacement.showOnSettingsTop,
-                                    onClick = {
-                                        val next = quotePlacement.copy(
-                                            showOnSettingsTop = !quotePlacement.showOnSettingsTop,
-                                        )
-                                        if (next.anySelected) onQuotePlacementChange(next)
-                                    },
+                                    selected = placement.showOnSettingsTop,
+                                    onClick = { onQuotePlacementChange(placement.toggledSettings()) },
                                 ),
                             ),
                         ),

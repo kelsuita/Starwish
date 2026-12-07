@@ -33,6 +33,24 @@ data class QuoteStyle(
             ?: DEFAULT_ATTRIBUTION_FONT_SIZE_SP,
     )
 
+    /** Both attribution parts are on, which is the menu's "全部选择" state. */
+    val allAttribution: Boolean get() = showAuthor && showSource
+
+    /** Toggles the author row; "全部选择" unchecks only the author and keeps the source. */
+    fun toggledAttributionAuthor(): QuoteStyle =
+        if (allAttribution) copy(showAuthor = false, showSource = true)
+        else copy(showAuthor = !showAuthor)
+
+    /** Toggles the source row; "全部选择" unchecks only the source and keeps the author. */
+    fun toggledAttributionSource(): QuoteStyle =
+        if (allAttribution) copy(showAuthor = true, showSource = false)
+        else copy(showSource = !showSource)
+
+    /** Toggles "全部选择"; turning it off leaves the author selected. */
+    fun toggledAllAttribution(): QuoteStyle =
+        if (allAttribution) copy(showAuthor = true, showSource = false)
+        else copy(showAuthor = true, showSource = true)
+
     companion object {
         const val MIN_FONT_SIZE_SP = 10f
         const val MAX_FONT_SIZE_SP = 30f
