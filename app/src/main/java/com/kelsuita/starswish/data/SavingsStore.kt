@@ -147,6 +147,24 @@ class SavingsStore(context: Context) {
             .apply()
     }
 
+    fun quoteService(): QuoteService =
+        QuoteService.entries.getOrElse(prefs.getInt("quote_service", 0)) { QuoteService.HITOKOTO }
+    fun saveQuoteService(value: QuoteService) {
+        prefs.edit().putInt("quote_service", value.ordinal).apply()
+    }
+
+    fun quoteSentenceTypes(): QuoteSentenceTypes = QuoteSentenceTypes(
+        all = prefs.getBoolean("quote_sentence_types_all", true),
+        selected = prefs.getStringSet("quote_sentence_types", emptySet()).orEmpty().toSet(),
+    ).normalized()
+    fun saveQuoteSentenceTypes(value: QuoteSentenceTypes) {
+        val normalized = value.normalized()
+        prefs.edit()
+            .putBoolean("quote_sentence_types_all", normalized.all)
+            .putStringSet("quote_sentence_types", normalized.selected)
+            .apply()
+    }
+
     /** UI language index: an index into [AppLanguage.entries]. */
     fun language(): Int {
         if (prefs.contains("language_v2")) return prefs.getInt("language_v2", 0).coerceIn(0, AppLanguage.entries.lastIndex)
@@ -295,6 +313,8 @@ class SavingsStore(context: Context) {
             hitokotoAuthor = hitokotoAuthor(), hitokotoSource = hitokotoSource(), quoteStyle = quoteStyle(),
             quoteInteraction = quoteInteraction(),
             quotePlacement = quotePlacement(),
+            quoteService = quoteService(),
+            quoteSentenceTypes = quoteSentenceTypes(),
             quoteEnabled = quoteEnabled(), developerMode = developerModeEnabled(),
             webDavBalanceEnabled = webDavBalanceEnabled(), iosBarBlurRadius = iosBarBlurRadius()).validate()
     }
@@ -358,6 +378,14 @@ class SavingsStore(context: Context) {
             val normalized = placement.normalized()
             editor.putBoolean("quote_show_on_home", normalized.showOnHome)
                 .putBoolean("quote_show_on_settings_top", normalized.showOnSettingsTop)
+        }
+        backup.quoteService?.let { service ->
+            editor.putInt("quote_service", service.ordinal)
+        }
+        backup.quoteSentenceTypes?.let { types ->
+            val normalized = types.normalized()
+            editor.putBoolean("quote_sentence_types_all", normalized.all)
+                .putStringSet("quote_sentence_types", normalized.selected)
         }
         if (backup.quoteEnabled == null) editor.remove("quote_enabled")
         else editor.putBoolean("quote_enabled", backup.quoteEnabled)

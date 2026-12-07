@@ -9,11 +9,26 @@ import java.net.URL
 /** A Hitokoto sentence and the attribution the endpoint optionally provides. */
 data class HitokotoQuote(val text: String, val author: String?, val source: String?)
 
-/** Request a sentence only on first launch or an explicit tap; never block the UI thread. */
-suspend fun fetchHitokoto(): HitokotoQuote? = withContext(Dispatchers.IO) {
+/**
+ * Builds the request URL. Hitokoto expects one `c` parameter per category and returns every
+ * category when none is supplied.
+ */
+internal fun hitokotoUrl(types: QuoteSentenceTypes = QuoteSentenceTypes()): String {
+    val query = types.requestCodes()?.joinToString("&") { "c=$it" }.orEmpty()
+    return if (query.isEmpty()) "https://v1.hitokoto.cn/" else "https://v1.hitokoto.cn/?$query"
+}
+
+/**
+ * Request a sentence only on first launch or an explicit tap; never block the UI thread.
+ * [types] narrows the request to the chosen categories, or leaves `c` off to ask for all of them.
+ */
+suspend fun fetchHitokoto(
+    types: QuoteSentenceTypes = QuoteSentenceTypes(),
+): HitokotoQuote? = withContext(Dispatchers.IO) {
+    val url = hitokotoUrl(types)
     var connection: HttpURLConnection? = null
     try {
-        connection = (URL("https://v1.hitokoto.cn/").openConnection() as HttpURLConnection).apply {
+        connection = (URL(url).openConnection() as HttpURLConnection).apply {
             connectTimeout = 5000
             readTimeout = 5000
             requestMethod = "GET"

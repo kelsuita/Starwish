@@ -24,6 +24,10 @@ data class BackupData(
     val quoteInteraction: QuoteInteraction? = null,
     /** Absent in older backups; those keep the device's current card placement. */
     val quotePlacement: QuotePlacement? = null,
+    /** Absent in older backups; those keep the device's current sentence service. */
+    val quoteService: QuoteService? = null,
+    /** Absent in older backups; those keep the device's current sentence categories. */
+    val quoteSentenceTypes: QuoteSentenceTypes? = null,
     /** Stored language choice; an index into [AppLanguage.entries]. */
     val language: Int = 0,
     /** Null means no manual quote choice; the language default then applies. */
@@ -88,6 +92,7 @@ data class BackupData(
         require(hitokotoAuthor == null || (hitokotoAuthor.isNotBlank() && hitokotoAuthor.length <= 200)) { tr("backup.error_quote") }
         require(hitokotoSource == null || (hitokotoSource.isNotBlank() && hitokotoSource.length <= 200)) { tr("backup.error_quote") }
         require(quoteStyle == null || quoteStyle.isValid) { tr("backup.error_settings") }
+        require(quoteSentenceTypes == null || quoteSentenceTypes.isValid) { tr("backup.error_settings") }
         return this
     }
 

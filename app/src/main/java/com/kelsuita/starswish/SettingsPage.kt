@@ -46,9 +46,12 @@ import androidx.compose.ui.unit.DpSize
 import androidx.compose.ui.unit.dp
 import com.kelsuita.starswish.data.AppLanguage
 import com.kelsuita.starswish.data.Appearance
+import com.kelsuita.starswish.data.HitokotoSentenceTypes
 import com.kelsuita.starswish.data.Languages
 import com.kelsuita.starswish.data.QuoteInteraction
 import com.kelsuita.starswish.data.QuotePlacement
+import com.kelsuita.starswish.data.QuoteSentenceTypes
+import com.kelsuita.starswish.data.QuoteService
 import com.kelsuita.starswish.data.QuoteStyle
 import com.kelsuita.starswish.data.SavingGoal
 import com.kelsuita.starswish.data.tr
@@ -187,9 +190,13 @@ internal fun ColumnScope.QuoteSettingsPage(
     quoteStyle: QuoteStyle,
     quoteInteraction: QuoteInteraction,
     quotePlacement: QuotePlacement,
+    quoteService: QuoteService,
+    quoteSentenceTypes: QuoteSentenceTypes,
     quoteAuthor: String?,
     quoteSource: String?,
     onRefreshQuote: () -> Unit,
+    onQuoteServiceChange: (QuoteService) -> Unit,
+    onQuoteSentenceTypesChange: (QuoteSentenceTypes) -> Unit,
     onQuoteEnabledChange: (Boolean) -> Unit,
     onQuoteStyleChange: (QuoteStyle) -> Unit,
     onQuoteInteractionChange: (QuoteInteraction) -> Unit,
@@ -215,10 +222,53 @@ internal fun ColumnScope.QuoteSettingsPage(
             checked = quoteEnabled,
             onCheckedChange = onQuoteEnabledChange,
         )
-        BasicComponent(
-            title = tr("settings.quote_about"),
-            summary = tr("settings.quote_description"),
+        OverlayDropdownMenu(
+            title = tr("settings.quote_service"),
+            summary = quoteServiceName(quoteService),
+            entries = listOf(
+                DropdownEntry(
+                    items = QuoteService.entries.map { service ->
+                        DropdownItem(
+                            text = quoteServiceName(service),
+                            selected = service == quoteService,
+                            onClick = { onQuoteServiceChange(service) },
+                        )
+                    },
+                ),
+            ),
         )
+        if (quoteService == QuoteService.HITOKOTO) {
+            val sentenceTypes = quoteSentenceTypes.normalized()
+            OverlayDropdownMenu(
+                title = tr("settings.quote_types"),
+                summary = if (sentenceTypes.all) {
+                    tr("settings.quote_types_all")
+                } else {
+                    tr("settings.quote_types_selected", sentenceTypes.selected.size)
+                },
+                entries = listOf(
+                    DropdownEntry(
+                        items = listOf(
+                            DropdownItem(
+                                text = tr("settings.quote_types_all"),
+                                selected = sentenceTypes.all,
+                                onClick = { onQuoteSentenceTypesChange(QuoteSentenceTypes()) },
+                            ),
+                        ),
+                    ),
+                    DropdownEntry(
+                        items = HitokotoSentenceTypes.map { type ->
+                            DropdownItem(
+                                text = tr(type.labelKey),
+                                selected = sentenceTypes.isSelected(type.code),
+                                onClick = { onQuoteSentenceTypesChange(sentenceTypes.toggled(type.code)) },
+                            )
+                        },
+                    ),
+                ),
+                collapseOnSelection = false,
+            )
+        }
     }
     CardSection(title = tr("settings.quote_style")) {
         Card(Modifier.fillMaxWidth(), cornerRadius = AppCardRadius) {
@@ -834,6 +884,10 @@ internal fun DeveloperOptionsPage(
             }
         }
     }
+}
+
+private fun quoteServiceName(service: QuoteService): String = when (service) {
+    QuoteService.HITOKOTO -> tr("settings.quote_service_hitokoto")
 }
 
 private fun quoteDecimal(value: Float): String =

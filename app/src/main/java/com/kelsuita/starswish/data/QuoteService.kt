@@ -1,0 +1,71 @@
+package com.kelsuita.starswish.data
+
+import kotlinx.serialization.Serializable
+
+/** The service that supplies sentences. Only Hitokoto exists for now. */
+@Serializable
+enum class QuoteService {
+    HITOKOTO,
+}
+
+/** One sentence category exposed by the Hitokoto API. [labelKey] points at the localized name. */
+data class QuoteSentenceType(val code: String, val labelKey: String)
+
+/**
+ * The sentence categories the Hitokoto API documents, minus 网易云 (`j`): the upstream docs mark
+ * that feed as discontinued, so offering it would produce a switch that can never fetch anything.
+ */
+val HitokotoSentenceTypes: List<QuoteSentenceType> = listOf(
+    QuoteSentenceType("a", "settings.quote_type_animation"),
+    QuoteSentenceType("b", "settings.quote_type_comic"),
+    QuoteSentenceType("c", "settings.quote_type_game"),
+    QuoteSentenceType("d", "settings.quote_type_literature"),
+    QuoteSentenceType("e", "settings.quote_type_original"),
+    QuoteSentenceType("f", "settings.quote_type_web"),
+    QuoteSentenceType("g", "settings.quote_type_other"),
+    QuoteSentenceType("h", "settings.quote_type_film"),
+    QuoteSentenceType("i", "settings.quote_type_poetry"),
+    QuoteSentenceType("k", "settings.quote_type_philosophy"),
+    QuoteSentenceType("l", "settings.quote_type_witty"),
+)
+
+val HitokotoSentenceTypeCodes: Set<String> = HitokotoSentenceTypes.map { it.code }.toSet()
+
+/**
+ * Which Hitokoto categories may be returned. `all` is a separate state from an empty [selected]
+ * set: it lets the UI show every category row unchecked while "全部选择" is the active choice.
+ */
+@Serializable
+data class QuoteSentenceTypes(
+    val all: Boolean = true,
+    val selected: Set<String> = emptySet(),
+) {
+    val isValid: Boolean
+        get() = selected.all { it in HitokotoSentenceTypeCodes } && (all || selected.isNotEmpty())
+
+    /** Drops unknown or contradictory values from a stored or imported preference. */
+    fun normalized(): QuoteSentenceTypes {
+        if (all) return QuoteSentenceTypes()
+        val valid = selected.filterTo(linkedSetOf()) { it in HitokotoSentenceTypeCodes }
+        return if (valid.isEmpty()) QuoteSentenceTypes() else QuoteSentenceTypes(all = false, selected = valid)
+    }
+
+    /** True only when a concrete category is picked; "全部选择" leaves every category unchecked. */
+    fun isSelected(code: String): Boolean = !all && code in selected
+
+    /** Adds or removes one category, refusing to drop the last concrete category. */
+    fun toggled(code: String): QuoteSentenceTypes {
+        require(code in HitokotoSentenceTypeCodes)
+        val current = normalized()
+        if (current.all) return QuoteSentenceTypes(all = false, selected = setOf(code))
+        val next = if (code in current.selected) current.selected - code else current.selected + code
+        return if (next.isEmpty()) current else QuoteSentenceTypes(all = false, selected = next)
+    }
+
+    /** Null means "do not send `c` at all", which is how the API requests every category. */
+    fun requestCodes(): List<String>? {
+        val current = normalized()
+        if (current.all) return null
+        return HitokotoSentenceTypes.map { it.code }.filter { it in current.selected }
+    }
+}

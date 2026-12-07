@@ -196,6 +196,66 @@ class BackupDataTest {
         assertEquals(QuotePlacement(showOnHome = true, showOnSettingsTop = false), placement)
     }
 
+    @Test fun quoteServiceSurvivesExportAndImport() {
+        val original = backup().copy(quoteService = QuoteService.HITOKOTO)
+        val json = original.toJson()
+        assertTrue(json.contains("\"quoteService\": \"HITOKOTO\""))
+        assertEquals(original, BackupData.fromJson(json))
+    }
+
+    @Test fun oldBackupWithoutQuoteServiceKeepsDeviceBehavior() {
+        val json = backup().copy(quoteService = QuoteService.HITOKOTO).toJson()
+            .replace(Regex(""",\s*"quoteService"\s*:\s*"[^"]*""""), "")
+        assertFalse(json.contains("quoteService"))
+        assertNull(BackupData.fromJson(json).quoteService)
+    }
+
+    @Test fun quoteSentenceTypesSurviveExportAndImport() {
+        val original = backup().copy(
+            quoteSentenceTypes = QuoteSentenceTypes(all = false, selected = setOf("a", "i")),
+        )
+        val json = original.toJson()
+        assertTrue(json.contains("\"quoteSentenceTypes\""))
+        assertEquals(original, BackupData.fromJson(json))
+    }
+
+    @Test fun oldBackupWithoutQuoteSentenceTypesKeepsDeviceBehavior() {
+        val json = backup().copy(
+            quoteSentenceTypes = QuoteSentenceTypes(all = false, selected = setOf("a")),
+        ).toJson().replace(Regex(""",\s*"quoteSentenceTypes"\s*:\s*\{[^}]*\}"""), "")
+        assertFalse(json.contains("quoteSentenceTypes"))
+        assertNull(BackupData.fromJson(json).quoteSentenceTypes)
+    }
+
+    @Test fun quoteSentenceTypesNormalizeAllAndUnknownCodes() {
+        assertEquals(QuoteSentenceTypes(), QuoteSentenceTypes(all = true, selected = setOf("a")).normalized())
+        assertEquals(QuoteSentenceTypes(), QuoteSentenceTypes(all = false, selected = setOf("j")).normalized())
+        assertEquals(QuoteSentenceTypes(), QuoteSentenceTypes(all = false, selected = emptySet()).normalized())
+        assertEquals(
+            QuoteSentenceTypes(all = false, selected = setOf("a")),
+            QuoteSentenceTypes(all = false, selected = setOf("a", "j")).normalized(),
+        )
+    }
+
+    @Test fun quoteSentenceTypesKeepTheLastCategoryAndLeaveAllUnchecked() {
+        assertEquals(QuoteSentenceTypes(all = false, selected = setOf("c")), QuoteSentenceTypes().toggled("c"))
+        assertEquals(
+            QuoteSentenceTypes(all = false, selected = setOf("a", "b")),
+            QuoteSentenceTypes(all = false, selected = setOf("a")).toggled("b"),
+        )
+        val only = QuoteSentenceTypes(all = false, selected = setOf("a"))
+        assertEquals(only, only.toggled("a"))
+        assertFalse(QuoteSentenceTypes().isSelected("a"))
+        assertTrue(QuoteSentenceTypes(all = false, selected = setOf("a")).isSelected("a"))
+    }
+
+    @Test fun invalidQuoteSentenceTypesAreRejected() {
+        val emptySelection = backup().copy(
+            quoteSentenceTypes = QuoteSentenceTypes(all = false, selected = emptySet()),
+        )
+        assertThrows(IllegalArgumentException::class.java) { emptySelection.toJson() }
+    }
+
     @Test fun backupIncludesAllSettings() {
         val original = backup().copy(
             appearance = backup().appearance.copy(bannerAllGoals = true, collapseCardActions = true,
