@@ -177,6 +177,7 @@
   "goal.new_goal": "New goal",
   "goal.new_wish": "New wish",
   "goal.no_linked_accounts": "This wish has no linked accounts yet",
+  "goal.note_placeholder": "Note (optional)",
   "goal.start_now": "Start saving now",
   "goal.start_wish": "Start this wish",
   "goal.target_amount": "Goal amount",

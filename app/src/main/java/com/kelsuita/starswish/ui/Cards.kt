@@ -539,6 +539,12 @@ private const val KnownCreationTime = 946_684_800_000L
         if (saved != null) AnimatedProgressBar(progress, accentColor, MiuixTheme.colorScheme.secondaryContainer,
             Modifier.semantics { contentDescription = tr("home.progress_percent", percentLabel) },
             height = 6.dp)
+        // The note belongs to the wish, not to its progress: show it on active and vault cards alike,
+        // and keep its own line breaks instead of truncating what the user wrote.
+        if (goal.note.isNotBlank()) {
+            Text(goal.note, style = MiuixTheme.textStyles.body2,
+                color = MiuixTheme.colorScheme.onSurfaceVariantSummary)
+        }
         if (!collapseActions) {
             // At the target the read shrinks to half a row so 苦尽甘来 can sit beside it; a vault
             // card keeps neither, only the edit / delete pair.

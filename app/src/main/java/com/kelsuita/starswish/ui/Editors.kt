@@ -199,6 +199,7 @@ import top.yukonga.miuix.kmp.theme.ThemePaletteStyle
     val amountState = key(existing?.id) { rememberTextFieldState(existing?.let { Money.input(it.target, it.currency) }.orEmpty()) }
     var currency by rememberSaveable(existing?.id) { mutableStateOf(existing?.currency ?: CNY) }
     val dateState = key(existing?.id) { rememberTextFieldState(existing?.deadline.orEmpty()) }
+    val noteState = key(existing?.id) { rememberTextFieldState(existing?.note.orEmpty()) }
     var selected by rememberSaveable(existing?.id) { mutableStateOf(existing?.accountIds?.toList() ?: emptyList<String>()) }
     var growth by rememberSaveable(existing?.id) { mutableStateOf(existing?.mode == GoalMode.GROWTH) }
     var titleError by remember { mutableStateOf("") }
@@ -246,7 +247,8 @@ import top.yukonga.miuix.kmp.theme.ThemePaletteStyle
                             selected.toSet(), mode, if (growth) links.sumOf { it.baseline } else 0, date,
                             existing?.colorIndex ?: 0, links = links, archived = existing?.archived ?: false,
                             archivedAt = existing?.archivedAt ?: 0L,
-                            deletedLinkedAccounts = existing?.deletedLinkedAccounts.orEmpty(), currency = currency))
+                            deletedLinkedAccounts = existing?.deletedLinkedAccounts.orEmpty(), currency = currency,
+                            note = noteState.text.toString().trim()))
                     }
                 }, modifier = Modifier.weight(1f),
                     role = GlassDialogButtonRole.Primary)
@@ -274,6 +276,9 @@ import top.yukonga.miuix.kmp.theme.ThemePaletteStyle
             keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Ascii),
             colors = dialogFieldColors(dateError.isNotEmpty()))
         FieldError(dateError)
+        GlassTextField(state = noteState, inputTransformation = InputTransformation.maxLengthTrim(500),
+            label = tr("goal.note_placeholder"),
+            lineLimits = TextFieldLineLimits.MultiLine(minHeightInLines = 1, maxHeightInLines = 6))
         CardSection(title = tr("goal.linked_accounts")) {
             if (accounts.isEmpty()) {
                 Note(tr("goal.no_accounts"))

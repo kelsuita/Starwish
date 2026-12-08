@@ -7,7 +7,8 @@ import org.junit.Test
 class BackupDataTest {
     private fun backup() = BackupData(exportedAt = 1,
         accounts = listOf(BankAccount("account", "储蓄账户", 123456, 1)),
-        goals = listOf(SavingGoal("goal", "旅行", 500000, setOf("account"), GoalMode.GROWTH, 100000, "2027-01-01")),
+        goals = listOf(SavingGoal("goal", "旅行", 500000, setOf("account"), GoalMode.GROWTH, 100000, "2027-01-01",
+            note = "记得带相机")),
         appearance = Appearance(themeMode = 2, featuredGoalId = "goal", pureBlackBackground = true,
             predictiveBackEnabled = false),
         hitokoto = "慢慢来，比较快。",
@@ -18,6 +19,17 @@ class BackupDataTest {
         val original = backup()
         assertEquals(original, BackupData.fromJson(original.toJson()))
         assertEquals(original, BackupData.fromJson("\uFEFF" + original.toJson()))
+    }
+
+    @Test fun legacyGoalWithoutNoteLoadsWithEmptyNote() {
+        val legacy = backup().toJson().replace(Regex(",\\s*\"note\":\\s*\"[^\"]*\""), "")
+        assertEquals("", BackupData.fromJson(legacy).goals.single().note)
+    }
+
+    @Test fun goalNoteKeepsLineBreaksUpToFiveHundredCharacters() {
+        val note = ("旅行前记得带相机、充电器和备用电池。\n").repeat(16).take(500)
+        val original = backup().copy(goals = listOf(backup().goals.single().copy(note = note)))
+        assertEquals(original, BackupData.fromJson(original.toJson()))
     }
 
     @Test fun emptyBackupIsValid() {
@@ -411,6 +423,7 @@ class BackupDataTest {
             original.copy(accounts = emptyList()),
             original.copy(goals = listOf(original.goals.first().copy(target = 0))),
             original.copy(goals = listOf(original.goals.first().copy(deadline = "2027-13-30"))),
+            original.copy(goals = listOf(original.goals.first().copy(note = "x".repeat(501)))),
             original.copy(appearance = Appearance(accentIndex = 10)),
             original.copy(appearance = Appearance(bannerDecimals = 6)),
             original.copy(appearance = Appearance(fontWeight = 50)),

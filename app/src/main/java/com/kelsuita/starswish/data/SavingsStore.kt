@@ -472,7 +472,7 @@ class SavingsStore(context: Context) {
                         linksFrom(o, accountIds), o.optBoolean("archived", false), o.optLong("archivedAt", 0L),
                         o.optJSONObject("deletedLinkedAccounts")?.let { names ->
                             names.keys().asSequence().associateWith { names.getString(it) }
-                        }.orEmpty(), o.optString("currency", CNY))
+                        }.orEmpty(), o.optString("currency", CNY), o.optString("note", ""))
                 }
             }.getOrNull()
         }
@@ -497,6 +497,7 @@ class SavingsStore(context: Context) {
     @Synchronized fun saveGoal(goal: SavingGoal) {
         require(goal.currency in SavingsCurrencies)
         require(goal.title.isNotBlank() && goal.title.length <= 40)
+        require(goal.note.length <= 500)
         require(goal.target in 1..Money.MAX_CENTS)
         // One parse of the account list serves the whole check; asking accounts() per linked id
         // re-parsed the stored JSON once for every account the wish uses.
@@ -693,6 +694,7 @@ class SavingsStore(context: Context) {
         .put("mode", goal.mode.name).put("baseline", goal.baseline).put("deadline", goal.deadline)
         .put("colorIndex", goal.colorIndex).put("createdAt", goal.createdAt).put("archived", goal.archived).put("archivedAt", goal.archivedAt)
         .put("deletedLinkedAccounts", JSONObject(goal.deletedLinkedAccounts)).put("currency", goal.currency)
+        .put("note", goal.note)
         .put("links", JSONArray().apply { goal.links.forEach { link ->
             put(JSONObject().put("accountId", link.accountId).put("mode", link.mode.name)
                 .put("baseline", link.baseline).put("baselineAt", link.baselineAt))

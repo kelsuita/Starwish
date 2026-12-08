@@ -82,6 +82,8 @@ data class SavingGoal(
     /** Display names of accounts detached by deletion while this wish was in the vault. */
     val deletedLinkedAccounts: Map<String, String> = emptyMap(),
     val currency: String = CNY,
+    /** Free-form note shown under the progress bar; empty for wishes written before it existed. */
+    val note: String = "",
 ) {
     /** Growth snapshots stay in the linked account's native minor units. */
     fun convertedSaved(accounts: List<BankAccount>, rates: ExchangeRates): Long? {
