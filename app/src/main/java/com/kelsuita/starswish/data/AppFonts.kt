@@ -46,9 +46,8 @@ object AppFonts {
     const val MIN_WEIGHT = 100
     const val MAX_WEIGHT = 900
 
-    /** Snaps a stored value onto the 100-step ladder the slider offers. */
-    fun normalizeWeight(weight: Int): Int =
-        ((weight.coerceIn(MIN_WEIGHT, MAX_WEIGHT) + 50) / 100 * 100).coerceIn(MIN_WEIGHT, MAX_WEIGHT)
+    /** Keeps a stored weight inside the supported range; any integer is a valid weight. */
+    fun normalizeWeight(weight: Int): Int = weight.coerceIn(MIN_WEIGHT, MAX_WEIGHT)
 
     /** The whole app: every Miuix text style gets the family. */
     const val SCOPE_ALL = 0
@@ -196,26 +195,54 @@ object AppFonts {
     val NOTO_WEIGHT_RANGE = 400..900
 
     /**
-     * Snaps a font's raw `wght` range onto the 100-step ladder, or null when the range cannot offer
-     * even one step. A font that stops at 700 must not leave 800/900 on the slider doing nothing,
-     * and a file that starts at 500 must not claim 400 is available.
+     * Turns a font's raw `wght` range into the integers the slider may show, or null when the
+     * range cannot offer even one step. Bounds are rounded inward so the slider never claims a
+     * weight the font cannot draw.
      */
-    internal fun snapWeightRange(min: Float, max: Float): IntRange? {
+    internal fun continuousWeightRange(min: Float, max: Float): IntRange? {
         if (!min.isFinite() || !max.isFinite()) return null
-        val start = (ceil(min / 100f).toInt() * 100).coerceIn(MIN_WEIGHT, MAX_WEIGHT)
-        val end = (floor(max / 100f).toInt() * 100).coerceIn(MIN_WEIGHT, MAX_WEIGHT)
+        val start = ceil(min).toInt().coerceIn(MIN_WEIGHT, MAX_WEIGHT)
+        val end = floor(max).toInt().coerceIn(MIN_WEIGHT, MAX_WEIGHT)
         return if (start < end) start..end else null
     }
 
+    private var cachedRangeFile: File? = null
+    private var cachedRangeStamp = Long.MIN_VALUE
+    private var cachedRange: IntRange? = null
+
     /** The slider range a custom file can actually draw, or null when it has a single face. */
-    fun customWeightRange(file: File): IntRange? =
-        wghtRange(file)?.let { snapWeightRange(it.start, it.endInclusive) }
+    fun customWeightRange(file: File): IntRange? {
+        // The slider writes on every step while dragging; read the font header only when the file
+        // itself changes instead of on each prefs write.
+        val stamp = file.length() xor file.lastModified()
+        if (file == cachedRangeFile && stamp == cachedRangeStamp) return cachedRange
+        val range = wghtRange(file)?.let { continuousWeightRange(it.start, it.endInclusive) }
+        cachedRangeFile = file
+        cachedRangeStamp = stamp
+        cachedRange = range
+        return range
+    }
 
     /** The slider range for [choice], or null when the slider should stay disabled. */
     fun weightRange(context: Context, choice: Int): IntRange? = when (choice) {
         NOTO_SERIF -> NOTO_WEIGHT_RANGE
         CUSTOM -> customWeightRange(customFile(context))
         else -> null
+    }
+
+    /** The Noto files that actually exist as separate static faces. */
+    private val NOTO_FACES = listOf(400, 500, 700, 900)
+
+    /**
+     * The standard 100-step name closest to [weight], used only for the right-hand label. Noto has
+     * files at 400/500/700/900, so it must pick one of those instead of naming a missing 600 face.
+     */
+    fun nearestStandardWeight(choice: Int, weight: Int): Int {
+        val clamped = weight.coerceIn(MIN_WEIGHT, MAX_WEIGHT)
+        if (choice == NOTO_SERIF) {
+            return NOTO_FACES.minByOrNull { abs(it - clamped) } ?: DEFAULT_WEIGHT
+        }
+        return ((clamped + 50) / 100 * 100).coerceIn(MIN_WEIGHT, MAX_WEIGHT)
     }
 
     /**

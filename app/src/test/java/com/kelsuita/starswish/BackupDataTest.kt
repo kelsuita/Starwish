@@ -21,6 +21,11 @@ class BackupDataTest {
         assertEquals(original, BackupData.fromJson("\uFEFF" + original.toJson()))
     }
 
+    @Test fun arbitraryFontWeightSurvivesBackup() {
+        val original = backup().let { it.copy(appearance = it.appearance.copy(fontWeight = 437)) }
+        assertEquals(original, BackupData.fromJson(original.toJson()))
+    }
+
     @Test fun legacyGoalWithoutNoteLoadsWithEmptyNote() {
         val legacy = backup().toJson().replace(Regex(",\\s*\"note\":\\s*\"[^\"]*\""), "")
         assertEquals("", BackupData.fromJson(legacy).goals.single().note)
@@ -445,7 +450,6 @@ class BackupDataTest {
             original.copy(appearance = Appearance(accentIndex = 10)),
             original.copy(appearance = Appearance(bannerDecimals = 6)),
             original.copy(appearance = Appearance(fontWeight = 50)),
-            original.copy(appearance = Appearance(fontWeight = 350)),
             original.copy(appearance = Appearance(uiScale = 0.79f)),
             original.copy(appearance = Appearance(uiScale = 1.11f)),
             original.copy(appearance = Appearance(featuredGoalId = "missing")),

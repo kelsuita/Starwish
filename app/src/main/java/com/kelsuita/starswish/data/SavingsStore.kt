@@ -262,8 +262,8 @@ class SavingsStore(context: Context) {
             value.paletteStyle in 0..PALETTE_STYLE_MAX && value.colorSpec in 0..1 && value.floatingNavBarStyle in 0..2 &&
             value.pagerInterceptionMode in 0..1 && value.uiScale.isFinite() &&
             value.uiScale in UI_SCALE_MIN..UI_SCALE_MAX &&
-            value.bannerDecimals in 0..5 && value.fontWeight in AppFonts.MIN_WEIGHT..AppFonts.MAX_WEIGHT &&
-            value.fontWeight % 100 == 0)
+            value.bannerDecimals in 0..5 &&
+            value.fontWeight in AppFonts.MIN_WEIGHT..AppFonts.MAX_WEIGHT)
         // The choice is stored as picked, even while its download is still running; appearance()
         // decides whether the files are really there when the UI reads it back.
         val fontChoice = value.fontChoice.coerceIn(0, 2)

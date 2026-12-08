@@ -87,7 +87,6 @@ data class BackupData(
             appearance.uiScale.isFinite() && appearance.uiScale in UI_SCALE_MIN..UI_SCALE_MAX &&
             appearance.bannerDecimals in 0..5 &&
             appearance.fontWeight in AppFonts.MIN_WEIGHT..AppFonts.MAX_WEIGHT &&
-            appearance.fontWeight % 100 == 0 &&
             (appearance.featuredGoalId.isEmpty() || appearance.featuredGoalId.length <= 128) &&
             (appearance.featuredGoalId.isEmpty() || goals.any { it.id == appearance.featuredGoalId })) {
             tr("backup.error_appearance")
