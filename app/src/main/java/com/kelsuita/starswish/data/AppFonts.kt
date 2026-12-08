@@ -69,8 +69,11 @@ object AppFonts {
     /** Roughly what the four Noto weights weigh, shown when the whole set is deleted. */
     const val NOTO_DOWNLOAD_MB = NOTO_WEIGHT_MB * 4
 
-    private const val MIN_FONT_BYTES = 256L * 1024
-    private const val MAX_CUSTOM_BYTES = 64L * 1024 * 1024
+    // Noto downloads stay guarded against captive-portal pages; a user-picked font may be a
+    // small Latin face, so the custom import accepts much smaller files.
+    private const val MIN_NOTO_BYTES = 256L * 1024
+    private const val MIN_CUSTOM_BYTES = 16L * 1024
+    private const val MAX_CUSTOM_BYTES = 128L * 1024 * 1024
 
     /** The Noto Serif CJK SC weights the UI actually asks for, downloaded in this order. */
     private val NotoWeights = listOf(
@@ -95,13 +98,15 @@ object AppFonts {
 
     fun customFile(context: Context): File = File(directory(context), "custom-font")
 
-    fun notoDownloaded(context: Context): Boolean = notoFiles(context).all { (file, _) -> isUsable(file) }
+    fun notoDownloaded(context: Context): Boolean = notoFiles(context).all { (file, _) -> isUsableNoto(file) }
 
     /** Data the next Noto download will use: only the weights still missing are fetched. */
     fun notoDownloadMb(context: Context): Int =
-        (notoFiles(context).count { (file, _) -> !isUsable(file) } * NOTO_WEIGHT_MB).coerceAtLeast(NOTO_WEIGHT_MB)
+        (notoFiles(context).count { (file, _) -> !isUsableNoto(file) } * NOTO_WEIGHT_MB).coerceAtLeast(NOTO_WEIGHT_MB)
 
-    private fun isUsable(file: File): Boolean = file.isFile && file.length() >= MIN_FONT_BYTES
+    private fun isUsableNoto(file: File): Boolean = file.isFile && file.length() >= MIN_NOTO_BYTES
+
+    private fun isUsableCustom(file: File): Boolean = file.isFile && file.length() >= MIN_CUSTOM_BYTES
 
     /** The weights the UI asks for; a variable custom font is instantiated once per entry. */
     private val UiWeights = listOf(
@@ -245,7 +250,7 @@ object AppFonts {
     private fun notoFamily(context: Context, baseWeight: Int): FontFamily? {
         // An install that predates a newly added weight still gets the weights it has, so bumping
         // the set does not swap everyone back to the system font.
-        val usable = notoFiles(context).filter { (file, _) -> isUsable(file) }
+        val usable = notoFiles(context).filter { (file, _) -> isUsableNoto(file) }
             .sortedBy { (_, weight) -> weight.weight }
         if (usable.isEmpty()) return null
         return FontFamily(
@@ -281,7 +286,7 @@ object AppFonts {
         val family = runCatching {
             when (choice) {
                 NOTO_SERIF -> notoFamily(context, weight)
-                else -> if (!isUsable(files[0])) null else customFamily(files[0], weight)
+                else -> if (!isUsableCustom(files[0])) null else customFamily(files[0], weight)
             }
         }.getOrNull()
         cachedChoice = choice
@@ -300,7 +305,7 @@ object AppFonts {
     suspend fun downloadNoto(context: Context, onProgress: (Float, String?) -> Unit) {
         withContext(Dispatchers.IO) {
             val files = notoFiles(context)
-            val pending = files.filterNot { (file, _) -> isUsable(file) }
+            val pending = files.filterNot { (file, _) -> isUsableNoto(file) }
             val simplified = Languages.current == AppLanguage.SimplifiedChinese
             val probeName = pending.firstOrNull()?.first?.name
             val routes = if (simplified && probeName != null) {
@@ -359,7 +364,7 @@ object AppFonts {
                         }
                     }
                 }
-                if (temp.length() < MIN_FONT_BYTES) throw IOException("font file too small")
+                if (temp.length() < MIN_CUSTOM_BYTES) throw IOException("font file too small")
                 // Parsing here keeps a non-font file from replacing a working one.
                 Typeface.createFromFile(temp)
                 if (!temp.renameTo(customFile(context))) throw IOException("cannot store font")
@@ -473,7 +478,7 @@ object AppFonts {
                                 written += read
                                 if (total > 0) onProgress((written.toFloat() / total).coerceIn(0f, 1f))
                             }
-                            if (written < MIN_FONT_BYTES) throw IOException("short font file")
+                            if (written < MIN_NOTO_BYTES) throw IOException("short font file")
                             if (total > 0 && written < total) throw IOException("truncated font file")
                         }
                     }

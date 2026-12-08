@@ -406,7 +406,7 @@
   "theme.font_selecting_route": "ダウンロード経路をテスト中…",
   "theme.font_downloading": "フォントをダウンロード中",
   "theme.font_file_invalid": "このフォントファイルを読み込めません",
-  "theme.font_file_too_large": "フォントファイルが大きすぎます（上限 64 MB）",
+  "theme.font_file_too_large": "フォントファイルが大きすぎます（上限 128 MB）",
   "theme.font_missing_weights": "フォントファイルに必要なウェイトが含まれていません。一部の表示に影響する場合があります。",
   "theme.font_noto_long_press": "長押しでフォントファイルを削除",
   "theme.font_noto_resume": "ダウンロードが完了していません。タップして再開",

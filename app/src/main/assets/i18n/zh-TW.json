@@ -406,7 +406,7 @@
   "theme.font_selecting_route": "正在測試下載線路…",
   "theme.font_downloading": "正在下載字型",
   "theme.font_file_invalid": "無法讀取這個字型檔案",
-  "theme.font_file_too_large": "字型檔案過大（上限 64 MB）",
+  "theme.font_file_too_large": "字型檔案過大（上限 128 MB）",
   "theme.font_missing_weights": "字型檔案缺少介面所需的字重，部分文字顯示可能受影響。",
   "theme.font_noto_long_press": "長按以刪除字型檔案",
   "theme.font_noto_resume": "下載未完成，點擊繼續下載",
