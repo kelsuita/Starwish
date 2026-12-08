@@ -196,12 +196,15 @@ internal fun FontPreference(
     val customFamily = remember(choice, fontVersion, appearance.fontWeight) {
         if (choice == AppFonts.CUSTOM) AppFonts.load(context, AppFonts.CUSTOM, appearance.fontWeight) else null
     }
-    // A static custom file has one face, so the slider cannot change the outline; disable it and
-    // say why instead of offering a control that only writes a value nobody can see.
-    val singleWeight = remember(choice, fontVersion) {
-        choice == AppFonts.CUSTOM && AppFonts.isSingleWeight(AppFonts.customFile(context))
+    // Only offer the weights the chosen font can actually draw: no lighter-than-Regular steps for
+    // Noto, and no steps past a custom font's own wght range. A single-face file has no range, so
+    // the slider stays disabled and says why instead of writing a value nobody can see.
+    val weightRange = remember(choice, fontVersion) {
+        AppFonts.weightRange(context, choice)
     }
-    val weightEnabled = choice != AppFonts.FOLLOW_SYSTEM && !singleWeight
+    val weightEnabled = weightRange != null
+    val sliderRange = weightRange ?: (AppFonts.MIN_WEIGHT..AppFonts.MAX_WEIGHT)
+    val sliderWeight = appearance.fontWeight.coerceIn(sliderRange)
     var weightDialog by rememberSaveable { mutableStateOf(false) }
     var weightHoldDown by rememberSaveable { mutableStateOf(false) }
     val weightInput = rememberTextFieldState()
@@ -358,25 +361,25 @@ internal fun FontPreference(
         },
     )
     SliderPreference(
-        value = appearance.fontWeight.toFloat(),
+        value = sliderWeight.toFloat(),
         onValueChange = { value ->
-            val weight = (value / 100f).roundToInt() * 100
+            val weight = ((value / 100f).roundToInt() * 100).coerceIn(sliderRange)
             if (weight != appearance.fontWeight) onUpdateAppearance { copy(fontWeight = weight) }
         },
         title = tr("theme.font_weight"),
         summary = when {
             choice == AppFonts.FOLLOW_SYSTEM -> tr("theme.font_weight_unavailable")
-            singleWeight -> tr("theme.font_weight_single")
+            !weightEnabled -> tr("theme.font_weight_single")
             else -> tr("theme.font_weight_summary")
         },
-        valueText = if (singleWeight) null else tr(
+        valueText = if (!weightEnabled) null else tr(
             "theme.font_weight_value",
-            appearance.fontWeight,
-            tr("theme.font_weight_${appearance.fontWeight}"),
+            sliderWeight,
+            tr("theme.font_weight_$sliderWeight"),
         ),
         onClick = if (weightEnabled) {
             {
-                weightInput.setTextAndPlaceCursorAtEnd(appearance.fontWeight.toString())
+                weightInput.setTextAndPlaceCursorAtEnd(sliderWeight.toString())
                 weightHoldDown = true
                 weightDialog = true
             }
@@ -385,8 +388,8 @@ internal fun FontPreference(
         },
         holdDownState = weightHoldDown,
         enabled = weightEnabled,
-        valueRange = AppFonts.MIN_WEIGHT.toFloat()..AppFonts.MAX_WEIGHT.toFloat(),
-        steps = 7,
+        valueRange = sliderRange.first.toFloat()..sliderRange.last.toFloat(),
+        steps = ((sliderRange.last - sliderRange.first) / 100 - 1).coerceAtLeast(0),
         showKeyPoints = true,
         hapticEffect = SliderDefaults.SliderHapticEffect.Step,
     )
@@ -396,10 +399,10 @@ internal fun FontPreference(
         title = tr("theme.font_weight"),
         summary = tr(
             "theme.font_weight_range",
-            AppFonts.DEFAULT_WEIGHT,
-            tr("theme.font_weight_${AppFonts.DEFAULT_WEIGHT}"),
-            AppFonts.MIN_WEIGHT,
-            AppFonts.MAX_WEIGHT,
+            AppFonts.DEFAULT_WEIGHT.coerceIn(sliderRange),
+            tr("theme.font_weight_${AppFonts.DEFAULT_WEIGHT.coerceIn(sliderRange)}"),
+            sliderRange.first,
+            sliderRange.last,
             100,
         ),
         onDismissRequest = { weightDialog = false },
@@ -428,7 +431,7 @@ internal fun FontPreference(
                 onClick = {
                     val weight = AppFonts.normalizeWeight(
                         weightInput.text.toString().toIntOrNull() ?: AppFonts.DEFAULT_WEIGHT,
-                    )
+                    ).coerceIn(sliderRange)
                     if (weight != appearance.fontWeight) onUpdateAppearance { copy(fontWeight = weight) }
                     weightDialog = false
                 },

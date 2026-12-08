@@ -218,12 +218,17 @@ class SavingsStore(context: Context) {
             else -> storedFont
         }
         val storedWeight = AppFonts.normalizeWeight(prefs.getInt("font_weight", AppFonts.DEFAULT_WEIGHT))
-        // A single-face custom font has no weight to adjust, so older builds could leave a stale
-        // value behind. Fold it back to the stock weight once; the slider is disabled from now on.
-        val singleWeight = fontChoice == AppFonts.CUSTOM && AppFonts.isSingleWeight(customFile)
-        val resetWeight = singleWeight && storedWeight != AppFonts.DEFAULT_WEIGHT
-        if (resetWeight) {
-            prefs.edit().putInt("font_weight", AppFonts.DEFAULT_WEIGHT).apply()
+        // Clamp the stored value onto the chosen font's real ladder. A single-face custom font has
+        // no weight to adjust at all, so older builds could leave a stale value behind; fold that
+        // back to the stock weight once and disable the slider.
+        val weightRange = AppFonts.weightRange(appContext, fontChoice)
+        val effectiveWeight = when {
+            fontChoice == AppFonts.CUSTOM && weightRange == null -> AppFonts.DEFAULT_WEIGHT
+            weightRange != null -> storedWeight.coerceIn(weightRange)
+            else -> storedWeight
+        }
+        if (effectiveWeight != storedWeight) {
+            prefs.edit().putInt("font_weight", effectiveWeight).apply()
         }
         val blurEnabled = blurSupported && prefs.getBoolean("blur_enabled", true)
         return Appearance(
@@ -244,7 +249,7 @@ class SavingsStore(context: Context) {
             predictiveBackFix = prefs.getBoolean("predictive_back_fix", false),
             fontChoice = fontChoice,
             fontScope = prefs.getInt("font_scope", AppFonts.SCOPE_ALL).coerceIn(0, 3),
-            fontWeight = if (singleWeight) AppFonts.DEFAULT_WEIGHT else storedWeight,
+            fontWeight = effectiveWeight,
             boldSingleWeightQuote = prefs.getBoolean("bold_single_weight_quote", false),
             swipeBackEnabled = prefs.getBoolean("swipe_back_enabled", true),
             pagerInterceptionMode = prefs.getInt("pager_interception_mode", 1).coerceIn(0, 1),
@@ -262,6 +267,14 @@ class SavingsStore(context: Context) {
         // The choice is stored as picked, even while its download is still running; appearance()
         // decides whether the files are really there when the UI reads it back.
         val fontChoice = value.fontChoice.coerceIn(0, 2)
+        // Switching to a shorter font must not leave a weight on the slider that the face cannot
+        // draw; store the closest value the new choice supports.
+        val weightRange = AppFonts.weightRange(appContext, fontChoice)
+        val weight = when {
+            fontChoice == AppFonts.CUSTOM && weightRange == null -> AppFonts.DEFAULT_WEIGHT
+            weightRange != null -> value.fontWeight.coerceIn(weightRange)
+            else -> value.fontWeight
+        }
         prefs.edit().putInt("theme_mode", value.themeMode)
             .putInt("accent_choice", value.accentIndex)
             .putString("featured_goal", value.featuredGoalId)
@@ -278,7 +291,7 @@ class SavingsStore(context: Context) {
             .putBoolean("banner_all_goals", value.bannerAllGoals)
             .putInt("font_choice", fontChoice)
             .putInt("font_scope", value.fontScope.coerceIn(0, 3))
-            .putInt("font_weight", value.fontWeight)
+            .putInt("font_weight", weight)
             .putBoolean("bold_single_weight_quote", value.boldSingleWeightQuote)
             .putBoolean("swipe_back_enabled", value.swipeBackEnabled)
             .putInt("pager_interception_mode", value.pagerInterceptionMode)

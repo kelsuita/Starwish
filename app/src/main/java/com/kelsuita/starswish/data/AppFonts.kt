@@ -12,6 +12,8 @@ import java.io.IOException
 import java.net.HttpURLConnection
 import java.net.URL
 import kotlin.math.abs
+import kotlin.math.ceil
+import kotlin.math.floor
 import kotlin.math.roundToInt
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.async
@@ -190,11 +192,37 @@ object AppFonts {
     private fun ladderScale(baseWeight: Int): Float =
         if (baseWeight < DEFAULT_WEIGHT) baseWeight.toFloat() / DEFAULT_WEIGHT else 1f
 
+    /** The weights the static Noto files can draw; there is no face lighter than Regular. */
+    val NOTO_WEIGHT_RANGE = 400..900
+
     /**
-     * True when [file] has no `wght` axis, so it carries exactly one face. The weight slider has
-     * nothing to move in that case and is disabled instead of pretending to change the outline.
+     * Snaps a font's raw `wght` range onto the 100-step ladder, or null when the range cannot offer
+     * even one step. A font that stops at 700 must not leave 800/900 on the slider doing nothing,
+     * and a file that starts at 500 must not claim 400 is available.
      */
-    fun isSingleWeight(file: File): Boolean = wghtRange(file) == null
+    internal fun snapWeightRange(min: Float, max: Float): IntRange? {
+        if (!min.isFinite() || !max.isFinite()) return null
+        val start = (ceil(min / 100f).toInt() * 100).coerceIn(MIN_WEIGHT, MAX_WEIGHT)
+        val end = (floor(max / 100f).toInt() * 100).coerceIn(MIN_WEIGHT, MAX_WEIGHT)
+        return if (start < end) start..end else null
+    }
+
+    /** The slider range a custom file can actually draw, or null when it has a single face. */
+    fun customWeightRange(file: File): IntRange? =
+        wghtRange(file)?.let { snapWeightRange(it.start, it.endInclusive) }
+
+    /** The slider range for [choice], or null when the slider should stay disabled. */
+    fun weightRange(context: Context, choice: Int): IntRange? = when (choice) {
+        NOTO_SERIF -> NOTO_WEIGHT_RANGE
+        CUSTOM -> customWeightRange(customFile(context))
+        else -> null
+    }
+
+    /**
+     * True when [file] has no usable `wght` ladder, so the weight slider has nothing to move and is
+     * disabled instead of pretending to change the outline.
+     */
+    fun isSingleWeight(file: File): Boolean = customWeightRange(file) == null
 
     /**
      * True when [file] cannot draw one of [UiWeights] after the chosen [baseWeight] shift: a static
@@ -275,7 +303,14 @@ object AppFonts {
      * whose files are missing, so a wiped storage falls back instead of rendering tofu).
      */
     fun load(context: Context, choice: Int, baseWeight: Int = DEFAULT_WEIGHT): FontFamily? {
-        val weight = baseWeight.coerceIn(MIN_WEIGHT, MAX_WEIGHT)
+        // Clamp onto the chosen font's real ladder: Noto cannot go below Regular, and a narrow
+        // variable font must not be handed a weight it cannot draw.
+        val weight = when (choice) {
+            NOTO_SERIF -> baseWeight.coerceIn(NOTO_WEIGHT_RANGE)
+            CUSTOM -> customWeightRange(customFile(context))?.let { baseWeight.coerceIn(it) }
+                ?: DEFAULT_WEIGHT
+            else -> baseWeight.coerceIn(MIN_WEIGHT, MAX_WEIGHT)
+        }
         val files = when (choice) {
             NOTO_SERIF -> notoFiles(context).map { it.first }
             CUSTOM -> listOf(customFile(context))
