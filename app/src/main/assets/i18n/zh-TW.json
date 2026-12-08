@@ -181,7 +181,7 @@
   "goal.note_placeholder": "備註（選填）",
   "goal.start_now": "從現在開始攢",
   "goal.start_wish": "開啟這個心願",
-  "goal.target_amount": "目標金額（元）",
+  "goal.target_amount": "目標金額（選填）",
   "goal.target_amount_line": "目標 %s",
   "currency.goal": "目標幣別",
   "currency.account": "帳戶幣別",

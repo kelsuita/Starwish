@@ -181,7 +181,7 @@
   "goal.note_placeholder": "备注（选填）",
   "goal.start_now": "从现在开始攒",
   "goal.start_wish": "开启这个心愿",
-  "goal.target_amount": "目标金额（元）",
+  "goal.target_amount": "目标金额（选填）",
   "goal.target_amount_line": "目标 %s",
   "currency.goal": "目标币种",
   "currency.account": "账户币种",

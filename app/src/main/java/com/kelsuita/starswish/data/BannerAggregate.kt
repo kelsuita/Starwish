@@ -14,7 +14,7 @@ object BannerAggregate {
 
     data class Result(val saved: Long, val target: Long, val progress: Float)
 
-    fun target(goals: List<SavingGoal>): Long = goals.sumOf { it.target }
+    fun target(goals: List<SavingGoal>): Long = goals.filter { it.target > 0L }.sumOf { it.target }
 
     fun saved(goals: List<SavingGoal>, accounts: List<BankAccount>): Long = result(goals, accounts).saved
 
@@ -44,10 +44,13 @@ object BannerAggregate {
 
     /** The combined banner is reported in CNY. Merge overlapping contributions before conversion. */
     fun convertedResult(goals: List<SavingGoal>, accounts: List<BankAccount>, rates: ExchangeRates): Result? {
+        // A wish without a target cannot contribute a meaningful percentage. Leave it out of the
+        // combined banner entirely so its saved amount cannot push the targeted wishes past 100%.
+        val targeted = goals.filter { it.target > 0L }
         var target = java.math.BigDecimal.ZERO
-        for (goal in goals) target += rates.convert(goal.target, goal.currency, CNY) ?: return null
+        for (goal in targeted) target += rates.convert(goal.target, goal.currency, CNY) ?: return null
         var sum = java.math.BigDecimal.ZERO
-        for ((account, amount) in contributions(goals, accounts)) {
+        for ((account, amount) in contributions(targeted, accounts)) {
             sum += rates.convert(amount, account.currency, CNY) ?: return null
         }
         val total = target.roundMinorUnits()

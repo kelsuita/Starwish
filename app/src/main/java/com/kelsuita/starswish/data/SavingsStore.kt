@@ -499,7 +499,7 @@ class SavingsStore(context: Context) {
         require(goal.currency in SavingsCurrencies)
         require(goal.title.isNotBlank() && goal.title.length <= 40)
         require(goal.note.length <= 500)
-        require(goal.target in 1..Money.MAX_CENTS)
+        require(goal.target in 0..Money.MAX_CENTS)
         // One parse of the account list serves the whole check; asking accounts() per linked id
         // re-parsed the stored JSON once for every account the wish uses.
         val knownIds = accounts().mapTo(HashSet()) { it.id }

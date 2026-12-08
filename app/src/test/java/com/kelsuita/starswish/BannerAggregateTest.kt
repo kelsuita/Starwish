@@ -47,6 +47,16 @@ class BannerAggregateTest {
         assertEquals(0f, BannerAggregate.result(listOf(goal), listOf(lower)).progress, 0f)
     }
 
+    @Test fun wishesWithoutTargetAreExcludedFromTheCombinedBanner() {
+        val targeted = SavingGoal("targeted", "旅行", 100_000, setOf("a"))
+        val noTarget = SavingGoal("no-target", "随手存", 0, setOf("b"))
+        assertEquals(100_000L, BannerAggregate.target(listOf(targeted, noTarget)))
+        val result = BannerAggregate.result(listOf(targeted, noTarget), listOf(a, b))
+        assertEquals(100_000L, result.target)
+        assertEquals(100_000L, result.saved)
+        assertEquals(1f, result.progress, 0f)
+    }
+
     @Test fun multipleAccountsSumAndCapAtTotalTarget() {
         val left = SavingGoal("left", "左", 20_000, setOf("a"))
         val right = SavingGoal("right", "右", 20_000, setOf("b"))

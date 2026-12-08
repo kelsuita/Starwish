@@ -181,7 +181,7 @@
   "goal.note_placeholder": "メモ（任意）",
   "goal.start_now": "今すぐ貯蓄を始める",
   "goal.start_wish": "この願いを始める",
-  "goal.target_amount": "目標金額（元）",
+  "goal.target_amount": "目標金額（任意）",
   "goal.target_amount_line": "目標 %s",
   "currency.goal": "目標の通貨",
   "currency.account": "口座の通貨",

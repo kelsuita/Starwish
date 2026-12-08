@@ -38,6 +38,11 @@ class SavingsLogicTest {
         assertEquals(.61728f, goal.progress(listOf(account)), .00001f)
         assertEquals(76544L, goal.remaining(listOf(account)))
     }
+    @Test fun goalWithoutTargetNeverProgressesOrLeavesARemainder() {
+        val goal = SavingGoal("goal", "随手存", 0, setOf("bank"))
+        assertEquals(0f, goal.progress(listOf(account)), 0f)
+        assertEquals(0L, goal.remaining(listOf(account)))
+    }
     @Test fun growthAndNegativeBalancesAreClamped() {
         val goal = SavingGoal("goal", "应急金", 10000, setOf("bank"), GoalMode.GROWTH, 120000)
         assertEquals(3456L, goal.saved(listOf(account)))

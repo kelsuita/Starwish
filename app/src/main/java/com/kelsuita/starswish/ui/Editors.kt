@@ -196,7 +196,9 @@ import top.yukonga.miuix.kmp.theme.ThemePaletteStyle
     onAddAccount: () -> Unit,
 ) {
     val titleState = key(existing?.id) { rememberTextFieldState(existing?.title.orEmpty()) }
-    val amountState = key(existing?.id) { rememberTextFieldState(existing?.let { Money.input(it.target, it.currency) }.orEmpty()) }
+    val amountState = key(existing?.id) {
+        rememberTextFieldState(existing?.takeIf { it.target > 0L }?.let { Money.input(it.target, it.currency) }.orEmpty())
+    }
     var currency by rememberSaveable(existing?.id) { mutableStateOf(existing?.currency ?: CNY) }
     val dateState = key(existing?.id) { rememberTextFieldState(existing?.deadline.orEmpty()) }
     val noteState = key(existing?.id) { rememberTextFieldState(existing?.note.orEmpty()) }
@@ -219,10 +221,11 @@ import top.yukonga.miuix.kmp.theme.ThemePaletteStyle
                     val title = titleState.text.toString()
                     val amount = amountState.text.toString()
                     val date = dateState.text.toString()
-                    val target = Money.parse(amount, currency)
+                    val target = if (amount.isBlank()) 0L else Money.parse(amount, currency)
                     val parsedDate = if (date.isBlank()) null else runCatching { LocalDate.parse(date) }.getOrNull()
                     titleError = if (title.isBlank()) tr("goal.name_empty_error") else ""
-                    amountError = if (target == null || target <= 0) tr("goal.error_invalid_amount") else ""
+                    amountError = if (amount.isNotBlank() && (target == null || target < 0))
+                        tr("goal.error_invalid_amount") else ""
                     dateError = when {
                         date.isNotBlank() && (parsedDate == null || parsedDate.toString() != date) ->
                             tr("goal.error_date_format")
@@ -393,7 +396,8 @@ import top.yukonga.miuix.kmp.theme.ThemePaletteStyle
                         val isLinked = goal.id in linkedGoalIds
                         CheckboxPreference(
                             title = goal.title,
-                            summary = tr("goal.target_amount_line", Money.display(goal.target, goal.currency)),
+                            summary = if (goal.target > 0L)
+                                tr("goal.target_amount_line", Money.display(goal.target, goal.currency)) else null,
                             checked = isLinked,
                             onCheckedChange = { checked ->
                                 linkedGoalIds = if (checked) linkedGoalIds + goal.id else linkedGoalIds - goal.id

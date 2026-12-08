@@ -38,6 +38,11 @@ class BackupDataTest {
         assertEquals(original, BackupData.fromJson(original.toJson()))
     }
 
+    @Test fun goalWithoutTargetRoundTrips() {
+        val original = backup().copy(goals = listOf(backup().goals.single().copy(target = 0)))
+        assertEquals(original, BackupData.fromJson(original.toJson()))
+    }
+
     @Test fun legacyAccountWithoutNoteLoadsWithEmptyNote() {
         val withNote = backup().copy(accounts = listOf(backup().accounts.single().copy(note = "keep me")))
         val legacy = withNote.toJson().replace(Regex(",\\s*\"note\":\\s*\"[^\"]*\""), "")
@@ -433,7 +438,7 @@ class BackupDataTest {
             original.copy(format = "another-app"),
             original.copy(accounts = original.accounts + original.accounts),
             original.copy(accounts = emptyList()),
-            original.copy(goals = listOf(original.goals.first().copy(target = 0))),
+            original.copy(goals = listOf(original.goals.first().copy(target = -1))),
             original.copy(goals = listOf(original.goals.first().copy(deadline = "2027-13-30"))),
             original.copy(goals = listOf(original.goals.first().copy(note = "x".repeat(501)))),
             original.copy(accounts = listOf(original.accounts.first().copy(note = "x".repeat(501)))),

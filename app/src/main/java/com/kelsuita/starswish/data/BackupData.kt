@@ -61,7 +61,7 @@ data class BackupData(
         goals.forEach {
             require(it.currency in SavingsCurrencies && it.id.isNotBlank() && it.id.length <= 128 && it.title.isNotBlank() && it.title.length <= 40 &&
                 it.note.length <= 500 &&
-                it.target in 1..Money.MAX_CENTS &&
+                it.target in 0..Money.MAX_CENTS &&
                 it.accountIds.size <= accounts.size &&
                 it.accountIds.all { id -> id in accountIds } &&
                 (it.archived || it.deletedLinkedAccounts.isEmpty()) &&

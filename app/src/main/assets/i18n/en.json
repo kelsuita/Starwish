@@ -181,7 +181,7 @@
   "goal.note_placeholder": "Note (optional)",
   "goal.start_now": "Start saving now",
   "goal.start_wish": "Start this wish",
-  "goal.target_amount": "Goal amount",
+  "goal.target_amount": "Goal amount (optional)",
   "goal.target_amount_line": "Goal %s",
   "currency.goal": "Goal currency",
   "currency.account": "Account currency",
