@@ -46,9 +46,9 @@ data class QuoteStyle(
         if (allAttribution) copy(showAuthor = true, showSource = false)
         else copy(showSource = !showSource)
 
-    /** Toggles "全部选择"; turning it off leaves the author selected. */
+    /** Toggles "全部选择"; turning it off clears both parts. */
     fun toggledAllAttribution(): QuoteStyle =
-        if (allAttribution) copy(showAuthor = true, showSource = false)
+        if (allAttribution) copy(showAuthor = false, showSource = false)
         else copy(showAuthor = true, showSource = true)
 
     companion object {

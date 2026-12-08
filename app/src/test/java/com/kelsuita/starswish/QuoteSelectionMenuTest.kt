@@ -74,9 +74,9 @@ class QuoteSelectionMenuTest {
     }
 
     @Test
-    fun attributionTappingAllAgainLeavesAuthor() {
+    fun attributionTappingAllAgainClearsBoth() {
         assertEquals(
-            QuoteStyle(showAuthor = true, showSource = false),
+            QuoteStyle(),
             QuoteStyle(showAuthor = true, showSource = true).toggledAllAttribution(),
         )
     }
