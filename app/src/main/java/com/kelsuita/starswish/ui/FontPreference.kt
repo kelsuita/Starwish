@@ -60,7 +60,7 @@ import com.kelsuita.starswish.InterceptBack
 import com.kelsuita.starswish.data.AppFonts
 import com.kelsuita.starswish.data.Appearance
 import com.kelsuita.starswish.data.FontDownloads
-
+import com.kelsuita.starswish.data.Languages
 import com.kelsuita.starswish.data.tr
 import kotlin.math.roundToInt
 import kotlinx.coroutines.delay
@@ -207,19 +207,34 @@ internal fun FontPreference(
     val sliderRange = weightRange ?: (AppFonts.MIN_WEIGHT..AppFonts.MAX_WEIGHT)
     val sliderWeight = appearance.fontWeight.coerceIn(sliderRange)
     val defaultWeight = AppFonts.DEFAULT_WEIGHT.coerceIn(sliderRange)
+    // The custom font's own named instances drive both the magnets and the right-hand label. The
+    // key includes the language because the name table is localised and the label follows the UI.
+    val weightInstances = remember(choice, fontVersion, weightRange, Languages.current) {
+        if (choice == AppFonts.CUSTOM) AppFonts.customWeightInstances(AppFonts.customFile(context)) else emptyList()
+    }
     var weightDraft by remember { mutableFloatStateOf(sliderWeight.toFloat()) }
     var weightDragging by remember { mutableStateOf(false) }
     LaunchedEffect(sliderWeight, weightDragging) {
         if (!weightDragging) weightDraft = sliderWeight.toFloat()
     }
     val draftWeight = weightDraft.roundToInt().coerceIn(sliderRange)
-    val weightKeyPoints = remember(choice, weightRange) {
+    val weightKeyPoints = remember(choice, weightRange, weightInstances) {
         when {
             choice == AppFonts.NOTO_SERIF -> listOf(400f, 500f, 700f, 900f)
             weightRange == null -> emptyList()
+            // Snap to the font's own axis values (its named instances) plus the two axis ends. A
+            // font with no instances keeps the generic 100-step ladder.
+            weightInstances.isNotEmpty() -> (weightInstances.map { it.weight } +
+                listOf(weightRange.first, weightRange.last)).distinct().sorted().map { it.toFloat() }
             else -> (listOf(weightRange.first) + (100..900 step 100).filter { it in weightRange } +
                 listOf(weightRange.last)).distinct().sorted().map { it.toFloat() }
         }
+    }
+    val weightDescription = when {
+        !weightEnabled -> null
+        choice == AppFonts.CUSTOM -> AppFonts.weightInstanceName(weightInstances, draftWeight)
+            ?: tr("theme.font_weight_${AppFonts.nearestStandardWeight(choice, draftWeight)}")
+        else -> tr("theme.font_weight_${AppFonts.nearestStandardWeight(choice, draftWeight)}")
     }
     var weightDialog by rememberSaveable { mutableStateOf(false) }
     var weightHoldDown by rememberSaveable { mutableStateOf(false) }
@@ -390,10 +405,10 @@ internal fun FontPreference(
             !weightEnabled -> tr("theme.font_weight_single")
             else -> tr("theme.font_weight_summary")
         },
-        valueText = if (!weightEnabled) null else tr(
+        valueText = if (!weightEnabled || weightDescription == null) null else tr(
             "theme.font_weight_value",
             draftWeight,
-            tr("theme.font_weight_${AppFonts.nearestStandardWeight(choice, draftWeight)}"),
+            weightDescription,
         ),
         onClick = if (weightEnabled) {
             {
@@ -421,7 +436,8 @@ internal fun FontPreference(
         summary = tr(
             "theme.font_weight_range",
             defaultWeight,
-            tr("theme.font_weight_${AppFonts.nearestStandardWeight(choice, defaultWeight)}"),
+            AppFonts.weightInstanceName(weightInstances, defaultWeight)
+                ?: tr("theme.font_weight_${AppFonts.nearestStandardWeight(choice, defaultWeight)}"),
             sliderRange.first,
             sliderRange.last,
             1,

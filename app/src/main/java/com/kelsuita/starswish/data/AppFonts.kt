@@ -9,8 +9,10 @@ import androidx.compose.ui.text.font.FontVariation
 import androidx.compose.ui.text.font.FontWeight
 import java.io.File
 import java.io.IOException
+import java.io.RandomAccessFile
 import java.net.HttpURLConnection
 import java.net.URL
+import java.util.Locale
 import kotlin.math.abs
 import kotlin.math.ceil
 import kotlin.math.floor
@@ -117,15 +119,27 @@ object AppFonts {
         FontWeight.Black,
     )
 
+    /** A named instance of a variable font: its `wght` coordinate and the font's own name. */
+    data class WeightInstance(val weight: Int, val name: String?)
+
+    private data class RawWeightInstance(val weight: Int, val nameId: Int)
+    private data class NameRecord(val platform: Int, val language: Int, val text: String)
+    private data class WeightInfo(
+        val range: IntRange?,
+        val instances: List<RawWeightInstance>,
+        val names: Map<Int, List<NameRecord>>,
+    )
+
     /**
-     * The `wght` axis range of a variable font, or null when the file has no such axis.
+     * Reads the `wght` axis, named instances and their `name` strings straight out of the file.
      *
-     * The `fvar` table is read straight out of the file: `android.graphics.fonts.Font.getAxes()`
-     * reports an empty array for variable files on some ROMs (it did on the PLZ110), so the
-     * platform probe cannot be trusted here.
+     * `android.graphics.fonts.Font.getAxes()` reports an empty array for variable files on some
+     * ROMs (it did on the PLZ110), so the platform probe cannot be used here. Reading `fvar` also
+     * gives us the font's own instance names, which are much more useful than a generic 100-step
+     * label: a font can call 450 "Demibold" and 520 "Semibold" while having no 500 at all.
      */
-    private fun wghtRange(file: File): ClosedFloatingPointRange<Float>? = runCatching {
-        java.io.RandomAccessFile(file, "r").use { raf ->
+    private fun readWeightInfo(file: File): WeightInfo? = runCatching {
+        RandomAccessFile(file, "r").use { raf ->
             fun u16(at: Long): Int {
                 raf.seek(at)
                 return (raf.read() shl 8) or raf.read()
@@ -134,6 +148,9 @@ object AppFonts {
                 raf.seek(at)
                 return (u16(at).toLong() shl 16) or u16(at + 2).toLong()
             }
+            // OpenType Fixed is signed 16.16; the old unsigned read would turn a negative axis
+            // coordinate into a huge positive float.
+            fun fixed(at: Long): Float = u32(at).toInt() / 65536f
             fun tag(at: Long): String {
                 raf.seek(at)
                 return ByteArray(4).also { raf.readFully(it) }.toString(Charsets.US_ASCII)
@@ -141,24 +158,125 @@ object AppFonts {
             if (raf.length() < 12) return@use null
             val tableCount = u16(4)
             var fvar = -1L
+            var name = -1L
             for (i in 0 until tableCount) {
                 val entry = 12L + i * 16
-                if (tag(entry) == "fvar") fvar = u32(entry + 8)
+                when (tag(entry)) {
+                    "fvar" -> fvar = u32(entry + 8)
+                    "name" -> name = u32(entry + 8)
+                }
             }
-            if (fvar < 0) return@use null
-            // fvar header: version(4) axesArrayOffset(2) countSizePairs(2) axisCount(2) axisSize(2) ...
+            if (fvar < 0) return@use WeightInfo(null, emptyList(), emptyMap())
+            // fvar header: version(4) axesArrayOffset(2) countSizePairs(2) axisCount(2) axisSize(2)
+            // instanceCount(2) instanceSize(2).
             val axesOffset = u16(fvar + 4).toLong()
             val axisCount = u16(fvar + 8)
             val axisSize = u16(fvar + 10)
+            var wghtIndex = -1
+            var wghtMin = 0f
+            var wghtMax = 0f
             for (i in 0 until axisCount) {
                 // Axis record: tag(4) min(4) default(4) max(4) flags(2) nameId(2), values 16.16 fixed.
                 val axis = fvar + axesOffset + i.toLong() * axisSize
                 if (tag(axis) != "wght") continue
-                return@use (u32(axis + 4) / 65536f)..(u32(axis + 12) / 65536f)
+                wghtIndex = i
+                wghtMin = fixed(axis + 4)
+                wghtMax = fixed(axis + 12)
             }
-            null
+            if (wghtIndex < 0) return@use WeightInfo(null, emptyList(), emptyMap())
+            val range = continuousWeightRange(wghtMin, wghtMax)
+            val instanceCount = u16(fvar + 12)
+            val instanceSize = u16(fvar + 14)
+            val instancesStart = fvar + axesOffset + axisCount.toLong() * axisSize
+            val instances = mutableListOf<RawWeightInstance>()
+            if (instanceCount > 0 && instanceSize >= 4 + axisCount * 4) {
+                for (i in 0 until instanceCount) {
+                    // Instance record: subfamilyNameID(2) flags(2) coordinates(axisCount * 4).
+                    val instance = instancesStart + i.toLong() * instanceSize
+                    val weight = fixed(instance + 4 + wghtIndex * 4L).roundToInt()
+                    instances += RawWeightInstance(weight, u16(instance))
+                }
+            }
+            WeightInfo(range, instances, readNameRecords(raf, name, instances.mapTo(mutableSetOf()) { it.nameId }))
         }
     }.getOrNull()
+
+    /**
+     * Reads only the `name` records the fvar instances refer to. Platform 0/3 strings are UTF-16BE;
+     * Macintosh strings are single-byte (the instance labels we care about are ASCII anyway).
+     */
+    private fun readNameRecords(
+        raf: RandomAccessFile,
+        table: Long,
+        ids: Set<Int>,
+    ): Map<Int, List<NameRecord>> = runCatching {
+        if (table < 0 || ids.isEmpty()) return@runCatching emptyMap()
+        fun u16(at: Long): Int {
+            raf.seek(at)
+            return (raf.read() shl 8) or raf.read()
+        }
+        val count = u16(table + 2)
+        val storage = table + u16(table + 4)
+        val names = mutableMapOf<Int, MutableList<NameRecord>>()
+        for (i in 0 until count) {
+            val record = table + 6 + i * 12L
+            val platform = u16(record)
+            val language = u16(record + 4)
+            val nameId = u16(record + 6)
+            if (nameId !in ids) continue
+            val length = u16(record + 8)
+            val offset = u16(record + 10)
+            if (length <= 0) continue
+            val bytes = ByteArray(length)
+            raf.seek(storage + offset)
+            raf.readFully(bytes)
+            val text = when (platform) {
+                0, 3 -> bytes.toString(Charsets.UTF_16BE)
+                1 -> bytes.toString(Charsets.ISO_8859_1)
+                else -> null
+            }?.trim('\u0000', ' ', '\n', '\r')
+            if (!text.isNullOrEmpty()) {
+                names.getOrPut(nameId) { mutableListOf() } += NameRecord(platform, language, text)
+            }
+        }
+        names
+    }.getOrDefault(emptyMap())
+
+    /**
+     * Picks the app language's name when the font has one, then English, then any other record.
+     * Platform 3 (Windows) is preferred over platform 0 (Unicode) and platform 1 (Macintosh).
+     */
+    private fun selectName(records: List<NameRecord>, pack: String): String? {
+        if (records.isEmpty()) return null
+        val language = pack.lowercase(Locale.ROOT)
+        return records.minByOrNull { nameScore(it, language) }?.text
+    }
+
+    private fun nameScore(record: NameRecord, pack: String): Int {
+        val mac = record.platform == 1
+        val (exact, generic) = when {
+            pack.startsWith("zh-cn") || pack.startsWith("zh-hans") ->
+                if (mac) 33 to 33 else 0x0804 to 0x0004
+            pack.startsWith("zh-tw") || pack.startsWith("zh-hk") || pack.startsWith("zh-hant") ->
+                if (mac) 19 to 19 else 0x0404 to 0x0004
+            pack.startsWith("ja") -> if (mac) 11 to 11 else 0x0411 to 0x0011
+            else -> if (mac) 0 to 0 else 0x0409 to 0x0009
+        }
+        val english = if (mac) 0 else 0x0409
+        val languageScore = when (record.language) {
+            exact -> 0
+            generic -> 1
+            english -> 2
+            else -> 3
+        }
+        val platformScore = when (record.platform) {
+            3 -> 0
+            0 -> 2
+            1 -> 4
+            else -> 6
+        }
+        return languageScore * 10 + platformScore
+    }
 
     /**
      * The weight a UI slot asks for after [baseWeight] shifts the whole ladder. 400 stays the
@@ -206,21 +324,53 @@ object AppFonts {
         return if (start < end) start..end else null
     }
 
-    private var cachedRangeFile: File? = null
-    private var cachedRangeStamp = Long.MIN_VALUE
-    private var cachedRange: IntRange? = null
+    private var cachedInfoFile: File? = null
+    private var cachedInfoStamp = Long.MIN_VALUE
+    private var cachedInfo: WeightInfo? = null
 
-    /** The slider range a custom file can actually draw, or null when it has a single face. */
-    fun customWeightRange(file: File): IntRange? {
+    private fun weightInfo(file: File): WeightInfo? {
         // The slider writes on every step while dragging; read the font header only when the file
         // itself changes instead of on each prefs write.
         val stamp = file.length() xor file.lastModified()
-        if (file == cachedRangeFile && stamp == cachedRangeStamp) return cachedRange
-        val range = wghtRange(file)?.let { continuousWeightRange(it.start, it.endInclusive) }
-        cachedRangeFile = file
-        cachedRangeStamp = stamp
-        cachedRange = range
-        return range
+        if (file == cachedInfoFile && stamp == cachedInfoStamp) return cachedInfo
+        val info = readWeightInfo(file)
+        cachedInfoFile = file
+        cachedInfoStamp = stamp
+        cachedInfo = info
+        return info
+    }
+
+    /** The slider range a custom file can actually draw, or null when it has a single face. */
+    fun customWeightRange(file: File): IntRange? = weightInfo(file)?.range
+
+    /**
+     * The font's own named instances that fall inside the slider range, ordered by weight. The
+     * names are localised to the app language when the font carries that translation.
+     */
+    fun customWeightInstances(file: File): List<WeightInstance> {
+        val info = weightInfo(file) ?: return emptyList()
+        val range = info.range ?: return emptyList()
+        val pack = Languages.current.pack.ifEmpty { "en" }
+        return info.instances
+            .filter { it.weight in range }
+            .sortedBy { it.weight }
+            .map { WeightInstance(it.weight, info.names[it.nameId]?.let { names -> selectName(names, pack) }) }
+            .distinctBy { it.weight }
+    }
+
+    /**
+     * The label of the named instance at or below [weight]. This follows the font's own ladder:
+     * 437 in a font whose faces are 380 Medium and 450 Demibold reads "Medium", and 460 reads
+     * "Demibold". Below the first instance the first name is used; above the last, the last one.
+     */
+    fun weightInstanceName(instances: List<WeightInstance>, weight: Int): String? {
+        if (instances.isEmpty()) return null
+        val ordered = instances.sortedBy { it.weight }
+        val chosen = ordered.lastOrNull { it.weight <= weight && !it.name.isNullOrBlank() }
+            ?: ordered.firstOrNull { !it.name.isNullOrBlank() }
+            ?: ordered.lastOrNull { it.weight <= weight }
+            ?: ordered.first()
+        return chosen.name
     }
 
     /** The slider range for [choice], or null when the slider should stay disabled. */
@@ -257,10 +407,10 @@ object AppFonts {
      * missing weights, which is what the notice warns about.
      */
     fun lacksUiWeights(file: File, baseWeight: Int = DEFAULT_WEIGHT): Boolean {
-        val range = wghtRange(file) ?: return true
-        val availableMax = range.endInclusive.toInt()
+        val range = customWeightRange(file) ?: return true
+        val availableMax = range.last
         return UiWeights.any {
-            shiftedWeight(it.weight, baseWeight, availableMax, ladderScale(baseWeight)).toFloat() !in range
+            shiftedWeight(it.weight, baseWeight, availableMax, ladderScale(baseWeight)) !in range
         }
     }
 
@@ -278,13 +428,13 @@ object AppFonts {
      * bold while the whole ladder moves. A static file only has one face, so it becomes the base.
      */
     private fun customFamily(file: File, baseWeight: Int): FontFamily {
-        val range = wghtRange(file)
+        val range = customWeightRange(file)
         if (range != null) {
             return FontFamily(
                 UiWeights.map { weight ->
                     val target = shiftedWeight(
-                        weight.weight, baseWeight, range.endInclusive.toInt(), ladderScale(baseWeight),
-                    ).coerceIn(range.start.toInt(), range.endInclusive.toInt())
+                        weight.weight, baseWeight, range.last, ladderScale(baseWeight),
+                    ).coerceIn(range.first, range.last)
                     Font(
                         file,
                         weight = weight,
