@@ -82,6 +82,7 @@
   "account.my_accounts": "我的账户",
   "account.name_must_match": "名称须与小星记账的账户名称完全一致；不需要银行卡号、密码。",
   "account.name_placeholder": "与小星记账内一致的账户名称",
+  "account.note_placeholder": "备注（选填）",
   "account.save": "保存账户",
   "account.source_manual": "手动录入",
   "account.source_webdav": "通过 WebDAV 读取 · 已确认",

@@ -451,7 +451,7 @@ class SavingsStore(context: Context) {
                 array.getJSONObject(i).let {
                     BankAccount(it.getString("id"), it.getString("name"), it.getLong("balance"),
                         it.getLong("updatedAt"), it.optString("source", "account.source_manual"), it.optLong("createdAt", i.toLong() + 1),
-                        it.optString("currency", CNY))
+                        it.optString("currency", CNY), it.optString("note", ""))
                 }
             }.getOrNull()
         }
@@ -480,6 +480,7 @@ class SavingsStore(context: Context) {
     @Synchronized fun saveAccount(account: BankAccount) {
         require(account.currency in SavingsCurrencies)
         require(account.name.isNotBlank() && account.name.length <= 40)
+        require(account.note.length <= 500)
         require(account.balance in -Money.MAX_CENTS..Money.MAX_CENTS)
         val existing = accounts()
         require(existing.none { it.id == account.id && it.currency != account.currency })
@@ -687,7 +688,7 @@ class SavingsStore(context: Context) {
     private fun accountsJson(accounts: List<BankAccount>) = JSONArray().apply {
         accounts.forEach { put(JSONObject().put("id", it.id).put("name", it.name)
             .put("balance", it.balance).put("updatedAt", it.updatedAt).put("source", it.source)
-            .put("createdAt", it.createdAt).put("currency", it.currency)) }
+            .put("createdAt", it.createdAt).put("currency", it.currency).put("note", it.note)) }
     }
     private fun goalJson(goal: SavingGoal) = JSONObject().put("id", goal.id).put("title", goal.title)
         .put("target", goal.target).put("accountIds", JSONArray(goal.accountIds.toList()))

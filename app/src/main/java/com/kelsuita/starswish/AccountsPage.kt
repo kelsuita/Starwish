@@ -72,6 +72,7 @@ internal fun LazyGridScope.accountPageItems(
             Text(Money.display(account.balance, account.currency), style = MiuixTheme.textStyles.title2, fontWeight = FontWeight.Bold)
             Text(tr("account.updated_at", timeLabel(account.updatedAt)), style = MiuixTheme.textStyles.footnote1,
                 color = MiuixTheme.colorScheme.onSurfaceVariantSummary)
+            if (account.note.isNotBlank()) Note(account.note)
             if (!collapseCardActions) {
                 // The read action names the source page, so it is longer than the other
                 // two in every language: give it a full row and share the second row.

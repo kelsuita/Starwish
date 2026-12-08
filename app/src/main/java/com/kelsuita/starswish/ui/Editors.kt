@@ -278,7 +278,7 @@ import top.yukonga.miuix.kmp.theme.ThemePaletteStyle
         FieldError(dateError)
         GlassTextField(state = noteState, inputTransformation = InputTransformation.maxLengthTrim(500),
             label = tr("goal.note_placeholder"),
-            lineLimits = TextFieldLineLimits.MultiLine(minHeightInLines = 1, maxHeightInLines = 6))
+            lineLimits = TextFieldLineLimits.MultiLine())
         CardSection(title = tr("goal.linked_accounts")) {
             if (accounts.isEmpty()) {
                 Note(tr("goal.no_accounts"))
@@ -327,6 +327,7 @@ import top.yukonga.miuix.kmp.theme.ThemePaletteStyle
 ) {
     val nameState = key(existing?.id) { rememberTextFieldState(existing?.name.orEmpty()) }
     val balanceState = key(existing?.id) { rememberTextFieldState(existing?.let { Money.input(it.balance, it.currency) }.orEmpty()) }
+    val noteState = key(existing?.id) { rememberTextFieldState(existing?.note.orEmpty()) }
     var currency by rememberSaveable(existing?.id) { mutableStateOf(existing?.currency ?: CNY) }
     var nameError by remember { mutableStateOf("") }
     var balanceError by remember { mutableStateOf("") }
@@ -358,7 +359,8 @@ import top.yukonga.miuix.kmp.theme.ThemePaletteStyle
                         val balanceChanged = existing == null || cents != existing.balance
                         val account = BankAccount(existing?.id ?: UUID.randomUUID().toString(), name.trim(), cents,
                             if (balanceChanged) System.currentTimeMillis() else existing.updatedAt,
-                            if (balanceChanged) "account.source_manual" else existing.source, currency = currency)
+                            if (balanceChanged) "account.source_manual" else existing.source, currency = currency,
+                            note = noteState.text.toString().trim())
                         onSave(account, linkAccountToGoals(account, goals, linkedGoalIds), balance.isBlank())
                     }
                 }, modifier = Modifier.weight(1f), role = GlassDialogButtonRole.Primary)
@@ -378,6 +380,9 @@ import top.yukonga.miuix.kmp.theme.ThemePaletteStyle
             keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Decimal),
             colors = dialogFieldColors(balanceError.isNotEmpty()))
         FieldError(balanceError)
+        GlassTextField(state = noteState, inputTransformation = InputTransformation.maxLengthTrim(500),
+            label = tr("account.note_placeholder"),
+            lineLimits = TextFieldLineLimits.MultiLine())
         // Existing accounts can be linked from either side; the wish editor shows the mirror
         // image of this list. Archived wishes are left out: they are no longer editable.
         val editableGoals = goals.filter { !it.archived }

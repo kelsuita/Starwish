@@ -82,6 +82,7 @@
   "account.my_accounts": "我的帳戶",
   "account.name_must_match": "名稱須與小星記帳的帳戶名稱完全一致；不需要金融卡號、密碼。",
   "account.name_placeholder": "與小星記帳內一致的帳戶名稱",
+  "account.note_placeholder": "備註（選填）",
   "account.save": "儲存帳戶",
   "account.source_manual": "手動輸入",
   "account.source_webdav": "透過 WebDAV 讀取 · 已確認",

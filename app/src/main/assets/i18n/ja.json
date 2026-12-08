@@ -82,6 +82,7 @@
   "account.my_accounts": "マイ口座",
   "account.name_must_match": "名前は小星記帳の口座と完全に一致する必要があります。カード番号やパスワードは不要です。",
   "account.name_placeholder": "小星記帳と同じ口座名",
+  "account.note_placeholder": "メモ（任意）",
   "account.save": "口座を保存",
   "account.source_manual": "手動入力",
   "account.source_webdav": "WebDAV から読み取り · 確認済み",

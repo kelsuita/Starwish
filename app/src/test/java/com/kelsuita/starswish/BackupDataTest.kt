@@ -32,6 +32,18 @@ class BackupDataTest {
         assertEquals(original, BackupData.fromJson(original.toJson()))
     }
 
+    @Test fun accountNoteKeepsLineBreaksUpToFiveHundredCharacters() {
+        val note = ("\u5de5\u8d44\u5361\u6bcf\u6708\u81ea\u52a8\u8f6c\u5165\u3002\n").repeat(40).take(500)
+        val original = backup().copy(accounts = listOf(backup().accounts.single().copy(note = note)))
+        assertEquals(original, BackupData.fromJson(original.toJson()))
+    }
+
+    @Test fun legacyAccountWithoutNoteLoadsWithEmptyNote() {
+        val withNote = backup().copy(accounts = listOf(backup().accounts.single().copy(note = "keep me")))
+        val legacy = withNote.toJson().replace(Regex(",\\s*\"note\":\\s*\"[^\"]*\""), "")
+        assertEquals("", BackupData.fromJson(legacy).accounts.single().note)
+    }
+
     @Test fun emptyBackupIsValid() {
         val empty = BackupData(exportedAt = 0, accounts = emptyList(), goals = emptyList(), appearance = Appearance())
         assertEquals(empty, BackupData.fromJson(empty.toJson()))
@@ -424,6 +436,7 @@ class BackupDataTest {
             original.copy(goals = listOf(original.goals.first().copy(target = 0))),
             original.copy(goals = listOf(original.goals.first().copy(deadline = "2027-13-30"))),
             original.copy(goals = listOf(original.goals.first().copy(note = "x".repeat(501)))),
+            original.copy(accounts = listOf(original.accounts.first().copy(note = "x".repeat(501)))),
             original.copy(appearance = Appearance(accentIndex = 10)),
             original.copy(appearance = Appearance(bannerDecimals = 6)),
             original.copy(appearance = Appearance(fontWeight = 50)),

@@ -43,6 +43,8 @@ data class BankAccount(
     val source: String = "account.source_manual",
     val createdAt: Long = 0L,
     val currency: String = CNY,
+    /** Free-form note shown under the balance; empty for accounts written before it existed. */
+    val note: String = "",
 )
 
 @Serializable

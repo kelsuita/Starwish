@@ -82,6 +82,7 @@
   "account.my_accounts": "My accounts",
   "account.name_must_match": "The name must match the Xiaoxing Ledger account exactly; no card number or password is needed.",
   "account.name_placeholder": "Account name in Xiaoxing",
+  "account.note_placeholder": "Note (optional)",
   "account.save": "Save account",
   "account.source_manual": "Manual entry",
   "account.source_webdav": "Read via WebDAV · confirmed",
