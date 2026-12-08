@@ -826,7 +826,7 @@ private fun FontOption(
     }
 }
 
-private const val SAMPLE_TEXT_CN = "天地玄黄 宇宙洪荒"
+private const val SAMPLE_TEXT_CN = "睡起觉微寒 梅花鬓上残"
 private const val SAMPLE_TEXT_EN = "The Quick Brown Fox Jumps"
 private const val SAMPLE_TEXT_NUM = "0123456789 !@#$%&"
 
