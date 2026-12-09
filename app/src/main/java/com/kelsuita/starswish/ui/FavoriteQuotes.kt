@@ -26,8 +26,8 @@ import top.yukonga.miuix.kmp.basic.Icon
 import top.yukonga.miuix.kmp.basic.IconButton
 import top.yukonga.miuix.kmp.glass.GlassBottomSheet
 import top.yukonga.miuix.kmp.glass.GlassCard
+import top.yukonga.miuix.kmp.glass.GlassDropdownPreference
 import top.yukonga.miuix.kmp.glass.GlassIconButton
-import top.yukonga.miuix.kmp.preference.WindowSpinnerPreference
 import top.yukonga.miuix.kmp.theme.MiuixTheme
 import top.yukonga.miuix.kmp.blur.Backdrop
 
@@ -103,7 +103,7 @@ internal fun QuoteActionSheet(
                     title = if (saved) tr("favorite.remove") else tr("favorite.add"),
                     onClick = if (target == null) null else ({ onToggleFavorite(target) }),
                 )
-                CopyScopeSpinner { scope -> quote?.let { onCopy(it, scope) } }
+                CopyScopeDropdown(backdrop) { scope -> quote?.let { onCopy(it, scope) } }
             }
         }
     }
@@ -135,7 +135,7 @@ internal fun FavoriteItemSheet(
             .padding(innerPadding).navigationBarsPadding().padding(bottom = 16.dp),
             verticalArrangement = Arrangement.spacedBy(12.dp)) {
             GlassCard(Modifier.fillMaxWidth()) {
-                CopyScopeSpinner { scope -> favorite?.let { onCopy(it, scope) } }
+                CopyScopeDropdown(backdrop) { scope -> favorite?.let { onCopy(it, scope) } }
                 BasicComponent(
                     title = tr("favorite.set_current"),
                     onClick = favorite?.let { target -> { onSetCurrent(target) } },
@@ -149,18 +149,20 @@ internal fun FavoriteItemSheet(
     }
 }
 
-/** The copy row opens Miuix's own spinner popup for the three copy scopes. */
+/** The copy row opens Miuix's glass dropdown from the row's trailing arrow. */
 @Composable
-private fun CopyScopeSpinner(onPick: (FavoriteCopyScope) -> Unit) {
-    WindowSpinnerPreference(
-        title = tr("favorite.copy"),
-        summary = tr("favorite.copy_summary"),
-        items = FavoriteCopyScope.entries.map { DropdownItem(text = it.label()) },
-        selectedIndex = -1,
-        showValue = false,
+private fun CopyScopeDropdown(backdrop: Backdrop?, onPick: (FavoriteCopyScope) -> Unit) {
+    GlassDropdownPreference(
         onSelectedIndexChange = { index ->
             FavoriteCopyScope.entries.getOrNull(index)?.let(onPick)
         },
+        items = FavoriteCopyScope.entries.map { it.label() },
+        selectedIndex = -1,
+        title = tr("favorite.copy"),
+        summary = tr("favorite.copy_summary"),
+        backdrop = backdrop,
+        showValue = false,
+        modifier = Modifier.fillMaxWidth(),
     )
 }
 
