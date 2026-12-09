@@ -4,6 +4,7 @@
 
 package com.kelsuita.starswish.ui
 
+import android.annotation.SuppressLint
 import androidx.compose.animation.core.Animatable
 import androidx.compose.animation.core.spring
 import androidx.compose.foundation.layout.Spacer
@@ -96,6 +97,9 @@ private object AboutBgConfigs {
     }
 }
 
+// RuntimeShader is API 33+; AboutBackground only constructs this painter after
+// isRuntimeShaderSupported() returns true, which lint cannot follow through the guard.
+@SuppressLint("NewApi")
 private class AboutBgPainter {
 
     val runtimeShader by lazy {
