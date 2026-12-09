@@ -20,8 +20,6 @@ import com.kelsuita.starswish.data.QuoteStyle
 import com.kelsuita.starswish.data.SentenceQuote
 import com.kelsuita.starswish.data.tr
 import top.yukonga.miuix.kmp.basic.BasicComponent
-import top.yukonga.miuix.kmp.basic.DropdownEntry
-import top.yukonga.miuix.kmp.basic.DropdownItem
 import top.yukonga.miuix.kmp.basic.Icon
 import top.yukonga.miuix.kmp.basic.IconButton
 import top.yukonga.miuix.kmp.glass.GlassBottomSheet
@@ -32,16 +30,14 @@ import top.yukonga.miuix.kmp.theme.MiuixTheme
 import top.yukonga.miuix.kmp.blur.Backdrop
 
 /**
- * Saved sentences keep the same card as the quote they came from. The per-item more menu sits at
- * the card's top end; the card itself is not a refresh target here.
+ * Saved sentences keep the same card as the quote they came from. Actions are opened by
+ * long-pressing the card; the card itself is not a refresh target here.
  */
 internal fun LazyGridScope.favoriteQuoteItems(
     favorites: List<FavoriteQuote>,
     style: QuoteStyle,
     bold: Boolean,
     onOpenActions: (FavoriteQuote) -> Unit,
-    onSetCurrent: (FavoriteQuote) -> Unit,
-    onDelete: (FavoriteQuote) -> Unit,
 ) {
     items(favorites, key = { it.text }) { favorite ->
         StandaloneCardItem {
@@ -57,16 +53,6 @@ internal fun LazyGridScope.favoriteQuoteItems(
                 source = favorite.source,
                 translation = favorite.translation,
                 onLongClick = { onOpenActions(favorite) },
-                menu = {
-                    MoreMenu(
-                        description = tr("favorite.menu"),
-                        entries = listOf(DropdownEntry(listOf(
-                            DropdownItem(tr("favorite.copy"), onClick = { onOpenActions(favorite) }),
-                            DropdownItem(tr("favorite.set_current"), onClick = { onSetCurrent(favorite) }),
-                            DropdownItem(tr("favorite.delete"), onClick = { onDelete(favorite) }),
-                        ))),
-                    )
-                },
             )
         }
     }

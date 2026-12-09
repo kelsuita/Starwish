@@ -1306,8 +1306,6 @@ internal fun SavingsApp(
                                     favoriteActionTarget = it
                                     favoriteActionVisible = true
                                 },
-                                onSetCurrent = ::setSavedQuoteCurrent,
-                                onDelete = { favoriteDeleteTarget = it; favoriteDeleteVisible = true },
                             )
                         }
                     }
