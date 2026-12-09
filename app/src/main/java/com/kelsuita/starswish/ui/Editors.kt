@@ -242,12 +242,18 @@ import top.yukonga.miuix.kmp.theme.ThemePaletteStyle
                         val now = System.currentTimeMillis()
                         val previousLinks = existing?.links?.associateBy { it.accountId }.orEmpty()
                         val keepLinks = existing != null && existing.mode == GoalMode.GROWTH
-                        val links = if (!growth) emptyList() else selected.map { id ->
-                            previousLinks[id]?.takeIf { keepLinks } ?: GoalAccountLink(id, GoalMode.GROWTH,
-                                accounts.first { it.id == id }.balance, now)
+                        // A wish can still carry account ids that no longer exist (imported or
+                        // legacy data). Drop them instead of failing the whole save.
+                        val existingIds = accounts.map { it.id }.toSet()
+                        val linked = selected.filter { it in existingIds }
+                        val links = if (!growth) emptyList() else linked.mapNotNull { id ->
+                            previousLinks[id]?.takeIf { keepLinks }
+                                ?: accounts.firstOrNull { it.id == id }?.let { account ->
+                                    GoalAccountLink(id, GoalMode.GROWTH, account.balance, now)
+                                }
                         }
                         onSave(SavingGoal(existing?.id ?: UUID.randomUUID().toString(), title.trim(), target,
-                            selected.toSet(), mode, if (growth) links.sumOf { it.baseline } else 0, date,
+                            linked.toSet(), mode, if (growth) links.sumOf { it.baseline } else 0, date,
                             existing?.colorIndex ?: 0, links = links, archived = existing?.archived ?: false,
                             archivedAt = existing?.archivedAt ?: 0L,
                             deletedLinkedAccounts = existing?.deletedLinkedAccounts.orEmpty(), currency = currency,
