@@ -125,7 +125,7 @@ internal fun LiquidBottomTabs(
     containerBase: Color,
     blurRadiusPx: Float,
     modifier: Modifier = Modifier,
-    content: @Composable RowScope.() -> Unit,
+    content: @Composable RowScope.(activate: (Int) -> Unit) -> Unit,
 ) {
     val isLightTheme = !isDark
     val glassActive = backdrop != null
@@ -159,8 +159,17 @@ internal fun LiquidBottomTabs(
 
         val isLtr = LocalLayoutDirection.current == LayoutDirection.Ltr
         val animationScope = rememberCoroutineScope()
-        var currentIndex by remember(tabsCount) {
+        // The external index only ever *seeds* this state. A tab tap or a drag moves the pill
+        // through [currentIndex] first, so the indicator never waits for the navigation round-trip.
+        var lastSyncedExternal by remember(tabsCount) {
             mutableIntStateOf(selectedTabIndex().fastCoerceIn(0, tabsCount - 1))
+        }
+        var currentIndex by remember(tabsCount) {
+            mutableIntStateOf(lastSyncedExternal)
+        }
+        val activateTab: (Int) -> Unit = { index ->
+            val clamped = index.fastCoerceIn(0, tabsCount - 1)
+            if (currentIndex != clamped) currentIndex = clamped
         }
         val dampedDragAnimation = remember(animationScope, tabsCount, tabWidth, isLtr) {
             DampedDragAnimation(
@@ -194,12 +203,10 @@ internal fun LiquidBottomTabs(
         }
 
         LaunchedEffect(dampedDragAnimation) {
-            snapshotFlow { selectedTabIndex() }
+            snapshotFlow { selectedTabIndex().fastCoerceIn(0, tabsCount - 1) }
                 .collectLatest { index ->
-                    val clamped = index.fastCoerceIn(0, tabsCount - 1)
-                    if (currentIndex != clamped) {
-                        currentIndex = clamped
-                    }
+                    if (lastSyncedExternal != index) lastSyncedExternal = index
+                    if (currentIndex != index) currentIndex = index
                 }
         }
         LaunchedEffect(dampedDragAnimation) {
@@ -209,7 +216,10 @@ internal fun LiquidBottomTabs(
                     if (dampedDragAnimation.targetValue != index.toFloat()) {
                         dampedDragAnimation.animateToValue(index.toFloat())
                     }
-                    if (index != selectedTabIndex()) {
+                    // Only report a change this bar started; an index that came from the outside
+                    // (pager swipe, back navigation) must not be sent back to the caller.
+                    if (index != lastSyncedExternal) {
+                        lastSyncedExternal = index
                         onTabSelectedUpdated(index)
                     }
                 }
@@ -261,8 +271,7 @@ internal fun LiquidBottomTabs(
                 .fillMaxWidth()
                 .padding(4f.dp),
             verticalAlignment = Alignment.CenterVertically,
-            content = content,
-        )
+        ) { content(activateTab) }
 
         // Invisible tinted source layer sampled by the floating lens pill.
         if (glassActive) {
@@ -300,8 +309,7 @@ internal fun LiquidBottomTabs(
                         .fillMaxWidth()
                         .padding(horizontal = 4f.dp),
                     verticalAlignment = Alignment.CenterVertically,
-                    content = content,
-                )
+                ) { content(activateTab) }
             }
         }
 
@@ -414,7 +422,7 @@ internal fun LiquidGlassNavigationBar(
             modifier = Modifier
                 .padding(bottom = bottomPadding)
                 .width(barWidth),
-        ) {
+        ) { activate ->
             val layerTint = LocalLiquidTabTint.current
             items.forEachIndexed { index, (label, icon) ->
                 val itemColor = layerTint ?: if (!glassActive && index == selectedIndex) {
@@ -422,7 +430,7 @@ internal fun LiquidGlassNavigationBar(
                 } else {
                     contentColor
                 }
-                LiquidBottomTab(onClick = { onSelect(index) }) {
+                LiquidBottomTab(onClick = { activate(index) }) {
                     CompositionLocalProvider(LocalContentColor provides itemColor) {
                         BadgedBox(badge = { badges.getOrNull(index)?.invoke() }) {
                             Icon(
