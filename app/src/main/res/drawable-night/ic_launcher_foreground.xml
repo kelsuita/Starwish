@@ -1,0 +1,36 @@
+<?xml version="1.0" encoding="utf-8"?>
+<vector xmlns:android="http://schemas.android.com/apk/res/android"
+    xmlns:aapt="http://schemas.android.com/aapt"
+    android:width="108dp"
+    android:height="108dp"
+    android:viewportWidth="108"
+    android:viewportHeight="108">
+    <!-- Night star: the day plate's blue ramp, so the mark keeps its identity on graphite. -->
+    <path android:pathData="M54,33 L60,47.75 L75.87,48.89 L63.7,59.15 L67.52,74.61 L54,66.2 L40.48,74.61 L44.3,59.15 L32.13,48.89 L48,47.75 Z">
+        <aapt:attr name="android:fillColor">
+            <gradient
+                android:type="linear"
+                android:startX="32"
+                android:startY="33"
+                android:endX="76"
+                android:endY="75">
+                <item android:offset="0" android:color="#FF5B9BFF" />
+                <item android:offset="1" android:color="#FF1F3EC8" />
+            </gradient>
+        </aapt:attr>
+    </path>
+    <!-- Sparkle stays lighter and more translucent than the star, so it reads as a gleam. -->
+    <path android:pathData="M74.5,28.3 Q75.44,32.56 79.7,33.5 Q75.44,34.44 74.5,38.7 Q73.56,34.44 69.3,33.5 Q73.56,32.56 74.5,28.3 Z">
+        <aapt:attr name="android:fillColor">
+            <gradient
+                android:type="linear"
+                android:startX="69"
+                android:startY="28"
+                android:endX="80"
+                android:endY="39">
+                <item android:offset="0" android:color="#E6C7E0FF" />
+                <item android:offset="1" android:color="#998FB8FF" />
+            </gradient>
+        </aapt:attr>
+    </path>
+</vector>
