@@ -54,6 +54,26 @@ class BackupDataTest {
         assertEquals("", BackupData.fromJson(legacy).accounts.single().note)
     }
 
+    @Test fun favoriteQuotesRoundTrip() {
+        val original = backup().copy(favorites = listOf(
+            FavoriteQuote("睡起觉微寒", "李清照", "浣溪沙", "Waking from sleep", 4L),
+            FavoriteQuote("梅花鬓上残", null, null, null, 2L),
+        ))
+        assertEquals(original, BackupData.fromJson(original.toJson()))
+    }
+
+    @Test fun legacyBackupWithoutFavoritesLeavesThemUntouched() {
+        assertNull(BackupData.fromJson(backup().toJson()).favorites)
+    }
+
+    @Test fun duplicateFavoriteBodiesAreRejected() {
+        val original = backup().copy(favorites = listOf(
+            FavoriteQuote("睡起觉微寒", savedAt = 1L),
+            FavoriteQuote("睡起觉微寒", savedAt = 2L),
+        ))
+        assertThrows(IllegalArgumentException::class.java) { BackupData.fromJson(original.toJson()) }
+    }
+
     @Test fun emptyBackupIsValid() {
         val empty = BackupData(exportedAt = 0, accounts = emptyList(), goals = emptyList(), appearance = Appearance())
         assertEquals(empty, BackupData.fromJson(empty.toJson()))

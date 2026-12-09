@@ -41,6 +41,9 @@ internal fun BackupImportDialog(
                 },
             ) {
                 Note(tr("backup.confirm_summary", backup.accounts.size, backup.goals.size))
+                if (!backup.favorites.isNullOrEmpty()) {
+                    Note(tr("backup.confirm_favorites", backup.favorites.size))
+                }
                 if (backup.exportedAt > 0L) {
                     val date = java.text.DateFormat.getDateTimeInstance().format(Date(backup.exportedAt))
                     Note(tr("backup.created_at", date))

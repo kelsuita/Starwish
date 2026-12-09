@@ -42,6 +42,8 @@ data class BackupData(
     val developerMode: Boolean? = null,
     val webDavBalanceEnabled: Boolean? = null,
     val iosBarBlurRadius: Int? = null,
+    /** Absent in older backups; those keep the device's current saved sentences. */
+    val favorites: List<FavoriteQuote>? = null,
 ) {
     fun validate(): BackupData {
         require(format == "starswish-backup" && version in 1..2) { tr("backup.error_unsupported") }
@@ -99,6 +101,18 @@ data class BackupData(
         require(hitokotoAuthor == null || (hitokotoAuthor.isNotBlank() && hitokotoAuthor.length <= 200)) { tr("backup.error_quote") }
         require(hitokotoSource == null || (hitokotoSource.isNotBlank() && hitokotoSource.length <= 200)) { tr("backup.error_quote") }
         require(hitokotoTranslation == null || (hitokotoTranslation.isNotBlank() && hitokotoTranslation.length <= 8192)) { tr("backup.error_quote") }
+        favorites?.let { saved ->
+            require(saved.map { it.text }.distinct().size == saved.size) {
+                tr("backup.error_favorites")
+            }
+            saved.forEach {
+                require(it.text.isNotBlank() && it.text.length <= 8192 &&
+                    (it.author == null || (it.author.isNotBlank() && it.author.length <= 200)) &&
+                    (it.source == null || (it.source.isNotBlank() && it.source.length <= 200)) &&
+                    (it.translation == null || (it.translation.isNotBlank() && it.translation.length <= 8192)) &&
+                    it.savedAt >= 0) { tr("backup.error_favorites") }
+            }
+        }
         require(quoteStyle == null || quoteStyle.isValid) { tr("backup.error_settings") }
         require(quoteSentenceTypes == null || quoteSentenceTypes.isValid) { tr("backup.error_settings") }
         require(quoteServices == null || quoteServices.isValid) { tr("backup.error_settings") }

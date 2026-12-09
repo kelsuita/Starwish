@@ -25,6 +25,7 @@ class SavingsStore(context: Context) {
         // The activity and the accessibility service each own a store for the same file, so the
         // parsed lists are cached once per process and whichever instance writes drops them.
         private val CacheLock = Any()
+        private val FavoriteLock = Any()
         private var accountsCache: List<BankAccount>? = null
         private var goalsCache: List<SavingGoal>? = null
 
@@ -85,6 +86,39 @@ class SavingsStore(context: Context) {
             .putString("hitokoto_source", value.source)
             .putString("hitokoto_translation", value.translation)
             .apply()
+    }
+
+    /** Saved quotes, newest first. [addFavoriteQuote] rejects a duplicate body. */
+    fun favoriteQuotes(): List<FavoriteQuote> = synchronized(FavoriteLock) {
+        readArray("favorites").let { array ->
+            (0 until array.length()).mapNotNull { i ->
+                runCatching { array.getJSONObject(i) }.getOrNull()?.let(::favoriteQuoteFrom)
+            }
+        }.sortedByDescending { it.savedAt }
+    }
+
+    /** Returns false when the same sentence is already saved. */
+    fun addFavoriteQuote(quote: FavoriteQuote): Boolean = synchronized(FavoriteLock) {
+        val text = quote.text.trim()
+        val current = favoriteQuotes()
+        if (text.isEmpty() || current.any { it.text == text }) {
+            false
+        } else {
+            val saved = quote.copy(text = text, savedAt = quote.savedAt.takeIf { it > 0L }
+                ?: System.currentTimeMillis())
+            prefs.edit().putString("favorites", favoriteQuotesJson(listOf(saved) + current).toString())
+                .apply()
+            true
+        }
+    }
+
+    fun removeFavoriteQuote(text: String) = synchronized(FavoriteLock) {
+        val updated = favoriteQuotes().filterNot { it.text == text.trim() }
+        prefs.edit().putString("favorites", favoriteQuotesJson(updated).toString()).apply()
+    }
+
+    fun clearFavoriteQuotes() {
+        prefs.edit().putString("favorites", "[]").apply()
     }
 
     fun quoteStyle(): QuoteStyle {
@@ -354,7 +388,8 @@ class SavingsStore(context: Context) {
             quoteLanguage = quoteLanguage(),
             quoteSentenceTypes = quoteSentenceTypes(),
             quoteEnabled = quoteEnabled(), developerMode = developerModeEnabled(),
-            webDavBalanceEnabled = webDavBalanceEnabled(), iosBarBlurRadius = iosBarBlurRadius()).validate()
+            webDavBalanceEnabled = webDavBalanceEnabled(), iosBarBlurRadius = iosBarBlurRadius(),
+            favorites = favoriteQuotes()).validate()
     }
 
     @Synchronized fun importBackup(backup: BackupData) {
@@ -398,6 +433,9 @@ class SavingsStore(context: Context) {
         backup.developerMode?.let { editor.putBoolean("developer_mode", it) }
         backup.webDavBalanceEnabled?.let { editor.putBoolean("webdav_balance_enabled", it) }
         backup.iosBarBlurRadius?.let { editor.putInt("ios_bar_blur_radius", it) }
+        backup.favorites?.let { saved ->
+            editor.putString("favorites", favoriteQuotesJson(saved.sortedByDescending { it.savedAt }).toString())
+        }
         backup.quoteStyle?.let { style ->
             editor.putFloat("quote_font_size", style.fontSizeSp)
                 .putFloat("quote_letter_spacing", style.letterSpacingSp)
@@ -697,6 +735,21 @@ class SavingsStore(context: Context) {
     private fun writeAccounts(accounts: List<BankAccount>) {
         invalidateAccounts()
         put("accounts", accountsJson(accounts).toString())
+    }
+    private fun favoriteQuoteFrom(o: JSONObject): FavoriteQuote? {
+        val text = o.optString("text", "").trim()
+        if (text.isEmpty()) return null
+        fun optional(key: String): String? =
+            if (o.isNull(key)) null else o.optString(key, "").trim().takeIf { it.isNotEmpty() }
+        return FavoriteQuote(text, optional("author"), optional("source"), optional("translation"),
+            o.optLong("savedAt"))
+    }
+    private fun favoriteQuotesJson(quotes: List<FavoriteQuote>) = JSONArray().apply {
+        quotes.forEach { quote ->
+            put(JSONObject().put("text", quote.text).put("author", quote.author ?: JSONObject.NULL)
+                .put("source", quote.source ?: JSONObject.NULL)
+                .put("translation", quote.translation ?: JSONObject.NULL).put("savedAt", quote.savedAt))
+        }
     }
     private fun accountsJson(accounts: List<BankAccount>) = JSONArray().apply {
         accounts.forEach { put(JSONObject().put("id", it.id).put("name", it.name)

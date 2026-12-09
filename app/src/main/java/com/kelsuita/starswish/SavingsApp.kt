@@ -1,6 +1,8 @@
 package com.kelsuita.starswish
 
 import android.annotation.SuppressLint
+import android.content.ClipData
+import android.content.ClipboardManager
 import androidx.activity.ComponentActivity
 import androidx.activity.compose.rememberLauncherForActivityResult
 import androidx.activity.result.contract.ActivityResultContracts
@@ -86,9 +88,13 @@ import com.kelsuita.starswish.ui.LocalMoreMenu
 import com.kelsuita.starswish.ui.MoreMenu
 import com.kelsuita.starswish.ui.MoreMenuHost
 import com.kelsuita.starswish.ui.DialogAction
+import com.kelsuita.starswish.ui.EmptyCard
 import top.yukonga.miuix.kmp.glass.GlassDialogButtonRole
 import top.yukonga.miuix.kmp.glass.GlassIconButton
 import com.kelsuita.starswish.ui.isMiuixWideWindow
+import com.kelsuita.starswish.ui.FavoriteItemSheet
+import com.kelsuita.starswish.ui.QuoteActionSheet
+import com.kelsuita.starswish.ui.favoriteQuoteItems
 import com.kelsuita.starswish.ui.MoreMenuState
 import com.kelsuita.starswish.ui.iconSettings
 import com.kelsuita.starswish.data.*
@@ -268,7 +274,12 @@ internal fun SavingsApp(
     }
     fun navigate(page: Int) {
         if (page >= 3) {
-            if (backStack.lastOrNull() != AppRoute(page)) backStack.add(AppRoute(page))
+            val existing = backStack.indexOf(AppRoute(page))
+            if (existing >= 0) {
+                while (backStack.size > existing + 1) backStack.removeLastOrNull()
+            } else {
+                backStack.add(AppRoute(page))
+            }
         }
         else {
             while (backStack.size > 1) backStack.removeLastOrNull()
@@ -308,6 +319,21 @@ internal fun SavingsApp(
     var deletingAccount by remember { mutableStateOf<BankAccount?>(null) }
     var deletingGoalVisible by remember { mutableStateOf(false) }
     var deletingAccountVisible by remember { mutableStateOf(false) }
+    // Saved-sentence actions. The sheet and its confirmations keep separate visibility flags so
+    // Miuix can finish its exit animation before the target is cleared.
+    var quoteActionTarget by remember { mutableStateOf<SentenceQuote?>(null) }
+    var quoteActionVisible by remember { mutableStateOf(false) }
+    var quoteActionCopyExpanded by remember { mutableStateOf(false) }
+    var favoriteActionTarget by remember { mutableStateOf<FavoriteQuote?>(null) }
+    var favoriteActionVisible by remember { mutableStateOf(false) }
+    var favoriteActionCopyExpanded by remember { mutableStateOf(false) }
+    var favoriteRemoveTarget by remember { mutableStateOf<FavoriteQuote?>(null) }
+    var favoriteRemoveVisible by remember { mutableStateOf(false) }
+    var favoriteRemovePending by remember { mutableStateOf(false) }
+    var favoriteDeleteTarget by remember { mutableStateOf<FavoriteQuote?>(null) }
+    var favoriteDeleteVisible by remember { mutableStateOf(false) }
+    var favoriteDeletePending by remember { mutableStateOf(false) }
+    var favoriteClearVisible by remember { mutableStateOf(false) }
     // Deleting an account that wishes still link asks twice: the plain confirmation first, then a
     // second dialog spelling out which contribution is lost. [accountDeletePending] carries the
     // hand-off while the first dialog is still animating away.
@@ -358,6 +384,7 @@ internal fun SavingsApp(
     }
     val storedAccounts = remember(revision) { store.accounts() }
     val storedGoals = remember(revision) { store.goals() }
+    val favorites = remember(revision) { store.favoriteQuotes() }
     val goalIds = remember(storedGoals) { storedGoals.filterNot { it.archived }.map { it.id } }
     val vaultIds = remember(storedGoals) { storedGoals.filter { it.archived }.map { it.id } }
     val accountIds = remember(storedAccounts) { storedAccounts.map { it.id } }
@@ -484,6 +511,31 @@ internal fun SavingsApp(
     }
     fun mutate(block: () -> Unit): Boolean = runCatching { block(); refresh(); true }
         .getOrElse { notify(it.message ?: tr("common.operation_failed")); false }
+    fun savedQuoteOf(quote: SentenceQuote) = FavoriteQuote(
+        text = quote.text,
+        author = quote.author,
+        source = quote.source,
+        translation = quote.translation,
+    )
+    fun copySavedQuote(quote: FavoriteQuote, scope: FavoriteCopyScope) {
+        val attribution = quoteAttribution(quote.author, quote.source,
+            showAuthor = quoteStyle.showAuthor, showSource = quoteStyle.showSource,
+            chinese = Languages.current.isChinese)
+        val text = quote.copyText(scope, attribution)
+        val clipboard = context.getSystemService(ClipboardManager::class.java)
+        clipboard?.setPrimaryClip(ClipData.newPlainText(tr("settings.favorite_quotes"), text))
+        notifyShort(tr("favorite.copied"))
+    }
+    fun setSavedQuoteCurrent(quote: FavoriteQuote) {
+        val sentence = SentenceQuote(quote.text, quote.author, quote.source, quote.translation)
+        if (mutate { store.saveQuote(sentence) }) {
+            hitokoto = sentence.text
+            quoteAuthor = sentence.author
+            quoteSource = sentence.source
+            quoteTranslation = sentence.translation
+            notifyShort(tr("favorite.set_current_done"))
+        }
+    }
     val webDav = rememberWebDavSync(store, scope, refresh, ::notify, ::mutate)
     fun invalidateSortUndo() {
         sortUndoJob?.cancel()
@@ -920,10 +972,11 @@ internal fun SavingsApp(
         val backdrop = backdrops[if (route.page < 3) displayedPage else 0]
         val contentScrollBehavior = MiuixScrollBehavior()
         val topBarScrollState = contentScrollBehavior.state
-        val usesLazyList = displayedPage == 0 || displayedPage == 1 || displayedPage == 9
+        val usesLazyList = displayedPage == 0 || displayedPage == 1 || displayedPage == 9 || displayedPage == 15
         val listState = if (usesLazyList) key(displayedPage) { rememberLazyGridState() } else null
         val pageScrollState = key(displayedPage) { rememberScrollState() }
-        val hasTopBarMenu = displayedPage in 6..7 || displayedPage in 9..10
+        val hasTopBarMenu = displayedPage in 6..7 || displayedPage in 9..10 ||
+            (displayedPage == 15 && favorites.isNotEmpty())
         val contentUnderTopBar by remember(listState, pageScrollState, topBarScrollState, hasTopBarMenu) {
             derivedStateOf {
                 val scrolled = listState?.canScrollBackward ?: pageScrollState.canScrollBackward
@@ -974,7 +1027,7 @@ internal fun SavingsApp(
                         aboutGradientGone -> MiuixTheme.colorScheme.surface
                         else -> Color.Transparent
                     },
-                    title = when (displayedPage) { 0 -> tr("app.name"); 1 -> tr("account.title"); 2 -> tr("settings.title"); 4 -> tr("theme.title"); 5 -> tr("settings.import_export"); 6 -> tr("sort.goals_title"); 7 -> tr("sort.accounts_title"); 8 -> tr("settings.developer_options"); 9 -> tr("vault.title"); 10 -> tr("vault.sort_title"); 11 -> tr("theme.font"); 12 -> tr("settings.navigation"); 13 -> tr("settings.quote"); 14 -> tr("about.credits"); else -> tr("about.title") },
+                    title = when (displayedPage) { 0 -> tr("app.name"); 1 -> tr("account.title"); 2 -> tr("settings.title"); 4 -> tr("theme.title"); 5 -> tr("settings.import_export"); 6 -> tr("sort.goals_title"); 7 -> tr("sort.accounts_title"); 8 -> tr("settings.developer_options"); 9 -> tr("vault.title"); 10 -> tr("vault.sort_title"); 11 -> tr("theme.font"); 12 -> tr("settings.navigation"); 13 -> tr("settings.quote"); 14 -> tr("about.credits"); 15 -> tr("settings.favorite_quotes"); else -> tr("about.title") },
                     subtitle = if (displayedPage == 2) versionName else "",
                     // Miuix's AdaptiveTopAppBar collapses on narrow windows; About is the one
                     // page that always keeps its compact bar because its own hero header is large.
@@ -1086,6 +1139,16 @@ internal fun SavingsApp(
                             floating = blurActive && contentUnderTopBar,
                         )
                     }
+                    if (displayedPage == 15 && favorites.isNotEmpty()) {
+                        MoreMenu(
+                            description = tr("favorite.menu"),
+                            entries = listOf(DropdownEntry(listOf(
+                                DropdownItem(tr("favorite.clear_all"), onClick = { favoriteClearVisible = true }),
+                            ))),
+                            glassButton = blurActive,
+                            floating = blurActive && contentUnderTopBar,
+                        )
+                    }
                 },
                 navigationIcon = {
                     if (displayedPage >= 3) {
@@ -1094,6 +1157,7 @@ internal fun SavingsApp(
                             else if (displayedPage == 7) tr("common.back_to_accounts")
                             else if (displayedPage == 11 || displayedPage == 12) tr("common.back_to_theme")
                             else if (displayedPage == 14) tr("common.back_to_about")
+                            else if (displayedPage == 15) tr("common.back_to_quote")
                             else tr("common.back_to_settings")
                         val backContent: @Composable () -> Unit = {
                             Icon(iconBack, contentDescription = backDescription, modifier = Modifier.size(28.dp))
@@ -1174,6 +1238,7 @@ internal fun SavingsApp(
             // so its delete animation also works in the two-column layout.
             val gridColumns = when (displayedPage) {
                 0, 9 -> if (goalGrid) 2 else 1
+                15 -> 1
                 else -> if (accountGrid) 2 else 1
             }
             LazyVerticalGrid(columns = GridCells.Fixed(gridColumns), modifier = pageModifier, state = listState,
@@ -1199,6 +1264,11 @@ internal fun SavingsApp(
                         quoteSource = quoteSource,
                         quoteTranslation = quoteTranslation,
                         onRefreshQuote = { scope.launch { loadQuote() } },
+                        onQuoteLongClick = {
+                            quoteActionTarget = it
+                            quoteActionCopyExpanded = false
+                            quoteActionVisible = true
+                        },
                         captureStatusShown = captureStatusShown,
                         captureStatus = captureStatus,
                         // Same entry as the accounts page's 重新读取 WebDAV 数据 button: it only needs
@@ -1219,6 +1289,37 @@ internal fun SavingsApp(
                         onRestore = { removingGoal = it; removingVisible = true },
                         onDelete = { deletingGoal = it; deletingGoalVisible = true },
                     )
+                    15 -> {
+                        if (favorites.isEmpty()) {
+                            fullWidthItem(key = "favorites_empty") {
+                                EmptyCard(
+                                    kind = "star",
+                                    title = tr("favorite.empty_title"),
+                                    body = tr("favorite.empty_body"),
+                                    action = tr("favorite.empty_action"),
+                                    onClick = { navigate(13) },
+                                )
+                            }
+                        } else {
+                            favoriteQuoteItems(
+                                favorites = favorites,
+                                style = quoteStyle,
+                                bold = appearance.boldQuote,
+                                onOpenActions = {
+                                    favoriteActionTarget = it
+                                    favoriteActionCopyExpanded = false
+                                    favoriteActionVisible = true
+                                },
+                                onCopy = {
+                                    favoriteActionTarget = it
+                                    favoriteActionCopyExpanded = true
+                                    favoriteActionVisible = true
+                                },
+                                onSetCurrent = ::setSavedQuoteCurrent,
+                                onDelete = { favoriteDeleteTarget = it; favoriteDeleteVisible = true },
+                            )
+                        }
+                    }
                     else -> accountPageItems(
                         accounts, appearance.collapseCardActions,
                         captureStatusShown, captureStatus,
@@ -1290,6 +1391,11 @@ internal fun SavingsApp(
                     quoteSource = quoteSource,
                     quoteTranslation = quoteTranslation,
                     onRefreshQuote = { scope.launch { loadQuote() } },
+                    onQuoteLongClick = {
+                            quoteActionTarget = it
+                            quoteActionCopyExpanded = false
+                            quoteActionVisible = true
+                        },
                     developerMode = developerMode,
                     onLanguageChange = { value ->
                         mutate {
@@ -1319,6 +1425,13 @@ internal fun SavingsApp(
                     quoteSource = quoteSource,
                     quoteTranslation = quoteTranslation,
                     onRefreshQuote = { scope.launch { loadQuote() } },
+                    onQuoteLongClick = {
+                            quoteActionTarget = it
+                            quoteActionCopyExpanded = false
+                            quoteActionVisible = true
+                        },
+                    favoriteCount = favorites.size,
+                    onOpenFavorites = { navigate(15) },
                     onQuoteServicesChange = { value ->
                         val normalized = value.normalized()
                         mutate {
@@ -1479,6 +1592,69 @@ internal fun SavingsApp(
             }
         }
         webDav.Sheets(modalBackdrop, accounts.size)
+        QuoteActionSheet(
+            show = quoteActionVisible,
+            quote = quoteActionTarget,
+            saved = quoteActionTarget?.let { target -> favorites.any { it.text == target.text.trim() } } == true,
+            copyExpanded = quoteActionCopyExpanded,
+            backdrop = modalBackdrop,
+            onCopyExpandedChange = { quoteActionCopyExpanded = it },
+            onToggleFavorite = { target ->
+                val existing = favorites.firstOrNull { it.text == target.text.trim() }
+                if (existing != null) {
+                    favoriteRemoveTarget = existing
+                    favoriteRemovePending = true
+                } else {
+                    var added = false
+                    if (mutate { added = store.addFavoriteQuote(savedQuoteOf(target)) }) {
+                        notifyShort(tr(if (added) "favorite.added" else "favorite.already_saved"))
+                    }
+                }
+                quoteActionVisible = false
+            },
+            onCopy = { target, copyScope ->
+                copySavedQuote(savedQuoteOf(target), copyScope)
+                quoteActionVisible = false
+            },
+            onDismissRequest = { quoteActionVisible = false },
+            onDismissFinished = {
+                quoteActionTarget = null
+                quoteActionCopyExpanded = false
+                if (favoriteRemovePending) {
+                    favoriteRemovePending = false
+                    favoriteRemoveVisible = true
+                }
+            },
+        )
+        FavoriteItemSheet(
+            show = favoriteActionVisible,
+            favorite = favoriteActionTarget,
+            copyExpanded = favoriteActionCopyExpanded,
+            backdrop = modalBackdrop,
+            onCopyExpandedChange = { favoriteActionCopyExpanded = it },
+            onCopy = { target, copyScope ->
+                copySavedQuote(target, copyScope)
+                favoriteActionVisible = false
+            },
+            onSetCurrent = { target ->
+                setSavedQuoteCurrent(target)
+                favoriteActionVisible = false
+            },
+            onDelete = { target ->
+                favoriteDeleteTarget = target
+                favoriteDeletePending = true
+                favoriteActionVisible = false
+            },
+            onDismissRequest = { favoriteActionVisible = false },
+            onDismissFinished = {
+                favoriteActionTarget = null
+                favoriteActionCopyExpanded = false
+                if (favoriteDeletePending) {
+                    favoriteDeletePending = false
+                    favoriteDeleteVisible = true
+                }
+            },
+        )
         }
       }
     }
@@ -1759,6 +1935,64 @@ internal fun SavingsApp(
                     }, modifier = Modifier.weight(1f),
                         role = GlassDialogButtonRole.Destructive)
                 }
+            }
+        }
+    }
+    DialogHost(favoriteRemoveVisible) { finished ->
+        favoriteRemoveTarget?.let { quote ->
+            AppDialog(
+                show = favoriteRemoveVisible,
+                title = tr("favorite.remove_title"),
+                onDismiss = { favoriteRemoveVisible = false },
+                onDismissFinished = { favoriteRemoveTarget = null; finished() },
+            ) {
+                Note(tr("favorite.remove_message"))
+                Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(12.dp)) {
+                    DialogAction(text = tr("common.cancel"), onClick = { favoriteRemoveVisible = false },
+                        modifier = Modifier.weight(1f))
+                    DialogAction(text = tr("favorite.remove"), onClick = {
+                        if (mutate { store.removeFavoriteQuote(quote.text) }) favoriteRemoveVisible = false
+                    }, modifier = Modifier.weight(1f),
+                        role = GlassDialogButtonRole.Destructive)
+                }
+            }
+        }
+    }
+    DialogHost(favoriteDeleteVisible) { finished ->
+        favoriteDeleteTarget?.let { quote ->
+            AppDialog(
+                show = favoriteDeleteVisible,
+                title = tr("favorite.delete_title"),
+                onDismiss = { favoriteDeleteVisible = false },
+                onDismissFinished = { favoriteDeleteTarget = null; finished() },
+            ) {
+                Note(tr("favorite.delete_message"))
+                Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(12.dp)) {
+                    DialogAction(text = tr("common.cancel"), onClick = { favoriteDeleteVisible = false },
+                        modifier = Modifier.weight(1f))
+                    DialogAction(text = tr("common.delete"), onClick = {
+                        if (mutate { store.removeFavoriteQuote(quote.text) }) favoriteDeleteVisible = false
+                    }, modifier = Modifier.weight(1f),
+                        role = GlassDialogButtonRole.Destructive)
+                }
+            }
+        }
+    }
+    DialogHost(favoriteClearVisible) { finished ->
+        AppDialog(
+            show = favoriteClearVisible,
+            title = tr("favorite.clear_title"),
+            onDismiss = { favoriteClearVisible = false },
+            onDismissFinished = { finished() },
+        ) {
+            Note(tr("favorite.clear_message", favorites.size))
+            Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(12.dp)) {
+                DialogAction(text = tr("common.cancel"), onClick = { favoriteClearVisible = false },
+                    modifier = Modifier.weight(1f))
+                DialogAction(text = tr("favorite.clear_all"), onClick = {
+                    if (mutate { store.clearFavoriteQuotes() }) favoriteClearVisible = false
+                }, modifier = Modifier.weight(1f),
+                    role = GlassDialogButtonRole.Destructive)
             }
         }
     }

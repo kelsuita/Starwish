@@ -56,6 +56,7 @@ import com.kelsuita.starswish.data.QuoteService
 import com.kelsuita.starswish.data.QuoteServiceSelection
 import com.kelsuita.starswish.data.QuoteStyle
 import com.kelsuita.starswish.data.SavingGoal
+import com.kelsuita.starswish.data.SentenceQuote
 import com.kelsuita.starswish.data.tr
 import com.kelsuita.starswish.ui.AppCardRadius
 import com.kelsuita.starswish.ui.CardSection
@@ -114,6 +115,7 @@ internal fun SettingsPage(
     quoteSource: String?,
     quoteTranslation: String?,
     onRefreshQuote: () -> Unit,
+    onQuoteLongClick: ((SentenceQuote) -> Unit)?,
     developerMode: Boolean,
     onLanguageChange: (Int) -> Unit,
     onOpenQuote: () -> Unit,
@@ -135,6 +137,9 @@ internal fun SettingsPage(
             author = quoteAuthor,
             source = quoteSource,
             translation = quoteTranslation,
+            onLongClick = if (quoteText != null && !quoteLoading && !quoteError && onQuoteLongClick != null) {
+                { onQuoteLongClick(SentenceQuote(quoteText, quoteAuthor, quoteSource, quoteTranslation)) }
+            } else null,
         )
     }
     CardSection(title = tr("settings.language")) {
@@ -200,6 +205,9 @@ internal fun ColumnScope.QuoteSettingsPage(
     quoteSource: String?,
     quoteTranslation: String?,
     onRefreshQuote: () -> Unit,
+    onQuoteLongClick: ((SentenceQuote) -> Unit)?,
+    favoriteCount: Int,
+    onOpenFavorites: () -> Unit,
     onQuoteServicesChange: (QuoteServiceSelection) -> Unit,
     onQuoteLanguageChange: (QuoteLanguage) -> Unit,
     onQuoteSentenceTypesChange: (QuoteSentenceTypes) -> Unit,
@@ -223,6 +231,9 @@ internal fun ColumnScope.QuoteSettingsPage(
         author = if (quoteEnabled) quoteAuthor else null,
         source = if (quoteEnabled) quoteSource else null,
         translation = if (quoteEnabled) quoteTranslation else null,
+        onLongClick = if (quoteEnabled && quoteText != null && !quoteLoading && !quoteError && onQuoteLongClick != null) {
+            { onQuoteLongClick(SentenceQuote(quoteText, quoteAuthor, quoteSource, quoteTranslation)) }
+        } else null,
     )
     Card(Modifier.fillMaxWidth(), cornerRadius = AppCardRadius) {
         SwitchPreference(
@@ -230,6 +241,11 @@ internal fun ColumnScope.QuoteSettingsPage(
             summary = tr("settings.quote_summary"),
             checked = quoteEnabled,
             onCheckedChange = onQuoteEnabledChange,
+        )
+        ArrowPreference(
+            title = tr("settings.favorite_quotes"),
+            summary = tr("settings.favorite_quotes_summary", favoriteCount),
+            onClick = onOpenFavorites,
         )
     }
     AnimatedVisibility(

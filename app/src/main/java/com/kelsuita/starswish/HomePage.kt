@@ -48,6 +48,7 @@ internal fun LazyGridScope.homePageItems(
     quoteSource: String?,
     quoteTranslation: String?,
     onRefreshQuote: () -> Unit,
+    onQuoteLongClick: ((SentenceQuote) -> Unit)?,
     captureStatusShown: Boolean,
     captureStatus: @Composable () -> Unit,
     onRefresh: (() -> Unit)?,
@@ -83,7 +84,10 @@ internal fun LazyGridScope.homePageItems(
         fullWidthItem(key = "home_quote") {
             QuoteCard(quoteText, quoteLoading, quoteError, onRefreshQuote, interactive = quoteTapToRefresh,
                 bold = boldQuote, style = quoteStyle, author = quoteAuthor, source = quoteSource,
-                translation = quoteTranslation)
+                translation = quoteTranslation,
+                onLongClick = if (quoteText != null && !quoteLoading && !quoteError && onQuoteLongClick != null) {
+                    { onQuoteLongClick(SentenceQuote(quoteText, quoteAuthor, quoteSource, quoteTranslation)) }
+                } else null)
         }
     }
     if (captureStatusShown) fullWidthItem { captureStatus() }
@@ -133,6 +137,8 @@ internal fun QuoteCard(
     author: String? = null,
     source: String? = null,
     translation: String? = null,
+    onLongClick: (() -> Unit)? = null,
+    menu: (@Composable () -> Unit)? = null,
 ) {
     val shown = quote ?: tr("settings.quote_loading")
     val translationLine = translation?.trim()?.takeIf { it.isNotEmpty() && it != quote?.trim() }
@@ -154,9 +160,13 @@ internal fun QuoteCard(
         cornerRadius = AppCardRadius,
         insideMargin = PaddingValues(horizontal = 16.dp, vertical = 14.dp),
         pressFeedbackType = PressFeedbackType.Sink,
-        showIndication = interactive,
+        showIndication = interactive || onLongClick != null,
         onClick = if (interactive && !loading) onRefresh else null,
+        onLongPress = if (quote != null) onLongClick else null,
     ) {
+        if (menu != null) {
+            Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.End) { menu() }
+        }
         Text(
             text = bodyText,
             modifier = Modifier.fillMaxWidth(),
