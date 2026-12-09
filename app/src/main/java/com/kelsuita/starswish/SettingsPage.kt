@@ -20,7 +20,7 @@ import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
-import androidx.compose.foundation.layout.heightIn
+import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.navigationBarsPadding
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.rememberScrollState
@@ -71,8 +71,8 @@ import com.kelsuita.starswish.ui.LocalModalBackdrop
 import com.kelsuita.starswish.ui.ThemeModePicker
 import com.kelsuita.starswish.ui.iconClose
 import com.kelsuita.starswish.ui.iconOk
-import com.kyant.backdrop.backdrops.layerBackdrop as iosLayerBackdrop
-import com.kyant.backdrop.backdrops.rememberLayerBackdrop as rememberIosLayerBackdrop
+import com.kyant.backdrop.backdrops.layerBackdrop as liquidLayerBackdrop
+import com.kyant.backdrop.backdrops.rememberLayerBackdrop as rememberLiquidLayerBackdrop
 import kotlin.math.abs
 import kotlin.math.roundToInt
 import java.util.Locale
@@ -807,7 +807,7 @@ internal fun NavigationSettingsPage(
         AnimatedVisibility(visible = appearance.floatingNavBar) {
             Column {
                 GlassDropdownPreference(backdrop = modalBackdrop, title = tr("settings.floating_bar_style"),
-                    items = listOf(tr("theme.nav_style_miuix"), tr("theme.nav_style_glass"), tr("theme.nav_style_ios")),
+                    items = listOf(tr("theme.nav_style_miuix"), tr("theme.nav_style_glass"), tr("theme.nav_style_liquid_glass")),
                     selectedIndex = appearance.floatingNavBarStyle,
                     onSelectedIndexChange = { value -> onUpdateAppearance { copy(floatingNavBarStyle = value) } })
             }
@@ -862,14 +862,15 @@ private fun NavigationPreviewCard(
     iosBarBlurRadius: Int,
 ) {
     var previewIndex by remember { mutableIntStateOf(2) }
-    val previewBackdrop = if (blurActive) {
+    val useLiquidPreview = appearance.floatingNavBar && appearance.floatingNavBarStyle == 2
+    val previewBackdrop = if (blurActive && !useLiquidPreview) {
         rememberLayerBackdrop {
             drawRect(pageBackground)
             drawContent()
         }
     } else null
-    val previewIosBackdrop = if (blurActive) {
-        rememberIosLayerBackdrop {
+    val previewLiquidBackdrop = if (blurActive && useLiquidPreview) {
+        rememberLiquidLayerBackdrop {
             drawRect(pageBackground)
             drawContent()
         }
@@ -882,18 +883,18 @@ private fun NavigationPreviewCard(
         Box(
             modifier = Modifier
                 .fillMaxWidth()
-                .heightIn(min = 160.dp)
+                .height(160.dp)
                 .clip(RoundedCornerShape(16.dp))
                 .background(pageBackground),
         ) {
             // Record only the page colour behind the bar, never the bar itself.
             Box(
                 modifier = Modifier
-                    .fillMaxSize()
+                    .matchParentSize()
                     .then(if (previewBackdrop != null) Modifier.layerBackdrop(previewBackdrop) else Modifier)
                     .then(
-                        if (previewIosBackdrop != null) {
-                            Modifier.iosLayerBackdrop(previewIosBackdrop)
+                        if (previewLiquidBackdrop != null) {
+                            Modifier.liquidLayerBackdrop(previewLiquidBackdrop)
                         } else {
                             Modifier
                         },
@@ -914,13 +915,10 @@ private fun NavigationPreviewCard(
                     selectedColor = navSelectedColor,
                     background = pageBackground,
                     backdrop = previewBackdrop,
-                    iosBackdrop = previewIosBackdrop,
-                    isBlurActive = previewBackdrop != null || previewIosBackdrop != null,
+                    liquidBackdrop = previewLiquidBackdrop,
                     isDark = dark,
-                    iosBarBlurRadiusPx = iosBarBlurRadius.toFloat(),
+                    liquidBarBlurRadiusPx = iosBarBlurRadius.toFloat(),
                     defaultWindowInsetsPadding = false,
-                    iosBottomPadding = 0.dp,
-                    iosClipPillToBar = true,
                 )
             }
         }

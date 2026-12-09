@@ -1,9 +1,7 @@
-// Copyright 2026, compose-miuix-ui contributors
-// SPDX-License-Identifier: Apache-2.0
+package com.kelsuita.starswish.liquidglass
 
-package com.kelsuita.starswish.iosnav
-
-// Adapted from Kyant0/AndroidLiquidGlass - https://github.com/Kyant0/AndroidLiquidGlass (Apache 2.0).
+// Ported from Kyant0/AndroidLiquidGlass catalog (Apache-2.0):
+// https://github.com/Kyant0/AndroidLiquidGlass
 
 import androidx.compose.animation.core.Animatable
 import androidx.compose.animation.core.spring
@@ -26,8 +24,7 @@ import androidx.compose.ui.input.pointer.util.VelocityTracker
 import androidx.compose.ui.unit.IntSize
 import androidx.compose.ui.util.fastFirstOrNull
 import kotlinx.coroutines.CoroutineScope
-import kotlinx.coroutines.CoroutineStart
-import kotlinx.coroutines.Job
+import kotlinx.coroutines.flow.filter
 import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.launch
 import kotlin.math.abs
@@ -40,10 +37,8 @@ internal class DampedDragAnimation(
     val visibilityThreshold: Float,
     val initialScale: Float,
     val pressedScale: Float,
-    val canDrag: (Offset) -> Boolean = { true },
     val onDragStarted: DampedDragAnimation.(position: Offset) -> Unit,
     val onDragStopped: DampedDragAnimation.() -> Unit,
-    val onDragCancelled: DampedDragAnimation.() -> Unit = onDragStopped,
     val onDrag: DampedDragAnimation.(size: IntSize, dragAmount: Offset) -> Unit,
 ) {
 
@@ -60,15 +55,8 @@ internal class DampedDragAnimation(
     private val scaleYAnimation = Animatable(initialScale, 0.001f)
 
     private val mutatorMutex = MutatorMutex()
-
-    private var pressJob: Job? = null
-    private var releaseJob: Job? = null
-
     private val velocityTracker = VelocityTracker()
-
     private val startMark = TimeSource.Monotonic.markNow()
-
-    private fun nowMillis(): Long = startMark.elapsedNow().inWholeMilliseconds
 
     val value: Float get() = valueAnimation.value
     val targetValue: Float get() = valueAnimation.targetValue
@@ -88,23 +76,17 @@ internal class DampedDragAnimation(
                 release()
             },
             onDragCancel = {
-                onDragCancelled()
+                onDragStopped()
                 release()
             },
-        ) { change, dragAmount ->
-            val isInside = canDrag(change.position)
-            val wasInside = canDrag(change.previousPosition)
-            if (isInside && wasInside) {
-                onDrag(size, dragAmount)
-            }
+        ) { _, dragAmount ->
+            onDrag(size, dragAmount)
         }
     }
 
     fun press() {
-        releaseJob?.cancel()
-        pressJob?.cancel()
         velocityTracker.resetTracking()
-        pressJob = animationScope.launch {
+        animationScope.launch {
             launch { pressProgressAnimation.animateTo(1f, pressProgressAnimationSpec) }
             launch { scaleXAnimation.animateTo(pressedScale, scaleXAnimationSpec) }
             launch { scaleYAnimation.animateTo(pressedScale, scaleYAnimationSpec) }
@@ -112,12 +94,13 @@ internal class DampedDragAnimation(
     }
 
     fun release() {
-        releaseJob?.cancel()
-        releaseJob = animationScope.launch {
-            withFrameMillis { }
+        animationScope.launch {
+            withFrameMillis {}
             if (value != targetValue) {
                 val threshold = (valueRange.endInclusive - valueRange.start) * 0.025f
-                snapshotFlow { valueAnimation.value }.first { abs(it - valueAnimation.targetValue) < threshold }
+                snapshotFlow { valueAnimation.value }
+                    .filter { abs(it - valueAnimation.targetValue) < threshold }
+                    .first()
             }
             launch { pressProgressAnimation.animateTo(0f, pressProgressAnimationSpec) }
             launch { scaleXAnimation.animateTo(initialScale, scaleXAnimationSpec) }
@@ -128,7 +111,7 @@ internal class DampedDragAnimation(
     fun updateValue(value: Float) {
         val targetValue = value.coerceIn(valueRange)
         animationScope.launch {
-            valueAnimation.animateTo(targetValue, valueAnimationSpec) { updateVelocity() }
+            launch { valueAnimation.animateTo(targetValue, valueAnimationSpec) { updateVelocity() } }
         }
     }
 
@@ -147,12 +130,13 @@ internal class DampedDragAnimation(
     }
 
     private fun updateVelocity() {
-        velocityTracker.addPosition(nowMillis(), Offset(value, 0f))
+        velocityTracker.addPosition(
+            startMark.elapsedNow().inWholeMilliseconds,
+            Offset(value, 0f),
+        )
         val span = (valueRange.endInclusive - valueRange.start).coerceAtLeast(1e-6f)
         val targetVelocity = velocityTracker.calculateVelocity().x / span
-        animationScope.launch(start = CoroutineStart.UNDISPATCHED) {
-            velocityAnimation.snapTo(targetVelocity)
-        }
+        animationScope.launch { velocityAnimation.animateTo(targetVelocity, velocityAnimationSpec) }
     }
 }
 

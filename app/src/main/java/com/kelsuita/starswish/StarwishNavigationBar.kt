@@ -16,7 +16,8 @@ import androidx.compose.ui.graphics.RectangleShape
 import androidx.compose.ui.graphics.vector.ImageVector
 import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
-import com.kyant.backdrop.Backdrop as IosBackdrop
+import com.kelsuita.starswish.liquidglass.LiquidGlassNavigationBar
+import com.kyant.backdrop.Backdrop as LiquidBackdrop
 import top.yukonga.miuix.kmp.basic.FloatingNavigationBar
 import top.yukonga.miuix.kmp.basic.FloatingNavigationBarItem
 import top.yukonga.miuix.kmp.basic.NavigationBar
@@ -47,15 +48,11 @@ internal fun StarwishNavigationBar(
     selectedColor: Color,
     background: Color,
     backdrop: LayerBackdrop?,
-    iosBackdrop: IosBackdrop? = null,
-    isBlurActive: Boolean,
+    liquidBackdrop: LiquidBackdrop? = null,
     isDark: Boolean,
-    iosBarBlurRadiusPx: Float,
+    liquidBarBlurRadiusPx: Float,
     modifier: Modifier = Modifier,
     defaultWindowInsetsPadding: Boolean = true,
-    iosBottomPadding: Dp? = null,
-    /** Preview-only: clip the iOS pressed pill to the bar so its rounded end cannot show inside it. */
-    iosClipPillToBar: Boolean = false,
 ) {
     // With a backdrop the stock bar's own fill must stay clear; the texture blur sits underneath.
     val barColor = if (backdrop != null) Color.Transparent else background
@@ -115,18 +112,17 @@ internal fun StarwishNavigationBar(
             }
         }
 
-        style == 2 -> IosLiquidGlassNavigationBar(
+        style == 2 -> LiquidGlassNavigationBar(
             items = items,
             badges = badges,
             selectedIndex = selectedIndex,
-            onItemClick = onSelect,
-            backdrop = iosBackdrop,
-            isBlurActive = isBlurActive && iosBackdrop != null,
+            onSelect = onSelect,
+            selectedColor = selectedColor,
+            backdrop = liquidBackdrop,
             isDark = isDark,
-            barBlurRadiusPx = iosBarBlurRadiusPx,
+            blurRadiusPx = liquidBarBlurRadiusPx,
+            defaultWindowInsetsPadding = defaultWindowInsetsPadding,
             modifier = modifier.fillMaxWidth(),
-            bottomPadding = iosBottomPadding,
-            clipPillToBar = iosClipPillToBar,
         )
 
         else -> BoxWithConstraints(

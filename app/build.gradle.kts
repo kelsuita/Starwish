@@ -203,7 +203,7 @@ dependencies {
     implementation("top.yukonga.miuix.kmp:miuix-blur:0.9.5-rc05")
     implementation("top.yukonga.miuix.kmp:miuix-icons-symbol:0.9.5-rc05")
     implementation("top.yukonga.miuix.kmp:miuix-glass:0.9.5-rc05")
-    implementation("io.github.kyant0:backdrop:2.0.0")
-    implementation("io.github.kyant0:shapes:1.2.0")
+    implementation("io.github.kyant0:backdrop:2.0.2")
+    implementation("io.github.kyant0:shapes:1.2.1")
     testImplementation("junit:junit:4.13.2")
 }

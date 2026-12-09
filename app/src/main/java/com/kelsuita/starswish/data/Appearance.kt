@@ -30,7 +30,7 @@ data class Appearance(
     val blurEnabled: Boolean = true,
     val pureBlackBackground: Boolean = false,
     val floatingNavBar: Boolean = false,
-    /** 0 is the Miuix floating bar, 1 is the iOS-like floating bar. */
+    /** 0 is Miuix, 1 is Miuix Glass, 2 is Liquid Glass. */
     val floatingNavBarStyle: Int = 0,
     /** Use the platform predictive-back animation for system back gestures. */
     val predictiveBackEnabled: Boolean = true,
