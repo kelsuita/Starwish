@@ -323,10 +323,8 @@ internal fun SavingsApp(
     // Miuix can finish its exit animation before the target is cleared.
     var quoteActionTarget by remember { mutableStateOf<SentenceQuote?>(null) }
     var quoteActionVisible by remember { mutableStateOf(false) }
-    var quoteActionCopyExpanded by remember { mutableStateOf(false) }
     var favoriteActionTarget by remember { mutableStateOf<FavoriteQuote?>(null) }
     var favoriteActionVisible by remember { mutableStateOf(false) }
-    var favoriteActionCopyExpanded by remember { mutableStateOf(false) }
     var favoriteRemoveTarget by remember { mutableStateOf<FavoriteQuote?>(null) }
     var favoriteRemoveVisible by remember { mutableStateOf(false) }
     var favoriteRemovePending by remember { mutableStateOf(false) }
@@ -1266,7 +1264,6 @@ internal fun SavingsApp(
                         onRefreshQuote = { scope.launch { loadQuote() } },
                         onQuoteLongClick = {
                             quoteActionTarget = it
-                            quoteActionCopyExpanded = false
                             quoteActionVisible = true
                         },
                         captureStatusShown = captureStatusShown,
@@ -1307,12 +1304,6 @@ internal fun SavingsApp(
                                 bold = appearance.boldQuote,
                                 onOpenActions = {
                                     favoriteActionTarget = it
-                                    favoriteActionCopyExpanded = false
-                                    favoriteActionVisible = true
-                                },
-                                onCopy = {
-                                    favoriteActionTarget = it
-                                    favoriteActionCopyExpanded = true
                                     favoriteActionVisible = true
                                 },
                                 onSetCurrent = ::setSavedQuoteCurrent,
@@ -1393,7 +1384,6 @@ internal fun SavingsApp(
                     onRefreshQuote = { scope.launch { loadQuote() } },
                     onQuoteLongClick = {
                             quoteActionTarget = it
-                            quoteActionCopyExpanded = false
                             quoteActionVisible = true
                         },
                     developerMode = developerMode,
@@ -1427,7 +1417,6 @@ internal fun SavingsApp(
                     onRefreshQuote = { scope.launch { loadQuote() } },
                     onQuoteLongClick = {
                             quoteActionTarget = it
-                            quoteActionCopyExpanded = false
                             quoteActionVisible = true
                         },
                     favoriteCount = favorites.size,
@@ -1596,9 +1585,7 @@ internal fun SavingsApp(
             show = quoteActionVisible,
             quote = quoteActionTarget,
             saved = quoteActionTarget?.let { target -> favorites.any { it.text == target.text.trim() } } == true,
-            copyExpanded = quoteActionCopyExpanded,
             backdrop = modalBackdrop,
-            onCopyExpandedChange = { quoteActionCopyExpanded = it },
             onToggleFavorite = { target ->
                 val existing = favorites.firstOrNull { it.text == target.text.trim() }
                 if (existing != null) {
@@ -1619,7 +1606,6 @@ internal fun SavingsApp(
             onDismissRequest = { quoteActionVisible = false },
             onDismissFinished = {
                 quoteActionTarget = null
-                quoteActionCopyExpanded = false
                 if (favoriteRemovePending) {
                     favoriteRemovePending = false
                     favoriteRemoveVisible = true
@@ -1629,9 +1615,7 @@ internal fun SavingsApp(
         FavoriteItemSheet(
             show = favoriteActionVisible,
             favorite = favoriteActionTarget,
-            copyExpanded = favoriteActionCopyExpanded,
             backdrop = modalBackdrop,
-            onCopyExpandedChange = { favoriteActionCopyExpanded = it },
             onCopy = { target, copyScope ->
                 copySavedQuote(target, copyScope)
                 favoriteActionVisible = false
@@ -1648,7 +1632,6 @@ internal fun SavingsApp(
             onDismissRequest = { favoriteActionVisible = false },
             onDismissFinished = {
                 favoriteActionTarget = null
-                favoriteActionCopyExpanded = false
                 if (favoriteDeletePending) {
                     favoriteDeletePending = false
                     favoriteDeleteVisible = true

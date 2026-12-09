@@ -164,17 +164,26 @@ internal fun QuoteCard(
         onClick = if (interactive && !loading) onRefresh else null,
         onLongPress = if (quote != null) onLongClick else null,
     ) {
-        if (menu != null) {
-            Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.End) { menu() }
+        // The menu shares the first line with the sentence instead of taking a row of its own.
+        // A separate row left a blank strip above every saved sentence and pushed the text down.
+        val quoteText: @Composable (Modifier) -> Unit = { modifier ->
+            Text(
+                text = bodyText,
+                modifier = modifier,
+                style = bodyStyle,
+                color = MiuixTheme.colorScheme.onSurfaceContainer,
+                fontFamily = LocalQuoteFont.current,
+                fontWeight = if (bold) FontWeight.Bold else null,
+            )
         }
-        Text(
-            text = bodyText,
-            modifier = Modifier.fillMaxWidth(),
-            style = bodyStyle,
-            color = MiuixTheme.colorScheme.onSurfaceContainer,
-            fontFamily = LocalQuoteFont.current,
-            fontWeight = if (bold) FontWeight.Bold else null,
-        )
+        if (menu == null) {
+            quoteText(Modifier.fillMaxWidth())
+        } else {
+            Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.Top) {
+                quoteText(Modifier.weight(1f))
+                Box(Modifier.padding(start = 4.dp)) { menu() }
+            }
+        }
         val attribution = quoteAttribution(
             author = author,
             source = source,
