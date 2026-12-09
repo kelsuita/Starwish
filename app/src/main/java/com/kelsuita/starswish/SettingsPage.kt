@@ -27,10 +27,12 @@ import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.DisposableEffect
 import androidx.compose.runtime.MutableIntState
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableIntStateOf
 import androidx.compose.runtime.remember
+import androidx.compose.runtime.rememberUpdatedState
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
@@ -787,8 +789,12 @@ internal fun NavigationSettingsPage(
     blurActive: Boolean,
     dark: Boolean,
     iosBarBlurRadius: Int,
+    onPreviewInteractingChange: (Boolean) -> Unit = {},
     onUpdateAppearance: (Appearance.() -> Appearance) -> Unit,
 ) {
+    DisposableEffect(Unit) {
+        onDispose { onPreviewInteractingChange(false) }
+    }
     NavigationPreviewCard(
         appearance = appearance,
         navItems = navItems,
@@ -798,6 +804,7 @@ internal fun NavigationSettingsPage(
         blurActive = blurActive,
         dark = dark,
         iosBarBlurRadius = iosBarBlurRadius,
+        onInteractingChange = onPreviewInteractingChange,
     )
     val modalBackdrop = LocalModalBackdrop.current
     Card(Modifier.fillMaxWidth(), cornerRadius = AppCardRadius) {
@@ -819,29 +826,34 @@ internal fun NavigationSettingsPage(
 }
 
 /**
- * The preview sits inside the page's vertical scroller. Once a gesture clearly moves vertically,
- * eat it so adjusting the specimen cannot also drag the settings page; horizontal drags and taps
- * still reach the bar.
+ * While the user is touching or dragging the preview bar indicator, temporarily block both
+ * horizontal page swipe-back and vertical page scrolling.
+ *
+ * Down is observed in [PointerEventPass.Initial] (without consuming it) so parent gesture locks
+ * engage immediately; move events are consumed in [PointerEventPass.Main] after the child preview
+ * bar has read them so neither vertical scroll nor swipe-dismiss can hijack the drag.
  */
-private fun Modifier.blockPreviewVerticalScroll(): Modifier = pointerInput(Unit) {
-    val touchSlop = viewConfiguration.touchSlop
-    awaitEachGesture {
-        val down = awaitFirstDown(requireUnconsumed = false)
-        var lockedToVertical = false
-        var lockedToHorizontal = false
-        while (true) {
-            val event = awaitPointerEvent()
-            val change = event.changes.firstOrNull { it.id == down.id } ?: break
-            if (!change.pressed) break
-            if (!lockedToVertical && !lockedToHorizontal) {
-                val dx = change.position.x - down.position.x
-                val dy = change.position.y - down.position.y
-                when {
-                    abs(dy) > touchSlop && abs(dy) > abs(dx) -> lockedToVertical = true
-                    abs(dx) > touchSlop -> lockedToHorizontal = true
+@Composable
+private fun Modifier.lockPreviewGestures(
+    onInteractingChange: (Boolean) -> Unit,
+): Modifier {
+    val onInteractingUpdated by rememberUpdatedState(onInteractingChange)
+    return pointerInput(Unit) {
+        awaitEachGesture {
+            val down = awaitFirstDown(requireUnconsumed = false, pass = PointerEventPass.Initial)
+            onInteractingUpdated(true)
+            try {
+                while (true) {
+                    val event = awaitPointerEvent(PointerEventPass.Main)
+                    val change = event.changes.firstOrNull { it.id == down.id } ?: break
+                    if (!change.pressed) break
+                    if (change.position != change.previousPosition) {
+                        change.consume()
+                    }
                 }
+            } finally {
+                onInteractingUpdated(false)
             }
-            if (lockedToVertical) change.consume()
         }
     }
 }
@@ -860,6 +872,7 @@ private fun NavigationPreviewCard(
     blurActive: Boolean,
     dark: Boolean,
     iosBarBlurRadius: Int,
+    onInteractingChange: (Boolean) -> Unit,
 ) {
     var previewIndex by remember { mutableIntStateOf(2) }
     val useLiquidPreview = appearance.floatingNavBar && appearance.floatingNavBarStyle == 2
@@ -903,7 +916,7 @@ private fun NavigationPreviewCard(
             Box(
                 modifier = Modifier
                     .align(Alignment.Center)
-                    .blockPreviewVerticalScroll(),
+                    .lockPreviewGestures(onInteractingChange),
             ) {
                 StarwishNavigationBar(
                     items = navItems,
