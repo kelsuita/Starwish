@@ -24,7 +24,7 @@ import kotlinx.coroutines.isActive
 import kotlinx.coroutines.launch
 
 /**
- * The Noto Serif CJK download behind 自定义字体, kept outside the composable.
+ * The Dream Han Serif download behind 自定义字体, kept outside the composable.
  *
  * The dialog's 后台下载 button promises the download keeps going with Starwish off screen, and a
  * coroutine owned by the settings page would be cancelled the moment that page leaves. A
@@ -51,7 +51,7 @@ object FontDownloads {
         data object Failed : State
         /**
          * Cancelled from the dialog or from the notification's 取消 action. The page uses this to
-         * drop a Noto choice the download never finished, then calls [reset].
+         * drop a serif choice the download never finished, then calls [reset].
          */
         data object Cancelled : State
     }
@@ -119,8 +119,8 @@ object FontDownloads {
 }
 
 /**
- * Downloads the missing Noto weights in the foreground, so switching apps, locking the screen or
- * leaving the settings page cannot cancel them. Progress lives in the notification; the finished
+ * Downloads the serif variable font in the foreground, so switching apps, locking the screen or
+ * leaving the settings page cannot cancel it. Progress lives in the notification; the finished
  * notification stays up briefly, says 字体下载完成 and opens 主题设置 when tapped.
  */
 class FontDownloadService : Service() {
@@ -132,14 +132,14 @@ class FontDownloadService : Service() {
     override fun onStartCommand(intent: Intent?, flags: Int, startId: Int): Int {
         // The progress notification's 取消 action re-enters here. The download is a coroutine in
         // this service's scope, so stopping the service is the cancel: onDestroy cancels the
-        // scope and the partial files are dropped by the next start. The Noto choice goes back to
-        // the system font, as it does when the same cancel is chosen inside the dialog.
+        // scope and the partial files are dropped by the next start. The serif choice goes
+        // back to the system font, as it does when the same cancel is chosen inside the dialog.
         if (intent?.action == FontDownloads.ActionCancel) {
-            SavingsStore(this).cancelPendingNotoDownload()
+            SavingsStore(this).cancelPendingSerifDownload()
             FontDownloads.cancel(this)
             return START_NOT_STICKY
         }
-        // A second start while the download runs would start the weights over.
+        // A second start while the download runs would start the file over.
         if (started) return START_NOT_STICKY
         started = true
         createChannel()
@@ -148,7 +148,7 @@ class FontDownloadService : Service() {
             var success = false
             try {
                 // Reports on the main dispatcher, which is this scope's dispatcher.
-                AppFonts.downloadNoto(applicationContext) { value, mirror ->
+                AppFonts.downloadSerif(applicationContext) { value, mirror ->
                     FontDownloads.publish(value, mirror)
                     notify(FontDownloads.ProgressId, progressNotification(value))
                 }

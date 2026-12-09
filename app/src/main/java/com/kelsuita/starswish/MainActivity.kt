@@ -88,9 +88,12 @@ class MainActivity : ComponentActivity() {
         // main thread on purpose: the UI must not read goals before the migration finishes, and
         // after the first launch the two flag reads make it a no-op.
         store.migrateGoalLinks()
-        // A font download cut short by a killed process leaves the choice pointing at files that
-        // are not there; settle that before any screen reads the appearance.
-        store.reconcileNotoDownload()
+        // Older builds downloaded four static Noto files; the serif option now uses one VF file, so
+        // free the old copies on the first launch after the upgrade.
+        AppFonts.cleanupLegacyNoto(this)
+        // A font download cut short by a killed process leaves the choice pointing at a file
+        // that is not there; settle that before any screen reads the appearance.
+        store.reconcileSerifDownload()
         setContent {
             val appearance = remember(revision) { store.appearance() }
             // Scale every dp and sp in the app together; fontScale stays the user's system setting.

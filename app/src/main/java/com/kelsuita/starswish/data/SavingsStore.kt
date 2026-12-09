@@ -242,8 +242,8 @@ class SavingsStore(context: Context) {
 
     fun appearance(): Appearance {
         // Files can vanish (a wipe, a reinstall, a restore from another device), so a dangling
-        // custom choice reads as 跟随系统 instead of promising a font the UI cannot load. The Noto
-        // choice is kept as stored: [reconcileNotoDownload] decides what an interrupted download
+        // custom choice reads as 跟随系统 instead of promising a font the UI cannot load. The serif
+        // choice is kept as stored: [reconcileSerifDownload] decides what an interrupted download
         // means, and the settings row needs the choice to offer the resume.
         val storedFont = prefs.getInt("font_choice", AppFonts.FOLLOW_SYSTEM).coerceIn(0, 2)
         val customFile = AppFonts.customFile(appContext)
@@ -334,20 +334,23 @@ class SavingsStore(context: Context) {
     }
 
     /**
-     * Settles a Noto choice whose download never finished (the process was killed, the service was
-     * stopped, the files were wiped).
+     * Settles a serif choice whose download never finished (the process was killed, the service was
+     * stopped, the file was wiped).
      *
-     * The first launch keeps the choice so 自定义字体 can say 下载未完成 and restart the download
-     * from what is already there; a second launch with nothing more on disk means the user did not
-     * want to finish it, so the choice falls back to 跟随系统 instead of lingering as a choice the
-     * UI cannot honour.
+     * The first launch keeps the choice so 自定义字体 can say 下载未完成 and restart the download;
+     * a second launch with no file means the user did not want to finish it, so the choice falls
+     * back to 跟随系统 instead of lingering as a choice the UI cannot honour.
      */
-    fun reconcileNotoDownload() {
-        // Half-written files belong to a run that died; the next attempt starts them over anyway.
+    fun reconcileSerifDownload() {
+        // Half-written files belong to a run that died; the next attempt starts over anyway.
         AppFonts.clearPartials(appContext)
+        // Early builds stored the release font with a broken loca flag; fix it before the UI reads
+        // the font, otherwise the whole app paints empty boxes.
+        AppFonts.repairSerif(appContext)
         if (FontDownloads.state.value is FontDownloads.State.Running) return
-        val pending = prefs.getInt("font_choice", AppFonts.FOLLOW_SYSTEM) == AppFonts.NOTO_SERIF &&
-            !AppFonts.notoDownloaded(appContext)
+        val pending = prefs.getInt("font_choice", AppFonts.FOLLOW_SYSTEM) == AppFonts.DOWNLOADED_SERIF &&
+            !AppFonts.serifDownloaded(appContext)
+        // Kept under the old key so an upgrade does not repeat the one-time resume prompt.
         val offered = prefs.getBoolean("noto_resume_offered", false)
         when {
             !pending -> if (offered) {
@@ -362,12 +365,12 @@ class SavingsStore(context: Context) {
     }
 
     /**
-     * The notification's 取消 drops a Noto choice the download never finished, exactly like the
-     * dialog's own cancel: the row must not keep claiming a font whose files are not on the device.
+     * The notification's 取消 drops a serif choice the download never finished, exactly like the
+     * dialog's own cancel: the row must not keep claiming a font whose file is not on the device.
      * The activity reloads the appearance on resume, so the stored value is enough here.
      */
-    fun cancelPendingNotoDownload() {
-        if (prefs.getInt("font_choice", AppFonts.FOLLOW_SYSTEM) != AppFonts.NOTO_SERIF) return
+    fun cancelPendingSerifDownload() {
+        if (prefs.getInt("font_choice", AppFonts.FOLLOW_SYSTEM) != AppFonts.DOWNLOADED_SERIF) return
         prefs.edit().putInt("font_choice", AppFonts.FOLLOW_SYSTEM).apply()
     }
 

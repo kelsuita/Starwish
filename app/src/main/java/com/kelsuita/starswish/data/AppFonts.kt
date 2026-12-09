@@ -3,6 +3,7 @@ package com.kelsuita.starswish.data
 import android.content.Context
 import android.graphics.Typeface
 import android.net.Uri
+import android.util.Log
 import androidx.compose.ui.text.font.Font
 import androidx.compose.ui.text.font.FontFamily
 import androidx.compose.ui.text.font.FontVariation
@@ -13,7 +14,6 @@ import java.io.RandomAccessFile
 import java.net.HttpURLConnection
 import java.net.URL
 import java.util.Locale
-import kotlin.math.abs
 import kotlin.math.ceil
 import kotlin.math.floor
 import kotlin.math.roundToInt
@@ -26,20 +26,20 @@ import kotlinx.coroutines.withContext
 /**
  * The app font choices behind 设置 → 主题设置 → 首页 → 自定义字体.
  *
- * [NOTO_SERIF] is not bundled: Noto Serif CJK is ~11 MB per weight, so the weights the UI asks
- * for are downloaded once into the app's own storage the first time the option is selected. [CUSTOM]
+ * [DOWNLOADED_SERIF] is not bundled: Dream Han Serif Full VF is one ~60 MB variable font, so it is
+ * downloaded once into the app's own storage the first time the option is selected. [CUSTOM]
  * copies the file the user picked into the app's storage as well, so a document-provider URI that
  * expires or a file the user later deletes cannot break the UI.
  *
- * The family is cached because Compose would otherwise re-read ~45 MB of font files whenever the
- * activity recomposes; the cache key includes each file's length and timestamp so a finished
+ * The family is cached because Compose would otherwise re-read the 60 MB font file whenever the
+ * activity recomposes; the cache key includes the file's length and timestamp so a finished
  * download or an imported file is picked up immediately.
  */
 object AppFonts {
     /** Keep the system font. */
     const val FOLLOW_SYSTEM = 0
-    /** Noto Serif CJK SC, downloaded on first use. */
-    const val NOTO_SERIF = 1
+    /** Dream Han Serif Full VF, downloaded on first use. Value 1 is kept for stored choices. */
+    const val DOWNLOADED_SERIF = 1
     /** A font file the user picked and copied into the app. */
     const val CUSTOM = 2
 
@@ -66,34 +66,32 @@ object AppFonts {
     /** True when [scope] gives the family to the home 一言 card. */
     fun quoteScoped(scope: Int) = scope == SCOPE_QUOTE || scope == SCOPE_BANNER_AND_QUOTE
 
-    /** Roughly what one Noto weight weighs; each is an ~11 MB OTF. */
-    private const val NOTO_WEIGHT_MB = 11
+    /** The single downloaded font file and the space it takes. */
+    const val SERIF_FILE_NAME = "dream-han-serif-vf.ttf"
+    /** The name the release asset is published under; it differs from the local file name. */
+    const val SERIF_ASSET_NAME = "DreamHanSerifFullVF.ttf"
+    const val SERIF_DOWNLOAD_MB = 60
+    private const val SERIF_BYTES = 62_516_540L
 
-    /** Roughly what the four Noto weights weigh, shown when the whole set is deleted. */
-    const val NOTO_DOWNLOAD_MB = NOTO_WEIGHT_MB * 4
-
-    // Noto downloads stay guarded against captive-portal pages; a user-picked font may be a
-    // small Latin face, so the custom import accepts much smaller files.
-    private const val MIN_NOTO_BYTES = 256L * 1024
+    // A user-picked font may be a small Latin face, so the custom import accepts much smaller files;
+    // the downloaded serif is checked against its exact release length instead.
     private const val MIN_CUSTOM_BYTES = 16L * 1024
     private const val MAX_CUSTOM_BYTES = 128L * 1024 * 1024
 
-    /** The Noto Serif CJK SC weights the UI actually asks for, downloaded in this order. */
-    private val NotoWeights = listOf(
-        "NotoSerifSC-Regular.otf" to FontWeight.Normal,
-        "NotoSerifSC-Medium.otf" to FontWeight.Medium,
-        "NotoSerifSC-Bold.otf" to FontWeight.Bold,
-        "NotoSerifSC-Black.otf" to FontWeight.Black,
+    /** The Noto files older builds downloaded; kept only so they can be cleaned up. */
+    private val LegacyNotoFiles = listOf(
+        "NotoSerifSC-Regular.otf",
+        "NotoSerifSC-Medium.otf",
+        "NotoSerifSC-Bold.otf",
+        "NotoSerifSC-Black.otf",
     )
 
     fun directory(context: Context): File = File(context.filesDir, "fonts").apply { mkdirs() }
 
-    private fun notoFiles(context: Context): List<Pair<File, FontWeight>> =
-        NotoWeights.map { (name, weight) -> File(directory(context), name) to weight }
-
     /**
-     * Drops half-written downloads. A weight is only renamed into place once the whole file checked
-     * out, so a part file is always a leftover from a run that died, never something to resume.
+     * Drops half-written downloads. A file is only renamed into place once the whole download
+     * checked out, so a part file is always a leftover from a run that died, never something to
+     * resume.
      */
     fun clearPartials(context: Context) {
         directory(context).listFiles { file -> file.name.endsWith(".part") }?.forEach { it.delete() }
@@ -101,15 +99,84 @@ object AppFonts {
 
     fun customFile(context: Context): File = File(directory(context), "custom-font")
 
-    fun notoDownloaded(context: Context): Boolean = notoFiles(context).all { (file, _) -> isUsableNoto(file) }
+    fun serifFile(context: Context): File = File(directory(context), SERIF_FILE_NAME)
 
-    /** Data the next Noto download will use: only the weights still missing are fetched. */
-    fun notoDownloadMb(context: Context): Int =
-        (notoFiles(context).count { (file, _) -> !isUsableNoto(file) } * NOTO_WEIGHT_MB).coerceAtLeast(NOTO_WEIGHT_MB)
+    fun serifDownloaded(context: Context): Boolean = isUsableSerif(serifFile(context))
 
-    private fun isUsableNoto(file: File): Boolean = file.isFile && file.length() >= MIN_NOTO_BYTES
+    /** Data the next serif download will use. */
+    fun serifDownloadMb(context: Context): Int = if (serifDownloaded(context)) 0 else SERIF_DOWNLOAD_MB
+
+    private fun isUsableSerif(file: File): Boolean = file.isFile && file.length() == SERIF_BYTES
 
     private fun isUsableCustom(file: File): Boolean = file.isFile && file.length() >= MIN_CUSTOM_BYTES
+
+    /**
+     * The published Full VF carries a long `loca` table while `head.indexToLocFormat` still says
+     * short. FreeType follows the flag and finds no outlines, so Android paints every glyph as
+     * tofu. The table data itself is intact: flipping the flag is enough. Repair files already on
+     * disk as well as new downloads; a future, correctly flagged asset makes this a no-op.
+     */
+    fun repairSerif(context: Context) {
+        val file = serifFile(context)
+        if (!isUsableSerif(file)) return
+        runCatching {
+            if (repairLocaFormat(file)) {
+                Log.i("AppFonts", "repaired serif loca format")
+                cachedChoice = -1
+            }
+        }.onFailure { error ->
+            Log.w("AppFonts", "cannot repair serif headers", error)
+        }
+    }
+
+    /** Returns true when a short `loca` flag was corrected to match a long table. */
+    internal fun repairLocaFormat(file: File): Boolean {
+        if (!file.isFile || file.length() < 12) return false
+        RandomAccessFile(file, "rw").use { font ->
+            val magic = font.readInt()
+            if (magic != 0x00010000 && magic != 0x4F54544F && magic != 0x74727565) return false
+            val tableCount = font.readUnsignedShort()
+            if (tableCount == 0) return false
+            font.seek(12)
+            var headOffset = -1L
+            var headLength = 0L
+            var maxpOffset = -1L
+            var maxpLength = 0L
+            var locaLength = -1L
+            repeat(tableCount) {
+                val tag = font.readInt()
+                font.readInt()
+                val offset = font.readInt().toLong() and 0xFFFF_FFFFL
+                val length = font.readInt().toLong() and 0xFFFF_FFFFL
+                when (tag) {
+                    0x68656164 -> { headOffset = offset; headLength = length } // head
+                    0x6D617870 -> { maxpOffset = offset; maxpLength = length } // maxp
+                    0x6C6F6361 -> locaLength = length // loca
+                }
+            }
+            val size = file.length()
+            if (headOffset < 0 || maxpOffset < 0 || locaLength < 0) return false
+            if (headLength < 54 || maxpLength < 6) return false
+            if (headOffset + headLength > size || maxpOffset + maxpLength > size) return false
+            font.seek(headOffset + 50)
+            val locaFormat = font.readUnsignedShort()
+            font.seek(maxpOffset + 4)
+            val glyphCount = font.readUnsignedShort()
+            if (locaFormat != 0 || locaLength != (glyphCount + 1L) * 4L) return false
+            font.seek(headOffset + 50)
+            font.writeShort(1)
+            return true
+        }
+    }
+
+    /** Frees the four static Noto files that earlier builds used. */
+    fun cleanupLegacyNoto(context: Context) {
+        LegacyNotoFiles.forEach { name ->
+            val file = File(directory(context), name)
+            file.delete()
+            File(file.parentFile, file.name + ".part").delete()
+        }
+    }
 
     /** The weights the UI asks for; a variable custom font is instantiated once per entry. */
     private val UiWeights = listOf(
@@ -309,8 +376,8 @@ object AppFonts {
     private fun ladderScale(baseWeight: Int): Float =
         if (baseWeight < DEFAULT_WEIGHT) baseWeight.toFloat() / DEFAULT_WEIGHT else 1f
 
-    /** The weights the static Noto files can draw; there is no face lighter than Regular. */
-    val NOTO_WEIGHT_RANGE = 400..900
+    /** The range the downloaded serif declares; used until its header can be read. */
+    val SERIF_WEIGHT_RANGE = 250..900
 
     /**
      * Turns a font's raw `wght` range into the integers the slider may show, or null when the
@@ -375,23 +442,20 @@ object AppFonts {
 
     /** The slider range for [choice], or null when the slider should stay disabled. */
     fun weightRange(context: Context, choice: Int): IntRange? = when (choice) {
-        NOTO_SERIF -> NOTO_WEIGHT_RANGE
+        DOWNLOADED_SERIF -> if (serifDownloaded(context)) {
+            customWeightRange(serifFile(context)) ?: SERIF_WEIGHT_RANGE
+        } else {
+            SERIF_WEIGHT_RANGE
+        }
         CUSTOM -> customWeightRange(customFile(context))
         else -> null
     }
 
-    /** The Noto files that actually exist as separate static faces. */
-    private val NOTO_FACES = listOf(400, 500, 700, 900)
-
     /**
-     * The standard 100-step name closest to [weight], used only for the right-hand label. Noto has
-     * files at 400/500/700/900, so it must pick one of those instead of naming a missing 600 face.
+     * The standard 100-step name closest to [weight], used only for the right-hand label.
      */
     fun nearestStandardWeight(choice: Int, weight: Int): Int {
         val clamped = weight.coerceIn(MIN_WEIGHT, MAX_WEIGHT)
-        if (choice == NOTO_SERIF) {
-            return NOTO_FACES.minByOrNull { abs(it - clamped) } ?: DEFAULT_WEIGHT
-        }
         return ((clamped + 50) / 100 * 100).coerceIn(MIN_WEIGHT, MAX_WEIGHT)
     }
 
@@ -414,12 +478,11 @@ object AppFonts {
         }
     }
 
-    /** Removes every downloaded Noto file so the option offers a fresh download again. */
-    fun deleteNoto(context: Context) {
-        notoFiles(context).forEach { (file, _) ->
-            file.delete()
-            File(file.parentFile, file.name + ".part").delete()
-        }
+    /** Removes the downloaded serif file so the option offers a fresh download again. */
+    fun deleteSerif(context: Context) {
+        val file = serifFile(context)
+        file.delete()
+        File(file.parentFile, file.name + ".part").delete()
         cachedChoice = -1
     }
 
@@ -446,30 +509,6 @@ object AppFonts {
         return FontFamily(Font(file, weight = FontWeight(baseWeight.coerceIn(MIN_WEIGHT, MAX_WEIGHT))))
     }
 
-    /**
-     * Noto ships static files and has no face below 400, so the body face cannot get lighter than
-     * Regular. The shifted UI weights still pick the closest available face (preferring the lower
-     * one on a tie), which lets titles drop from Black toward Bold as the slider goes down instead
-     * of staying pinned to the top of the ladder.
-     */
-    private fun notoFamily(context: Context, baseWeight: Int): FontFamily? {
-        // An install that predates a newly added weight still gets the weights it has, so bumping
-        // the set does not swap everyone back to the system font.
-        val usable = notoFiles(context).filter { (file, _) -> isUsableNoto(file) }
-            .sortedBy { (_, weight) -> weight.weight }
-        if (usable.isEmpty()) return null
-        return FontFamily(
-            UiWeights.map { requested ->
-                val target = shiftedWeight(
-                    requested.weight, baseWeight, scale = ladderScale(baseWeight),
-                )
-                val file = usable.minByOrNull { (_, weight) -> abs(weight.weight - target) }?.first
-                    ?: usable.first().first
-                Font(file, weight = requested)
-            },
-        )
-    }
-
     private var cachedChoice = -1
     private var cachedWeight = DEFAULT_WEIGHT
     private var cachedStamp = Long.MIN_VALUE
@@ -480,16 +519,16 @@ object AppFonts {
      * whose files are missing, so a wiped storage falls back instead of rendering tofu).
      */
     fun load(context: Context, choice: Int, baseWeight: Int = DEFAULT_WEIGHT): FontFamily? {
-        // Clamp onto the chosen font's real ladder: Noto cannot go below Regular, and a narrow
-        // variable font must not be handed a weight it cannot draw.
+        // Clamp onto the chosen font's real ladder: a narrow variable font must not be handed a
+        // weight it cannot draw.
         val weight = when (choice) {
-            NOTO_SERIF -> baseWeight.coerceIn(NOTO_WEIGHT_RANGE)
+            DOWNLOADED_SERIF -> baseWeight.coerceIn(SERIF_WEIGHT_RANGE)
             CUSTOM -> customWeightRange(customFile(context))?.let { baseWeight.coerceIn(it) }
                 ?: DEFAULT_WEIGHT
             else -> baseWeight.coerceIn(MIN_WEIGHT, MAX_WEIGHT)
         }
         val files = when (choice) {
-            NOTO_SERIF -> notoFiles(context).map { it.first }
+            DOWNLOADED_SERIF -> listOf(serifFile(context))
             CUSTOM -> listOf(customFile(context))
             else -> return null
         }
@@ -497,7 +536,8 @@ object AppFonts {
         if (choice == cachedChoice && weight == cachedWeight && stamp == cachedStamp) return cachedFamily
         val family = runCatching {
             when (choice) {
-                NOTO_SERIF -> notoFamily(context, weight)
+                DOWNLOADED_SERIF ->
+                    if (isUsableSerif(files[0])) customFamily(files[0], weight) else null
                 else -> if (!isUsableCustom(files[0])) null else customFamily(files[0], weight)
             }
         }.getOrNull()
@@ -509,45 +549,44 @@ object AppFonts {
     }
 
     /**
-     * Downloads every Noto weight that is missing or truncated, reporting 0..1 across the whole
-     * set plus the mirror carrying it. In simplified Chinese the sources are probed first and the
-     * fastest one is used, so a blocked or throttled host does not strand the option; a route that
-     * dies mid-download falls through to the next-fastest.
+     * Downloads the serif variable font, reporting 0..1 plus the mirror carrying it. In simplified
+     * Chinese the sources are probed first and the fastest one is used, so a blocked or throttled
+     * host does not strand the option; a route that dies mid-download falls through to the
+     * next-fastest.
      */
-    suspend fun downloadNoto(context: Context, onProgress: (Float, String?) -> Unit) {
+    suspend fun downloadSerif(context: Context, onProgress: (Float, String?) -> Unit) {
         withContext(Dispatchers.IO) {
-            val files = notoFiles(context)
-            val pending = files.filterNot { (file, _) -> isUsableNoto(file) }
+            val target = serifFile(context)
+            if (isUsableSerif(target)) return@withContext
             val simplified = Languages.current == AppLanguage.SimplifiedChinese
-            val probeName = pending.firstOrNull()?.first?.name
-            val routes = if (simplified && probeName != null) {
-                rankRoutes(TestRoutes, probeName).ifEmpty { TestRoutes }
+            val routes = if (simplified) {
+                rankRoutes(SerifRoutes, SERIF_ASSET_NAME).ifEmpty { SerifRoutes }
             } else {
-                DefaultRoutes
+                DefaultSerifRoutes
             }
             val report: suspend (Float, String?) -> Unit = { value, mirror ->
                 // Report on the main thread; the callback writes Compose state.
                 withContext(Dispatchers.Main) { onProgress(value, mirror) }
             }
+            var mirror: String? = null
             var lastPercent = -1
-            pending.forEachIndexed { index, (file, _) ->
-                var mirror: String? = null
-                downloadFile(
-                    routes = routes,
-                    target = file,
-                    onRoute = { route ->
-                        mirror = if (simplified) route.label else null
-                        report(index.toFloat() / pending.size, mirror)
-                    },
-                ) { fraction ->
-                    val percent = ((index + fraction) / pending.size * 100).toInt()
-                    if (percent != lastPercent) {
-                        lastPercent = percent
-                        report((index + fraction) / pending.size, mirror)
-                    }
+            downloadFile(
+                routes = routes,
+                name = SERIF_ASSET_NAME,
+                target = target,
+                onRoute = { route ->
+                    mirror = if (simplified) route.label else null
+                    lastPercent = -1
+                    report(0f, mirror)
+                },
+            ) { fraction ->
+                val percent = (fraction * 100).toInt()
+                if (percent != lastPercent) {
+                    lastPercent = percent
+                    report(fraction, mirror)
                 }
             }
-            // The cache must not keep serving an older family after new files land.
+            // The cache must not keep serving an older family after the new file lands.
             cachedChoice = -1
         }
     }
@@ -589,26 +628,24 @@ object AppFonts {
 
     class FontTooLarge : IOException("font file too large")
 
-    /** One host serving the Noto files; [label] is null for GitHub itself. */
-    private class NotoRoute(val label: String?, val base: String) {
-        // Serif/SubsetOTF/SC holds the simplified-Chinese subset in OTF; each weight is ~11 MB.
-        fun url(name: String): String = base + "Serif/SubsetOTF/SC/" + name
+    /** One host serving the release asset; [label] is null for GitHub itself. */
+    private class FontRoute(val label: String?, val base: String) {
+        fun url(name: String): String = base + name
     }
 
-    private val RawBase = "https://raw.githubusercontent.com/notofonts/noto-cjk/main/"
-    private val CdnBase = "https://cdn.jsdelivr.net/gh/notofonts/noto-cjk@main/"
+    private const val SerifReleaseBase =
+        "https://github.com/kelsuita/dream-han-serif-vf/releases/download/v1.1.0/"
 
-    // gh-proxy, ghfast and ghproxy.net all forward raw.githubusercontent.com, which mainland
-    // networks often throttle; jsDelivr serves the same repository through its own CDN.
-    private val TestRoutes = listOf(
-        NotoRoute("gh-proxy", "https://gh-proxy.com/$RawBase"),
-        NotoRoute("ghfast", "https://ghfast.top/$RawBase"),
-        NotoRoute("ghproxy.net", "https://ghproxy.net/$RawBase"),
-        NotoRoute("jsDelivr", CdnBase),
-        NotoRoute(null, RawBase),
+    // gh-proxy, ghfast and ghproxy.net all forward GitHub release downloads, which mainland
+    // networks often throttle.
+    private val SerifRoutes = listOf(
+        FontRoute("gh-proxy", "https://gh-proxy.com/$SerifReleaseBase"),
+        FontRoute("ghfast", "https://ghfast.top/$SerifReleaseBase"),
+        FontRoute("ghproxy.net", "https://ghproxy.net/$SerifReleaseBase"),
+        FontRoute(null, SerifReleaseBase),
     )
 
-    private val DefaultRoutes = listOf(TestRoutes[3], TestRoutes[0], TestRoutes[4])
+    private val DefaultSerifRoutes = listOf(SerifRoutes.last(), SerifRoutes[0])
 
     /** How much of a file a speed probe reads; enough to rank, small enough to stay cheap. */
     private const val ProbeBytes = 64 * 1024
@@ -618,7 +655,7 @@ object AppFonts {
      * that answered, fastest first. Parallel probes share the link, but they all fetch the same
      * small slice at once, so the ranking still reflects each host's latency and throughput.
      */
-    private suspend fun rankRoutes(routes: List<NotoRoute>, name: String): List<NotoRoute> =
+    private suspend fun rankRoutes(routes: List<FontRoute>, name: String): List<FontRoute> =
         coroutineScope {
             routes.map { route -> async { route to probeMillis(route.url(name)) } }
                 .awaitAll()
@@ -659,9 +696,10 @@ object AppFonts {
     }
 
     private suspend fun downloadFile(
-        routes: List<NotoRoute>,
+        routes: List<FontRoute>,
+        name: String,
         target: File,
-        onRoute: suspend (NotoRoute) -> Unit,
+        onRoute: suspend (FontRoute) -> Unit,
         onProgress: suspend (Float) -> Unit,
     ) {
         val temp = File(target.parentFile, target.name + ".part")
@@ -670,7 +708,7 @@ object AppFonts {
             try {
                 temp.delete()
                 onRoute(route)
-                val connection = (URL(route.url(target.name)).openConnection() as HttpURLConnection).apply {
+                val connection = (URL(route.url(name)).openConnection() as HttpURLConnection).apply {
                     connectTimeout = 20_000
                     readTimeout = 60_000
                     instanceFollowRedirects = true
@@ -690,22 +728,27 @@ object AppFonts {
                                 written += read
                                 if (total > 0) onProgress((written.toFloat() / total).coerceIn(0f, 1f))
                             }
-                            if (written < MIN_NOTO_BYTES) throw IOException("short font file")
+                            if (written != SERIF_BYTES) throw IOException("short font file")
                             if (total > 0 && written < total) throw IOException("truncated font file")
                         }
                     }
                 } finally {
                     connection.disconnect()
                 }
+                // The release asset is published with a mismatched loca flag; fix it before the
+                // typeface is built so the first launch after downloading is not all tofu.
+                repairLocaFormat(temp)
                 Typeface.createFromFile(temp)
                 if (!temp.renameTo(target)) throw IOException("cannot store font")
                 return
             } catch (error: IOException) {
+                Log.w("AppFonts", "serif download failed via ${route.url(name)}", error)
                 last = error
                 temp.delete()
             } catch (error: RuntimeException) {
                 // Typeface.createFromFile throws unchecked exceptions for non-font payloads, which
                 // is what an intercepting page (a captive portal, for example) returns.
+                Log.w("AppFonts", "serif payload invalid via ${route.url(name)}", error)
                 last = IOException("invalid font file", error)
                 temp.delete()
             }

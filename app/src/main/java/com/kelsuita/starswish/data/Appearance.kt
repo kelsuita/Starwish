@@ -41,11 +41,11 @@ data class Appearance(
     /** Goal cards fold 更新余额 / 编辑 / 删除 into a corner menu instead of showing them inline. */
     val collapseCardActions: Boolean = false,
     val predictiveBackFix: Boolean = false,
-    /** 0 follows the system font, 1 is the downloaded Noto Serif CJK, 2 is the user's own file. */
+    /** 0 follows the system font, 1 is the downloaded Dream Han Serif, 2 is the user's own file. */
     val fontChoice: Int = AppFonts.FOLLOW_SYSTEM,
     /** 0 applies the chosen font to the whole app, 1 only to the home banner title. */
     val fontScope: Int = AppFonts.SCOPE_ALL,
-    /** Base weight of a custom/Noto font; 400 is the stock regular. 100..900 in steps of 100. */
+    /** Base weight of a custom or downloaded font; 400 is the stock regular. 100..900 in steps of 100. */
     val fontWeight: Int = AppFonts.DEFAULT_WEIGHT,
     /** Bold the quote body. The legacy field name is kept so existing backups still restore it. */
     val boldSingleWeightQuote: Boolean = false,

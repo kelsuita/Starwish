@@ -488,7 +488,7 @@ internal fun SavingsApp(
             )
         }
     }
-    // The Noto download belongs to a foreground service, so it can finish while any page is up —
+    // The font download belongs to a foreground service, so it can finish while any page is up —
     // or while Starwish is in the background. Announce the outcome here, reload the family now
     // that the files exist, and only then clear the shared state so this fires exactly once.
     val fontDownload by FontDownloads.state.collectAsState()

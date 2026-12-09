@@ -58,6 +58,7 @@ import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import com.kelsuita.starswish.InterceptBack
 import com.kelsuita.starswish.data.AppFonts
+import com.kelsuita.starswish.data.AppLanguage
 import com.kelsuita.starswish.data.Appearance
 import com.kelsuita.starswish.data.FontDownloads
 import com.kelsuita.starswish.data.Languages
@@ -122,19 +123,23 @@ internal fun TextStyles.withFontFamily(family: FontFamily): TextStyles = TextSty
     title4 = title4.copy(fontFamily = family),
 )
 
-/** The family name, never translated. */
-private const val NotoSerifName = "Noto Serif CJK"
+/** The font's own family name, in the UI language; Japanese has no localised name in the file. */
+private fun serifName(): String = when (Languages.current) {
+    AppLanguage.SimplifiedChinese -> "梦源宋体 Full VF"
+    AppLanguage.TraditionalChinese -> "夢源明體 Full VF"
+    else -> "Dream Han Serif Full VF"
+}
 
 /** The label for the current font source, shared by the row and the settings entry. */
 internal fun fontChoiceName(choice: Int): String = when (choice) {
-    AppFonts.NOTO_SERIF -> NotoSerifName
+    AppFonts.DOWNLOADED_SERIF -> serifName()
     AppFonts.CUSTOM -> tr("theme.font_custom")
     else -> tr("theme.font_system")
 }
 
 /**
- * 自定义字体: one row opening a two-group dropdown — the font source, then the scope. Noto Serif
- * CJK is downloaded the first time it is picked; a custom file is copied into the app before it
+ * 自定义字体: one row opening a two-group dropdown — the font source, then the scope. Dream Han
+ * Serif is downloaded the first time it is picked; a custom file is copied into the app before it
  * becomes the selection, so the row only ever shows a font the UI can actually load.
  */
 @Composable
@@ -169,11 +174,11 @@ internal fun FontPreference(
     val downloadFailed = download is FontDownloads.State.Failed
     // Read from the files themselves rather than from the download state: a download that ends
     // while this page is closed still has to light the row up when it is opened again.
-    val notoReady = remember(download, fontVersion) { AppFonts.notoDownloaded(context) }
+    val serifReady = remember(download, fontVersion) { AppFonts.serifDownloaded(context) }
     var importError by remember { mutableStateOf<String?>(null) }
     var confirmDelete by remember { mutableStateOf(false) }
-    var confirmNotoDownload by remember { mutableStateOf(false) }
-    var notoDownloadMb by remember { mutableStateOf(AppFonts.NOTO_DOWNLOAD_MB) }
+    var confirmSerifDownload by remember { mutableStateOf(false) }
+    var serifDownloadMb by remember { mutableStateOf(AppFonts.SERIF_DOWNLOAD_MB) }
     val choice = appearance.fontChoice
     // The quote scope is offered in every language: the quote card itself is available everywhere,
 // so its font scope needs no fallback.
@@ -185,20 +190,20 @@ internal fun FontPreference(
     // A cancel inside the dialog resets the choice itself, so there this only clears the state.
     LaunchedEffect(download) {
         if (download != FontDownloads.State.Cancelled) return@LaunchedEffect
-        if (!AppFonts.notoDownloaded(context) && choice == AppFonts.NOTO_SERIF) {
+        if (!AppFonts.serifDownloaded(context) && choice == AppFonts.DOWNLOADED_SERIF) {
             onUpdateAppearance { copy(fontChoice = AppFonts.FOLLOW_SYSTEM) }
         }
         FontDownloads.reset()
     }
 
-    val notoFamily = remember(notoReady, fontVersion, appearance.fontWeight) {
-        if (notoReady) AppFonts.load(context, AppFonts.NOTO_SERIF, appearance.fontWeight) else null
+    val serifFamily = remember(serifReady, fontVersion, appearance.fontWeight) {
+        if (serifReady) AppFonts.load(context, AppFonts.DOWNLOADED_SERIF, appearance.fontWeight) else null
     }
     val customFamily = remember(choice, fontVersion, appearance.fontWeight) {
         if (choice == AppFonts.CUSTOM) AppFonts.load(context, AppFonts.CUSTOM, appearance.fontWeight) else null
     }
-    // Offer continuous weights inside what the chosen font can draw: Noto starts at Regular, and a
-    // custom file uses its raw wght range. A single-face file has no range, so the slider stays
+    // Offer continuous weights inside what the chosen font can draw: the serif VF starts at 250, and
+    // a custom file uses its raw wght range. A single-face file has no range, so the slider stays
     // disabled and says why instead of writing a value nobody can see.
     val weightRange = remember(choice, fontVersion) {
         AppFonts.weightRange(context, choice)
@@ -220,7 +225,7 @@ internal fun FontPreference(
     val draftWeight = weightDraft.roundToInt().coerceIn(sliderRange)
     val weightKeyPoints = remember(choice, weightRange, weightInstances) {
         when {
-            choice == AppFonts.NOTO_SERIF -> listOf(400f, 500f, 700f, 900f)
+            choice == AppFonts.DOWNLOADED_SERIF -> listOf(400f, 500f, 700f, 900f)
             weightRange == null -> emptyList()
             // Snap to the font's own axis values (its named instances) plus the two axis ends. A
             // font with no instances keeps the generic 100-step ladder.
@@ -282,23 +287,22 @@ internal fun FontPreference(
     fun select(index: Int) {
         haptic.performHapticFeedback(HapticFeedbackType.Confirm)
         when (index) {
-            AppFonts.NOTO_SERIF -> {
+            AppFonts.DOWNLOADED_SERIF -> {
                 // Keep the menu open: the scope groups only appear once a real font is picked, and
                 // they have to be choosable from the same menu. The one exception is the data-cost
                 // confirmation below: the menu lives in its own window, which would sit above the
                 // dialog and hide its buttons, so the menu steps aside for it.
                 when {
-                    AppFonts.notoDownloaded(context) ->
-                        onUpdateAppearance { copy(fontChoice = AppFonts.NOTO_SERIF) }
+                    AppFonts.serifDownloaded(context) ->
+                        onUpdateAppearance { copy(fontChoice = AppFonts.DOWNLOADED_SERIF) }
                     // A run already in flight owns the download; picking the option should not
                     // interrupt it with a second confirmation.
-                    downloading -> onUpdateAppearance { copy(fontChoice = AppFonts.NOTO_SERIF) }
+                    downloading -> onUpdateAppearance { copy(fontChoice = AppFonts.DOWNLOADED_SERIF) }
                     else -> {
-                        // Noto is ~11 MB per weight; say what the pick costs before using data,
-                        // and only charge the weights that are still missing.
+                        // The serif VF is ~60 MB; say what the pick costs before using data.
                         expanded = false
-                        notoDownloadMb = AppFonts.notoDownloadMb(context)
-                        confirmNotoDownload = true
+                        serifDownloadMb = AppFonts.serifDownloadMb(context)
+                        confirmSerifDownload = true
                     }
                 }
             }
@@ -513,16 +517,16 @@ internal fun FontPreference(
                     }
                     // The preview font draws the option itself once the files exist; before that
                     // the row reads in the system font and carries the download hint instead.
-                    val notoStyles = notoFamily?.let { family -> MiuixTheme.textStyles.withFontFamily(family) }
-                    if (notoStyles != null) {
-                        MiuixTheme(colors = MiuixTheme.colorScheme, textStyles = notoStyles) {
+                    val serifStyles = serifFamily?.let { family -> MiuixTheme.textStyles.withFontFamily(family) }
+                    if (serifStyles != null) {
+                        MiuixTheme(colors = MiuixTheme.colorScheme, textStyles = serifStyles) {
                             FontOption(
-                                text = NotoSerifName,
-                                selected = choice == AppFonts.NOTO_SERIF,
+                                text = serifName(),
+                                selected = choice == AppFonts.DOWNLOADED_SERIF,
                                 // Once the files are on the device the row offers their removal;
                                 // before that the hint below is the useful line instead.
-                                summary = tr("theme.font_noto_long_press"),
-                                onClick = { select(AppFonts.NOTO_SERIF) },
+                                summary = tr("theme.font_serif_long_press"),
+                                onClick = { select(AppFonts.DOWNLOADED_SERIF) },
                                 onLongClick = {
                                     // combinedClickable performs the long-press haptic itself.
                                     expanded = false
@@ -532,17 +536,17 @@ internal fun FontPreference(
                         }
                     } else {
                         FontOption(
-                            text = NotoSerifName,
-                            selected = choice == AppFonts.NOTO_SERIF,
+                            text = serifName(),
+                            selected = choice == AppFonts.DOWNLOADED_SERIF,
                             // While a background download runs this line is the in-app progress;
                             // a download the process never finished offers to pick it up; otherwise
                             // it is the size the first pick will cost.
                             summary = when {
                                 downloading -> tr("theme.font_download_progress", (downloadProgress * 100).toInt())
-                                choice == AppFonts.NOTO_SERIF -> tr("theme.font_noto_resume")
-                                else -> tr("theme.font_download_hint", AppFonts.notoDownloadMb(context))
+                                choice == AppFonts.DOWNLOADED_SERIF -> tr("theme.font_serif_resume")
+                                else -> tr("theme.font_download_hint", AppFonts.serifDownloadMb(context))
                             },
-                            onClick = { select(AppFonts.NOTO_SERIF) },
+                            onClick = { select(AppFonts.DOWNLOADED_SERIF) },
                         )
                     }
                     val customStyles = customFamily?.let { family -> MiuixTheme.textStyles.withFontFamily(family) }
@@ -665,29 +669,29 @@ internal fun FontPreference(
         }
     }
 
-    // Downloading Noto is a one-off ~11 MB per missing weight, so the pick asks first instead of
-    // silently spending the user's data.
-    DialogHost(confirmNotoDownload) { finished ->
+    // Downloading the serif is a one-off ~60 MB, so the pick asks first instead of silently spending
+    // the user's data.
+    DialogHost(confirmSerifDownload) { finished ->
         AppDialog(
-            show = confirmNotoDownload,
-            title = NotoSerifName,
-            onDismiss = { confirmNotoDownload = false },
+            show = confirmSerifDownload,
+            title = serifName(),
+            onDismiss = { confirmSerifDownload = false },
             onDismissFinished = finished,
         ) {
-            Note(tr("theme.font_download_confirm", notoDownloadMb))
+            Note(tr("theme.font_download_confirm", serifDownloadMb))
             Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(12.dp)) {
                 DialogAction(
                     text = tr("common.cancel"),
                     modifier = Modifier.weight(1f),
-                    onClick = { confirmNotoDownload = false },
+                    onClick = { confirmSerifDownload = false },
                 )
                 DialogAction(
                     text = tr("theme.font_download_start"),
                     modifier = Modifier.weight(1f),
                     role = GlassDialogButtonRole.Primary,
                     onClick = {
-                        confirmNotoDownload = false
-                        onUpdateAppearance { copy(fontChoice = AppFonts.NOTO_SERIF) }
+                        confirmSerifDownload = false
+                        onUpdateAppearance { copy(fontChoice = AppFonts.DOWNLOADED_SERIF) }
                         FontDownloads.start(context)
                     },
                 )
@@ -706,7 +710,7 @@ internal fun FontPreference(
         }
     }
 
-    // Long-pressing the downloaded Noto row offers to free its ~44 MB; the files come back with a
+    // Long-pressing the downloaded serif row offers to free its ~60 MB; the file comes back with a
     // fresh download because selecting the option checks the device before using it.
     DialogHost(confirmDelete) { finished ->
         AppDialog(
@@ -715,7 +719,7 @@ internal fun FontPreference(
             onDismiss = { confirmDelete = false },
             onDismissFinished = finished,
         ) {
-            Note(tr("theme.font_delete_message", AppFonts.NOTO_DOWNLOAD_MB))
+            Note(tr("theme.font_delete_message", AppFonts.SERIF_DOWNLOAD_MB))
             Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(12.dp)) {
                 DialogAction(
                     text = tr("common.cancel"),
@@ -727,10 +731,10 @@ internal fun FontPreference(
                     modifier = Modifier.weight(1f),
                     role = GlassDialogButtonRole.Destructive,
                     onClick = {
-                        AppFonts.deleteNoto(context)
+                        AppFonts.deleteSerif(context)
                         fontVersion++
-                        // The row would otherwise keep claiming Noto while the system face renders.
-                        if (choice == AppFonts.NOTO_SERIF) {
+                        // The row would otherwise keep claiming the serif while the system face renders.
+                        if (choice == AppFonts.DOWNLOADED_SERIF) {
                             onUpdateAppearance { copy(fontChoice = AppFonts.FOLLOW_SYSTEM) }
                         }
                         confirmDelete = false

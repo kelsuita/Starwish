@@ -2,10 +2,13 @@ package com.kelsuita.starswish
 
 import com.kelsuita.starswish.data.AppFonts
 import java.io.File
+import java.io.RandomAccessFile
 import java.nio.ByteBuffer
 import java.nio.ByteOrder
 import org.junit.Assert.assertEquals
+import org.junit.Assert.assertFalse
 import org.junit.Assert.assertNull
+import org.junit.Assert.assertTrue
 import org.junit.Test
 
 class AppFontsTest {
@@ -31,11 +34,12 @@ class AppFontsTest {
         assertEquals(900, AppFonts.normalizeWeight(5000))
     }
 
-    @Test fun nearestStandardWeightUsesOnlyNotoFaces() {
-        assertEquals(400, AppFonts.nearestStandardWeight(AppFonts.NOTO_SERIF, 437))
-        assertEquals(500, AppFonts.nearestStandardWeight(AppFonts.NOTO_SERIF, 600))
-        assertEquals(700, AppFonts.nearestStandardWeight(AppFonts.NOTO_SERIF, 800))
-        assertEquals(900, AppFonts.nearestStandardWeight(AppFonts.NOTO_SERIF, 900))
+    @Test fun nearestStandardWeightRoundsTheDownloadedSerifToo() {
+        assertEquals(400, AppFonts.nearestStandardWeight(AppFonts.DOWNLOADED_SERIF, 437))
+        assertEquals(600, AppFonts.nearestStandardWeight(AppFonts.DOWNLOADED_SERIF, 600))
+        assertEquals(800, AppFonts.nearestStandardWeight(AppFonts.DOWNLOADED_SERIF, 800))
+        assertEquals(900, AppFonts.nearestStandardWeight(AppFonts.DOWNLOADED_SERIF, 900))
+        assertEquals(300, AppFonts.nearestStandardWeight(AppFonts.DOWNLOADED_SERIF, 250))
     }
 
     @Test fun nearestStandardWeightRoundsForVariableFonts() {
@@ -88,6 +92,47 @@ class AppFontsTest {
         } finally {
             font.delete()
         }
+    }
+
+    @Test fun repairsLongLocaWithAShortFlag() {
+        val font = mismatchedLocaFont()
+        try {
+            assertTrue(AppFonts.repairLocaFormat(font))
+            assertFalse(AppFonts.repairLocaFormat(font))
+            RandomAccessFile(font, "r").use { reader ->
+                reader.seek(110)
+                assertEquals(1, reader.readUnsignedShort())
+            }
+        } finally {
+            font.delete()
+        }
+    }
+
+    /** A tiny SFNT whose `loca` table is long while `head.indexToLocFormat` says short. */
+    private fun mismatchedLocaFont(): File {
+        val headOffset = 60
+        val maxpOffset = 120
+        val locaOffset = 128
+        val file = ByteBuffer.allocate(136).order(ByteOrder.BIG_ENDIAN)
+        file.putInt(0x00010000)
+        file.putU16(3)
+        file.putU16(0)
+        file.putU16(0)
+        file.putU16(0)
+        listOf(
+            Triple("head", headOffset, 54),
+            Triple("maxp", maxpOffset, 6),
+            Triple("loca", locaOffset, 8),
+        ).forEach { (tag, offset, length) ->
+            file.put(tag.toByteArray(Charsets.US_ASCII))
+            file.putInt(0)
+            file.putInt(offset)
+            file.putInt(length)
+        }
+        file.position(maxpOffset)
+        file.putInt(0x00010000)
+        file.putU16(1) // one glyph, so a long loca is eight bytes
+        return File.createTempFile("starwish-broken-font", ".ttf").apply { writeBytes(file.array()) }
     }
 
     /** A tiny SFNT with just the `fvar` and `name` tables the parser reads. */
