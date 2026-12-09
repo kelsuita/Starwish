@@ -307,6 +307,9 @@ internal fun LazyGridScope.fullWidthItem(
         (saved.toDouble() / target).toFloat().coerceIn(0f, 1f) else 0f
     val completed = (target != null && target <= 0L) ||
         (saved != null && target != null && target > 0L && saved >= target)
+    // A wish with neither a target nor an account has nothing to say about money. Hide the
+    // amount line and its account hint instead of showing 0.00 next to "no linked account".
+    val hideFeaturedAmount = !aggregate && featured?.hidesUnfundedSummary() == true
     val needsRates = if (aggregate) goals.any { it.currency != CNY } || accounts.any { account ->
         account.currency != CNY && goals.any { account.id in it.accountIds }
     } else featured != null && accounts.any { it.id in featured.accountIds && it.currency != currency }
@@ -349,9 +352,10 @@ internal fun LazyGridScope.fullWidthItem(
     LightBanner(semantics, label, title, saved, target, currency, completed, percentText, progress,
         appearance.bannerDecimals, needsRates, rateStatus,
         // A wish with no linked account has nothing to measure; keep the old banner's hint instead
-        // of dropping the amount line silently. A wish without a target never asks for one.
-        emptyHint = if (!aggregate && featured != null && featured.accountIds.isEmpty())
+        // of dropping the amount line silently. A wish without a target or account shows neither.
+        emptyHint = if (!aggregate && !hideFeaturedAmount && featured != null && featured.accountIds.isEmpty())
             if (featured.target > 0L) tr("account.add_before_goal") else tr("goal.no_accounts") else null,
+        hideAmount = hideFeaturedAmount,
         if (interactive) onOpenVault else null)
 }
 
@@ -376,6 +380,7 @@ private fun LightBanner(
     needsRates: Boolean,
     rateStatus: String?,
     emptyHint: String?,
+    hideAmount: Boolean,
     onOpenVault: (() -> Unit)?,
 ) {
     val uriHandler = LocalUriHandler.current
@@ -408,7 +413,7 @@ private fun LightBanner(
             if (emptyHint != null) {
                 Text(emptyHint, style = MiuixTheme.textStyles.footnote1, color = secondaryColor, maxLines = 1)
             }
-            if (saved != null) {
+            if (saved != null && !hideAmount) {
                 Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.Bottom,
                     horizontalArrangement = Arrangement.SpaceBetween) {
                     Row(Modifier.weight(1f), verticalAlignment = Alignment.Bottom) {
@@ -453,6 +458,9 @@ private fun LightBanner(
  */
 private const val KnownCreationTime = 946_684_800_000L
 
+/** No target and no account means there is no balance story to tell on the banner or the card. */
+internal fun SavingGoal.hidesUnfundedSummary(): Boolean = target <= 0L && accountIds.isEmpty()
+
 @Composable fun GoalCard(goal: SavingGoal, accounts: List<BankAccount>, onEdit: () -> Unit, onDelete: () -> Unit, onSync: () -> Unit, onArchive: () -> Unit, collapseActions: Boolean, decimals: Int, rates: ExchangeRates = ExchangeRates()) {
     // Percentage and bar follow the shared progress accent so the banner and the cards agree.
     // On the stock palette in dark mode that tint is primaryContainer rather than the heavier primary.
@@ -462,6 +470,10 @@ private const val KnownCreationTime = 946_684_800_000L
     // One saved() call feeds the bar, the percentage and the amount line; progress() would repeat
     // the same sum two more times on every pass.
     val hasTarget = goal.target > 0L
+    // With no target and no account the card has nothing to report: no saved amount, no account
+    // hint, no update-balance action and no completion chip. A targetless wish that still has an
+    // account keeps showing that account's balance.
+    val hideUnfunded = goal.hidesUnfundedSummary()
     val saved = remember(goal, accounts, rates) {
         if (archived && hasTarget) goal.target else goal.convertedSaved(accounts, rates)
     }
@@ -482,7 +494,7 @@ private const val KnownCreationTime = 946_684_800_000L
                 // meaningful action should not sit under the routine ones.
                 val actions = buildList {
                     if (!archived && completed) add(DropdownItem(tr("goal.bittersweet"), onClick = onArchive))
-                    if (!archived) add(DropdownItem(tr("account.update_balance"), onClick = onSync,
+                    if (!archived && !hideUnfunded) add(DropdownItem(tr("account.update_balance"), onClick = onSync,
                         enabled = goal.accountIds.isNotEmpty()))
                     add(DropdownItem(tr("common.edit"), onClick = onEdit))
                     add(DropdownItem(tr("common.delete"), onClick = onDelete))
@@ -494,7 +506,9 @@ private const val KnownCreationTime = 946_684_800_000L
             }
         } else {
             {
-                StatusPill(when { completed || archived -> tr("goal.completed"); saved == null -> tr("currency.unavailable"); else -> tr("goal.in_progress") })
+                if (!hideUnfunded) {
+                    StatusPill(when { completed || archived -> tr("goal.completed"); saved == null -> tr("currency.unavailable"); else -> tr("goal.in_progress") })
+                }
             }
         }
         BasicComponent(
@@ -522,30 +536,32 @@ private const val KnownCreationTime = 946_684_800_000L
                     overflow = androidx.compose.ui.text.style.TextOverflow.Ellipsis)
             }
         }
-        Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceBetween, verticalAlignment = Alignment.Bottom) {
-            Column(verticalArrangement = Arrangement.spacedBy(2.dp)) {
-                // A vault card reports the wish itself: the amount reads as its target, so the
-                // 「目标 ¥…」 line underneath would only repeat the same number.
-                Text(saved?.let { Money.display(it, goal.currency) } ?: tr("currency.unavailable"),
-                    style = MiuixTheme.textStyles.title2, fontWeight = FontWeight.Bold)
-                if (!archived) {
-                    // Without an account there is no target to compare against, so the line explains
-                    // the missing link instead of showing an amount nothing feeds.
-                    val detail = when {
-                        goal.accountIds.isEmpty() -> tr("goal.no_accounts")
-                        hasTarget -> tr("goal.target_amount_line", Money.display(goal.target, goal.currency))
-                        else -> null
-                    }
-                    if (detail != null) {
-                        Text(detail, style = MiuixTheme.textStyles.footnote1,
-                            color = MiuixTheme.colorScheme.onSurfaceVariantSummary)
+        if (!hideUnfunded) {
+            Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceBetween, verticalAlignment = Alignment.Bottom) {
+                Column(verticalArrangement = Arrangement.spacedBy(2.dp)) {
+                    // A vault card reports the wish itself: the amount reads as its target, so the
+                    // 「目标 ¥…」 line underneath would only repeat the same number.
+                    Text(saved?.let { Money.display(it, goal.currency) } ?: tr("currency.unavailable"),
+                        style = MiuixTheme.textStyles.title2, fontWeight = FontWeight.Bold)
+                    if (!archived) {
+                        // Without an account there is no target to compare against, so the line explains
+                        // the missing link instead of showing an amount nothing feeds.
+                        val detail = when {
+                            goal.accountIds.isEmpty() -> tr("goal.no_accounts")
+                            hasTarget -> tr("goal.target_amount_line", Money.display(goal.target, goal.currency))
+                            else -> null
+                        }
+                        if (detail != null) {
+                            Text(detail, style = MiuixTheme.textStyles.footnote1,
+                                color = MiuixTheme.colorScheme.onSurfaceVariantSummary)
+                        }
                     }
                 }
+                // Same count-up as the banner: the label reads the animation state, so a balance change
+                // ticks the percentage and the bar together instead of snapping the number.
+                if (saved != null && hasTarget) AnimatedPercentText(progress, decimals, false,
+                    style = MiuixTheme.textStyles.title3, color = accentColor)
             }
-            // Same count-up as the banner: the label reads the animation state, so a balance change
-            // ticks the percentage and the bar together instead of snapping the number.
-            if (saved != null && hasTarget) AnimatedPercentText(progress, decimals, false,
-                style = MiuixTheme.textStyles.title3, color = accentColor)
         }
         // The bar reports its range itself, so the description only has to name the goal and the
         // exact percentage, including the decimals the user picked.
@@ -567,12 +583,14 @@ private const val KnownCreationTime = 946_684_800_000L
             when {
                 archived -> Unit
                 completed -> Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(12.dp)) {
-                    TextButton(text = tr("account.update_balance"), onClick = onSync, modifier = Modifier.weight(1f),
-                        colors = primaryTextButtonColors())
+                    if (!hideUnfunded) {
+                        TextButton(text = tr("account.update_balance"), onClick = onSync, modifier = Modifier.weight(1f),
+                            colors = primaryTextButtonColors())
+                    }
                     TextButton(text = tr("goal.bittersweet"), onClick = onArchive, modifier = Modifier.weight(1f),
                         colors = primaryTextButtonColors())
                 }
-                else -> TextButton(text = tr("account.update_balance"), onClick = onSync,
+                else -> if (!hideUnfunded) TextButton(text = tr("account.update_balance"), onClick = onSync,
                     modifier = Modifier.fillMaxWidth(), colors = primaryTextButtonColors(),
                     enabled = goal.accountIds.isNotEmpty())
             }
