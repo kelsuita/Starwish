@@ -12,7 +12,6 @@ import top.yukonga.miuix.kmp.basic.Card
 import top.yukonga.miuix.kmp.basic.Text
 import top.yukonga.miuix.kmp.preference.ArrowPreference
 import top.yukonga.miuix.kmp.theme.MiuixTheme
-
 /**
  * The secondary page holding the acknowledgements, grouped so the list stays readable as it grows:
  * interface libraries, storage and network libraries, the downloaded font, then the external
@@ -142,7 +141,7 @@ private fun CreditRow(title: String, summary: String, endLabel: String, url: Str
 private fun EndLabel(text: String) {
     Text(
         text = text,
+        style = MiuixTheme.textStyles.body2,
         color = MiuixTheme.colorScheme.onSurfaceVariantActions,
-        fontSize = MiuixTheme.textStyles.body2.fontSize,
     )
 }
