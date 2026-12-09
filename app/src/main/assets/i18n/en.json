@@ -510,6 +510,7 @@
   "webdav.new_account": "New",
   "webdav.success_with_new": "Updated %s account balances and added %s accounts",
   "webdav.reading": "Reading backup...",
+  "webdav.read_interrupted": "The read was interrupted. Open the panel to try again.",
   "webdav.reading_toast": "Reading…",
   "webdav.finish_current_read": "Wait for the current WebDAV read to finish or close its confirmation",
   "webdav.reread": "Reload WebDAV data",

@@ -510,6 +510,7 @@
   "webdav.new_account": "新建",
   "webdav.success_with_new": "已更新 %s 个账户余额，新建 %s 个账户",
   "webdav.reading": "正在读取备份…",
+  "webdav.read_interrupted": "读取已中断，请从面板重新开始。",
   "webdav.reading_toast": "读取中",
   "webdav.finish_current_read": "请等待当前 WebDAV 读取结束，或关闭确认界面",
   "webdav.reread": "重新读取 WebDAV 数据",

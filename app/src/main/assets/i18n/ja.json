@@ -510,6 +510,7 @@
   "webdav.new_account": "新規",
   "webdav.success_with_new": "%s 件の口座残高を更新し、%s 件の口座を追加しました",
   "webdav.reading": "バックアップを読み込み中…",
+  "webdav.read_interrupted": "読み取りが中断されました。パネルからもう一度実行してください。",
   "webdav.reading_toast": "読み取り中…",
   "webdav.finish_current_read": "WebDAV の読み取りが終わるまで待つか、確認画面を閉じてください",
   "webdav.reread": "WebDAV データを再読み込み",

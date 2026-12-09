@@ -510,6 +510,7 @@
   "webdav.new_account": "新建",
   "webdav.success_with_new": "已更新 %s 個帳戶餘額，新建 %s 個帳戶",
   "webdav.reading": "正在讀取備份…",
+  "webdav.read_interrupted": "讀取已中斷，請從面板重新開始。",
   "webdav.reading_toast": "讀取中",
   "webdav.finish_current_read": "請等待目前的 WebDAV 讀取結束，或關閉確認畫面",
   "webdav.reread": "重新讀取 WebDAV 資料",

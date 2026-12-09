@@ -34,6 +34,7 @@ import androidx.compose.ui.unit.dp
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.Job
+import kotlinx.coroutines.NonCancellable
 import kotlinx.coroutines.withContext
 import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.isActive
@@ -76,10 +77,20 @@ internal fun rememberWebDavSync(
     val accountIds = rememberSaveable { mutableStateOf(emptyList<String>()) }
     val url = rememberTextFieldState()
     val account = rememberTextFieldState()
-    return remember(store, scope, context, vaultRequest, vaultHandled, accountIds, url, account) {
+    // Survives recreation: "a read is in flight" is saved, so a read that dies with the old
+    // composition (rotation) is reported once instead of disappearing silently.
+    val readInterrupted = rememberSaveable { mutableStateOf(false) }
+    val sync = remember(store, scope, context, vaultRequest, vaultHandled, accountIds, url, account, readInterrupted) {
         WebDavSync(store, scope, context, { currentRefresh.value() }, { currentNotify.value(it) },
-            { currentMutate.value(it) }, vaultRequest, vaultHandled, accountIds, url, account)
+            { currentMutate.value(it) }, vaultRequest, vaultHandled, accountIds, url, account, readInterrupted)
     }
+    LaunchedEffect(sync) {
+        if (readInterrupted.value) {
+            readInterrupted.value = false
+            currentNotify.value(tr("webdav.read_interrupted"))
+        }
+    }
+    return sync
 }
 
 internal class WebDavSync(
@@ -94,6 +105,7 @@ internal class WebDavSync(
     accountIds: MutableState<List<String>>,
     private val webDavUrl: TextFieldState,
     private val webDavAccount: TextFieldState,
+    private val readInterrupted: MutableState<Boolean>,
 ) {
     private var vaultRefreshRequest by vaultRequest
     private var vaultRefreshHandled by vaultHandled
@@ -122,6 +134,8 @@ internal class WebDavSync(
     // finish hiding before it can animate in.
     private var pendingWebDavPicker by mutableStateOf<List<WebDavPickerAccount>?>(null)
     private var webDavReadJob: Job? = null
+    /** True when the current read was stopped by the user, so recreation is not reported. */
+    private var readCancelledByUser = false
 
     /**
      * Closes the credential sheet and stops the read it started. Cancelling the job is the
@@ -129,6 +143,7 @@ internal class WebDavSync(
      * kept running and later re-opened the picker or confirmation after the user dismissed it.
      */
     private fun cancelWebDavRead() {
+        readCancelledByUser = true
         webDavReadJob?.cancel()
         webDavSheet = false
         webDavAccountIds = emptyList()
@@ -210,10 +225,13 @@ internal class WebDavSync(
         val credentialsEdited = saveCredentials && (webDavPasswordEdited ||
             webDavUrl.text.toString().trim() != store.webDavUrl() || webDavAccount.text.toString().trim() != store.webDavAccount())
         busy = true
+        readCancelledByUser = false
+        readInterrupted.value = true
         if (!saveCredentials && vaultRequest == null) notify(tr("webdav.reading_toast"))
         webDavReadJob = scope.launch {
             val temp = File(context.cacheDir, "webdav-${UUID.randomUUID()}").apply { mkdirs() }
             var client: WebDavClient? = null
+            var completed = false
             try {
                 val url = if (saveCredentials) webDavUrl.text.toString() else store.webDavUrl()
                 val username = if (saveCredentials) webDavAccount.text.toString() else store.webDavAccount()
@@ -285,6 +303,7 @@ internal class WebDavSync(
                     vaultRefreshInConfirmation = vaultRequest
                     webDavChangesVisible = true
                 }
+                completed = true
             } catch (error: Exception) {
                 if (error is CancellationException) throw error
                 if (vaultRequest != null) vaultRefreshHandled = vaultRequest
@@ -298,10 +317,22 @@ internal class WebDavSync(
                     else tr("webdav.error_read")
                 notify(message)
             } finally {
-                client?.close()
-                temp.deleteRecursively()
+                // A cancel can land while the socket is still open. Cleanup must therefore run
+                // outside the cancelled context, and never on the main thread: the temp tree can
+                // hold a backup of up to 256 MB.
+                withContext(NonCancellable + Dispatchers.IO) {
+                    try {
+                        client?.close()
+                    } catch (_: Throwable) {
+                        // Closing a half-open connection can throw; the temp tree still goes.
+                    }
+                    temp.deleteRecursively()
+                }
                 webDavReadJob = null
                 busy = false
+                // Reaching an interruption without a user cancel means the composition went away
+                // (rotation); keep the flag set so the next composition can say so.
+                if (completed || readCancelledByUser) readInterrupted.value = false
             }
         }
     }
