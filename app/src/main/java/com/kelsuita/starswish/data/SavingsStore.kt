@@ -41,10 +41,21 @@ class SavingsStore(context: Context) {
     fun setDeveloperMode(enabled: Boolean) {
         prefs.edit().putBoolean("developer_mode", enabled).apply()
     }
-    fun iosBarBlurRadius(): Int = prefs.getInt("ios_bar_blur_radius", IOS_BAR_BLUR_DEFAULT_PX)
-        .coerceIn(0, IOS_BAR_BLUR_MAX_PX)
-    fun setIosBarBlurRadius(radius: Int) {
-        prefs.edit().putInt("ios_bar_blur_radius", radius.coerceIn(0, IOS_BAR_BLUR_MAX_PX)).apply()
+    /** Blur radius of the liquid glass bar. The legacy key is still read so an existing choice
+     *  survives the rename; it is dropped as soon as the new key is written. */
+    fun liquidBarBlurRadius(): Int {
+        val raw = when {
+            prefs.contains("liquid_bar_blur_radius") -> prefs.getInt("liquid_bar_blur_radius", LIQUID_BAR_BLUR_DEFAULT_PX)
+            prefs.contains("ios_bar_blur_radius") -> prefs.getInt("ios_bar_blur_radius", LIQUID_BAR_BLUR_DEFAULT_PX)
+            else -> LIQUID_BAR_BLUR_DEFAULT_PX
+        }
+        return raw.coerceIn(0, LIQUID_BAR_BLUR_MAX_PX)
+    }
+    fun setLiquidBarBlurRadius(radius: Int) {
+        prefs.edit()
+            .putInt("liquid_bar_blur_radius", radius.coerceIn(0, LIQUID_BAR_BLUR_MAX_PX))
+            .remove("ios_bar_blur_radius")
+            .apply()
     }
     fun webDavBalanceEnabled(): Boolean = prefs.getBoolean("webdav_balance_enabled", false)
     fun setWebDavBalanceEnabled(enabled: Boolean) {
@@ -391,7 +402,7 @@ class SavingsStore(context: Context) {
             quoteLanguage = quoteLanguage(),
             quoteSentenceTypes = quoteSentenceTypes(),
             quoteEnabled = quoteEnabled(), developerMode = developerModeEnabled(),
-            webDavBalanceEnabled = webDavBalanceEnabled(), iosBarBlurRadius = iosBarBlurRadius(),
+            webDavBalanceEnabled = webDavBalanceEnabled(), liquidBarBlurRadius = liquidBarBlurRadius(),
             favorites = favoriteQuotes()).validate()
     }
 
@@ -435,7 +446,7 @@ class SavingsStore(context: Context) {
         // WebDAV credentials and connection state stay on this device.
         backup.developerMode?.let { editor.putBoolean("developer_mode", it) }
         backup.webDavBalanceEnabled?.let { editor.putBoolean("webdav_balance_enabled", it) }
-        backup.iosBarBlurRadius?.let { editor.putInt("ios_bar_blur_radius", it) }
+        backup.liquidBarBlurRadius?.let { editor.putInt("liquid_bar_blur_radius", it) }
         backup.favorites?.let { saved ->
             editor.putString("favorites", favoriteQuotesJson(saved.sortedByDescending { it.savedAt }).toString())
         }

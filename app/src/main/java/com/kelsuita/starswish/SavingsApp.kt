@@ -188,7 +188,7 @@ internal fun SavingsApp(
     val useFloatingNav = appearance.floatingNavBar
     val useGlassBar = useFloatingNav && appearance.floatingNavBarStyle == 1
     val useLiquidBar = useFloatingNav && appearance.floatingNavBarStyle == 2
-    var iosBarBlurRadius by remember(store) { mutableIntStateOf(store.iosBarBlurRadius()) }
+    var liquidBarBlurRadius by remember(store) { mutableIntStateOf(store.liquidBarBlurRadius()) }
     val useGlassRail = wideLayout && useGlassBar
     val expandedNavigation = configuration.screenWidthDp >= 1200
     val railState = rememberNavigationRailState(
@@ -957,7 +957,7 @@ internal fun SavingsApp(
                     backdrop = bottomBackdrop,
                     liquidBackdrop = liquidBottomBackdrop,
                     isDark = dark,
-                    liquidBarBlurRadiusPx = iosBarBlurRadius.toFloat(),
+                    liquidBarBlurRadiusPx = liquidBarBlurRadius.toFloat(),
                 )
             }
           },
@@ -1502,7 +1502,7 @@ internal fun SavingsApp(
                     pageBackground = pageBackground,
                     blurActive = blurActive,
                     dark = dark,
-                    iosBarBlurRadius = iosBarBlurRadius,
+                    liquidBarBlurRadius = liquidBarBlurRadius,
                     onPreviewInteractingChange = { previewBarInteracting = it },
                     onUpdateAppearance = { transform ->
                         mutate { store.saveAppearance(store.appearance().transform()) }
@@ -1541,12 +1541,12 @@ internal fun SavingsApp(
                 8 -> DeveloperOptionsPage(
                     developerMode = developerMode,
                     webDavMode = webDavMode,
-                    iosBarBlurEnabled = useLiquidBar && !wideLayout && blurActive,
-                    iosBarBlurRadius = iosBarBlurRadius,
+                    liquidBarBlurEnabled = useLiquidBar && !wideLayout && blurActive,
+                    liquidBarBlurRadius = liquidBarBlurRadius,
                     onDeveloperModeChange = { value -> mutate { store.setDeveloperMode(value) } },
                     onWebDavModeChange = { value -> mutate { store.setWebDavBalanceEnabled(value) } },
-                    onIosBarBlurRadiusChange = { iosBarBlurRadius = it },
-                    onIosBarBlurRadiusChangeFinished = { store.setIosBarBlurRadius(iosBarBlurRadius) },
+                    onLiquidBarBlurRadiusChange = { liquidBarBlurRadius = it },
+                    onLiquidBarBlurRadiusChangeFinished = { store.setLiquidBarBlurRadius(liquidBarBlurRadius) },
                 )
             }
             Spacer(Modifier.height(8.dp))
@@ -1681,7 +1681,7 @@ internal fun SavingsApp(
                         accountSortQueue.revision++
                     }
                     sortDataVersion++
-                    iosBarBlurRadius = store.iosBarBlurRadius()
+                    liquidBarBlurRadius = store.liquidBarBlurRadius()
                     val importedQuote = store.savedQuote()
                     hitokoto = importedQuote?.text
                     quoteAuthor = importedQuote?.author

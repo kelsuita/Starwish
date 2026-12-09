@@ -1,5 +1,6 @@
 package com.kelsuita.starswish.data
 
+import kotlinx.serialization.SerialName
 import kotlinx.serialization.Serializable
 import kotlinx.serialization.SerializationException
 import kotlinx.serialization.encodeToString
@@ -41,7 +42,10 @@ data class BackupData(
     // Absent in older backups. Keep the device's current value when restoring those files.
     val developerMode: Boolean? = null,
     val webDavBalanceEnabled: Boolean? = null,
-    val iosBarBlurRadius: Int? = null,
+    /** Blur radius of the liquid glass bar; the JSON key keeps its original spelling so older
+     *  backups keep restoring. */
+    @SerialName("iosBarBlurRadius")
+    val liquidBarBlurRadius: Int? = null,
     /** Absent in older backups; those keep the device's current saved sentences. */
     val favorites: List<FavoriteQuote>? = null,
 ) {
@@ -94,7 +98,7 @@ data class BackupData(
             tr("backup.error_appearance")
         }
         require(language in AppLanguage.entries.indices &&
-            (iosBarBlurRadius == null || iosBarBlurRadius in 0..IOS_BAR_BLUR_MAX_PX)) {
+            (liquidBarBlurRadius == null || liquidBarBlurRadius in 0..LIQUID_BAR_BLUR_MAX_PX)) {
             tr("backup.error_settings")
         }
         require(hitokoto == null || (hitokoto.isNotBlank() && hitokoto.length <= 8192)) { tr("backup.error_quote") }

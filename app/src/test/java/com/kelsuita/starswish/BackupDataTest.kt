@@ -389,7 +389,7 @@ class BackupDataTest {
         val original = backup().copy(
             appearance = backup().appearance.copy(bannerAllGoals = true, collapseCardActions = true,
                 boldSingleWeightQuote = true, uiScale = 1.1f, navBadgeEnabled = true),
-            developerMode = false, webDavBalanceEnabled = true, iosBarBlurRadius = 0,
+            developerMode = false, webDavBalanceEnabled = true, liquidBarBlurRadius = 0,
             goals = backup().goals.map { goal ->
                 goal.copy(links = listOf(GoalAccountLink("account", GoalMode.GROWTH, 100000L, 5L)))
             },
@@ -474,8 +474,8 @@ class BackupDataTest {
             original.copy(appearance = Appearance(uiScale = 1.11f)),
             original.copy(appearance = Appearance(featuredGoalId = "missing")),
             original.copy(language = AppLanguage.entries.size),
-            original.copy(iosBarBlurRadius = -1),
-            original.copy(iosBarBlurRadius = 41),
+            original.copy(liquidBarBlurRadius = -1),
+            original.copy(liquidBarBlurRadius = 41),
         ).forEach { value -> assertThrows(IllegalArgumentException::class.java) { value.toJson() } }
         assertThrows(IllegalArgumentException::class.java) { BackupData.fromJson("{}") }
         assertThrows(IllegalArgumentException::class.java) { BackupData.fromJson("x".repeat(BackupData.MAX_BYTES + 1)) }

@@ -788,7 +788,7 @@ internal fun NavigationSettingsPage(
     pageBackground: Color,
     blurActive: Boolean,
     dark: Boolean,
-    iosBarBlurRadius: Int,
+    liquidBarBlurRadius: Int,
     onPreviewInteractingChange: (Boolean) -> Unit = {},
     onUpdateAppearance: (Appearance.() -> Appearance) -> Unit,
 ) {
@@ -803,7 +803,7 @@ internal fun NavigationSettingsPage(
         pageBackground = pageBackground,
         blurActive = blurActive,
         dark = dark,
-        iosBarBlurRadius = iosBarBlurRadius,
+        liquidBarBlurRadius = liquidBarBlurRadius,
         onInteractingChange = onPreviewInteractingChange,
     )
     val modalBackdrop = LocalModalBackdrop.current
@@ -871,7 +871,7 @@ private fun NavigationPreviewCard(
     pageBackground: Color,
     blurActive: Boolean,
     dark: Boolean,
-    iosBarBlurRadius: Int,
+    liquidBarBlurRadius: Int,
     onInteractingChange: (Boolean) -> Unit,
 ) {
     var previewIndex by remember { mutableIntStateOf(2) }
@@ -930,7 +930,7 @@ private fun NavigationPreviewCard(
                     backdrop = previewBackdrop,
                     liquidBackdrop = previewLiquidBackdrop,
                     isDark = dark,
-                    liquidBarBlurRadiusPx = iosBarBlurRadius.toFloat(),
+                    liquidBarBlurRadiusPx = liquidBarBlurRadius.toFloat(),
                     defaultWindowInsetsPadding = false,
                 )
             }
@@ -942,12 +942,12 @@ private fun NavigationPreviewCard(
 internal fun DeveloperOptionsPage(
     developerMode: Boolean,
     webDavMode: Boolean,
-    iosBarBlurEnabled: Boolean,
-    iosBarBlurRadius: Int,
+    liquidBarBlurEnabled: Boolean,
+    liquidBarBlurRadius: Int,
     onDeveloperModeChange: (Boolean) -> Unit,
     onWebDavModeChange: (Boolean) -> Unit,
-    onIosBarBlurRadiusChange: (Int) -> Unit,
-    onIosBarBlurRadiusChangeFinished: () -> Unit,
+    onLiquidBarBlurRadiusChange: (Int) -> Unit,
+    onLiquidBarBlurRadiusChangeFinished: () -> Unit,
 ) {
     Card(Modifier.fillMaxWidth(), cornerRadius = AppCardRadius) {
         SwitchPreference(title = tr("settings.developer_options"),
@@ -970,11 +970,11 @@ internal fun DeveloperOptionsPage(
                 }
             }
             CardSection(title = tr("settings.developer_interface")) {
-                IosBarBlurPreference(
-                    enabled = iosBarBlurEnabled,
-                    radius = iosBarBlurRadius,
-                    onRadiusChange = onIosBarBlurRadiusChange,
-                    onRadiusChangeFinished = onIosBarBlurRadiusChangeFinished,
+                LiquidBarBlurPreference(
+                    enabled = liquidBarBlurEnabled,
+                    radius = liquidBarBlurRadius,
+                    onRadiusChange = onLiquidBarBlurRadiusChange,
+                    onRadiusChangeFinished = onLiquidBarBlurRadiusChangeFinished,
                 )
             }
             CardSection(title = tr("settings.developer_more_info")) {

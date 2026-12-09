@@ -21,8 +21,8 @@ import androidx.compose.runtime.setValue
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.text.input.KeyboardType
 import androidx.compose.ui.unit.dp
-import com.kelsuita.starswish.data.IOS_BAR_BLUR_DEFAULT_PX
-import com.kelsuita.starswish.data.IOS_BAR_BLUR_MAX_PX
+import com.kelsuita.starswish.data.LIQUID_BAR_BLUR_DEFAULT_PX
+import com.kelsuita.starswish.data.LIQUID_BAR_BLUR_MAX_PX
 import com.kelsuita.starswish.data.tr
 import kotlin.math.roundToInt
 import top.yukonga.miuix.kmp.basic.ButtonDefaults
@@ -37,14 +37,14 @@ import top.yukonga.miuix.kmp.glass.GlassDialog
 import com.kelsuita.starswish.ui.LocalModalBackdrop
 
 @Composable
-internal fun IosBarBlurPreference(
+internal fun LiquidBarBlurPreference(
     enabled: Boolean,
     radius: Int,
     onRadiusChange: (Int) -> Unit,
     onRadiusChangeFinished: () -> Unit,
 ) {
-    val title = tr("settings.ios_bar_blur")
-    val valueText = "$radius/${IOS_BAR_BLUR_MAX_PX}f"
+    val title = tr("settings.liquid_bar_blur")
+    val valueText = "$radius/${LIQUID_BAR_BLUR_MAX_PX}f"
     var showDialog by rememberSaveable { mutableStateOf(false) }
     var holdDown by rememberSaveable { mutableStateOf(false) }
     val input = rememberTextFieldState()
@@ -53,11 +53,11 @@ internal fun IosBarBlurPreference(
         if (enabled) {
             SliderPreference(
                 title = title,
-                summary = tr("settings.ios_bar_blur_summary"),
+                summary = tr("settings.liquid_bar_blur_summary"),
                 valueText = valueText,
                 value = radius.toFloat(),
-                valueRange = 0f..IOS_BAR_BLUR_MAX_PX.toFloat(),
-                steps = IOS_BAR_BLUR_MAX_PX - 1,
+                valueRange = 0f..LIQUID_BAR_BLUR_MAX_PX.toFloat(),
+                steps = LIQUID_BAR_BLUR_MAX_PX - 1,
                 onValueChange = { onRadiusChange(it.roundToInt()) },
                 onValueChangeFinished = onRadiusChangeFinished,
                 onClick = {
@@ -70,7 +70,7 @@ internal fun IosBarBlurPreference(
         } else {
             ArrowPreference(
                 title = title,
-                summary = tr("settings.ios_bar_blur_unavailable"),
+                summary = tr("settings.liquid_bar_blur_unavailable"),
                 enabled = false,
                 endActions = {
                     Text(
@@ -85,8 +85,8 @@ internal fun IosBarBlurPreference(
     GlassDialog(
         backdrop = LocalModalBackdrop.current,
         show = enabled && showDialog,
-        title = tr("settings.ios_bar_blur_adjust"),
-        summary = tr("settings.ios_bar_blur_input_hint"),
+        title = tr("settings.liquid_bar_blur_adjust"),
+        summary = tr("settings.liquid_bar_blur_input_hint"),
         onDismissRequest = { showDialog = false },
         onDismissFinished = { holdDown = false },
     ) {
@@ -95,8 +95,8 @@ internal fun IosBarBlurPreference(
             inputTransformation = InputTransformation {
                 val digits = asCharSequence().mapNotNull { it.digitToIntOrNull() }.joinToString("")
                 val normalized = if (digits.isEmpty()) "" else {
-                    (digits.toIntOrNull() ?: IOS_BAR_BLUR_MAX_PX)
-                        .coerceAtMost(IOS_BAR_BLUR_MAX_PX).toString()
+                    (digits.toIntOrNull() ?: LIQUID_BAR_BLUR_MAX_PX)
+                        .coerceAtMost(LIQUID_BAR_BLUR_MAX_PX).toString()
                 }
                 if (normalized != asCharSequence().toString()) replace(0, length, normalized)
             },
@@ -114,7 +114,7 @@ internal fun IosBarBlurPreference(
             TextButton(
                 text = tr("common.confirm"),
                 onClick = {
-                    onRadiusChange(input.text.toString().toIntOrNull() ?: IOS_BAR_BLUR_DEFAULT_PX)
+                    onRadiusChange(input.text.toString().toIntOrNull() ?: LIQUID_BAR_BLUR_DEFAULT_PX)
                     onRadiusChangeFinished()
                     showDialog = false
                 },
