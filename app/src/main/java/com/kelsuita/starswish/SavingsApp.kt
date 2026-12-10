@@ -508,6 +508,20 @@ internal fun SavingsApp(
             else -> {}
         }
     }
+    // Check for a new release once per process launch, and surface the dialog from any page.
+    val updateState by AppUpdates.state.collectAsState()
+    val pendingUpdateDialog by AppUpdates.dialogRelease.collectAsState()
+    var updateDialogTarget by remember { mutableStateOf<AppUpdates.ReleaseInfo?>(null) }
+    var updateDialogVisible by remember { mutableStateOf(false) }
+    LaunchedEffect(versionName) {
+        AppUpdates.checkOnStartup(versionName)
+    }
+    LaunchedEffect(pendingUpdateDialog) {
+        if (pendingUpdateDialog != null) {
+            updateDialogTarget = pendingUpdateDialog
+            updateDialogVisible = true
+        }
+    }
     fun mutate(block: () -> Unit): Boolean = runCatching { block(); refresh(); true }
         .getOrElse { notify(it.message ?: tr("common.operation_failed")); false }
     fun savedQuoteOf(quote: SentenceQuote) = FavoriteQuote(
@@ -1524,6 +1538,14 @@ internal fun SavingsApp(
                 )
                 3 -> AboutPage(
                     versionName = versionName,
+                    updateState = updateState,
+                    onCheckUpdate = {
+                        AppUpdates.checkManually(
+                            currentVersionName = versionName,
+                            onUpToDate = { notifyShort(tr("about.update_latest")) },
+                            onFailed = { notifyShort(tr("about.update_failed")) },
+                        )
+                    },
                     scrollState = pageScrollState,
                     viewportHeight = viewportHeight,
                     titleBackdrop = aboutBackdrop,
@@ -1997,6 +2019,66 @@ internal fun SavingsApp(
                         if (mutate { store.deleteAccount(account.id) }) accountDeleteStep2 = false
                     }, modifier = Modifier.weight(1f),
                         role = GlassDialogButtonRole.Destructive)
+                }
+            }
+        }
+    }
+    DialogHost(updateDialogVisible) { finished ->
+        updateDialogTarget?.let { release ->
+            val uriHandler = androidx.compose.ui.platform.LocalUriHandler.current
+            val changelog = remember(release.body, Languages.current) {
+                AppUpdates.extractChangelog(release.body, chinese = Languages.current.isChinese)
+            }
+            val dismiss = {
+                updateDialogVisible = false
+                AppUpdates.dismissDialog()
+            }
+            AppDialog(
+                show = updateDialogVisible,
+                title = tr("about.update_dialog_title", release.versionName),
+                onDismiss = dismiss,
+                onDismissFinished = {
+                    if (!updateDialogVisible) updateDialogTarget = null
+                    finished()
+                },
+                contentSpacing = 10.dp,
+                actions = {
+                    Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(12.dp)) {
+                        DialogAction(
+                            text = tr("about.update_later"),
+                            onClick = dismiss,
+                            modifier = Modifier.weight(1f),
+                        )
+                        DialogAction(
+                            text = tr("about.update_download"),
+                            onClick = {
+                                try {
+                                    uriHandler.openUri(release.downloadUrl)
+                                } catch (_: Exception) {
+                                    notifyShort(tr("common.operation_failed"))
+                                }
+                                dismiss()
+                            },
+                            modifier = Modifier.weight(1f),
+                            role = GlassDialogButtonRole.Primary,
+                        )
+                    }
+                },
+            ) {
+                if (!changelog.headline.isNullOrBlank()) {
+                    Text(
+                        text = changelog.headline,
+                        style = MiuixTheme.textStyles.headline2,
+                        fontWeight = FontWeight.SemiBold,
+                        color = MiuixTheme.colorScheme.onSurfaceContainer,
+                    )
+                }
+                if (changelog.paragraphs.isEmpty() && changelog.headline.isNullOrBlank()) {
+                    Note(tr("about.update_empty_notes"))
+                } else {
+                    changelog.paragraphs.forEach { paragraph ->
+                        Note(paragraph)
+                    }
                 }
             }
         }

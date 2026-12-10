@@ -259,6 +259,7 @@ internal fun DialogAction(
         "star" -> iconFavorites
         "bank" -> iconBankCards
         "link" -> iconLink
+        "update" -> iconSystemUpdate
         else -> iconMore
     }
     Icon(icon, contentDescription = null, modifier = modifier, tint = color)

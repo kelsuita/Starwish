@@ -21,7 +21,12 @@ import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
+import com.kelsuita.starswish.data.AppUpdates
 import com.kelsuita.starswish.data.tr
+import com.kelsuita.starswish.ui.IconTile
+import com.kelsuita.starswish.ui.StatusPill
+import top.yukonga.miuix.kmp.basic.BasicComponent
+import top.yukonga.miuix.kmp.basic.InfiniteProgressIndicator
 import top.yukonga.miuix.kmp.basic.Text
 import top.yukonga.miuix.kmp.blur.Backdrop
 import top.yukonga.miuix.kmp.blur.BlendColorEntry
@@ -47,6 +52,8 @@ import top.yukonga.miuix.kmp.theme.MiuixTheme
 @Composable
 internal fun AboutPage(
     versionName: String,
+    updateState: AppUpdates.State,
+    onCheckUpdate: () -> Unit,
     scrollState: ScrollState,
     viewportHeight: Float,
     titleBackdrop: Backdrop?,
@@ -184,10 +191,24 @@ internal fun AboutPage(
                     modifier = Modifier.fillMaxWidth().padding(horizontal = 12.dp),
                     colors = GlassCardDefaults.colors(color = glassFill),
                 ) {
+                    UpdateCheckCardRow(
+                        state = updateState,
+                        onClick = onCheckUpdate,
+                    )
+                }
+                GlassCard(
+                    modifier = Modifier.fillMaxWidth().padding(horizontal = 12.dp),
+                    colors = GlassCardDefaults.colors(color = glassFill),
+                ) {
                     ArrowPreference(
                         title = tr("about.github_link"),
                         endActions = { EndLabel("GitHub") },
                         onClick = { uriHandler.openUri("https://github.com/kelsuita/Starwish") },
+                    )
+                    ArrowPreference(
+                        title = tr("about.gitee_link"),
+                        endActions = { EndLabel("Gitee") },
+                        onClick = { uriHandler.openUri("https://gitee.com/kelsuita/Starwish") },
                     )
                     ArrowPreference(
                         title = tr("about.donate"),
@@ -221,6 +242,52 @@ internal fun AboutPage(
         val travelPx = (viewportHeight - cardHeight.intValue - tailPx)
             .toInt().coerceAtLeast(0)
         Spacer(Modifier.height(with(density) { travelPx.toDp() }))
+    }
+}
+
+@Composable
+private fun UpdateCheckCardRow(
+    state: AppUpdates.State,
+    onClick: () -> Unit,
+) {
+    val summary = when (state) {
+        AppUpdates.State.Idle -> tr("about.update_idle")
+        AppUpdates.State.Checking -> tr("about.update_checking")
+        is AppUpdates.State.UpToDate -> tr("about.update_latest")
+        is AppUpdates.State.Available -> tr("about.update_available_summary", state.release.versionName)
+        AppUpdates.State.Failed -> tr("about.update_failed_summary")
+    }
+    val startTile: @Composable () -> Unit = {
+        Box(Modifier.padding(end = 4.dp)) {
+            IconTile("update")
+        }
+    }
+    if (state is AppUpdates.State.Checking) {
+        BasicComponent(
+            title = tr("about.check_update"),
+            summary = summary,
+            startAction = startTile,
+            endActions = {
+                InfiniteProgressIndicator(color = MiuixTheme.colorScheme.primary)
+            },
+        )
+    } else if (state is AppUpdates.State.Available) {
+        ArrowPreference(
+            title = tr("about.check_update"),
+            summary = summary,
+            startAction = startTile,
+            endActions = {
+                StatusPill(state.release.tagName)
+            },
+            onClick = onClick,
+        )
+    } else {
+        ArrowPreference(
+            title = tr("about.check_update"),
+            summary = summary,
+            startAction = startTile,
+            onClick = onClick,
+        )
     }
 }
 

@@ -15,6 +15,7 @@ import top.yukonga.miuix.kmp.icon.symbol.More
 import top.yukonga.miuix.kmp.icon.symbol.Ok
 import top.yukonga.miuix.kmp.icon.symbol.Refresh
 import top.yukonga.miuix.kmp.icon.symbol.Settings
+import top.yukonga.miuix.kmp.icon.symbol.SystemUpdate
 import top.yukonga.miuix.kmp.symbol.toImageVector
 
 // Miuix 0.9.5 moved the icon set to variable symbols; materialise each one once so a
@@ -29,3 +30,4 @@ internal val iconMore: ImageVector by lazy { MiuixIcons.Symbol.More.toImageVecto
 internal val iconOk: ImageVector by lazy { MiuixIcons.Symbol.Ok.toImageVector() }
 internal val iconRefresh: ImageVector by lazy { MiuixIcons.Symbol.Refresh.toImageVector() }
 internal val iconSettings: ImageVector by lazy { MiuixIcons.Symbol.Settings.toImageVector() }
+internal val iconSystemUpdate: ImageVector by lazy { MiuixIcons.Symbol.SystemUpdate.toImageVector() }
