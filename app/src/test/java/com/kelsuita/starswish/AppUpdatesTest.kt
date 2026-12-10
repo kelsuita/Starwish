@@ -105,6 +105,15 @@ class AppUpdatesTest {
         assertNull(AppUpdates.parseReleaseJson(prereleaseJson, listOf("arm64-v8a"), AppUpdates.GitHubReleasesBaseUrl))
     }
 
+    @Test fun inAppDownloadNeedsAnApkAssetAndNamesTheFileAfterTheTag() {
+        val apk = AppUpdates.ReleaseInfo("v2.7.1", "Fugue 2.7.1", "", "https://gitee.com/r/app-arm64-v8a-release.apk")
+        val page = apk.copy(downloadUrl = "https://gitee.com/kelsuita/Starwish/releases/tag/v2.7.1")
+        assertTrue(apk.canDownloadInApp)
+        assertFalse(page.canDownloadInApp)
+        assertEquals("starwish-v2.7.1.apk", AppUpdates.updateFileName(apk))
+        assertEquals("starwish-v2.7.1_x_y.apk", AppUpdates.updateFileName(apk.copy(tagName = "v2.7.1/x y")))
+    }
+
     @Test fun extractsChineseAndEnglishSectionsWithoutCommitsFooter() {
         val bilingualBody = """
             ## Rappa 2.6.6 · English

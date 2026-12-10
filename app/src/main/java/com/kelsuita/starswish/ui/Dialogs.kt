@@ -1,7 +1,12 @@
 package com.kelsuita.starswish.ui
 
 import top.yukonga.miuix.kmp.glass.GlassDialogButton
+import top.yukonga.miuix.kmp.glass.GlassDialogButtonDefaults
 import top.yukonga.miuix.kmp.glass.GlassDialogButtonRole
+import androidx.compose.ui.draw.drawBehind
+import androidx.compose.ui.draw.drawWithContent
+import androidx.compose.ui.geometry.Size
+import androidx.compose.ui.graphics.drawscope.clipRect
 
 import android.annotation.SuppressLint
 import android.content.ComponentName
@@ -200,7 +205,54 @@ internal fun DialogAction(
     role: GlassDialogButtonRole = GlassDialogButtonRole.Normal,
 ) {
     GlassDialogButton(onClick = onClick, modifier = modifier, enabled = enabled, role = role) {
-        Text(text)
+        Text(text, style = MiuixTheme.textStyles.button)
+    }
+}
+
+/**
+ * A dialog action that is its own progress bar: the primary fill advances over the tonal track from
+ * the left, and the percentage is drawn twice so each half keeps its own contrast.
+ *
+ * It reuses [GlassDialogButton] for the shape, size and press layer, with transparent colours so the
+ * track and fill drawn inside show through. It takes no input.
+ */
+@Composable
+internal fun DialogProgressAction(progress: Float, modifier: Modifier = Modifier) {
+    val animated by animateFloatAsState(progress.coerceIn(0f, 1f), tween(250), label = "dialog-progress")
+    val track = GlassDialogButtonDefaults.buttonColors(GlassDialogButtonRole.Normal)
+    val primary = GlassDialogButtonDefaults.buttonColors(GlassDialogButtonRole.Primary)
+    val label = "${(progress.coerceIn(0f, 1f) * 100).toInt()}%"
+    GlassDialogButton(
+        onClick = {},
+        modifier = modifier,
+        enabled = false,
+        colors = ButtonColors(Color.Transparent, Color.Transparent, track.contentColor, track.contentColor),
+        insideMargin = PaddingValues(0.dp),
+    ) {
+        Box(
+            Modifier.fillMaxWidth()
+                .heightIn(min = GlassDialogButtonDefaults.MinHeight)
+                .background(track.color)
+                .drawBehind { drawRect(primary.color, size = Size(size.width * animated, size.height)) },
+            contentAlignment = Alignment.Center,
+        ) {
+            Box(
+                Modifier.matchParentSize().drawWithContent {
+                    clipRect(left = size.width * animated) { this@drawWithContent.drawContent() }
+                },
+                contentAlignment = Alignment.Center,
+            ) {
+                Text(label, style = MiuixTheme.textStyles.button, color = track.contentColor)
+            }
+            Box(
+                Modifier.matchParentSize().drawWithContent {
+                    clipRect(right = size.width * animated) { this@drawWithContent.drawContent() }
+                },
+                contentAlignment = Alignment.Center,
+            ) {
+                Text(label, style = MiuixTheme.textStyles.button, color = primary.contentColor)
+            }
+        }
     }
 }
 

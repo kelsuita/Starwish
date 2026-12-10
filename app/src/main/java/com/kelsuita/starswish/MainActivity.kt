@@ -7,6 +7,7 @@ import android.content.Intent
 import android.os.Build
 import android.os.Bundle
 import android.provider.Settings
+import android.widget.Toast
 import androidx.activity.ComponentActivity
 import androidx.activity.compose.setContent
 import androidx.activity.enableEdgeToEdge
@@ -24,6 +25,8 @@ import androidx.compose.ui.unit.Density
 import androidx.core.view.WindowInsetsControllerCompat
 import com.kelsuita.starswish.data.AppLanguage
 import com.kelsuita.starswish.data.AppFonts
+import com.kelsuita.starswish.data.AppUpdates
+import com.kelsuita.starswish.data.tr
 import com.kelsuita.starswish.data.FontDownloads
 import com.kelsuita.starswish.data.Languages
 import com.kelsuita.starswish.data.SavingsStore
@@ -73,7 +76,24 @@ class MainActivity : ComponentActivity() {
         setIntent(intent)
         confirmBalanceRequested = intent.action == ACTION_CONFIRM_BALANCE
         themeRequested = intent.getBooleanExtra(FontDownloads.EXTRA_OPEN_THEME, false)
+        handleUpdateIntent(intent)
         revision++
+    }
+    // The update notifications either reopen the update dialog or go straight to the installer.
+    private fun handleUpdateIntent(intent: Intent) {
+        if (intent.getBooleanExtra(AppUpdates.EXTRA_INSTALL_UPDATE, false)) {
+            intent.removeExtra(AppUpdates.EXTRA_INSTALL_UPDATE)
+            when (AppUpdates.install(this)) {
+                AppUpdates.InstallResult.NeedsPermission ->
+                    Toast.makeText(this, tr("about.update_allow_install"), Toast.LENGTH_LONG).show()
+                AppUpdates.InstallResult.Missing ->
+                    Toast.makeText(this, tr("about.update_file_missing"), Toast.LENGTH_LONG).show()
+                else -> Unit
+            }
+        } else if (intent.getBooleanExtra(AppUpdates.EXTRA_OPEN_UPDATE, false)) {
+            intent.removeExtra(AppUpdates.EXTRA_OPEN_UPDATE)
+            AppUpdates.reopenDialog()
+        }
     }
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
@@ -84,6 +104,7 @@ class MainActivity : ComponentActivity() {
         // The language lives outside the appearance snapshot: every screen reads it through
         // Languages.tr while composing, so updating it here repaints without a restart.
         Languages.set(AppLanguage.entries[store.language()])
+        if (savedInstanceState == null) handleUpdateIntent(intent)
         // Upgrade goal links before the banner or cards read the stored wishes. This stays on the
         // main thread on purpose: the UI must not read goals before the migration finishes, and
         // after the first launch the two flag reads make it a no-op.

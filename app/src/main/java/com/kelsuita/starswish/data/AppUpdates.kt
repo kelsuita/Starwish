@@ -1,11 +1,20 @@
 package com.kelsuita.starswish.data
 
+import android.content.Context
+import android.content.Intent
+import android.net.Uri
 import android.os.Build
+import android.provider.Settings
+import androidx.core.content.FileProvider
+import androidx.core.content.pm.PackageInfoCompat
+import java.io.File
+import java.io.IOException
 import java.net.HttpURLConnection
 import java.net.URL
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.SupervisorJob
+import kotlinx.coroutines.ensureActive
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.asStateFlow
@@ -36,7 +45,11 @@ object AppUpdates {
         val versionName: String,
         val body: String,
         val downloadUrl: String,
-    )
+    ) {
+        /** False when the release has no APK asset and [downloadUrl] is only the release page. */
+        val canDownloadInApp: Boolean
+            get() = downloadUrl.substringBefore('?').endsWith(".apk", ignoreCase = true)
+    }
 
     data class ReleaseChangelog(
         val headline: String?,
@@ -75,15 +88,47 @@ object AppUpdates {
     private val _dialogRelease = MutableStateFlow<ReleaseInfo?>(null)
     val dialogRelease: StateFlow<ReleaseInfo?> = _dialogRelease.asStateFlow()
 
+    /** Progress of the in-app APK download that the update dialog and the About card mirror. */
+    sealed interface Download {
+        data object Idle : Download
+        data class Running(val progress: Float) : Download
+        data object Done : Download
+        data object Failed : Download
+    }
+
+    enum class InstallResult { Launched, NeedsPermission, Missing, Failed }
+
+    /** The finished-download notification opens the app on this release's install prompt. */
+    const val EXTRA_INSTALL_UPDATE = "com.kelsuita.starswish.INSTALL_UPDATE"
+
+    /** The progress and failure notifications bring the update dialog back. */
+    const val EXTRA_OPEN_UPDATE = "com.kelsuita.starswish.OPEN_UPDATE"
+
+    private const val UpdatesDirName = "updates"
+    private const val ApkMimeType = "application/vnd.android.package-archive"
+    private const val MinApkBytes = 100L * 1024
+
+    private val _download = MutableStateFlow<Download>(Download.Idle)
+    val download: StateFlow<Download> = _download.asStateFlow()
+
+    private var latestRelease: ReleaseInfo? = null
+    private var autoInstallPending = false
+
+    /** The release the running or finished download belongs to. */
+    internal var downloadingRelease: ReleaseInfo? = null
+        private set
+
     private var startupChecked = false
 
     /**
      * Runs once per process start so opening the app automatically surfaces a new release without
      * re-popping a dismissed dialog across screen rotations or tab switches.
      */
-    fun checkOnStartup(currentVersionName: String) {
+    fun checkOnStartup(context: Context, currentVersionName: String) {
         if (startupChecked) return
         startupChecked = true
+        val app = context.applicationContext
+        scope.launch(Dispatchers.IO) { cleanupStale(app) }
         runCheck(currentVersionName, onUpToDate = null, onFailed = null)
     }
 
@@ -99,6 +144,157 @@ object AppUpdates {
 
     fun dismissDialog() {
         _dialogRelease.value = null
+    }
+
+    /**
+     * Brings the update dialog back from what is already known: no network request, so the
+     * release notes and the running download stay exactly as they were.
+     */
+    fun reopenDialog() {
+        val release = if (_download.value is Download.Idle) latestRelease else downloadingRelease ?: latestRelease
+        if (release != null) _dialogRelease.value = release
+    }
+
+    fun startDownload(context: Context, release: ReleaseInfo) {
+        if (_download.value is Download.Running) return
+        downloadingRelease = release
+        _download.value = Download.Running(0f)
+        context.startForegroundService(Intent(context, UpdateDownloadService::class.java))
+    }
+
+    fun cancelDownload(context: Context) {
+        context.stopService(Intent(context, UpdateDownloadService::class.java))
+        updatesDir(context).listFiles { file -> file.name.endsWith(".part") }?.forEach { it.delete() }
+        _download.value = Download.Idle
+    }
+
+    internal fun publishProgress(progress: Float) {
+        if (_download.value is Download.Running) _download.value = Download.Running(progress)
+    }
+
+    internal fun finishDownload(success: Boolean) {
+        autoInstallPending = success
+        _download.value = if (success) Download.Done else Download.Failed
+    }
+
+    /** True once after a download finishes, so a recreated screen does not reopen the installer. */
+    fun takeAutoInstall(): Boolean = autoInstallPending.also { autoInstallPending = false }
+
+    private fun updatesDir(context: Context): File =
+        File(context.cacheDir, UpdatesDirName).apply { mkdirs() }
+
+    internal fun updateFileName(release: ReleaseInfo): String =
+        "starwish-" + release.tagName.replace(Regex("[^A-Za-z0-9._-]"), "_") + ".apk"
+
+    private fun latestApk(context: Context): File? =
+        updatesDir(context).listFiles { file -> file.isFile && file.extension == "apk" }
+            ?.maxByOrNull { it.lastModified() }
+
+    /** Drops half-written downloads and APKs that are no newer than the installed version. */
+    private fun cleanupStale(context: Context) {
+        if (_download.value is Download.Running) return
+        val files = File(context.cacheDir, UpdatesDirName).listFiles() ?: return
+        val packages = context.packageManager
+        val installed = runCatching {
+            PackageInfoCompat.getLongVersionCode(packages.getPackageInfo(context.packageName, 0))
+        }.getOrDefault(Long.MAX_VALUE)
+        for (file in files) {
+            if (file.name.endsWith(".part")) {
+                file.delete()
+                continue
+            }
+            val info = packages.getPackageArchiveInfo(file.path, 0)
+            if (info == null || PackageInfoCompat.getLongVersionCode(info) <= installed) file.delete()
+        }
+    }
+
+    /** Hands the downloaded APK to the system installer, or to the unknown-apps permission page. */
+    fun install(context: Context): InstallResult {
+        val file = latestApk(context) ?: return InstallResult.Missing
+        if (!context.packageManager.canRequestPackageInstalls()) {
+            try {
+                context.startActivity(
+                    Intent(Settings.ACTION_MANAGE_UNKNOWN_APP_SOURCES, Uri.parse("package:${context.packageName}"))
+                        .addFlags(Intent.FLAG_ACTIVITY_NEW_TASK),
+                )
+            } catch (_: Exception) {
+                // The permission page is missing on this ROM; the notice still names the step.
+            }
+            return InstallResult.NeedsPermission
+        }
+        return try {
+            val uri = FileProvider.getUriForFile(context, "${context.packageName}.updates", file)
+            context.startActivity(
+                Intent(Intent.ACTION_VIEW)
+                    .setDataAndType(uri, ApkMimeType)
+                    .addFlags(Intent.FLAG_GRANT_READ_URI_PERMISSION or Intent.FLAG_ACTIVITY_NEW_TASK),
+            )
+            InstallResult.Launched
+        } catch (_: Exception) {
+            InstallResult.Failed
+        }
+    }
+
+    /**
+     * Streams the release's APK into the app cache, reporting 0..1 on the main thread. The file only
+     * gets its final name once it is complete and is a Starwish package.
+     */
+    internal suspend fun downloadApk(
+        context: Context,
+        release: ReleaseInfo,
+        onProgress: (Float) -> Unit,
+    ) {
+        withContext(Dispatchers.IO) {
+            val dir = updatesDir(context)
+            dir.listFiles()?.forEach { it.delete() }
+            val target = File(dir, updateFileName(release))
+            val temp = File(dir, target.name + ".part")
+            var connection: HttpURLConnection? = null
+            try {
+                connection = (URL(release.downloadUrl).openConnection() as HttpURLConnection).apply {
+                    connectTimeout = 20_000
+                    readTimeout = 60_000
+                    instanceFollowRedirects = true
+                    setRequestProperty("User-Agent", "Starwish")
+                }
+                if (connection.responseCode !in 200..299) throw IOException("HTTP ${connection.responseCode}")
+                val total = connection.contentLengthLong
+                var lastPercent = -1
+                connection.inputStream.use { input ->
+                    temp.outputStream().use { output ->
+                        val buffer = ByteArray(64 * 1024)
+                        var written = 0L
+                        while (true) {
+                            ensureActive()
+                            val read = input.read(buffer)
+                            if (read < 0) break
+                            output.write(buffer, 0, read)
+                            written += read
+                            if (total > 0) {
+                                val fraction = (written.toFloat() / total).coerceIn(0f, 1f)
+                                val percent = (fraction * 100).toInt()
+                                if (percent != lastPercent) {
+                                    lastPercent = percent
+                                    withContext(Dispatchers.Main) { onProgress(fraction) }
+                                }
+                            }
+                        }
+                        if (total > 0 && written != total) throw IOException("truncated apk")
+                        if (written < MinApkBytes) throw IOException("apk too small")
+                    }
+                }
+                val info = context.packageManager.getPackageArchiveInfo(temp.path, 0)
+                if (info == null || info.packageName != context.packageName) {
+                    throw IOException("not a Starwish package")
+                }
+                if (!temp.renameTo(target)) throw IOException("cannot store apk")
+            } catch (error: Throwable) {
+                temp.delete()
+                throw error
+            } finally {
+                connection?.disconnect()
+            }
+        }
     }
 
     private fun runCheck(
@@ -118,6 +314,7 @@ object AppUpdates {
                     onFailed?.invoke()
                 }
                 isNewerVersion(currentVersionName, release.tagName, release.versionName) -> {
+                    latestRelease = release
                     _state.value = State.Available(release)
                     _dialogRelease.value = release
                 }

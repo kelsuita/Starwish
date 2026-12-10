@@ -88,6 +88,7 @@ import com.kelsuita.starswish.ui.LocalMoreMenu
 import com.kelsuita.starswish.ui.MoreMenu
 import com.kelsuita.starswish.ui.MoreMenuHost
 import com.kelsuita.starswish.ui.DialogAction
+import com.kelsuita.starswish.ui.DialogProgressAction
 import com.kelsuita.starswish.ui.EmptyCard
 import top.yukonga.miuix.kmp.glass.GlassDialogButtonRole
 import top.yukonga.miuix.kmp.glass.GlassIconButton
@@ -510,17 +511,50 @@ internal fun SavingsApp(
     }
     // Check for a new release once per process launch, and surface the dialog from any page.
     val updateState by AppUpdates.state.collectAsState()
+    val updateDownload by AppUpdates.download.collectAsState()
     val pendingUpdateDialog by AppUpdates.dialogRelease.collectAsState()
     var updateDialogTarget by remember { mutableStateOf<AppUpdates.ReleaseInfo?>(null) }
     var updateDialogVisible by remember { mutableStateOf(false) }
     LaunchedEffect(versionName) {
-        AppUpdates.checkOnStartup(versionName)
+        AppUpdates.checkOnStartup(context, versionName)
     }
     LaunchedEffect(pendingUpdateDialog) {
         if (pendingUpdateDialog != null) {
             updateDialogTarget = pendingUpdateDialog
             updateDialogVisible = true
         }
+    }
+    fun installUpdate() {
+        when (AppUpdates.install(context)) {
+            AppUpdates.InstallResult.NeedsPermission -> notify(tr("about.update_allow_install"))
+            AppUpdates.InstallResult.Missing -> notify(tr("about.update_file_missing"))
+            AppUpdates.InstallResult.Failed -> notify(tr("common.operation_failed"))
+            AppUpdates.InstallResult.Launched -> Unit
+        }
+    }
+    // A finished download opens the installer once, and only while Starwish is on screen: from the
+    // background the system would drop the launch, so the notification carries it instead.
+    LaunchedEffect(updateDownload) {
+        val foreground = lifecycle.currentState.isAtLeast(androidx.lifecycle.Lifecycle.State.STARTED)
+        when (updateDownload) {
+            is AppUpdates.Download.Done -> if (AppUpdates.takeAutoInstall() && foreground) installUpdate()
+            is AppUpdates.Download.Failed -> if (foreground) notifyShort(tr("about.update_download_failed"))
+            else -> Unit
+        }
+    }
+    // The permission is asked when the download starts: a denial still downloads, the progress
+    // notification is simply absent.
+    val updateNotificationPermission = rememberLauncherForActivityResult(
+        ActivityResultContracts.RequestPermission(),
+    ) { }
+    fun startUpdateDownload(release: AppUpdates.ReleaseInfo) {
+        if (android.os.Build.VERSION.SDK_INT >= 33 &&
+            context.checkSelfPermission(android.Manifest.permission.POST_NOTIFICATIONS) !=
+            android.content.pm.PackageManager.PERMISSION_GRANTED
+        ) {
+            updateNotificationPermission.launch(android.Manifest.permission.POST_NOTIFICATIONS)
+        }
+        AppUpdates.startDownload(context, release)
     }
     fun mutate(block: () -> Unit): Boolean = runCatching { block(); refresh(); true }
         .getOrElse { notify(it.message ?: tr("common.operation_failed")); false }
@@ -1539,12 +1573,19 @@ internal fun SavingsApp(
                 3 -> AboutPage(
                     versionName = versionName,
                     updateState = updateState,
+                    updateDownload = updateDownload,
                     onCheckUpdate = {
-                        AppUpdates.checkManually(
-                            currentVersionName = versionName,
-                            onUpToDate = { notifyShort(tr("about.update_latest")) },
-                            onFailed = { notifyShort(tr("about.update_failed")) },
-                        )
+                        // A found release or a download in progress reopens the dialog as it was;
+                        // only an idle card goes back to the network.
+                        if (updateDownload !is AppUpdates.Download.Idle || updateState is AppUpdates.State.Available) {
+                            AppUpdates.reopenDialog()
+                        } else {
+                            AppUpdates.checkManually(
+                                currentVersionName = versionName,
+                                onUpToDate = { notifyShort(tr("about.update_latest")) },
+                                onFailed = { notifyShort(tr("about.update_failed")) },
+                            )
+                        }
                     },
                     scrollState = pageScrollState,
                     viewportHeight = viewportHeight,
@@ -2029,6 +2070,7 @@ internal fun SavingsApp(
             val changelog = remember(release.body, Languages.current) {
                 AppUpdates.extractChangelog(release.body, chinese = Languages.current.isChinese)
             }
+            // Hiding keeps a running download going; the card and the notification take over.
             val dismiss = {
                 updateDialogVisible = false
                 AppUpdates.dismissDialog()
@@ -2044,24 +2086,58 @@ internal fun SavingsApp(
                 contentSpacing = 10.dp,
                 actions = {
                     Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(12.dp)) {
-                        DialogAction(
-                            text = tr("about.update_later"),
-                            onClick = dismiss,
-                            modifier = Modifier.weight(1f),
-                        )
-                        DialogAction(
-                            text = tr("about.update_download"),
-                            onClick = {
-                                try {
-                                    uriHandler.openUri(release.downloadUrl)
-                                } catch (_: Exception) {
-                                    notifyShort(tr("common.operation_failed"))
-                                }
-                                dismiss()
-                            },
-                            modifier = Modifier.weight(1f),
-                            role = GlassDialogButtonRole.Primary,
-                        )
+                        when (val download = updateDownload) {
+                            is AppUpdates.Download.Running -> {
+                                DialogAction(
+                                    text = tr("about.update_background"),
+                                    onClick = dismiss,
+                                    modifier = Modifier.weight(1f),
+                                )
+                                DialogProgressAction(download.progress, Modifier.weight(1f))
+                            }
+                            is AppUpdates.Download.Done -> {
+                                DialogAction(
+                                    text = tr("common.cancel"),
+                                    onClick = dismiss,
+                                    modifier = Modifier.weight(1f),
+                                )
+                                DialogAction(
+                                    text = tr("about.update_install"),
+                                    onClick = { installUpdate() },
+                                    modifier = Modifier.weight(1f),
+                                    role = GlassDialogButtonRole.Primary,
+                                )
+                            }
+                            else -> {
+                                DialogAction(
+                                    text = tr("common.cancel"),
+                                    onClick = dismiss,
+                                    modifier = Modifier.weight(1f),
+                                )
+                                DialogAction(
+                                    text = if (download is AppUpdates.Download.Failed) {
+                                        tr("common.retry")
+                                    } else {
+                                        tr("about.update_download")
+                                    },
+                                    onClick = {
+                                        if (release.canDownloadInApp) {
+                                            startUpdateDownload(release)
+                                        } else {
+                                            // No APK asset: the release page is the only download.
+                                            try {
+                                                uriHandler.openUri(release.downloadUrl)
+                                            } catch (_: Exception) {
+                                                notifyShort(tr("common.operation_failed"))
+                                            }
+                                            dismiss()
+                                        }
+                                    },
+                                    modifier = Modifier.weight(1f),
+                                    role = GlassDialogButtonRole.Primary,
+                                )
+                            }
+                        }
                     }
                 },
             ) {

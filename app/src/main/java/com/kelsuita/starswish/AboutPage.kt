@@ -26,6 +26,7 @@ import com.kelsuita.starswish.data.tr
 import com.kelsuita.starswish.ui.IconTile
 import com.kelsuita.starswish.ui.StatusPill
 import top.yukonga.miuix.kmp.basic.BasicComponent
+import top.yukonga.miuix.kmp.basic.CircularProgressIndicator
 import top.yukonga.miuix.kmp.basic.InfiniteProgressIndicator
 import top.yukonga.miuix.kmp.basic.Text
 import top.yukonga.miuix.kmp.blur.Backdrop
@@ -37,6 +38,7 @@ import top.yukonga.miuix.kmp.glass.GlassCard
 import top.yukonga.miuix.kmp.glass.GlassCardDefaults
 import top.yukonga.miuix.kmp.preference.ArrowPreference
 import top.yukonga.miuix.kmp.theme.MiuixTheme
+import top.yukonga.miuix.kmp.utils.PressFeedbackType
 
 /**
  * Port of the Miuix 0.9.5 demo's settings About page: an 88dp app icon on a 24dp squircle,
@@ -53,6 +55,7 @@ import top.yukonga.miuix.kmp.theme.MiuixTheme
 internal fun AboutPage(
     versionName: String,
     updateState: AppUpdates.State,
+    updateDownload: AppUpdates.Download,
     onCheckUpdate: () -> Unit,
     scrollState: ScrollState,
     viewportHeight: Float,
@@ -187,13 +190,18 @@ internal fun AboutPage(
         Spacer(Modifier.height(126.dp))
         Box(Modifier.onSizeChanged { cardHeight.intValue = it.height }) {
             Column(verticalArrangement = Arrangement.spacedBy(12.dp)) {
+                // The whole card is the button, with the demo's Sink press animation and its
+                // press highlight; the row inside only draws.
                 GlassCard(
                     modifier = Modifier.fillMaxWidth().padding(horizontal = 12.dp),
                     colors = GlassCardDefaults.colors(color = glassFill),
+                    pressFeedbackType = PressFeedbackType.Sink,
+                    showIndication = true,
+                    onClick = onCheckUpdate,
                 ) {
                     UpdateCheckCardRow(
                         state = updateState,
-                        onClick = onCheckUpdate,
+                        download = updateDownload,
                     )
                 }
                 GlassCard(
@@ -248,30 +256,47 @@ internal fun AboutPage(
 @Composable
 private fun UpdateCheckCardRow(
     state: AppUpdates.State,
-    onClick: () -> Unit,
+    download: AppUpdates.Download,
 ) {
-    val summary = when (state) {
-        AppUpdates.State.Idle -> tr("about.update_idle")
-        AppUpdates.State.Checking -> tr("about.update_checking")
-        is AppUpdates.State.UpToDate -> tr("about.update_latest")
-        is AppUpdates.State.Available -> tr("about.update_available_summary", state.release.versionName)
-        AppUpdates.State.Failed -> tr("about.update_failed_summary")
+    val summary = when {
+        download is AppUpdates.Download.Running ->
+            tr("about.update_downloading_summary", (download.progress * 100).toInt())
+        download is AppUpdates.Download.Done -> tr("about.update_downloaded_summary")
+        download is AppUpdates.Download.Failed -> tr("about.update_download_failed_summary")
+        else -> when (state) {
+            AppUpdates.State.Idle -> tr("about.update_idle")
+            AppUpdates.State.Checking -> tr("about.update_checking")
+            is AppUpdates.State.UpToDate -> tr("about.update_latest")
+            is AppUpdates.State.Available -> tr("about.update_available_summary", state.release.versionName)
+            AppUpdates.State.Failed -> tr("about.update_failed_summary")
+        }
     }
     val startTile: @Composable () -> Unit = {
         Box(Modifier.padding(end = 4.dp)) {
             IconTile("update")
         }
     }
-    if (state is AppUpdates.State.Checking) {
+    if (download is AppUpdates.Download.Running) {
+        // The demo's determinate circular indicator, in its own default colours.
         BasicComponent(
             title = tr("about.check_update"),
             summary = summary,
             startAction = startTile,
             endActions = {
-                InfiniteProgressIndicator(color = MiuixTheme.colorScheme.primary)
+                CircularProgressIndicator(progress = download.progress)
             },
         )
-    } else if (state is AppUpdates.State.Available) {
+    } else if (state is AppUpdates.State.Checking) {
+        // The demo's own indeterminate indicator, left in its default colour.
+        BasicComponent(
+            title = tr("about.check_update"),
+            summary = summary,
+            startAction = startTile,
+            endActions = {
+                InfiniteProgressIndicator()
+            },
+        )
+    } else if (state is AppUpdates.State.Available && download is AppUpdates.Download.Idle) {
         ArrowPreference(
             title = tr("about.check_update"),
             summary = summary,
@@ -279,14 +304,12 @@ private fun UpdateCheckCardRow(
             endActions = {
                 StatusPill(state.release.tagName)
             },
-            onClick = onClick,
         )
     } else {
         ArrowPreference(
             title = tr("about.check_update"),
             summary = summary,
             startAction = startTile,
-            onClick = onClick,
         )
     }
 }
