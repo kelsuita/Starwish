@@ -138,8 +138,8 @@ android {
         applicationId = "com.kelsuita.starswish"
         minSdk = 26
         targetSdk = 37
-        versionCode = 39
-        versionName = "Rappa 2.6.5"
+        versionCode = 40
+        versionName = "Fugue 2.7.0"
         testInstrumentationRunner = "androidx.test.runner.AndroidJUnitRunner"
         buildConfigField("String", "BUILD_CHANNEL", "\"$buildChannel\"")
         buildConfigField("String", "BUILD_COMMIT", "\"$buildCommit\"")
