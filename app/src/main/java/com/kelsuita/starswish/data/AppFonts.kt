@@ -18,9 +18,6 @@ import kotlin.math.ceil
 import kotlin.math.floor
 import kotlin.math.roundToInt
 import kotlinx.coroutines.Dispatchers
-import kotlinx.coroutines.async
-import kotlinx.coroutines.awaitAll
-import kotlinx.coroutines.coroutineScope
 import kotlinx.coroutines.withContext
 
 /**
@@ -68,10 +65,20 @@ object AppFonts {
 
     /** The single downloaded font file and the space it takes. */
     const val SERIF_FILE_NAME = "dream-han-serif-vf.ttf"
-    /** The name the release asset is published under; it differs from the local file name. */
-    const val SERIF_ASSET_NAME = "DreamHanSerifFullVF.ttf"
     const val SERIF_DOWNLOAD_MB = 60
     private const val SERIF_BYTES = 62_516_540L
+
+    internal const val GiteeSerifUrl =
+        "https://gitee.com/kelsuita/dream-han-serif-vf/releases/download/v1.1.0/v1.1.0_DreamHanSerifFullVF.ttf"
+    internal const val GitHubSerifUrl =
+        "https://github.com/kelsuita/dream-han-serif-vf/releases/download/v1.1.0/DreamHanSerifFullVF.ttf"
+
+    internal fun serifUrls(language: AppLanguage): List<String> =
+        if (language == AppLanguage.SimplifiedChinese) {
+            listOf(GiteeSerifUrl, GitHubSerifUrl)
+        } else {
+            listOf(GitHubSerifUrl, GiteeSerifUrl)
+        }
 
     // A user-picked font may be a small Latin face, so the custom import accepts much smaller files;
     // the downloaded serif is checked against its exact release length instead.
@@ -549,41 +556,32 @@ object AppFonts {
     }
 
     /**
-     * Downloads the serif variable font, reporting 0..1 plus the mirror carrying it. In simplified
-     * Chinese the sources are probed first and the fastest one is used, so a blocked or throttled
-     * host does not strand the option; a route that dies mid-download falls through to the
-     * next-fastest.
+     * Downloads the serif variable font, reporting 0..1 on the main thread. Simplified Chinese
+     * starts from Gitee and falls back to GitHub; other languages start from GitHub and fall back
+     * to Gitee.
      */
-    suspend fun downloadSerif(context: Context, onProgress: (Float, String?) -> Unit) {
+    suspend fun downloadSerif(context: Context, onProgress: (Float) -> Unit) {
         withContext(Dispatchers.IO) {
             val target = serifFile(context)
             if (isUsableSerif(target)) return@withContext
-            val simplified = Languages.current == AppLanguage.SimplifiedChinese
-            val routes = if (simplified) {
-                rankRoutes(SerifRoutes, SERIF_ASSET_NAME).ifEmpty { SerifRoutes }
-            } else {
-                DefaultSerifRoutes
-            }
-            val report: suspend (Float, String?) -> Unit = { value, mirror ->
+            val urls = serifUrls(Languages.current)
+            val report: suspend (Float) -> Unit = { value ->
                 // Report on the main thread; the callback writes Compose state.
-                withContext(Dispatchers.Main) { onProgress(value, mirror) }
+                withContext(Dispatchers.Main) { onProgress(value) }
             }
-            var mirror: String? = null
             var lastPercent = -1
             downloadFile(
-                routes = routes,
-                name = SERIF_ASSET_NAME,
+                urls = urls,
                 target = target,
-                onRoute = { route ->
-                    mirror = if (simplified) route.label else null
+                onAttempt = {
                     lastPercent = -1
-                    report(0f, mirror)
+                    report(0f)
                 },
             ) { fraction ->
                 val percent = (fraction * 100).toInt()
                 if (percent != lastPercent) {
                     lastPercent = percent
-                    report(fraction, mirror)
+                    report(fraction)
                 }
             }
             // The cache must not keep serving an older family after the new file lands.
@@ -628,87 +626,19 @@ object AppFonts {
 
     class FontTooLarge : IOException("font file too large")
 
-    /** One host serving the release asset; [label] is null for GitHub itself. */
-    private class FontRoute(val label: String?, val base: String) {
-        fun url(name: String): String = base + name
-    }
-
-    private const val SerifReleaseBase =
-        "https://github.com/kelsuita/dream-han-serif-vf/releases/download/v1.1.0/"
-
-    // gh-proxy, ghfast and ghproxy.net all forward GitHub release downloads, which mainland
-    // networks often throttle.
-    private val SerifRoutes = listOf(
-        FontRoute("gh-proxy", "https://gh-proxy.com/$SerifReleaseBase"),
-        FontRoute("ghfast", "https://ghfast.top/$SerifReleaseBase"),
-        FontRoute("ghproxy.net", "https://ghproxy.net/$SerifReleaseBase"),
-        FontRoute(null, SerifReleaseBase),
-    )
-
-    private val DefaultSerifRoutes = listOf(SerifRoutes.last(), SerifRoutes[0])
-
-    /** How much of a file a speed probe reads; enough to rank, small enough to stay cheap. */
-    private const val ProbeBytes = 64 * 1024
-
-    /**
-     * Times the first [ProbeBytes] of [name] from every route in parallel and returns the ones
-     * that answered, fastest first. Parallel probes share the link, but they all fetch the same
-     * small slice at once, so the ranking still reflects each host's latency and throughput.
-     */
-    private suspend fun rankRoutes(routes: List<FontRoute>, name: String): List<FontRoute> =
-        coroutineScope {
-            routes.map { route -> async { route to probeMillis(route.url(name)) } }
-                .awaitAll()
-                .mapNotNull { (route, millis) -> millis?.let { route to it } }
-                .sortedBy { it.second }
-                .map { it.first }
-        }
-
-    /** Milliseconds to fetch [ProbeBytes], or null when the host failed or returned a stub. */
-    private suspend fun probeMillis(url: String): Long? = withContext(Dispatchers.IO) {
-        var connection: HttpURLConnection? = null
-        try {
-            connection = (URL(url).openConnection() as HttpURLConnection).apply {
-                connectTimeout = 6_000
-                readTimeout = 8_000
-                instanceFollowRedirects = true
-                setRequestProperty("User-Agent", "Starwish")
-                setRequestProperty("Range", "bytes=0-${ProbeBytes - 1}")
-            }
-            val started = System.nanoTime()
-            if (connection.responseCode !in 200..299) return@withContext null
-            var read = 0
-            connection.inputStream.use { input ->
-                val buffer = ByteArray(16 * 1024)
-                while (read < ProbeBytes) {
-                    val count = input.read(buffer, 0, minOf(buffer.size, ProbeBytes - read))
-                    if (count <= 0) break
-                    read += count
-                }
-            }
-            // A captive portal answers 200 with a short page; that is not a usable route.
-            if (read < ProbeBytes / 2) null else (System.nanoTime() - started) / 1_000_000
-        } catch (_: IOException) {
-            null
-        } finally {
-            connection?.disconnect()
-        }
-    }
-
     private suspend fun downloadFile(
-        routes: List<FontRoute>,
-        name: String,
+        urls: List<String>,
         target: File,
-        onRoute: suspend (FontRoute) -> Unit,
+        onAttempt: suspend () -> Unit,
         onProgress: suspend (Float) -> Unit,
     ) {
         val temp = File(target.parentFile, target.name + ".part")
         var last: IOException? = null
-        for (route in routes) {
+        for (url in urls) {
             try {
                 temp.delete()
-                onRoute(route)
-                val connection = (URL(route.url(name)).openConnection() as HttpURLConnection).apply {
+                onAttempt()
+                val connection = (URL(url).openConnection() as HttpURLConnection).apply {
                     connectTimeout = 20_000
                     readTimeout = 60_000
                     instanceFollowRedirects = true
@@ -742,13 +672,13 @@ object AppFonts {
                 if (!temp.renameTo(target)) throw IOException("cannot store font")
                 return
             } catch (error: IOException) {
-                Log.w("AppFonts", "serif download failed via ${route.url(name)}", error)
+                Log.w("AppFonts", "serif download failed via $url", error)
                 last = error
                 temp.delete()
             } catch (error: RuntimeException) {
                 // Typeface.createFromFile throws unchecked exceptions for non-font payloads, which
                 // is what an intercepting page (a captive portal, for example) returns.
-                Log.w("AppFonts", "serif payload invalid via ${route.url(name)}", error)
+                Log.w("AppFonts", "serif payload invalid via $url", error)
                 last = IOException("invalid font file", error)
                 temp.delete()
             }

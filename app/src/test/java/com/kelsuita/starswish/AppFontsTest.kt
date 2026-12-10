@@ -1,6 +1,7 @@
 package com.kelsuita.starswish
 
 import com.kelsuita.starswish.data.AppFonts
+import com.kelsuita.starswish.data.AppLanguage
 import java.io.File
 import java.io.RandomAccessFile
 import java.nio.ByteBuffer
@@ -105,6 +106,23 @@ class AppFontsTest {
             }
         } finally {
             font.delete()
+        }
+    }
+
+    @Test fun simplifiedChineseDownloadsFromGiteeFirstWithoutMirrors() {
+        assertEquals(
+            listOf(AppFonts.GiteeSerifUrl, AppFonts.GitHubSerifUrl),
+            AppFonts.serifUrls(AppLanguage.SimplifiedChinese),
+        )
+        for (language in listOf(
+            AppLanguage.TraditionalChinese,
+            AppLanguage.English,
+            AppLanguage.Japanese,
+        )) {
+            assertEquals(
+                listOf(AppFonts.GitHubSerifUrl, AppFonts.GiteeSerifUrl),
+                AppFonts.serifUrls(language),
+            )
         }
     }
 
