@@ -877,10 +877,7 @@ private fun NavigationPreviewCard(
     var previewIndex by remember { mutableIntStateOf(2) }
     val useLiquidPreview = appearance.floatingNavBar && appearance.floatingNavBarStyle == 2
     val previewBackdrop = if (blurActive && !useLiquidPreview) {
-        rememberLayerBackdrop {
-            drawRect(pageBackground)
-            drawContent()
-        }
+        rememberLayerBackdrop(backgroundColor = pageBackground)
     } else null
     val previewLiquidBackdrop = if (blurActive && useLiquidPreview) {
         rememberLiquidLayerBackdrop {

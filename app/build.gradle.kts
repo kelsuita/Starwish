@@ -197,12 +197,12 @@ dependencies {
     implementation("androidx.compose.ui:ui-tooling-preview:1.13.1")
     // Miuix 0.9.5 dropped the legacy miuix-icons module in favour of miuix-icons-symbol
     // (icons moved to MiuixIcons.Symbol.*).
-    implementation("top.yukonga.miuix.kmp:miuix-ui:0.9.5-rc05")
-    implementation("top.yukonga.miuix.kmp:miuix-preference:0.9.5-rc05")
-    implementation("top.yukonga.miuix.kmp:miuix-nav:0.9.5-rc05")
-    implementation("top.yukonga.miuix.kmp:miuix-blur:0.9.5-rc05")
-    implementation("top.yukonga.miuix.kmp:miuix-icons-symbol:0.9.5-rc05")
-    implementation("top.yukonga.miuix.kmp:miuix-glass:0.9.5-rc05")
+    implementation("top.yukonga.miuix.kmp:miuix-ui:0.9.5-rc06")
+    implementation("top.yukonga.miuix.kmp:miuix-preference:0.9.5-rc06")
+    implementation("top.yukonga.miuix.kmp:miuix-nav:0.9.5-rc06")
+    implementation("top.yukonga.miuix.kmp:miuix-blur:0.9.5-rc06")
+    implementation("top.yukonga.miuix.kmp:miuix-icons-symbol:0.9.5-rc06")
+    implementation("top.yukonga.miuix.kmp:miuix-glass:0.9.5-rc06")
     implementation("io.github.kyant0:backdrop:2.0.2")
     implementation("io.github.kyant0:shapes:1.2.1")
     testImplementation("junit:junit:4.13.2")

@@ -964,18 +964,12 @@ internal fun SavingsApp(
         else TopAppBarDefaults.TitlePadding
         // A LayerBackdrop has one recording owner. Pager neighbours must not overwrite it.
         val backdrops = List(if (route.page < 3) 3 else 1) {
-            if (blurActive) rememberLayerBackdrop {
-                drawRect(pageBackground)
-                drawContent()
-            } else null
+            if (blurActive) rememberLayerBackdrop(backgroundColor = pageBackground) else null
         }
         // The bottom bar samples the pager's stable parent, not an individual page.
         // A page's layer can be detached during tab animation or a rapid second tap.
         val bottomBackdrop = if (blurActive && !wideLayout && route.page < 3 && !useLiquidBar) {
-            rememberLayerBackdrop {
-                drawRect(pageBackground)
-                drawContent()
-            }
+            rememberLayerBackdrop(backgroundColor = pageBackground)
         } else null
         // The Backdrop implementation needs its own recording owner; the Miuix layers above are not
         // interchangeable with it.
