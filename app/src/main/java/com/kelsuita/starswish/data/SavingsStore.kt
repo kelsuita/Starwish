@@ -406,6 +406,7 @@ class SavingsStore(context: Context) {
             if (goals.any { it.id == value.featuredGoalId }) value else value.copy(featuredGoalId = "")
         }
         val accounts = accounts()
+        val notifications = notificationSettings()
         val version = if (accounts.any { it.currency != CNY } || goals.any { it.currency != CNY }) 2 else 1
         return BackupData(version = version, exportedAt = System.currentTimeMillis(), accounts = accounts, goals = goals,
             appearance = appearance, hitokoto = hitokoto(), language = language(),
@@ -418,7 +419,9 @@ class SavingsStore(context: Context) {
             quoteSentenceTypes = quoteSentenceTypes(),
             quoteEnabled = quoteEnabled(), developerMode = developerModeEnabled(),
             webDavBalanceEnabled = webDavBalanceEnabled(), liquidBarBlurRadius = liquidBarBlurRadius(),
-            favorites = favoriteQuotes()).validate()
+            favorites = favoriteQuotes(), notifyGoalMilestones = notifications.goalMilestones,
+            notifyMonthlyReminder = notifications.monthlyReminder,
+            notifyMonthlyDay = notifications.monthlyDay).validate()
     }
 
     @Synchronized fun importBackup(backup: BackupData) {
@@ -464,6 +467,9 @@ class SavingsStore(context: Context) {
         backup.developerMode?.let { editor.putBoolean("developer_mode", it) }
         backup.webDavBalanceEnabled?.let { editor.putBoolean("webdav_balance_enabled", it) }
         backup.liquidBarBlurRadius?.let { editor.putInt("liquid_bar_blur_radius", it) }
+        backup.notifyGoalMilestones?.let { editor.putBoolean("notify_goal_milestones", it) }
+        backup.notifyMonthlyReminder?.let { editor.putBoolean("notify_monthly_reminder", it) }
+        backup.notifyMonthlyDay?.let { editor.putInt("notify_monthly_day", it) }
         backup.favorites?.let { saved ->
             editor.putString("favorites", favoriteQuotesJson(saved.sortedByDescending { it.savedAt }).toString())
         }
@@ -520,6 +526,9 @@ class SavingsStore(context: Context) {
             else editor.putString("hitokoto_translation", backup.hitokotoTranslation)
         }
         check(editor.commit()) { tr("backup.error_import_save") }
+        // The replacement can remove wishes; drop their milestone flags so a later import of the
+        // same id starts from a clean record.
+        GoalMilestones.retain(appContext, restoredGoals.mapTo(HashSet()) { it.id })
         invalidateAccounts()
         invalidateGoals()
     }
@@ -554,7 +563,8 @@ class SavingsStore(context: Context) {
                         linksFrom(o, accountIds), o.optBoolean("archived", false), o.optLong("archivedAt", 0L),
                         o.optJSONObject("deletedLinkedAccounts")?.let { names ->
                             names.keys().asSequence().associateWith { names.getString(it) }
-                        }.orEmpty(), o.optString("currency", CNY), o.optString("note", ""))
+                        }.orEmpty(), o.optString("currency", CNY), o.optString("note", ""),
+                        trendFrom(o))
                 }
             }.getOrNull()
         }
@@ -575,6 +585,16 @@ class SavingsStore(context: Context) {
         val updated = plan.updatedAccounts(accounts(), updatedAt)
         writeAccounts(updated)
         prefs.edit().putBoolean("webdav_connected", true).apply()
+    }
+    /**
+     * Moves a wish into the vault and freezes its saved-amount curve before any account can be
+     * detached. Archiving used to be a plain [saveGoal] copy, which left the vault trend reading
+     * live account history and therefore changing when a linked account was deleted.
+     */
+    @Synchronized fun archiveGoal(goal: SavingGoal, rates: ExchangeRates = ExchangeRates()) {
+        val archivedAt = System.currentTimeMillis()
+        val trend = SavingsStats.snapshotGoalTrend(goal, accounts(), rates, archivedAt).orEmpty()
+        saveGoal(goal.copy(archived = true, archivedAt = archivedAt, archivedTrend = trend))
     }
     @Synchronized fun saveGoal(goal: SavingGoal) {
         require(goal.currency in SavingsCurrencies)
@@ -692,10 +712,13 @@ class SavingsStore(context: Context) {
         // A dangling featured id would leave the home banner falling back to the first goal,
         // while settings still highlighted a missing entry.
         if (prefs.getString("featured_goal", "") == id) editor.putString("featured_goal", "")
+        // A wish id is never reused while the old wish exists, but imports and re-creation can
+        // bring the same id back. Forget its milestone flags so it can notify again.
+        GoalMilestones.forget(appContext, id)
         invalidateGoals()
         editor.apply()
     }
-    @Synchronized fun deleteAccount(id: String) {
+    @Synchronized fun deleteAccount(id: String, rates: ExchangeRates = ExchangeRates()) {
         // No wish blocks a deletion: the confirmation warns that the wish loses this account, and
         // the account is detached here from every wish that links it — vaulted ones included — so
         // nothing keeps counting a balance that no longer exists.
@@ -703,11 +726,20 @@ class SavingsStore(context: Context) {
         val account = accounts.firstOrNull { it.id == id } ?: return
         val all = goals()
         val affected = all.filter { id in it.accountIds }
+        // Archives written before [SavingGoal.archivedTrend] existed still read live history.
+        // Freeze them right before the account disappears, while its history is still available.
+        val backfilled = affected.filter { it.archived && it.archivedTrend.isEmpty() }.associate { goal ->
+            val at = goal.archivedAt.takeIf { it > 0L } ?: System.currentTimeMillis()
+            goal.id to SavingsStats.snapshotGoalTrend(goal, accounts, rates, at).orEmpty()
+        }
         val editor = prefs.edit().putString("accounts", accountsJson(accounts.filterNot { it.id == id }).toString())
         if (affected.isNotEmpty()) {
             val detached = detachAccountFromGoals(affected, account).associateBy { it.id }
             editor.putString("goals", JSONArray().apply {
-                all.forEach { put(goalJson(detached[it.id] ?: it)) }
+                all.forEach { goal ->
+                    val next = detached[goal.id] ?: goal
+                    put(goalJson(next.copy(archivedTrend = backfilled[next.id] ?: next.archivedTrend)))
+                }
             }.toString())
         }
         if (candidate()?.accountId == id) editor.remove("candidate")
@@ -808,8 +840,10 @@ class SavingsStore(context: Context) {
             } })) }
     }
 
-    private fun historyFrom(o: JSONObject): List<BalancePoint> {
-        val array = o.optJSONArray("history") ?: return emptyList()
+    private fun historyFrom(o: JSONObject): List<BalancePoint> = pointsFrom(o, "history")
+    private fun trendFrom(o: JSONObject): List<BalancePoint> = pointsFrom(o, "archivedTrend")
+    private fun pointsFrom(o: JSONObject, key: String): List<BalancePoint> {
+        val array = o.optJSONArray(key) ?: return emptyList()
         return (0 until array.length()).mapNotNull { i ->
             runCatching {
                 array.getJSONObject(i).let { BalancePoint(it.getLong("at"), it.getLong("balance")) }
@@ -822,6 +856,9 @@ class SavingsStore(context: Context) {
         .put("colorIndex", goal.colorIndex).put("createdAt", goal.createdAt).put("archived", goal.archived).put("archivedAt", goal.archivedAt)
         .put("deletedLinkedAccounts", JSONObject(goal.deletedLinkedAccounts)).put("currency", goal.currency)
         .put("note", goal.note)
+        .put("archivedTrend", JSONArray().apply { goal.archivedTrend.forEach { point ->
+            put(JSONObject().put("at", point.at).put("balance", point.balance))
+        } })
         .put("links", JSONArray().apply { goal.links.forEach { link ->
             put(JSONObject().put("accountId", link.accountId).put("mode", link.mode.name)
                 .put("baseline", link.baseline).put("baselineAt", link.baselineAt))

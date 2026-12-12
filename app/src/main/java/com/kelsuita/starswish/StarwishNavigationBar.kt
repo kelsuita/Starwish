@@ -144,6 +144,6 @@ internal fun StarwishNavigationBar(
     }
 }
 
-// Cap the capsule on wider windows and leave 28 dp on each side on narrow ones.
+// Cap the capsule on wider windows and keep 4 tabs readable on narrow phones.
 internal fun floatingGlassBarWidth(availableWidth: Dp): Dp =
-    (availableWidth - 56.dp).coerceIn(0.dp, 300.dp)
+    (availableWidth - 40.dp).coerceIn(0.dp, 356.dp)

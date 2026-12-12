@@ -116,6 +116,7 @@ internal fun SettingsPage(
     quoteAuthor: String?,
     quoteSource: String?,
     quoteTranslation: String?,
+    notificationsEnabled: Boolean,
     onRefreshQuote: () -> Unit,
     onQuoteLongClick: ((SentenceQuote) -> Unit)?,
     developerMode: Boolean,
@@ -182,7 +183,18 @@ internal fun SettingsPage(
     }
     CardSection(title = tr("settings.notifications")) {
         Card(Modifier.fillMaxWidth(), cornerRadius = AppCardRadius) {
-            ArrowPreference(title = tr("notify.title"), summary = tr("notify.summary"), onClick = onOpenNotifications)
+            ArrowPreference(
+                title = tr("notify.title"),
+                summary = tr("notify.summary"),
+                endActions = {
+                    Text(
+                        text = if (notificationsEnabled) tr("settings.quote_state_on") else tr("settings.quote_state_off"),
+                        fontSize = MiuixTheme.textStyles.body2.fontSize,
+                        color = MiuixTheme.colorScheme.onSurfaceVariantActions,
+                    )
+                },
+                onClick = onOpenNotifications,
+            )
         }
     }
     CardSection(title = tr("settings.app")) {
@@ -880,7 +892,7 @@ private fun NavigationPreviewCard(
     liquidBarBlurRadius: Int,
     onInteractingChange: (Boolean) -> Unit,
 ) {
-    var previewIndex by remember { mutableIntStateOf(2) }
+    var previewIndex by remember { mutableIntStateOf(3) }
     val useLiquidPreview = appearance.floatingNavBar && appearance.floatingNavBarStyle == 2
     val previewBackdrop = if (blurActive && !useLiquidPreview) {
         rememberLayerBackdrop(backgroundColor = pageBackground)

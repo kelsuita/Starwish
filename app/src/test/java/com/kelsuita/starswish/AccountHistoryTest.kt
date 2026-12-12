@@ -59,6 +59,12 @@ class AccountHistoryTest {
         assertEquals(180_00L, AccountHistory.balanceAt(account, at(5)))
     }
 
+    @Test fun balanceAtIgnoresAnAccountCreatedAfterThePointEvenWithoutHistory() {
+        val account = BankAccount("account", "Account", 180_00, now, createdAt = at(5))
+        assertEquals(0L, AccountHistory.balanceAt(account, at(4)))
+        assertEquals(180_00L, AccountHistory.balanceAt(account, at(5)))
+    }
+
     @Test fun normalizeDropsPointsOlderThanTheRetentionWindowAndCapsTheCount() {
         val many = (0 until AccountHistory.MAX_POINTS + 20).map { index ->
             BalancePoint(at(12) - (AccountHistory.MAX_POINTS + 20 - index) * 86_400_000L, index.toLong())

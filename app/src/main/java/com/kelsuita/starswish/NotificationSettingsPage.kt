@@ -1,30 +1,43 @@
 package com.kelsuita.starswish
 
 import android.Manifest
-import android.content.pm.PackageManager
 import android.os.Build
 import androidx.activity.compose.rememberLauncherForActivityResult
 import androidx.activity.result.contract.ActivityResultContracts
+import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.ColumnScope
 import androidx.compose.foundation.layout.fillMaxWidth
+import androidx.compose.foundation.layout.navigationBarsPadding
+import androidx.compose.foundation.layout.padding
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableIntStateOf
+import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
+import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.platform.LocalContext
+import androidx.compose.ui.unit.DpSize
+import androidx.compose.ui.unit.dp
 import com.kelsuita.starswish.data.NotificationSettings
 import com.kelsuita.starswish.data.notificationsAllowed
 import com.kelsuita.starswish.data.tr
 import com.kelsuita.starswish.ui.AppCardRadius
 import com.kelsuita.starswish.ui.CardSection
-import com.kelsuita.starswish.ui.ChoiceDropdownPreference
-import com.kelsuita.starswish.ui.DropdownChoice
 import com.kelsuita.starswish.ui.LocalModalBackdrop
-import com.kelsuita.starswish.ui.Note
+import com.kelsuita.starswish.ui.iconClose
+import com.kelsuita.starswish.ui.iconOk
 import top.yukonga.miuix.kmp.basic.Card
+import top.yukonga.miuix.kmp.basic.Icon
+import top.yukonga.miuix.kmp.basic.NumberPicker
+import top.yukonga.miuix.kmp.basic.Text
+import top.yukonga.miuix.kmp.glass.GlassBottomSheet
+import top.yukonga.miuix.kmp.glass.GlassCard
+import top.yukonga.miuix.kmp.glass.GlassIconButton
+import top.yukonga.miuix.kmp.preference.ArrowPreference
 import top.yukonga.miuix.kmp.preference.SwitchPreference
+import top.yukonga.miuix.kmp.theme.MiuixTheme
 
 private const val PERMISSION_NONE = 0
 private const val PERMISSION_GOALS = 1
@@ -44,6 +57,8 @@ internal fun ColumnScope.NotificationSettingsPage(
     val context = LocalContext.current
     val backdrop = LocalModalBackdrop.current
     var pending by remember { mutableIntStateOf(PERMISSION_NONE) }
+    var daySheetVisible by rememberSaveable { mutableStateOf(false) }
+    var dayDraft by rememberSaveable { mutableIntStateOf(settings.monthlyDay.coerceIn(1, 31)) }
 
     val permission = rememberLauncherForActivityResult(ActivityResultContracts.RequestPermission()) { granted ->
         val target = pending
@@ -89,19 +104,81 @@ internal fun ColumnScope.NotificationSettingsPage(
                     commit(settings.copy(monthlyReminder = checked), checked, PERMISSION_MONTHLY)
                 },
             )
-            // The day stays visible but disabled while the reminder is off, so the control never
-            // disappears from under the switch that owns it.
-            ChoiceDropdownPreference(
+            // Keep the day row visible while the monthly reminder is off so it never vanishes under
+            // the switch that owns it; open a wheel NumberPicker in a glass sheet on tap.
+            ArrowPreference(
                 title = tr("notify.monthly_day"),
-                choices = (1..31).map { day -> DropdownChoice(tr("notify.monthly_day_summary", day)) },
-                selectedIndex = settings.monthlyDay - 1,
-                onSelectedIndexChange = { index ->
-                    onSettingsChange(settings.copy(monthlyDay = index + 1))
-                },
-                backdrop = backdrop,
                 enabled = settings.monthlyReminder,
+                holdDownState = daySheetVisible,
+                endActions = {
+                    Text(
+                        text = tr("notify.monthly_day_summary", settings.monthlyDay),
+                        fontSize = MiuixTheme.textStyles.body2.fontSize,
+                        color = if (settings.monthlyReminder) MiuixTheme.colorScheme.onSurfaceVariantActions
+                        else MiuixTheme.colorScheme.disabledOnSecondaryVariant,
+                    )
+                },
+                onClick = {
+                    dayDraft = settings.monthlyDay.coerceIn(1, 31)
+                    daySheetVisible = true
+                },
             )
         }
     }
-    Note(tr("notify.local_only"))
+    Text(
+        text = tr("notify.local_only"),
+        modifier = Modifier.fillMaxWidth().padding(horizontal = 16.dp),
+        style = MiuixTheme.textStyles.footnote1,
+        color = MiuixTheme.colorScheme.onSurfaceVariantSummary,
+    )
+
+    GlassBottomSheet(
+        backdrop = backdrop,
+        show = daySheetVisible,
+        enableNestedScroll = false,
+        title = tr("notify.monthly_day"),
+        startAction = {
+            GlassIconButton(onClick = { daySheetVisible = false }) {
+                Icon(
+                    iconClose,
+                    contentDescription = tr("common.cancel"),
+                    tint = MiuixTheme.colorScheme.onBackground,
+                )
+            }
+        },
+        endAction = {
+            GlassIconButton(onClick = {
+                onSettingsChange(settings.copy(monthlyDay = dayDraft.coerceIn(1, 31)))
+                daySheetVisible = false
+            }) {
+                Icon(
+                    iconOk,
+                    contentDescription = tr("common.confirm"),
+                    tint = MiuixTheme.colorScheme.onBackground,
+                )
+            }
+        },
+        onDismissRequest = { daySheetVisible = false },
+        insideMargin = DpSize(12.dp, 0.dp),
+    ) { innerPadding ->
+        Box(
+            Modifier
+                .fillMaxWidth()
+                .padding(innerPadding)
+                .navigationBarsPadding()
+                .padding(bottom = 16.dp),
+        ) {
+            GlassCard(Modifier.fillMaxWidth()) {
+                NumberPicker(
+                    value = dayDraft,
+                    onValueChange = { dayDraft = it },
+                    range = 1..31,
+                    label = { day -> tr("notify.monthly_day_summary", day) },
+                    visibleItemCount = 5,
+                    wrapAround = true,
+                    modifier = Modifier.fillMaxWidth().padding(vertical = 8.dp),
+                )
+            }
+        }
+    }
 }

@@ -70,6 +70,29 @@ class BackupDataTest {
         assertNull(BackupData.fromJson(backup().toJson()).favorites)
     }
 
+    @Test fun notificationSettingsRoundTrip() {
+        val original = backup().copy(
+            notifyGoalMilestones = true,
+            notifyMonthlyReminder = true,
+            notifyMonthlyDay = 31,
+        )
+        assertEquals(original, BackupData.fromJson(original.toJson()))
+    }
+
+    @Test fun legacyBackupWithoutNotificationSettingsLeavesThemNull() {
+        val decoded = BackupData.fromJson(backup().toJson())
+        assertNull(decoded.notifyGoalMilestones)
+        assertNull(decoded.notifyMonthlyReminder)
+        assertNull(decoded.notifyMonthlyDay)
+    }
+
+    @Test fun invalidNotificationDayIsRejected() {
+        val original = backup().copy(notifyMonthlyDay = 32)
+        assertThrows(IllegalArgumentException::class.java) {
+            BackupData.fromJson(original.toJson())
+        }
+    }
+
     @Test fun duplicateFavoriteBodiesAreRejected() {
         val original = backup().copy(favorites = listOf(
             FavoriteQuote("睡起觉微寒", savedAt = 1L),
@@ -416,6 +439,20 @@ class BackupDataTest {
         assertFalse(BackupData.fromJson(json).appearance.collapseCardActions)
     }
 
+    @Test fun archivedTrendSurvivesExportAndImportAndOlderFilesDefaultToEmpty() {
+        val original = backup().copy(goals = backup().goals.map {
+            it.copy(archived = true, archivedAt = 1764200000000L,
+                archivedTrend = listOf(BalancePoint(1764100000000L, 100_000L),
+                    BalancePoint(1764200000000L, 500_000L)))
+        })
+        assertEquals(original, BackupData.fromJson(original.toJson()))
+
+        val older = backup().toJson()
+            .replace(Regex(""",\s*"archivedTrend"\s*:\s*\[\s*\]"""), "")
+        assertFalse(older.contains("archivedTrend"))
+        assertTrue(BackupData.fromJson(older).goals.single().archivedTrend.isEmpty())
+    }
+
     /** The vault state rides along: a wish stays archived, with the day it was reached. */
     @Test fun vaultStateSurvivesExportAndImport() {
         val original = backup().copy(goals = backup().goals.map {
@@ -427,6 +464,7 @@ class BackupDataTest {
         val older = backup().toJson()
             .replace(Regex(""",\s*"archivedAt"\s*:\s*0"""), "")
             .replace(Regex(""",\s*"archived"\s*:\s*false"""), "")
+            .replace(Regex(""",\s*"archivedTrend"\s*:\s*\[\s*\]"""), "")
         assertFalse(older.contains("archived"))
         val decoded = BackupData.fromJson(older).goals.single()
         assertFalse(decoded.archived)

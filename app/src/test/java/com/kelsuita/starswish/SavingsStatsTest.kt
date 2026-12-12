@@ -144,6 +144,33 @@ class SavingsStatsTest {
         assertEquals(150_00L, archived.points.last().total)
     }
 
+    @Test fun archivedTrendSurvivesDeletingItsOnlyAccount() {
+        val goal = SavingGoal(
+            id = "goal",
+            title = "旅行",
+            target = 200_00,
+            accountIds = setOf("cny"),
+            mode = GoalMode.BALANCE,
+        )
+        val archivedAt = at(12, 8, 12)
+        val snapshot = SavingsStats.snapshotGoalTrend(
+            goal, listOf(cnyAccount()), noRates, archivedAt, zone,
+        )!!
+        // Plateaus are collapsed: zero before creation, then the two balance changes and the
+        // exact archive instant. A year of daily samples would be needlessly large in a backup.
+        assertTrue(snapshot.size < 10)
+
+        val archived = goal.copy(archived = true, archivedAt = archivedAt, archivedTrend = snapshot)
+        val frozen = SavingsStats.goalReport(archived, emptyList(), noRates, StatsPeriod.WEEK, now, zone)
+        assertEquals(archivedAt, frozen.endAt)
+        assertEquals(7, frozen.points.size)
+        assertEquals(150_00L, frozen.points.last().total)
+        assertFalse(frozen.rateMissing)
+
+        val stillLive = SavingsStats.goalReport(archived, listOf(cnyAccount()), noRates, StatsPeriod.WEEK, now, zone)
+        assertEquals(frozen.points, stillLive.points)
+    }
+
     @Test fun archivedTargetlessAndUnlinkedGoalsAreNotListed() {
         val linked = SavingGoal("a", "有效", 200_00, setOf("cny"))
         val goals = listOf(

@@ -98,6 +98,12 @@ data class SavingGoal(
     val currency: String = CNY,
     /** Free-form note shown under the progress bar; empty for wishes written before it existed. */
     val note: String = "",
+    /**
+     * Saved-amount samples frozen when the wish entered the vault, oldest first. Only days whose
+     * value changed are kept; [SavingsStats.goalReport] carries the last value forward. Empty for
+     * older archives, which keep reading live account history until the next account deletion.
+     */
+    val archivedTrend: List<BalancePoint> = emptyList(),
 ) {
     /** Growth snapshots stay in the linked account's native minor units. */
     fun convertedSaved(accounts: List<BankAccount>, rates: ExchangeRates): Long? {

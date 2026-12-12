@@ -48,6 +48,10 @@ data class BackupData(
     val liquidBarBlurRadius: Int? = null,
     /** Absent in older backups; those keep the device's current saved sentences. */
     val favorites: List<FavoriteQuote>? = null,
+    /** Absent in older backups; those keep the device's current notification settings. */
+    val notifyGoalMilestones: Boolean? = null,
+    val notifyMonthlyReminder: Boolean? = null,
+    val notifyMonthlyDay: Int? = null,
 ) {
     fun validate(): BackupData {
         require(format == "starswish-backup" && version in 1..2) { tr("backup.error_unsupported") }
@@ -84,6 +88,9 @@ data class BackupData(
                     link.accountId in it.accountIds &&
                         link.baseline in -Money.MAX_CENTS..Money.MAX_CENTS && link.baselineAt >= 0
                 } &&
+                it.archivedTrend.size <= 400 &&
+                it.archivedTrend.all { point -> point.at >= 0 && point.balance >= 0 } &&
+                it.archivedTrend.zipWithNext().all { (a, b) -> a.at <= b.at } &&
                 it.colorIndex >= 0 && it.createdAt >= 0 && (it.deadline.isEmpty() ||
                 (it.deadline.length == 10 && runCatching { LocalDate.parse(it.deadline) }.isSuccess))) {
                 tr("backup.error_goal_or_account")
@@ -101,7 +108,8 @@ data class BackupData(
             tr("backup.error_appearance")
         }
         require(language in AppLanguage.entries.indices &&
-            (liquidBarBlurRadius == null || liquidBarBlurRadius in 0..LIQUID_BAR_BLUR_MAX_PX)) {
+            (liquidBarBlurRadius == null || liquidBarBlurRadius in 0..LIQUID_BAR_BLUR_MAX_PX) &&
+            (notifyMonthlyDay == null || notifyMonthlyDay in 1..31)) {
             tr("backup.error_settings")
         }
         require(hitokoto == null || (hitokoto.isNotBlank() && hitokoto.length <= 8192)) { tr("backup.error_quote") }

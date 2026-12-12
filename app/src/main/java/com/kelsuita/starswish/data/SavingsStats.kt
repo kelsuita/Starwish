@@ -167,6 +167,26 @@ object SavingsStats {
         val endAt = if (goal.archived && goal.archivedAt > 0L) goal.archivedAt else now
         val endDay = Instant.ofEpochMilli(endAt).atZone(zone).toLocalDate()
         val startDay = endDay.minusDays((period.days - 1).toLong())
+        val frozen = goal.archivedTrend
+        if (goal.archived && frozen.isNotEmpty()) {
+            // The curve was recorded when the wish entered the vault. Keep replaying that
+            // snapshot even after its accounts were deleted or their histories were edited.
+            val points = buildList {
+                for (offset in 0 until period.days) {
+                    val day = startDay.plusDays(offset.toLong())
+                    val at = if (day == endDay) endAt else AccountHistory.endOfDay(day, zone)
+                    val value = frozen.lastOrNull { it.at <= at }?.balance ?: 0L
+                    add(StatsBalancePoint(at, value))
+                }
+            }
+            return GoalStatsReport(
+                period = period,
+                startAt = AccountHistory.startOfDay(startDay, zone),
+                endAt = endAt,
+                points = points,
+                rateMissing = false,
+            )
+        }
         var rateMissing = false
         val points = buildList {
             for (offset in 0 until period.days) {
@@ -184,6 +204,37 @@ object SavingsStats {
             points = points,
             rateMissing = rateMissing,
         )
+    }
+
+    /**
+     * Freezes the saved-amount curve of [goal] at [archivedAt]. Later account deletions or
+     * balance edits must not rewrite a wish that already left the active list, so call this
+     * before setting [SavingGoal.archived].
+     *
+     * Only days whose value changed are stored (plus the exact archive instant); the chart
+     * replays the curve by carrying the last sample forward. Returns null when a linked
+     * currency has no rate, in which case the wish falls back to live history.
+     */
+    fun snapshotGoalTrend(
+        goal: SavingGoal,
+        accounts: List<BankAccount>,
+        rates: ExchangeRates,
+        archivedAt: Long = System.currentTimeMillis(),
+        zone: ZoneId = ZoneId.systemDefault(),
+    ): List<BalancePoint>? {
+        val endDay = Instant.ofEpochMilli(archivedAt).atZone(zone).toLocalDate()
+        val startDay = endDay.minusDays((StatsPeriod.YEAR.days - 1).toLong())
+        val frozen = ArrayList<BalancePoint>()
+        for (offset in 0 until StatsPeriod.YEAR.days) {
+            val day = startDay.plusDays(offset.toLong())
+            val at = if (day == endDay) archivedAt else AccountHistory.endOfDay(day, zone)
+            val value = savedAt(goal, accounts, rates, at) ?: return null
+            val last = frozen.lastOrNull()
+            if (last == null || last.balance != value || day == endDay) {
+                frozen += BalancePoint(at, value)
+            }
+        }
+        return frozen
     }
 
     private fun progress(saved: Long?, target: Long): Double =

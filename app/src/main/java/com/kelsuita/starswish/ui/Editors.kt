@@ -257,7 +257,7 @@ import top.yukonga.miuix.kmp.theme.ThemePaletteStyle
                             existing?.colorIndex ?: 0, links = links, archived = existing?.archived ?: false,
                             archivedAt = existing?.archivedAt ?: 0L,
                             deletedLinkedAccounts = existing?.deletedLinkedAccounts.orEmpty(), currency = currency,
-                            note = noteState.text.toString().trim()))
+                            note = noteState.text.toString().trim(), archivedTrend = existing?.archivedTrend.orEmpty()))
                     }
                 }, modifier = Modifier.weight(1f),
                     role = GlassDialogButtonRole.Primary)

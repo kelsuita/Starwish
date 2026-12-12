@@ -111,6 +111,7 @@ import com.kelsuita.starswish.ui.AccountEditor
 import com.kelsuita.starswish.ui.AppDialog
 import com.kelsuita.starswish.ui.DialogHost
 import com.kelsuita.starswish.ui.GoalEditor
+import com.kelsuita.starswish.ui.IconTile
 import com.kelsuita.starswish.ui.Note
 import com.kelsuita.starswish.ui.Overview
 import com.kelsuita.starswish.ui.Panel
@@ -1061,7 +1062,8 @@ internal fun SavingsApp(
         val listState = if (usesLazyList) key(displayedPage) { rememberLazyGridState() } else null
         val pageScrollState = key(displayedPage) { rememberScrollState() }
         val hasTopBarMenu = displayedPage in 6..7 || displayedPage in 9..10 ||
-            (displayedPage == 15 && favorites.isNotEmpty())
+            (displayedPage == 15 && favorites.isNotEmpty()) ||
+            (displayedPage == 18 && goals.any { it.id == detailGoalId })
         val contentUnderTopBar by remember(listState, pageScrollState, topBarScrollState, hasTopBarMenu) {
             derivedStateOf {
                 val scrolled = listState?.canScrollBackward ?: pageScrollState.canScrollBackward
@@ -1116,7 +1118,7 @@ internal fun SavingsApp(
                     subtitle = if (displayedPage == 3) versionName else "",
                     // Miuix's AdaptiveTopAppBar collapses on narrow windows; About is the one
                     // page that always keeps its compact bar because its own hero header is large.
-                    expandable = displayedPage != 3 && !wideLayout,
+                    expandable = displayedPage != 16 && !wideLayout,
                     backdrop = backdrop,
                     isContentScrolled = contentUnderTopBar,
                     progressiveBlur = backdrop != null,
@@ -1234,6 +1236,28 @@ internal fun SavingsApp(
                             floating = blurActive && contentUnderTopBar,
                         )
                     }
+                    if (displayedPage == 18) {
+                        goals.firstOrNull { it.id == detailGoalId }?.let { detailGoal ->
+                            val detailActions = buildList {
+                                if (!detailGoal.archived) {
+                                    add(DropdownItem(tr("common.edit"), onClick = {
+                                        editingGoalId = detailGoal.id
+                                        goalEditor = true
+                                    }))
+                                }
+                                add(DropdownItem(tr("common.delete"), onClick = {
+                                    deletingGoal = detailGoal
+                                    deletingGoalVisible = true
+                                }))
+                            }
+                            MoreMenu(
+                                description = tr("goal.menu"),
+                                entries = listOf(DropdownEntry(detailActions)),
+                                glassButton = blurActive,
+                                floating = blurActive && contentUnderTopBar,
+                            )
+                        }
+                    }
                 },
                 navigationIcon = {
                     if (displayedPage >= 4) {
@@ -1323,7 +1347,7 @@ internal fun SavingsApp(
             // so its delete animation also works in the two-column layout.
             val gridColumns = when (displayedPage) {
                 0, 9 -> if (goalGrid) 2 else 1
-                15 -> 1
+                2, 15 -> 1
                 else -> if (accountGrid) 2 else 1
             }
             LazyVerticalGrid(columns = GridCells.Fixed(gridColumns), modifier = pageModifier, state = listState,
@@ -1475,6 +1499,7 @@ internal fun SavingsApp(
                     quoteAuthor = quoteAuthor,
                     quoteSource = quoteSource,
                     quoteTranslation = quoteTranslation,
+                    notificationsEnabled = notificationSettings.goalMilestones || notificationSettings.monthlyReminder,
                     onRefreshQuote = { scope.launch { loadQuote() } },
                     onQuoteLongClick = {
                             quoteActionTarget = it
@@ -1606,10 +1631,6 @@ internal fun SavingsApp(
                             accounts = accounts,
                             rates = rates,
                             decimals = appearance.bannerDecimals,
-                            onEdit = {
-                                editingGoalId = goal.id
-                                goalEditor = true
-                            },
                             onUpdateBalance = { updateGoalBalances(goal) },
                             onArchive = {
                                 archivingGoal = goal
@@ -1618,10 +1639,6 @@ internal fun SavingsApp(
                             onRestore = {
                                 removingGoal = goal
                                 removingVisible = true
-                            },
-                            onDelete = {
-                                deletingGoal = goal
-                                deletingGoalVisible = true
                             },
                         )
                     }
@@ -1841,6 +1858,8 @@ internal fun SavingsApp(
                     quoteSentenceTypes = store.quoteSentenceTypes()
                     quoteChoice = backup.quoteEnabled
                     Languages.set(AppLanguage.entries[backup.language])
+                    notificationSettings = store.notificationSettings()
+                    NotificationReminders.sync(context, notificationSettings)
                     importVisible = false
                     refresh()
                     notify(tr("backup.imported"))
@@ -1961,12 +1980,21 @@ internal fun SavingsApp(
                     }
                 },
             ) {
-                Text(
-                    tr(
-                        if (event.milestone >= 100) "notify.done_body" else "notify.half_body",
-                    ),
-                    style = MiuixTheme.textStyles.body2,
-                )
+                Row(
+                    modifier = Modifier.fillMaxWidth(),
+                    horizontalArrangement = Arrangement.spacedBy(12.dp),
+                    verticalAlignment = Alignment.CenterVertically,
+                ) {
+                    IconTile("star")
+                    Text(
+                        tr(
+                            if (event.milestone >= 100) "notify.done_body" else "notify.half_body",
+                        ),
+                        modifier = Modifier.weight(1f),
+                        style = MiuixTheme.textStyles.body1,
+                        color = MiuixTheme.colorScheme.onSurfaceContainer,
+                    )
+                }
             }
         }
     }
@@ -1987,9 +2015,7 @@ internal fun SavingsApp(
                     DialogAction(text = tr("common.cancel"), onClick = { archivingVisible = false },
                         modifier = Modifier.weight(1f))
                     DialogAction(text = tr("goal.cheer"), onClick = {
-                        if (mutate {
-                                store.saveGoal(goal.copy(archived = true, archivedAt = System.currentTimeMillis()))
-                            }) {
+                        if (mutate { store.archiveGoal(goal, rates) }) {
                             archivingVisible = false
                             if (webDavActive) webDav.requestVaultRefresh()
                         }
@@ -2111,7 +2137,7 @@ internal fun SavingsApp(
                         if (linkedCount > 0) {
                             accountDeletePending = true
                             deletingAccountVisible = false
-                        } else if (mutate { store.deleteAccount(account.id) }) {
+                        } else if (mutate { store.deleteAccount(account.id, rates) }) {
                             deletingAccountVisible = false
                         }
                     }, modifier = Modifier.weight(1f),
@@ -2194,7 +2220,7 @@ internal fun SavingsApp(
                     DialogAction(text = tr("common.cancel"), onClick = { accountDeleteStep2 = false },
                         modifier = Modifier.weight(1f))
                     DialogAction(text = tr("account.delete_confirm_label"), onClick = {
-                        if (mutate { store.deleteAccount(account.id) }) accountDeleteStep2 = false
+                        if (mutate { store.deleteAccount(account.id, rates) }) accountDeleteStep2 = false
                     }, modifier = Modifier.weight(1f),
                         role = GlassDialogButtonRole.Destructive)
                 }

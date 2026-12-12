@@ -90,6 +90,20 @@ object GoalMilestones {
         return events
     }
 
+    /** Drops the stored flags for one wish so a later wish reusing the id can notify again. */
+    fun forget(context: Context, goalId: String) {
+        val prefs = context.getSharedPreferences(PREF_FILE, Context.MODE_PRIVATE)
+        val stored = read(prefs)
+        if (stored.remove(goalId) != null) write(prefs, stored)
+    }
+
+    /** Drops flags for wishes no longer present, e.g. after a backup replaces the whole list. */
+    fun retain(context: Context, goalIds: Set<String>) {
+        val prefs = context.getSharedPreferences(PREF_FILE, Context.MODE_PRIVATE)
+        val stored = read(prefs)
+        if (stored.keys.removeAll { it !in goalIds }) write(prefs, stored)
+    }
+
     /** Used by background balance writers; the foreground UI reports its own events instead. */
     fun notifyBackground(
         context: Context,

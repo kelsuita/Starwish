@@ -176,7 +176,10 @@ import top.yukonga.miuix.kmp.theme.ThemePaletteStyle
  * and reused: cards used to rebuild a formatter for every visible row on every recomposition.
  */
 
-/** Banner percentage: whole numbers at 0 decimals, otherwise exactly [decimals] places. */
+/**
+ * Banner percentage: whole numbers at 0 decimals, otherwise exactly [decimals] places.
+ * Zero decimals truncates on purpose so 99.9% never reads as 100% before the goal is complete.
+ */
 internal fun formatBannerPercent(progress: Float, decimals: Int): String {
     val percent = (progress * 100f).coerceIn(0f, 100f)
     if (decimals <= 0) return "${percent.toInt()}%"

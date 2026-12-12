@@ -52,10 +52,15 @@ class GoalLinksTest {
     }
 
     @Test fun restoringAHealthyWishOnlyClearsTheArchiveFlag() {
-        val goal = balanceGoal().copy(archived = true, archivedAt = 1234)
+        val goal = balanceGoal().copy(
+            archived = true,
+            archivedAt = 1234,
+            archivedTrend = listOf(BalancePoint(1000L, 500L)),
+        )
         val restored = restoreGoalFromVault(goal, emptySet())
         assertFalse(restored.archived)
         assertEquals(0L, restored.archivedAt)
+        assertTrue(restored.archivedTrend.isEmpty())
         assertEquals(goal.accountIds, restored.accountIds)
     }
 

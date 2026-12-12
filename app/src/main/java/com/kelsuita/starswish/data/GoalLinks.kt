@@ -49,7 +49,7 @@ fun linkAccountToGoals(
  */
 fun restoreGoalFromVault(goal: SavingGoal, missingAccountIds: Set<String>): SavingGoal {
     return goal.withoutAccounts(missingAccountIds)
-        .copy(archived = false, archivedAt = 0L, deletedLinkedAccounts = emptyMap())
+        .copy(archived = false, archivedAt = 0L, deletedLinkedAccounts = emptyMap(), archivedTrend = emptyList())
 }
 
 /** Converts dangling references from older installs to restore-warning metadata. */

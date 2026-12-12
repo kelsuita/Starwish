@@ -99,9 +99,9 @@ object AccountHistory {
 
     /** Balance in native minor units at [at]. Before an account existed, its contribution is 0. */
     fun balanceAt(account: BankAccount, at: Long): Long {
-        if (account.history.isEmpty()) return account.balance
         val created = account.createdAt.takeIf { it > 0L }
         if (created != null && created > at) return 0L
+        if (account.history.isEmpty()) return account.balance
         val point = account.history.lastOrNull { it.at <= at } ?: account.history.first()
         return point.balance
     }

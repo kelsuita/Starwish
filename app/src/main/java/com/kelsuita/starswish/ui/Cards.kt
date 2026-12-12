@@ -483,7 +483,7 @@ internal fun SavingGoal.hidesUnfundedSummary(): Boolean = target <= 0L && accoun
     // Passed down unread so the count-up only recomposes the bar and the percentage text.
     val progress = animateFloatAsState(shownProgress, tween(650), label = "goal-progress")
     val percentLabel = formatBannerPercent(shownProgress, decimals)
-    Panel(topPadding = 12.dp) {
+    Panel(topPadding = 12.dp, onClick = onOpen) {
         // The account cards use Miuix's BasicComponent for this row, so the wish card does too:
         // same 56dp row, 8dp icon gap and centred title block as the accounts list.
         val headerActions: @Composable RowScope.() -> Unit = if (collapseActions) {
@@ -512,7 +512,6 @@ internal fun SavingGoal.hidesUnfundedSummary(): Boolean = target <= 0L && accoun
             }
         }
         BasicComponent(
-            modifier = if (onOpen != null) Modifier.clickable(onClick = onOpen) else Modifier,
             startAction = { IconTile("star") },
             endActions = headerActions,
             insideMargin = PaddingValues(0.dp),
@@ -605,14 +604,59 @@ internal fun SavingGoal.hidesUnfundedSummary(): Boolean = target <= 0L && accoun
 
 @Composable fun Panel(
     topPadding: Dp = 16.dp,
+    onClick: (() -> Unit)? = null,
     content: @Composable ColumnScope.() -> Unit,
 ) {
-    Card(Modifier.fillMaxWidth().animateContentSize(),
+    Card(
+        Modifier.fillMaxWidth().animateContentSize(),
         cornerRadius = AppCardRadius,
         // The wish and account cards sit a little tighter at the top; every other side keeps the
         // 16dp Miuix card inset.
-        insideMargin = PaddingValues(start = 16.dp, top = topPadding, end = 16.dp, bottom = 16.dp)) {
+        insideMargin = PaddingValues(start = 16.dp, top = topPadding, end = 16.dp, bottom = 16.dp),
+        pressFeedbackType = if (onClick != null) PressFeedbackType.Sink else PressFeedbackType.None,
+        showIndication = onClick != null,
+        onClick = onClick,
+    ) {
         Column(verticalArrangement = Arrangement.spacedBy(12.dp), content = content)
+    }
+}
+
+@Composable
+internal fun metricTileBackground(): Color = when {
+    isDarkScheme() -> MiuixTheme.colorScheme.surfaceContainerHighest
+    LocalStockPalette.current -> MiuixTheme.colorScheme.surface
+    else -> MiuixTheme.colorScheme.surfaceContainerHigh
+}
+
+/** Shared tonal tile for nested two-column metrics inside statistics and goal-plan cards. */
+@Composable
+internal fun MetricTile(
+    label: String,
+    value: String,
+    modifier: Modifier = Modifier,
+    valueColor: Color = MiuixTheme.colorScheme.onSurfaceContainer,
+) {
+    Column(
+        modifier = modifier
+            .squircleSurface(color = metricTileBackground(), cornerRadius = 14.dp)
+            .padding(horizontal = 14.dp, vertical = 12.dp),
+        verticalArrangement = Arrangement.spacedBy(4.dp),
+    ) {
+        Text(
+            text = label,
+            style = MiuixTheme.textStyles.footnote2,
+            color = MiuixTheme.colorScheme.onSurfaceVariantSummary,
+            maxLines = 1,
+            overflow = androidx.compose.ui.text.style.TextOverflow.Ellipsis,
+        )
+        Text(
+            text = value,
+            style = MiuixTheme.textStyles.title4,
+            fontWeight = FontWeight.Bold,
+            color = valueColor,
+            maxLines = 1,
+            overflow = androidx.compose.ui.text.style.TextOverflow.Ellipsis,
+        )
     }
 }
 
