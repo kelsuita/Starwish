@@ -116,6 +116,34 @@ class SavingsStatsTest {
         assertEquals(25.0, delta.progressChange, 0.0001)
     }
 
+    @Test fun goalTrendFollowsTheWishContributionAndStopsAtTheArchiveInstant() {
+        val goal = SavingGoal(
+            id = "goal",
+            title = "旅行",
+            target = 200_00,
+            accountIds = setOf("cny"),
+            mode = GoalMode.BALANCE,
+        )
+        val live = SavingsStats.goalReport(goal, listOf(cnyAccount()), noRates, StatsPeriod.WEEK, now, zone)
+        assertEquals(at(12, 6), live.startAt)
+        assertEquals(7, live.points.size)
+        assertEquals(150_00L, live.points.first().total)
+        assertEquals(200_00L, live.points.last().total)
+        assertFalse(live.rateMissing)
+
+        val archivedAt = at(12, 8, 12)
+        val archived = SavingsStats.goalReport(
+            goal.copy(archived = true, archivedAt = archivedAt),
+            listOf(cnyAccount()),
+            noRates,
+            StatsPeriod.WEEK,
+            now,
+            zone,
+        )
+        assertEquals(archivedAt, archived.endAt)
+        assertEquals(150_00L, archived.points.last().total)
+    }
+
     @Test fun archivedTargetlessAndUnlinkedGoalsAreNotListed() {
         val linked = SavingGoal("a", "有效", 200_00, setOf("cny"))
         val goals = listOf(

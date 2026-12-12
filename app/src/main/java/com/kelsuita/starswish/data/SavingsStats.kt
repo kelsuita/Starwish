@@ -56,6 +56,15 @@ data class StatsReport(
     val monthChange: Long get() = currentTotal - monthBefore
 }
 
+/** Per-wish trend used by the wish detail page. */
+data class GoalStatsReport(
+    val period: StatsPeriod,
+    val startAt: Long,
+    val endAt: Long,
+    val points: List<StatsBalancePoint>,
+    val rateMissing: Boolean,
+)
+
 /**
  * Builds the statistics page model. All totals are CNY minor units; each account's native
  * balance is converted with the same rates the home banner uses. Accounts without a usable rate
@@ -139,6 +148,40 @@ object SavingsStats {
             points = points,
             accounts = accountDeltas,
             goals = goalDeltas,
+            rateMissing = rateMissing,
+        )
+    }
+
+    /**
+     * Daily saved amount for one wish. Archived wishes stop at the archive instant instead of
+     * following account balances that changed after they left the list.
+     */
+    fun goalReport(
+        goal: SavingGoal,
+        accounts: List<BankAccount>,
+        rates: ExchangeRates,
+        period: StatsPeriod,
+        now: Long = System.currentTimeMillis(),
+        zone: ZoneId = ZoneId.systemDefault(),
+    ): GoalStatsReport {
+        val endAt = if (goal.archived && goal.archivedAt > 0L) goal.archivedAt else now
+        val endDay = Instant.ofEpochMilli(endAt).atZone(zone).toLocalDate()
+        val startDay = endDay.minusDays((period.days - 1).toLong())
+        var rateMissing = false
+        val points = buildList {
+            for (offset in 0 until period.days) {
+                val day = startDay.plusDays(offset.toLong())
+                val at = if (day == endDay) endAt else AccountHistory.endOfDay(day, zone)
+                val value = savedAt(goal, accounts, rates, at)
+                if (value == null) rateMissing = true
+                add(StatsBalancePoint(at, value ?: 0L))
+            }
+        }
+        return GoalStatsReport(
+            period = period,
+            startAt = AccountHistory.startOfDay(startDay, zone),
+            endAt = endAt,
+            points = points,
             rateMissing = rateMissing,
         )
     }

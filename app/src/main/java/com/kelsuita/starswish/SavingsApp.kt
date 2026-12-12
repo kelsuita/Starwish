@@ -1339,6 +1339,7 @@ internal fun SavingsApp(
                         periodIndex = statsPeriod.ordinal,
                         onPeriodSelected = { statsPeriodIndex = it },
                         bannerDecimals = appearance.bannerDecimals,
+                        onOpenGoal = { id -> detailGoalId = id; navigate(18) },
                     )
                     0 -> homePageItems(
                         goals = goals,
@@ -1377,6 +1378,7 @@ internal fun SavingsApp(
                     )
                     9 -> vaultPageItems(
                         goals, accounts, appearance,
+                        onOpen = { detailGoalId = it.id; navigate(18) },
                         onRestore = { removingGoal = it; removingVisible = true },
                         onDelete = { deletingGoal = it; deletingGoalVisible = true },
                     )
@@ -1607,6 +1609,19 @@ internal fun SavingsApp(
                             onEdit = {
                                 editingGoalId = goal.id
                                 goalEditor = true
+                            },
+                            onUpdateBalance = { updateGoalBalances(goal) },
+                            onArchive = {
+                                archivingGoal = goal
+                                archivingVisible = true
+                            },
+                            onRestore = {
+                                removingGoal = goal
+                                removingVisible = true
+                            },
+                            onDelete = {
+                                deletingGoal = goal
+                                deletingGoalVisible = true
                             },
                         )
                     }
@@ -2060,7 +2075,10 @@ internal fun SavingsApp(
                     DialogAction(text = tr("common.cancel"), onClick = { deletingGoalVisible = false },
                         modifier = Modifier.weight(1f))
                     DialogAction(text = tr("common.delete"), onClick = {
-                        if (mutate { store.deleteGoal(goal.id) }) deletingGoalVisible = false
+                        if (mutate { store.deleteGoal(goal.id) }) {
+                            deletingGoalVisible = false
+                            if (topRoute == 18 && detailGoalId == goal.id) popRoute()
+                        }
                     }, modifier = Modifier.weight(1f),
                         role = GlassDialogButtonRole.Destructive)
                 }

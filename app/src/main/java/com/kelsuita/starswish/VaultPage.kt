@@ -14,6 +14,7 @@ internal fun LazyGridScope.vaultPageItems(
     goals: List<SavingGoal>,
     accounts: List<BankAccount>,
     appearance: Appearance,
+    onOpen: (SavingGoal) -> Unit,
     onRestore: (SavingGoal) -> Unit,
     onDelete: (SavingGoal) -> Unit,
 ) {
@@ -23,6 +24,7 @@ internal fun LazyGridScope.vaultPageItems(
     if (vaultGoals.isNotEmpty()) {
         val vaultCard: @Composable (SavingGoal) -> Unit = { goal ->
             GoalCard(goal, accounts,
+                onOpen = { onOpen(goal) },
                 onEdit = { onRestore(goal) },
                 onDelete = { onDelete(goal) },
                 onSync = {},
