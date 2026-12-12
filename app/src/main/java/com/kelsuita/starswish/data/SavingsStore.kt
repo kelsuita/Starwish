@@ -251,6 +251,21 @@ class SavingsStore(context: Context) {
         prefs.edit().putInt("language_v2", value).apply()
     }
 
+    fun notificationSettings(): NotificationSettings = NotificationSettings(
+        goalMilestones = prefs.getBoolean("notify_goal_milestones", false),
+        monthlyReminder = prefs.getBoolean("notify_monthly_reminder", false),
+        monthlyDay = prefs.getInt("notify_monthly_day", 1).coerceIn(1, 31),
+    )
+
+    fun saveNotificationSettings(value: NotificationSettings) {
+        require(value.monthlyDay in 1..31)
+        prefs.edit()
+            .putBoolean("notify_goal_milestones", value.goalMilestones)
+            .putBoolean("notify_monthly_reminder", value.monthlyReminder)
+            .putInt("notify_monthly_day", value.monthlyDay)
+            .apply()
+    }
+
     fun appearance(): Appearance {
         // Files can vanish (a wipe, a reinstall, a restore from another device), so a dangling
         // custom choice reads as 跟随系统 instead of promising a font the UI cannot load. The serif

@@ -23,9 +23,12 @@ import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.unit.Density
 import androidx.core.view.WindowInsetsControllerCompat
+import com.kelsuita.starswish.data.AppForeground
 import com.kelsuita.starswish.data.AppLanguage
 import com.kelsuita.starswish.data.AppFonts
 import com.kelsuita.starswish.data.AppUpdates
+import com.kelsuita.starswish.data.GoalMilestones
+import com.kelsuita.starswish.data.NotificationReminders
 import com.kelsuita.starswish.data.tr
 import com.kelsuita.starswish.data.FontDownloads
 import com.kelsuita.starswish.data.Languages
@@ -70,12 +73,26 @@ class MainActivity : ComponentActivity() {
     private var confirmBalanceRequested by mutableStateOf(false)
     // Set by the finished-download notification; cleared once the theme page is open.
     private var themeRequested by mutableStateOf(false)
-    override fun onResume() { super.onResume(); revision++ }
+    // Set by a milestone notification; the wish detail page opens once the goals are loaded.
+    private var openGoalRequested by mutableStateOf<String?>(null)
+    // Set by the monthly reminder; a base tab index (0..3) is opened through the pager.
+    private var openTabRequested by mutableStateOf<Int?>(null)
+    override fun onResume() {
+        super.onResume()
+        AppForeground.resumed = true
+        revision++
+    }
+    override fun onPause() {
+        AppForeground.resumed = false
+        super.onPause()
+    }
     override fun onNewIntent(intent: Intent) {
         super.onNewIntent(intent)
         setIntent(intent)
         confirmBalanceRequested = intent.action == ACTION_CONFIRM_BALANCE
         themeRequested = intent.getBooleanExtra(FontDownloads.EXTRA_OPEN_THEME, false)
+        openGoalRequested = intent.getStringExtra(EXTRA_GOAL_ID)
+        openTabRequested = intent.getIntExtra(EXTRA_OPEN_TAB, -1).takeIf { it in 0..3 }
         handleUpdateIntent(intent)
         revision++
     }
@@ -99,8 +116,12 @@ class MainActivity : ComponentActivity() {
         super.onCreate(savedInstanceState)
         confirmBalanceRequested = intent.action == ACTION_CONFIRM_BALANCE
         themeRequested = intent.getBooleanExtra(FontDownloads.EXTRA_OPEN_THEME, false)
+        openGoalRequested = intent.getStringExtra(EXTRA_GOAL_ID)
+        openTabRequested = intent.getIntExtra(EXTRA_OPEN_TAB, -1).takeIf { it in 0..3 }
         enableEdgeToEdge()
         val store = SavingsStore(this)
+        GoalMilestones.ensureChannels(this)
+        NotificationReminders.sync(this, store.notificationSettings())
         // The language lives outside the appearance snapshot: every screen reads it through
         // Languages.tr while composing, so updating it here repaints without a restart.
         Languages.set(AppLanguage.entries[store.language()])
@@ -191,6 +212,14 @@ class MainActivity : ComponentActivity() {
                         themeRequested, {
                             themeRequested = false
                             intent.removeExtra(FontDownloads.EXTRA_OPEN_THEME)
+                        },
+                        openGoalRequested, {
+                            openGoalRequested = null
+                            intent.removeExtra(EXTRA_GOAL_ID)
+                        },
+                        openTabRequested, {
+                            openTabRequested = null
+                            intent.removeExtra(EXTRA_OPEN_TAB)
                         })
                 }
             }
@@ -210,5 +239,9 @@ class MainActivity : ComponentActivity() {
     }
     companion object {
         const val ACTION_CONFIRM_BALANCE = "com.kelsuita.starswish.action.CONFIRM_BALANCE"
+        const val ACTION_OPEN_GOAL = "com.kelsuita.starswish.action.OPEN_GOAL"
+        const val ACTION_OPEN_TAB = "com.kelsuita.starswish.action.OPEN_TAB"
+        const val EXTRA_GOAL_ID = "goal_id"
+        const val EXTRA_OPEN_TAB = "open_tab"
     }
 }

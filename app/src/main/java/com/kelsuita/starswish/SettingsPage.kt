@@ -123,6 +123,7 @@ internal fun SettingsPage(
     onOpenQuote: () -> Unit,
     onOpenTheme: () -> Unit,
     onOpenBackup: () -> Unit,
+    onOpenNotifications: () -> Unit,
     onOpenAbout: () -> Unit,
     onOpenDeveloperOptions: () -> Unit,
 ) {
@@ -177,6 +178,11 @@ internal fun SettingsPage(
     CardSection(title = tr("settings.backup")) {
         Card(Modifier.fillMaxWidth(), cornerRadius = AppCardRadius) {
             ArrowPreference(title = tr("settings.import_export"), summary = tr("settings.import_export_summary"), onClick = onOpenBackup)
+        }
+    }
+    CardSection(title = tr("settings.notifications")) {
+        Card(Modifier.fillMaxWidth(), cornerRadius = AppCardRadius) {
+            ArrowPreference(title = tr("notify.title"), summary = tr("notify.summary"), onClick = onOpenNotifications)
         }
     }
     CardSection(title = tr("settings.app")) {

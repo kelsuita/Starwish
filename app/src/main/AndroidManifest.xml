@@ -6,6 +6,8 @@
     <!-- Font download progress is reported through a notification, including while the app is in
          the background and the download runs in a foreground service. -->
     <uses-permission android:name="android.permission.POST_NOTIFICATIONS" />
+    <!-- The optional monthly balance reminder is re-armed after a reboot. -->
+    <uses-permission android:name="android.permission.RECEIVE_BOOT_COMPLETED" />
     <uses-permission android:name="android.permission.FOREGROUND_SERVICE" />
     <uses-permission android:name="android.permission.FOREGROUND_SERVICE_DATA_SYNC" />
     <!-- The in-app update download hands the finished APK to the system installer. -->
@@ -33,6 +35,14 @@
                 <category android:name="android.intent.category.LAUNCHER" />
             </intent-filter>
         </activity>
+        <receiver
+            android:name="com.kelsuita.starswish.data.NotificationAlarmReceiver"
+            android:exported="false">
+            <intent-filter>
+                <action android:name="android.intent.action.BOOT_COMPLETED" />
+                <action android:name="android.intent.action.MY_PACKAGE_REPLACED" />
+            </intent-filter>
+        </receiver>
         <service
             android:name="com.kelsuita.starswish.data.FontDownloadService"
             android:exported="false"

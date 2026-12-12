@@ -56,6 +56,7 @@ internal fun LazyGridScope.homePageItems(
     onOpenVault: () -> Unit,
     onOpenSort: () -> Unit,
     onAdd: () -> Unit,
+    onOpenGoal: (SavingGoal) -> Unit,
     onEdit: (SavingGoal) -> Unit,
     onDelete: (SavingGoal) -> Unit,
     onSync: (SavingGoal) -> Unit,
@@ -67,6 +68,7 @@ internal fun LazyGridScope.homePageItems(
     val boldQuote = appearance.boldQuote
     val goalCard: @Composable (SavingGoal) -> Unit = { goal ->
         GoalCard(goal, accounts, rates = rates,
+            onOpen = { onOpenGoal(goal) },
             onEdit = { onEdit(goal) },
             onDelete = { onDelete(goal) },
             onSync = { onSync(goal) },

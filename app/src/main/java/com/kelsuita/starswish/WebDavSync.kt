@@ -66,11 +66,13 @@ internal fun rememberWebDavSync(
     refresh: () -> Unit,
     notify: (String) -> Unit,
     mutate: (() -> Unit) -> Boolean,
+    onBalancesChanged: () -> Unit = {},
 ): WebDavSync {
     val context = LocalContext.current
     val currentRefresh = rememberUpdatedState(refresh)
     val currentNotify = rememberUpdatedState(notify)
     val currentMutate = rememberUpdatedState(mutate)
+    val currentOnBalancesChanged = rememberUpdatedState(onBalancesChanged)
     // Keep queued requests across recreation, but never save the password in saved instance state.
     val vaultRequest = rememberSaveable { mutableStateOf(0L) }
     val vaultHandled = rememberSaveable { mutableStateOf(0L) }
@@ -82,7 +84,7 @@ internal fun rememberWebDavSync(
     val readInterrupted = rememberSaveable { mutableStateOf(false) }
     val sync = remember(store, scope, context, vaultRequest, vaultHandled, accountIds, url, account, readInterrupted) {
         WebDavSync(store, scope, context, { currentRefresh.value() }, { currentNotify.value(it) },
-            { currentMutate.value(it) }, vaultRequest, vaultHandled, accountIds, url, account, readInterrupted)
+            { currentMutate.value(it) }, { currentOnBalancesChanged.value() }, vaultRequest, vaultHandled, accountIds, url, account, readInterrupted)
     }
     LaunchedEffect(sync) {
         if (readInterrupted.value) {
@@ -100,6 +102,7 @@ internal class WebDavSync(
     private val refresh: () -> Unit,
     private val notify: (String) -> Unit,
     private val mutate: (() -> Unit) -> Boolean,
+    private val onBalancesChanged: () -> Unit,
     vaultRequest: MutableState<Long>,
     vaultHandled: MutableState<Long>,
     accountIds: MutableState<List<String>>,
@@ -190,6 +193,7 @@ internal class WebDavSync(
             plan.additions.isEmpty() -> tr("webdav.success", plan.changes.size)
             else -> tr("webdav.success_with_new", plan.changes.size, plan.additions.size)
         })
+        if (applied) onBalancesChanged()
         return applied
     }
     /** The picker is the last step of a panel read, so the chosen plan is applied right away. */

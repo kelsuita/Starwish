@@ -113,6 +113,7 @@ import com.kelsuita.starswish.ui.DialogHost
 import com.kelsuita.starswish.ui.GoalEditor
 import com.kelsuita.starswish.ui.Note
 import com.kelsuita.starswish.ui.Overview
+import com.kelsuita.starswish.ui.Panel
 import com.kelsuita.starswish.ui.SortPageState
 import com.kelsuita.starswish.ui.SortSnapshot
 import com.kelsuita.starswish.ui.SortWriteQueue
@@ -144,6 +145,8 @@ internal fun SavingsApp(
     readerEnabled: () -> Boolean, openReaderSettings: () -> Unit, openXiaoxing: () -> Boolean,
     confirmBalanceRequested: Boolean, onConfirmationOpened: () -> Unit,
     openThemeRequested: Boolean, onThemeOpened: () -> Unit,
+    openGoalRequested: String?, onGoalOpened: () -> Unit,
+    openTabRequested: Int?, onTabOpened: () -> Unit,
 ) {
     val context = LocalContext.current
     val exchangeRateRepository = remember(context) { ExchangeRateRepository(context) }
@@ -308,7 +311,10 @@ internal fun SavingsApp(
         }
     }
     var editingGoalId by rememberSaveable { mutableStateOf<String?>(null) }
+    var detailGoalId by rememberSaveable { mutableStateOf<String?>(null) }
     var goalEditor by rememberSaveable { mutableStateOf(false) }
+    var notificationSettings by remember { mutableStateOf(store.notificationSettings()) }
+    val milestoneQueue = remember { mutableStateListOf<GoalMilestones.Event>() }
     var editingAccountId by rememberSaveable { mutableStateOf<String?>(null) }
     var accountEditor by rememberSaveable { mutableStateOf(false) }
     var disclosure by rememberSaveable { mutableStateOf(false) }
@@ -404,6 +410,28 @@ internal fun SavingsApp(
         (goalSort.order.value + vaultSort.order.value).mapNotNull(goalsById::get)
     }
     val accounts = remember(accountsById, accountSort.order.value) { accountSort.order.value.mapNotNull(accountsById::get) }
+    // A milestone notification opens the wish it belongs to; the detail route is a pushed page so
+    // back returns to the tab the user came from.
+    LaunchedEffect(openGoalRequested) {
+        val id = openGoalRequested ?: return@LaunchedEffect
+        if (goals.any { it.id == id }) {
+            detailGoalId = id
+            navigate(18)
+        }
+        onGoalOpened()
+    }
+    // The monthly reminder opens the accounts tab instead of the home tab.
+    LaunchedEffect(openTabRequested) {
+        val tab = openTabRequested ?: return@LaunchedEffect
+        navigate(tab)
+        onTabOpened()
+    }
+    // The UI owns the foreground milestone dialog. The background writer only posts system
+    // notifications, so a foreground crossing is not announced twice.
+    LaunchedEffect(goals, accounts, rates, notificationSettings.goalMilestones) {
+        val events = GoalMilestones.observe(context, goals, accounts, rates)
+        if (events.isNotEmpty()) milestoneQueue.addAll(events)
+    }
     var statsPeriodIndex by rememberSaveable { mutableIntStateOf(0) }
     val statsPeriod = StatsPeriod.entries.getOrElse(statsPeriodIndex) { StatsPeriod.MONTH }
     val statsReport = remember(accounts, goals, rates, statsPeriod, selectedTab) {
@@ -565,6 +593,12 @@ internal fun SavingsApp(
     }
     fun mutate(block: () -> Unit): Boolean = runCatching { block(); refresh(); true }
         .getOrElse { notify(it.message ?: tr("common.operation_failed")); false }
+    fun updateNotificationSettings(value: NotificationSettings) {
+        notificationSettings = value
+        if (mutate { store.saveNotificationSettings(value) }) {
+            NotificationReminders.sync(context, value)
+        }
+    }
     fun savedQuoteOf(quote: SentenceQuote) = FavoriteQuote(
         text = quote.text,
         author = quote.author,
@@ -590,7 +624,9 @@ internal fun SavingsApp(
             notifyShort(tr("favorite.set_current_done"))
         }
     }
-    val webDav = rememberWebDavSync(store, scope, refresh, ::notify, ::mutate)
+    val webDav = rememberWebDavSync(store, scope, refresh, ::notify, ::mutate) {
+        GoalMilestones.notifyBackground(context, store.goals(), store.accounts(), rates)
+    }
     fun invalidateSortUndo() {
         sortUndoJob?.cancel()
         sortUndoJob = null
@@ -885,6 +921,7 @@ internal fun SavingsApp(
         7 -> 1
         9 -> 0
         10 -> 0
+        18 -> 0
         else -> 3
     } else selectedTab
     val blurActive = appearance.blurEnabled && android.os.Build.VERSION.SDK_INT >= 33 && isRuntimeShaderSupported()
@@ -1075,7 +1112,7 @@ internal fun SavingsApp(
                         aboutGradientGone -> MiuixTheme.colorScheme.surface
                         else -> Color.Transparent
                     },
-                    title = when (displayedPage) { 0 -> tr("app.name"); 1 -> tr("account.title"); 2 -> tr("stats.title"); 3 -> tr("settings.title"); 4 -> tr("theme.title"); 5 -> tr("settings.import_export"); 6 -> tr("sort.goals_title"); 7 -> tr("sort.accounts_title"); 8 -> tr("settings.developer_options"); 9 -> tr("vault.title"); 10 -> tr("vault.sort_title"); 11 -> tr("theme.font"); 12 -> tr("settings.navigation"); 13 -> tr("settings.quote"); 14 -> tr("about.credits"); 15 -> tr("settings.favorite_quotes"); else -> tr("about.title") },
+                    title = when (displayedPage) { 0 -> tr("app.name"); 1 -> tr("account.title"); 2 -> tr("stats.title"); 3 -> tr("settings.title"); 4 -> tr("theme.title"); 5 -> tr("settings.import_export"); 6 -> tr("sort.goals_title"); 7 -> tr("sort.accounts_title"); 8 -> tr("settings.developer_options"); 9 -> tr("vault.title"); 10 -> tr("vault.sort_title"); 11 -> tr("theme.font"); 12 -> tr("settings.navigation"); 13 -> tr("settings.quote"); 14 -> tr("about.credits"); 15 -> tr("settings.favorite_quotes"); 17 -> tr("notify.title"); 18 -> goals.firstOrNull { it.id == detailGoalId }?.title ?: tr("goal.detail_title"); else -> tr("about.title") },
                     subtitle = if (displayedPage == 3) versionName else "",
                     // Miuix's AdaptiveTopAppBar collapses on narrow windows; About is the one
                     // page that always keeps its compact bar because its own hero header is large.
@@ -1200,7 +1237,7 @@ internal fun SavingsApp(
                 },
                 navigationIcon = {
                     if (displayedPage >= 4) {
-                        val backDescription = if (displayedPage == 6 || displayedPage == 9) tr("common.back_to_goals")
+                        val backDescription = if (displayedPage == 6 || displayedPage == 9 || displayedPage == 18) tr("common.back_to_goals")
                             else if (displayedPage == 10) tr("vault.back")
                             else if (displayedPage == 7) tr("common.back_to_accounts")
                             else if (displayedPage == 11 || displayedPage == 12) tr("common.back_to_theme")
@@ -1332,6 +1369,7 @@ internal fun SavingsApp(
                         rateStatus = rateStatus,
                         onOpenVault = { navigate(9) }, onOpenSort = { navigate(6) },
                         onAdd = { editingGoalId = null; goalEditor = true },
+                        onOpenGoal = { detailGoalId = it.id; navigate(18) },
                         onEdit = { editingGoalId = it.id; goalEditor = true },
                         onDelete = { deletingGoal = it; deletingGoalVisible = true },
                         onSync = ::updateGoalBalances,
@@ -1450,6 +1488,7 @@ internal fun SavingsApp(
                     onOpenQuote = { navigate(13) },
                     onOpenTheme = { navigate(4) },
                     onOpenBackup = { navigate(5) },
+                    onOpenNotifications = { navigate(17) },
                     onOpenAbout = { navigate(16) },
                     onOpenDeveloperOptions = { navigate(8) },
                 )
@@ -1550,6 +1589,28 @@ internal fun SavingsApp(
                     onOpenNavigation = { navigate(12) },
                     onNotice = ::notifyShort,
                 )
+                17 -> NotificationSettingsPage(
+                    settings = notificationSettings,
+                    onSettingsChange = ::updateNotificationSettings,
+                    onNotice = ::notifyShort,
+                )
+                18 -> {
+                    val goal = goals.firstOrNull { it.id == detailGoalId }
+                    if (goal == null) {
+                        Panel { Note(tr("goal.detail_missing")) }
+                    } else {
+                        GoalDetailPage(
+                            goal = goal,
+                            accounts = accounts,
+                            rates = rates,
+                            decimals = appearance.bannerDecimals,
+                            onEdit = {
+                                editingGoalId = goal.id
+                                goalEditor = true
+                            },
+                        )
+                    }
+                }
                 12 -> NavigationSettingsPage(
                     appearance = appearance,
                     navItems = navItems,
@@ -1841,6 +1902,57 @@ internal fun SavingsApp(
             Note(tr("accessibility.enable_in_settings_note"))
             Note(tr("accessibility.permission_summary"))
             Note(tr("accessibility.privacy_detail"))
+        }
+    }
+    var milestoneEvent by remember { mutableStateOf<GoalMilestones.Event?>(null) }
+    var milestoneVisible by remember { mutableStateOf(false) }
+    var milestoneOpenDetail by remember { mutableStateOf(false) }
+    LaunchedEffect(milestoneQueue.firstOrNull()) {
+        if (!milestoneVisible) {
+            milestoneEvent = milestoneQueue.firstOrNull()
+            milestoneVisible = milestoneEvent != null
+        }
+    }
+    DialogHost(milestoneVisible) { finished ->
+        milestoneEvent?.let { event ->
+            AppDialog(
+                show = milestoneVisible,
+                title = tr(
+                    if (event.milestone >= 100) "notify.done_title" else "notify.half_title",
+                    event.title,
+                ),
+                onDismiss = { milestoneVisible = false },
+                onDismissFinished = {
+                    milestoneQueue.remove(event)
+                    milestoneEvent = null
+                    milestoneVisible = false
+                    finished()
+                    if (milestoneOpenDetail) {
+                        milestoneOpenDetail = false
+                        detailGoalId = event.goalId
+                        navigate(18)
+                    }
+                },
+                actions = {
+                    Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(12.dp)) {
+                        DialogAction(text = tr("common.close"), onClick = {
+                            milestoneOpenDetail = false
+                            milestoneVisible = false
+                        }, modifier = Modifier.weight(1f))
+                        DialogAction(text = tr("notify.open_goal"), onClick = {
+                            milestoneOpenDetail = true
+                            milestoneVisible = false
+                        }, modifier = Modifier.weight(1f), role = GlassDialogButtonRole.Primary)
+                    }
+                },
+            ) {
+                Text(
+                    tr(
+                        if (event.milestone >= 100) "notify.done_body" else "notify.half_body",
+                    ),
+                    style = MiuixTheme.textStyles.body2,
+                )
+            }
         }
     }
     DialogHost(archivingVisible) { finished ->

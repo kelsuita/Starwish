@@ -461,7 +461,7 @@ private const val KnownCreationTime = 946_684_800_000L
 /** No target and no account means there is no balance story to tell on the banner or the card. */
 internal fun SavingGoal.hidesUnfundedSummary(): Boolean = target <= 0L && accountIds.isEmpty()
 
-@Composable fun GoalCard(goal: SavingGoal, accounts: List<BankAccount>, onEdit: () -> Unit, onDelete: () -> Unit, onSync: () -> Unit, onArchive: () -> Unit, collapseActions: Boolean, decimals: Int, rates: ExchangeRates = ExchangeRates()) {
+@Composable fun GoalCard(goal: SavingGoal, accounts: List<BankAccount>, onEdit: () -> Unit, onDelete: () -> Unit, onSync: () -> Unit, onArchive: () -> Unit, collapseActions: Boolean, decimals: Int, rates: ExchangeRates = ExchangeRates(), onOpen: (() -> Unit)? = null) {
     // Percentage and bar follow the shared progress accent so the banner and the cards agree.
     // On the stock palette in dark mode that tint is primaryContainer rather than the heavier primary.
     val accentColor = progressAccent()
@@ -512,6 +512,7 @@ internal fun SavingGoal.hidesUnfundedSummary(): Boolean = target <= 0L && accoun
             }
         }
         BasicComponent(
+            modifier = if (onOpen != null) Modifier.clickable(onClick = onOpen) else Modifier,
             startAction = { IconTile("star") },
             endActions = headerActions,
             insideMargin = PaddingValues(0.dp),
