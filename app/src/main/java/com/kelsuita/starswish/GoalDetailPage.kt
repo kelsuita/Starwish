@@ -1,15 +1,12 @@
 package com.kelsuita.starswish
 
-import androidx.compose.animation.core.animateFloatAsState
+import androidx.compose.animation.Crossfade
 import androidx.compose.animation.core.tween
 import androidx.compose.foundation.layout.Arrangement
-import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.ColumnScope
-import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.fillMaxWidth
-import androidx.compose.foundation.layout.padding
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableIntStateOf
@@ -30,41 +27,31 @@ import com.kelsuita.starswish.data.SavingGoal
 import com.kelsuita.starswish.data.SavingsStats
 import com.kelsuita.starswish.data.StatsPeriod
 import com.kelsuita.starswish.data.tr
-import com.kelsuita.starswish.ui.AnimatedPercentText
-import com.kelsuita.starswish.ui.AnimatedProgressBar
 import com.kelsuita.starswish.ui.AppCardRadius
 import com.kelsuita.starswish.ui.CardSection
-import com.kelsuita.starswish.ui.IconTile
+import com.kelsuita.starswish.ui.DetailGoalCard
 import com.kelsuita.starswish.ui.MetricTile
 import com.kelsuita.starswish.ui.Note
 import com.kelsuita.starswish.ui.Panel
 import com.kelsuita.starswish.ui.SegmentedPeriodRow
 import com.kelsuita.starswish.ui.StatusPill
 import com.kelsuita.starswish.ui.TrendChart
-import com.kelsuita.starswish.ui.achievedDate
 import com.kelsuita.starswish.ui.dateLabel
-import com.kelsuita.starswish.ui.metricTileBackground
-import com.kelsuita.starswish.ui.primaryTextButtonColors
 import com.kelsuita.starswish.ui.progressAccent
 import top.yukonga.miuix.kmp.basic.BasicComponent
 import top.yukonga.miuix.kmp.basic.Card
 import top.yukonga.miuix.kmp.basic.Text
-import top.yukonga.miuix.kmp.basic.TextButton
-import top.yukonga.miuix.kmp.squircle.squircleSurface
 import top.yukonga.miuix.kmp.theme.MiuixTheme
 import java.time.LocalDate
 
-/** Creation stamps older than this are the 1970 placeholder written by legacy imports. */
-private const val KnownCreationTime = 946_684_800_000L
-
 /**
  * The full detail page for one wish, structured into four cohesive Miuix cards:
- * 1) Hero progress card (deadline/timeline header, balance progress bar, note, primary actions),
+ * 1) Wish summary card (aligned with external GoalCard, plus primary actions),
  * 2) Deadline plan metrics card (2-column tonal tiles),
  * 3) Unified progress trend card, and
  * 4) Linked accounts card.
  *
- * Edit and delete live in the top-bar menu rather than floating at the bottom of the scroll view.
+ * Edit and delete live in the top-bar menu rather than floating inside the summary card.
  */
 @Composable
 internal fun ColumnScope.GoalDetailPage(
@@ -79,13 +66,6 @@ internal fun ColumnScope.GoalDetailPage(
     val hasTarget = goal.target > 0L
     val shownSaved = if (goal.archived && hasTarget) goal.target else goal.convertedSaved(accounts, rates)
     val planSaved = shownSaved ?: 0L
-    val rawProgress = when {
-        goal.archived -> 1f
-        !hasTarget || shownSaved == null -> 0f
-        else -> (shownSaved.toDouble() / goal.target).toFloat().coerceIn(0f, 1f)
-    }
-    val progress = animateFloatAsState(rawProgress, tween(650), label = "detail-progress")
-    val completed = !hasTarget || (shownSaved != null && shownSaved >= goal.target)
     val linked = accounts.filter { it.id in goal.accountIds }
     val today = LocalDate.now()
     val deadlineDate = remember(goal.deadline) {
@@ -102,17 +82,12 @@ internal fun ColumnScope.GoalDetailPage(
         )
     }
 
-    // Card 1: Hero progress, timeline metadata, memo note, and primary actions.
-    DetailHeroCard(
+    // Card 1: Wish summary matching the outer GoalCard with primary actions only.
+    DetailGoalCard(
         goal = goal,
-        hasTarget = hasTarget,
-        shownSaved = shownSaved,
-        rawProgress = rawProgress,
-        progress = progress,
-        completed = completed,
+        accounts = accounts,
+        rates = rates,
         decimals = decimals,
-        deadlineDate = deadlineDate,
-        hasLinkedAccounts = linked.isNotEmpty(),
         onUpdateBalance = onUpdateBalance,
         onArchive = onArchive,
         onRestore = onRestore,
@@ -147,9 +122,6 @@ internal fun ColumnScope.GoalDetailPage(
                     BasicComponent(
                         title = account.name,
                         summary = account.note.takeIf { it.isNotBlank() } ?: tr(account.source),
-                        startAction = {
-                            Box(Modifier.padding(end = 4.dp)) { IconTile("bank") }
-                        },
                         endActions = {
                             Text(
                                 text = Money.display(account.balance, account.currency),
@@ -160,186 +132,6 @@ internal fun ColumnScope.GoalDetailPage(
                         },
                     )
                 }
-            }
-        }
-    }
-}
-
-@Composable
-private fun DetailHeroCard(
-    goal: SavingGoal,
-    hasTarget: Boolean,
-    shownSaved: Long?,
-    rawProgress: Float,
-    progress: androidx.compose.runtime.State<Float>,
-    completed: Boolean,
-    decimals: Int,
-    deadlineDate: LocalDate?,
-    hasLinkedAccounts: Boolean,
-    onUpdateBalance: () -> Unit,
-    onArchive: () -> Unit,
-    onRestore: () -> Unit,
-) {
-    val primaryHeader = when {
-        goal.archived && goal.archivedAt > 0L -> tr("goal.achieved_on", achievedDate(goal.archivedAt))
-        deadlineDate != null -> tr("goal.deadline_on", dateLabel(deadlineDate))
-        else -> tr("goal.detail_no_deadline")
-    }
-    val secondaryHeader = buildList {
-        if (goal.createdAt >= KnownCreationTime) {
-            add("${tr("goal.detail_created")} ${achievedDate(goal.createdAt)}")
-        }
-        if (goal.archived && deadlineDate != null) {
-            add("${tr("goal.detail_deadline")} ${dateLabel(deadlineDate)}")
-        }
-    }.joinToString(" · ").takeIf { it.isNotEmpty() }
-
-    val statusText = when {
-        completed || goal.archived -> tr("goal.completed")
-        shownSaved == null && hasTarget -> tr("currency.unavailable")
-        else -> tr("goal.in_progress")
-    }
-
-    Card(
-        modifier = Modifier.fillMaxWidth(),
-        cornerRadius = AppCardRadius,
-        insideMargin = PaddingValues(20.dp),
-    ) {
-        Column(verticalArrangement = Arrangement.spacedBy(14.dp)) {
-            BasicComponent(
-                startAction = { IconTile("star") },
-                endActions = { StatusPill(statusText) },
-                insideMargin = PaddingValues(0.dp),
-            ) {
-                Text(
-                    text = primaryHeader,
-                    style = MiuixTheme.textStyles.body1,
-                    fontWeight = FontWeight.SemiBold,
-                    color = MiuixTheme.colorScheme.onSurfaceContainer,
-                )
-                if (secondaryHeader != null) {
-                    Text(
-                        text = secondaryHeader,
-                        style = MiuixTheme.textStyles.footnote2,
-                        color = MiuixTheme.colorScheme.onSurfaceVariantSummary,
-                    )
-                }
-            }
-
-            if (hasTarget) {
-                Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
-                    Row(
-                        modifier = Modifier.fillMaxWidth(),
-                        verticalAlignment = Alignment.Bottom,
-                        horizontalArrangement = Arrangement.SpaceBetween,
-                    ) {
-                        Row(
-                            modifier = Modifier.weight(1f),
-                            verticalAlignment = Alignment.Bottom,
-                        ) {
-                            Text(
-                                text = shownSaved?.let { Money.display(it, goal.currency) }
-                                    ?: tr("currency.unavailable"),
-                                style = MiuixTheme.textStyles.title1,
-                                fontWeight = FontWeight.Bold,
-                                color = MiuixTheme.colorScheme.onSurfaceContainer,
-                                maxLines = 1,
-                                modifier = Modifier.alignByBaseline(),
-                            )
-                            if (shownSaved != null) {
-                                Text(
-                                    text = " / ${Money.display(goal.target, goal.currency)}",
-                                    style = MiuixTheme.textStyles.footnote1,
-                                    color = MiuixTheme.colorScheme.onSurfaceVariantSummary,
-                                    maxLines = 1,
-                                    modifier = Modifier.alignByBaseline().padding(start = 2.dp),
-                                )
-                            }
-                        }
-                        if (shownSaved != null) {
-                            AnimatedPercentText(
-                                progress = progress,
-                                decimals = decimals,
-                                completed = false,
-                                style = MiuixTheme.textStyles.title3,
-                                color = progressAccent(),
-                            )
-                        }
-                    }
-                    AnimatedProgressBar(
-                        progress = progress,
-                        foreground = progressAccent(),
-                        background = MiuixTheme.colorScheme.secondaryContainer,
-                        height = 6.dp,
-                    )
-                    Text(
-                        text = when {
-                            shownSaved == null -> tr("currency.unavailable")
-                            completed -> tr("goal.detail_reached")
-                            else -> "${tr("goal.detail_remaining")} ${Money.display(goal.target - shownSaved, goal.currency)}"
-                        },
-                        style = MiuixTheme.textStyles.footnote1,
-                        color = if (completed) progressAccent() else MiuixTheme.colorScheme.onSurfaceVariantSummary,
-                    )
-                }
-            } else {
-                if (shownSaved != null && hasLinkedAccounts) {
-                    Text(
-                        text = Money.display(shownSaved, goal.currency),
-                        style = MiuixTheme.textStyles.title1,
-                        fontWeight = FontWeight.Bold,
-                        color = MiuixTheme.colorScheme.onSurfaceContainer,
-                    )
-                }
-                Note(tr("goal.detail_no_target"))
-            }
-
-            if (goal.note.isNotBlank()) {
-                Box(
-                    modifier = Modifier
-                        .fillMaxWidth()
-                        .squircleSurface(color = metricTileBackground(), cornerRadius = 12.dp)
-                        .padding(horizontal = 14.dp, vertical = 10.dp),
-                ) {
-                    Text(
-                        text = goal.note,
-                        style = MiuixTheme.textStyles.body2,
-                        color = MiuixTheme.colorScheme.onSurfaceContainer,
-                    )
-                }
-            }
-
-            when {
-                goal.archived -> TextButton(
-                    text = tr("vault.remove_title"),
-                    onClick = onRestore,
-                    modifier = Modifier.fillMaxWidth(),
-                    colors = primaryTextButtonColors(),
-                )
-                hasTarget && completed -> Row(
-                    modifier = Modifier.fillMaxWidth(),
-                    horizontalArrangement = Arrangement.spacedBy(12.dp),
-                ) {
-                    if (hasLinkedAccounts) {
-                        TextButton(
-                            text = tr("account.update_balance"),
-                            onClick = onUpdateBalance,
-                            modifier = Modifier.weight(1f),
-                        )
-                    }
-                    TextButton(
-                        text = tr("goal.bittersweet"),
-                        onClick = onArchive,
-                        modifier = Modifier.weight(1f),
-                        colors = primaryTextButtonColors(),
-                    )
-                }
-                hasLinkedAccounts -> TextButton(
-                    text = tr("account.update_balance"),
-                    onClick = onUpdateBalance,
-                    modifier = Modifier.fillMaxWidth(),
-                    colors = primaryTextButtonColors(),
-                )
             }
         }
     }
@@ -503,11 +295,17 @@ private fun DetailTrendCard(
                         modifier = Modifier.fillMaxWidth(),
                         horizontalArrangement = Arrangement.SpaceBetween,
                     ) {
-                        Text(
-                            text = dateLabel(report.startAt),
-                            style = MiuixTheme.textStyles.footnote2,
-                            color = MiuixTheme.colorScheme.onSurfaceVariantSummary,
-                        )
+                        Crossfade(
+                            targetState = dateLabel(report.startAt),
+                            animationSpec = tween(260),
+                            label = "detail-start-date",
+                        ) { startDate ->
+                            Text(
+                                text = startDate,
+                                style = MiuixTheme.textStyles.footnote2,
+                                color = MiuixTheme.colorScheme.onSurfaceVariantSummary,
+                            )
+                        }
                         Text(
                             text = dateLabel(report.endAt),
                             style = MiuixTheme.textStyles.footnote2,

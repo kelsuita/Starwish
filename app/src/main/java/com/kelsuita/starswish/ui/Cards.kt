@@ -462,6 +462,141 @@ private const val KnownCreationTime = 946_684_800_000L
 internal fun SavingGoal.hidesUnfundedSummary(): Boolean = target <= 0L && accountIds.isEmpty()
 
 @Composable fun GoalCard(goal: SavingGoal, accounts: List<BankAccount>, onEdit: () -> Unit, onDelete: () -> Unit, onSync: () -> Unit, onArchive: () -> Unit, collapseActions: Boolean, decimals: Int, rates: ExchangeRates = ExchangeRates(), onOpen: (() -> Unit)? = null) {
+    val archived = goal.archived
+    GoalCardFrame(
+        goal = goal,
+        accounts = accounts,
+        rates = rates,
+        decimals = decimals,
+        onOpen = onOpen,
+        headerActions = { completed, saved, hideUnfunded ->
+            if (collapseActions) {
+                // Collapsed cards hand the corner to the menu and drop the chip entirely, 已达成
+                // included: the vault is what marks a finished wish there.
+                // 苦尽甘来 comes first: a finished wish is about to leave this list, so its one
+                // meaningful action should not sit under the routine ones.
+                val actions = buildList {
+                    if (!archived && completed) add(DropdownItem(tr("goal.bittersweet"), onClick = onArchive))
+                    if (!archived && !hideUnfunded) add(DropdownItem(tr("account.update_balance"), onClick = onSync,
+                        enabled = goal.accountIds.isNotEmpty()))
+                    add(DropdownItem(tr("common.edit"), onClick = onEdit))
+                    add(DropdownItem(tr("common.delete"), onClick = onDelete))
+                }
+                MoreMenu(
+                    description = tr("goal.menu"),
+                    entries = listOf(DropdownEntry(actions)),
+                )
+            } else if (!hideUnfunded) {
+                StatusPill(when {
+                    completed || archived -> tr("goal.completed")
+                    saved == null -> tr("currency.unavailable")
+                    else -> tr("goal.in_progress")
+                })
+            }
+        },
+        footerActions = { completed, hideUnfunded ->
+            if (!collapseActions) {
+                // At the target the read shrinks to half a row so 苦尽甘来 can sit beside it; a vault
+                // card keeps neither, only the edit / delete pair.
+                when {
+                    archived -> Unit
+                    completed -> Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(12.dp)) {
+                        if (!hideUnfunded) {
+                            TextButton(text = tr("account.update_balance"), onClick = onSync, modifier = Modifier.weight(1f),
+                                colors = primaryTextButtonColors())
+                        }
+                        TextButton(text = tr("goal.bittersweet"), onClick = onArchive, modifier = Modifier.weight(1f),
+                            colors = primaryTextButtonColors())
+                    }
+                    else -> if (!hideUnfunded) TextButton(text = tr("account.update_balance"), onClick = onSync,
+                        modifier = Modifier.fillMaxWidth(), colors = primaryTextButtonColors(),
+                        enabled = goal.accountIds.isNotEmpty())
+                }
+                Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(12.dp)) {
+                    TextButton(text = tr("common.edit"), onClick = onEdit, modifier = Modifier.weight(1f))
+                    TextButton(text = tr("common.delete"), onClick = onDelete, modifier = Modifier.weight(1f))
+                }
+            }
+        },
+    )
+}
+
+/**
+ * Top card on the wish detail page. Shares [GoalCardFrame] directly with [GoalCard] so typography,
+ * padding, amount lines, progress bar, and note stay visually identical while keeping edit/delete
+ * in the detail page's top-bar menu.
+ */
+@Composable fun DetailGoalCard(
+    goal: SavingGoal,
+    accounts: List<BankAccount>,
+    rates: ExchangeRates,
+    decimals: Int,
+    onUpdateBalance: () -> Unit,
+    onArchive: () -> Unit,
+    onRestore: () -> Unit,
+) {
+    val archived = goal.archived
+    GoalCardFrame(
+        goal = goal,
+        accounts = accounts,
+        rates = rates,
+        decimals = decimals,
+        onOpen = null,
+        headerActions = { completed, saved, hideUnfunded ->
+            if (!hideUnfunded) {
+                StatusPill(when {
+                    completed || archived -> tr("goal.completed")
+                    saved == null -> tr("currency.unavailable")
+                    else -> tr("goal.in_progress")
+                })
+            }
+        },
+        footerActions = { completed, hideUnfunded ->
+            when {
+                archived -> TextButton(
+                    text = tr("vault.remove_title"),
+                    onClick = onRestore,
+                    modifier = Modifier.fillMaxWidth(),
+                    colors = primaryTextButtonColors(),
+                )
+                completed -> Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(12.dp)) {
+                    if (!hideUnfunded) {
+                        TextButton(
+                            text = tr("account.update_balance"),
+                            onClick = onUpdateBalance,
+                            modifier = Modifier.weight(1f),
+                            colors = primaryTextButtonColors(),
+                        )
+                    }
+                    TextButton(
+                        text = tr("goal.bittersweet"),
+                        onClick = onArchive,
+                        modifier = Modifier.weight(1f),
+                        colors = primaryTextButtonColors(),
+                    )
+                }
+                else -> if (!hideUnfunded) TextButton(
+                    text = tr("account.update_balance"),
+                    onClick = onUpdateBalance,
+                    modifier = Modifier.fillMaxWidth(),
+                    colors = primaryTextButtonColors(),
+                    enabled = goal.accountIds.isNotEmpty(),
+                )
+            }
+        },
+    )
+}
+
+@Composable
+private fun GoalCardFrame(
+    goal: SavingGoal,
+    accounts: List<BankAccount>,
+    rates: ExchangeRates,
+    decimals: Int,
+    onOpen: (() -> Unit)?,
+    headerActions: @Composable RowScope.(completed: Boolean, saved: Long?, hideUnfunded: Boolean) -> Unit,
+    footerActions: @Composable ColumnScope.(completed: Boolean, hideUnfunded: Boolean) -> Unit,
+) {
     // Percentage and bar follow the shared progress accent so the banner and the cards agree.
     // On the stock palette in dark mode that tint is primaryContainer rather than the heavier primary.
     val accentColor = progressAccent()
@@ -486,34 +621,9 @@ internal fun SavingGoal.hidesUnfundedSummary(): Boolean = target <= 0L && accoun
     Panel(topPadding = 12.dp, onClick = onOpen) {
         // The account cards use Miuix's BasicComponent for this row, so the wish card does too:
         // same 56dp row, 8dp icon gap and centred title block as the accounts list.
-        val headerActions: @Composable RowScope.() -> Unit = if (collapseActions) {
-            {
-                // Collapsed cards hand the corner to the menu and drop the chip entirely, 已达成
-                // included: the vault is what marks a finished wish there.
-                // 苦尽甘来 comes first: a finished wish is about to leave this list, so its one
-                // meaningful action should not sit under the routine ones.
-                val actions = buildList {
-                    if (!archived && completed) add(DropdownItem(tr("goal.bittersweet"), onClick = onArchive))
-                    if (!archived && !hideUnfunded) add(DropdownItem(tr("account.update_balance"), onClick = onSync,
-                        enabled = goal.accountIds.isNotEmpty()))
-                    add(DropdownItem(tr("common.edit"), onClick = onEdit))
-                    add(DropdownItem(tr("common.delete"), onClick = onDelete))
-                }
-                MoreMenu(
-                    description = tr("goal.menu"),
-                    entries = listOf(DropdownEntry(actions)),
-                )
-            }
-        } else {
-            {
-                if (!hideUnfunded) {
-                    StatusPill(when { completed || archived -> tr("goal.completed"); saved == null -> tr("currency.unavailable"); else -> tr("goal.in_progress") })
-                }
-            }
-        }
         BasicComponent(
             startAction = { IconTile("star") },
-            endActions = headerActions,
+            endActions = { headerActions(completed, saved, hideUnfunded) },
             insideMargin = PaddingValues(0.dp),
         ) {
             Text(goal.title, style = MiuixTheme.textStyles.title4, fontWeight = FontWeight.Bold, maxLines = 1,
@@ -577,28 +687,7 @@ internal fun SavingGoal.hidesUnfundedSummary(): Boolean = target <= 0L && accoun
             Text(goal.note, style = MiuixTheme.textStyles.body2,
                 color = MiuixTheme.colorScheme.onSurfaceVariantSummary)
         }
-        if (!collapseActions) {
-            // At the target the read shrinks to half a row so 苦尽甘来 can sit beside it; a vault
-            // card keeps neither, only the edit / delete pair.
-            when {
-                archived -> Unit
-                completed -> Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(12.dp)) {
-                    if (!hideUnfunded) {
-                        TextButton(text = tr("account.update_balance"), onClick = onSync, modifier = Modifier.weight(1f),
-                            colors = primaryTextButtonColors())
-                    }
-                    TextButton(text = tr("goal.bittersweet"), onClick = onArchive, modifier = Modifier.weight(1f),
-                        colors = primaryTextButtonColors())
-                }
-                else -> if (!hideUnfunded) TextButton(text = tr("account.update_balance"), onClick = onSync,
-                    modifier = Modifier.fillMaxWidth(), colors = primaryTextButtonColors(),
-                    enabled = goal.accountIds.isNotEmpty())
-            }
-            Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(12.dp)) {
-                TextButton(text = tr("common.edit"), onClick = onEdit, modifier = Modifier.weight(1f))
-                TextButton(text = tr("common.delete"), onClick = onDelete, modifier = Modifier.weight(1f))
-            }
-        }
+        footerActions(completed, hideUnfunded)
     }
 }
 

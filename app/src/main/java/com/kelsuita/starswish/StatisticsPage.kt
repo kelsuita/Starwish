@@ -1,12 +1,12 @@
 package com.kelsuita.starswish
 
+import androidx.compose.animation.Crossfade
+import androidx.compose.animation.core.tween
 import androidx.compose.foundation.layout.Arrangement
-import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.fillMaxWidth
-import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.lazy.grid.LazyGridScope
 import androidx.compose.runtime.Composable
 import androidx.compose.ui.Alignment
@@ -22,7 +22,6 @@ import com.kelsuita.starswish.data.StatsReport
 import com.kelsuita.starswish.data.tr
 import com.kelsuita.starswish.ui.AppCardRadius
 import com.kelsuita.starswish.ui.CardSection
-import com.kelsuita.starswish.ui.IconTile
 import com.kelsuita.starswish.ui.MetricTile
 import com.kelsuita.starswish.ui.Note
 import com.kelsuita.starswish.ui.Panel
@@ -142,11 +141,17 @@ private fun StatsOverview(report: StatsReport) {
                     modifier = Modifier.fillMaxWidth(),
                     horizontalArrangement = Arrangement.SpaceBetween,
                 ) {
-                    Text(
-                        text = dateLabel(report.startAt),
-                        style = MiuixTheme.textStyles.footnote2,
-                        color = MiuixTheme.colorScheme.onSurfaceVariantSummary,
-                    )
+                    Crossfade(
+                        targetState = dateLabel(report.startAt),
+                        animationSpec = tween(260),
+                        label = "stats-start-date",
+                    ) { startDate ->
+                        Text(
+                            text = startDate,
+                            style = MiuixTheme.textStyles.footnote2,
+                            color = MiuixTheme.colorScheme.onSurfaceVariantSummary,
+                        )
+                    }
                     Text(
                         text = dateLabel(report.endAt),
                         style = MiuixTheme.textStyles.footnote2,
@@ -171,9 +176,6 @@ private fun AccountRow(account: StatsAccountDelta) {
     BasicComponent(
         title = account.name,
         summary = Money.display(account.after, account.currency),
-        startAction = {
-            Box(Modifier.padding(end = 4.dp)) { IconTile("bank") }
-        },
         endActions = {
             Text(
                 text = signedMoney(account.change, account.currency),
@@ -204,9 +206,6 @@ private fun GoalRow(goal: StatsGoalDelta, bannerDecimals: Int, onClick: () -> Un
     ArrowPreference(
         title = goal.title,
         summary = amountSummary,
-        startAction = {
-            Box(Modifier.padding(end = 4.dp)) { IconTile("star") }
-        },
         endActions = {
             Column(horizontalAlignment = Alignment.End, verticalArrangement = Arrangement.spacedBy(2.dp)) {
                 Text(

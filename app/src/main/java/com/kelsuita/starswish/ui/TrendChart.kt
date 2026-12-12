@@ -1,5 +1,13 @@
 package com.kelsuita.starswish.ui
 
+import androidx.compose.animation.AnimatedContent
+import androidx.compose.animation.SizeTransform
+import androidx.compose.animation.core.Animatable
+import androidx.compose.animation.core.FastOutSlowInEasing
+import androidx.compose.animation.core.tween
+import androidx.compose.animation.fadeIn
+import androidx.compose.animation.fadeOut
+import androidx.compose.animation.togetherWith
 import androidx.compose.foundation.Canvas
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
@@ -10,6 +18,9 @@ import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.padding
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.Immutable
+import androidx.compose.runtime.LaunchedEffect
+import androidx.compose.runtime.remember
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.geometry.Offset
@@ -24,6 +35,7 @@ import androidx.compose.ui.semantics.contentDescription
 import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
+import androidx.compose.ui.util.lerp
 import com.kelsuita.starswish.data.CNY
 import com.kelsuita.starswish.data.Money
 import com.kelsuita.starswish.data.StatsBalancePoint
@@ -35,6 +47,10 @@ import top.yukonga.miuix.kmp.blur.rememberLayerBackdrop
 import top.yukonga.miuix.kmp.glass.GlassSegmentedTabRow
 import top.yukonga.miuix.kmp.theme.MiuixTheme
 import kotlin.math.abs
+import kotlin.math.sqrt
+
+internal const val TREND_SAMPLE_COUNT = 121
+private const val TREND_MORPH_DURATION_MS = 380
 
 /**
  * Shared segmented period switcher for statistics and wish trends.
@@ -102,12 +118,31 @@ internal fun SegmentedPeriodRow(
     }
 }
 
+private class ChartMorphState(sampleCount: Int) {
+    var initialized: Boolean = false
+    var singlePoint: Boolean = false
+    val startSamples = FloatArray(sampleCount)
+    val targetSamples = FloatArray(sampleCount)
+    val drawXs = FloatArray(sampleCount)
+    val drawYs = FloatArray(sampleCount)
+    var startTopAlpha: Float = 0.20f
+    var targetTopAlpha: Float = 0.20f
+}
+
+@Immutable
+private data class TrendExtrema(
+    val isFlat: Boolean,
+    val minTotal: Long,
+    val maxTotal: Long,
+    val currency: String,
+)
+
 /**
  * Shared daily balance chart used by the statistics page and the wish detail page.
  *
  * Plots a monotone cubic Hermite curve inside safe padding so endpoint halos are never clipped,
- * uses subtle dashed reference lines, softens the gradient wash when values are flat, and places
- * min/max currency labels cleanly along the right edge.
+ * morphs smoothly between periods by resampling onto a shared normalized grid, and transitions
+ * min/max currency labels along the right edge in sync with the curve.
  */
 @Composable
 fun TrendChart(
@@ -122,6 +157,59 @@ fun TrendChart(
     val minTotal = points.minOfOrNull { it.total } ?: 0L
     val maxTotal = points.maxOfOrNull { it.total } ?: 0L
     val isFlat = points.isNotEmpty() && minTotal == maxTotal
+    val nextTopAlpha = if (isFlat) 0.05f else 0.20f
+    val nextSamples = remember(points) {
+        if (points.isEmpty()) null else resampleNormalizedTrend(points)
+    }
+
+    val morphState = remember { ChartMorphState(TREND_SAMPLE_COUNT) }
+    val morphProgress = remember { Animatable(1f) }
+
+    if (nextSamples == null) {
+        morphState.initialized = false
+    } else if (!morphState.initialized) {
+        nextSamples.copyInto(morphState.startSamples)
+        nextSamples.copyInto(morphState.targetSamples)
+        morphState.startTopAlpha = nextTopAlpha
+        morphState.targetTopAlpha = nextTopAlpha
+        morphState.singlePoint = points.size == 1
+        morphState.initialized = true
+    }
+
+    LaunchedEffect(points) {
+        if (nextSamples == null) {
+            morphProgress.snapTo(1f)
+            return@LaunchedEffect
+        }
+        morphState.singlePoint = points.size == 1
+        val samplesChanged = !nextSamples.contentEquals(morphState.targetSamples)
+        val alphaChanged = morphState.targetTopAlpha != nextTopAlpha
+        if (morphState.initialized && (samplesChanged || alphaChanged)) {
+            val currentProgress = morphProgress.value
+            for (i in 0 until TREND_SAMPLE_COUNT) {
+                morphState.startSamples[i] = lerp(
+                    morphState.startSamples[i],
+                    morphState.targetSamples[i],
+                    currentProgress,
+                )
+            }
+            morphState.startTopAlpha = lerp(
+                morphState.startTopAlpha,
+                morphState.targetTopAlpha,
+                currentProgress,
+            )
+            nextSamples.copyInto(morphState.targetSamples)
+            morphState.targetTopAlpha = nextTopAlpha
+            morphProgress.snapTo(0f)
+            morphProgress.animateTo(
+                targetValue = 1f,
+                animationSpec = tween(
+                    durationMillis = TREND_MORPH_DURATION_MS,
+                    easing = FastOutSlowInEasing,
+                ),
+            )
+        }
+    }
 
     Row(
         modifier = modifier
@@ -150,39 +238,43 @@ fun TrendChart(
             drawLine(gridColor, Offset(0f, midY), Offset(size.width, midY), strokeWidth = gridStroke, pathEffect = dash)
             drawLine(gridColor, Offset(0f, bottomY), Offset(size.width, bottomY), strokeWidth = gridStroke, pathEffect = dash)
 
-            if (points.isEmpty()) return@Canvas
+            if (!morphState.initialized || points.isEmpty()) return@Canvas
 
-            val range = (maxTotal - minTotal).toDouble()
-            val xs = FloatArray(points.size) { index ->
-                if (points.size == 1) size.width / 2f
-                else padX + plotWidth * index / (points.size - 1).toFloat()
+            if (morphState.singlePoint) {
+                val center = Offset(size.width / 2f, midY)
+                drawCircle(accent.copy(alpha = 0.22f), radius = 6.5.dp.toPx(), center = center)
+                drawCircle(accent, radius = 3.5.dp.toPx(), center = center)
+                return@Canvas
             }
-            val ys = FloatArray(points.size) { index ->
-                if (isFlat || range <= 0.0) midY
-                else (topY + plotHeight * (1.0 - (points[index].total.toDouble() - minTotal.toDouble()) / range)).toFloat()
+
+            val p = morphProgress.value
+            val xs = morphState.drawXs
+            val ys = morphState.drawYs
+            val lastSample = TREND_SAMPLE_COUNT - 1
+            for (i in 0 until TREND_SAMPLE_COUNT) {
+                xs[i] = padX + plotWidth * i / lastSample.toFloat()
+                val u = lerp(morphState.startSamples[i], morphState.targetSamples[i], p).coerceIn(0f, 1f)
+                ys[i] = bottomY - u * plotHeight
             }
 
             val path = buildMonotonePath(xs, ys)
-            val lastIndex = points.lastIndex
-            val end = Offset(xs[lastIndex], ys[lastIndex])
+            val end = Offset(xs[lastSample], ys[lastSample])
 
-            if (points.size > 1) {
-                val fill = Path().apply {
-                    addPath(path)
-                    lineTo(xs[lastIndex], bottomY)
-                    lineTo(xs[0], bottomY)
-                    close()
-                }
-                val topAlpha = if (isFlat) 0.05f else 0.20f
-                drawPath(
-                    fill,
-                    Brush.verticalGradient(
-                        colors = listOf(accent.copy(alpha = topAlpha), Color.Transparent),
-                        startY = topY,
-                        endY = bottomY,
-                    ),
-                )
+            val fill = Path().apply {
+                addPath(path)
+                lineTo(xs[lastSample], bottomY)
+                lineTo(xs[0], bottomY)
+                close()
             }
+            val topAlpha = lerp(morphState.startTopAlpha, morphState.targetTopAlpha, p)
+            drawPath(
+                fill,
+                Brush.verticalGradient(
+                    colors = listOf(accent.copy(alpha = topAlpha), Color.Transparent),
+                    startY = topY,
+                    endY = bottomY,
+                ),
+            )
             drawPath(
                 path,
                 accent,
@@ -196,36 +288,127 @@ fun TrendChart(
             drawCircle(accent, radius = 3.5.dp.toPx(), center = end)
         }
         if (points.isNotEmpty()) {
-            Column(
+            AnimatedContent(
+                targetState = TrendExtrema(
+                    isFlat = isFlat,
+                    minTotal = minTotal,
+                    maxTotal = maxTotal,
+                    currency = currency,
+                ),
+                transitionSpec = {
+                    (fadeIn(tween(260)) togetherWith fadeOut(tween(180)))
+                        .using(SizeTransform(clip = false))
+                },
+                contentAlignment = Alignment.CenterEnd,
                 modifier = Modifier
                     .fillMaxHeight()
                     .padding(start = 8.dp),
-                verticalArrangement = if (isFlat) Arrangement.Center else Arrangement.SpaceBetween,
-                horizontalAlignment = Alignment.End,
-            ) {
-                if (isFlat) {
+                label = "trend-extrema",
+            ) { extrema ->
+                Column(
+                    modifier = Modifier.fillMaxHeight(),
+                    verticalArrangement = if (extrema.isFlat) Arrangement.Center else Arrangement.SpaceBetween,
+                    horizontalAlignment = Alignment.End,
+                ) {
                     Text(
-                        text = Money.display(maxTotal, currency),
+                        text = Money.display(extrema.maxTotal, extrema.currency),
                         style = MiuixTheme.textStyles.footnote2,
                         color = MiuixTheme.colorScheme.onSurfaceVariantSummary,
                         maxLines = 1,
                     )
-                } else {
-                    Text(
-                        text = Money.display(maxTotal, currency),
-                        style = MiuixTheme.textStyles.footnote2,
-                        color = MiuixTheme.colorScheme.onSurfaceVariantSummary,
-                        maxLines = 1,
-                    )
-                    Text(
-                        text = Money.display(minTotal, currency),
-                        style = MiuixTheme.textStyles.footnote2,
-                        color = MiuixTheme.colorScheme.onSurfaceVariantSummary,
-                        maxLines = 1,
-                    )
+                    if (!extrema.isFlat) {
+                        Text(
+                            text = Money.display(extrema.minTotal, extrema.currency),
+                            style = MiuixTheme.textStyles.footnote2,
+                            color = MiuixTheme.colorScheme.onSurfaceVariantSummary,
+                            maxLines = 1,
+                        )
+                    }
                 }
             }
         }
+    }
+}
+
+/**
+ * Resamples [points] onto [sampleCount] evenly spaced horizontal grid samples normalized into
+ * `[0f, 1f]` using a Fritsch-Carlson monotone cubic Hermite spline. Flat or single-point series
+ * map to the vertical midline (`0.5f`) so transitions never jump vertically.
+ */
+internal fun resampleNormalizedTrend(
+    points: List<StatsBalancePoint>,
+    sampleCount: Int = TREND_SAMPLE_COUNT,
+): FloatArray {
+    require(points.isNotEmpty()) { "points must not be empty" }
+    require(sampleCount >= 2) { "sampleCount must be at least 2" }
+
+    val minTotal = points.minOf { it.total }
+    val maxTotal = points.maxOf { it.total }
+    val range = (maxTotal - minTotal).toDouble()
+    if (points.size == 1 || range <= 0.0) {
+        return FloatArray(sampleCount) { 0.5f }
+    }
+
+    val n = points.size
+    val normalized = FloatArray(n) { index ->
+        ((points[index].total.toDouble() - minTotal.toDouble()) / range).toFloat().coerceIn(0f, 1f)
+    }
+    if (n == 2) {
+        return FloatArray(sampleCount) { sample ->
+            val t = sample.toFloat() / (sampleCount - 1).toFloat()
+            lerp(normalized[0], normalized[1], t).coerceIn(0f, 1f)
+        }.apply {
+            this[0] = normalized[0]
+            this[lastIndex] = normalized[1]
+        }
+    }
+
+    val slope = FloatArray(n - 1) { i -> normalized[i + 1] - normalized[i] }
+    val tangent = FloatArray(n)
+    tangent[0] = slope[0]
+    tangent[n - 1] = slope[n - 2]
+
+    for (i in 1 until n - 1) {
+        val s0 = slope[i - 1]
+        val s1 = slope[i]
+        tangent[i] = if (s0 == 0f || s1 == 0f || (s0 > 0f) != (s1 > 0f)) {
+            0f
+        } else {
+            2f / (1f / s0 + 1f / s1)
+        }
+    }
+
+    for (i in 0 until n - 1) {
+        if (abs(slope[i]) < 1e-6f) {
+            tangent[i] = 0f
+            tangent[i + 1] = 0f
+        } else {
+            val alpha = tangent[i] / slope[i]
+            val beta = tangent[i + 1] / slope[i]
+            val mag = alpha * alpha + beta * beta
+            if (mag > 9f) {
+                val tau = 3f / sqrt(mag)
+                tangent[i] = tau * alpha * slope[i]
+                tangent[i + 1] = tau * beta * slope[i]
+            }
+        }
+    }
+
+    return FloatArray(sampleCount) { sample ->
+        val pos = sample.toFloat() * (n - 1).toFloat() / (sampleCount - 1).toFloat()
+        val seg = pos.toInt().coerceIn(0, n - 2)
+        val t = (pos - seg).coerceIn(0f, 1f)
+        val t2 = t * t
+        val t3 = t2 * t
+        val h00 = 2f * t3 - 3f * t2 + 1f
+        val h10 = t3 - 2f * t2 + t
+        val h01 = -2f * t3 + 3f * t2
+        val h11 = t3 - t2
+        (h00 * normalized[seg] + h10 * tangent[seg] + h01 * normalized[seg + 1] + h11 * tangent[seg + 1])
+            .coerceIn(0f, 1f)
+    }.apply {
+        this[0] = normalized[0]
+        this[lastIndex] = normalized[n - 1]
     }
 }
 
@@ -268,7 +451,7 @@ private fun buildMonotonePath(xs: FloatArray, ys: FloatArray): Path {
             val beta = tangent[i + 1] / slope[i]
             val mag = alpha * alpha + beta * beta
             if (mag > 9f) {
-                val tau = 3f / kotlin.math.sqrt(mag)
+                val tau = 3f / sqrt(mag)
                 tangent[i] = tau * alpha * slope[i]
                 tangent[i + 1] = tau * beta * slope[i]
             }
