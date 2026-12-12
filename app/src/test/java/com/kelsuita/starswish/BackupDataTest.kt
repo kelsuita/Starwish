@@ -16,7 +16,11 @@ class BackupDataTest {
         quoteEnabled = false)
 
     @Test fun roundTripPreservesDataAndMoney() {
-        val original = backup()
+        val original = backup().copy(
+            accounts = backup().accounts.map {
+                it.copy(history = listOf(BalancePoint(1L, 123456L), BalancePoint(2L, 234567L)))
+            },
+        )
         assertEquals(original, BackupData.fromJson(original.toJson()))
         assertEquals(original, BackupData.fromJson("\uFEFF" + original.toJson()))
     }
@@ -92,7 +96,7 @@ class BackupDataTest {
         val archived = original.goals.single().copy(archived = true, archivedAt = 123L,
             links = listOf(GoalAccountLink("account", GoalMode.GROWTH, 100_000, 1)))
         val legacyJson = original.copy(goals = listOf(archived)).toJson()
-            .replace(Regex(""""accounts":\s*\[[\s\S]*?\]"""), "\"accounts\": []")
+            .replace(Regex(""""accounts":\s*\[[\s\S]*?\](?=,\s*"goals")"""), "\"accounts\": []")
         val imported = BackupData.fromJson(legacyJson)
         val migrated = imported.goals.single()
         assertTrue(migrated.archived)

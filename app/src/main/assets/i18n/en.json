@@ -547,5 +547,20 @@
   "webdav.reread": "Reload WebDAV data",
   "webdav.success": "Updated %s account balances; other accounts are unchanged",
   "webdav.title": "WebDAV balance import",
-  "webdav.url": "Address (blank uses the Jianguoyun default)"
+  "webdav.url": "Address (blank uses the Jianguoyun default)",
+  "nav.statistics": "Statistics",
+  "stats.title": "Statistics",
+  "stats.total": "Current total",
+  "stats.week": "7 days",
+  "stats.month": "30 days",
+  "stats.quarter": "90 days",
+  "stats.year": "1 year",
+  "stats.range_change": "Change in range",
+  "stats.month_change": "Added this month",
+  "stats.accounts": "Account changes",
+  "stats.goals": "Goal progress",
+  "stats.no_accounts": "No accounts yet. Add an account and record a balance to see a trend here.",
+  "stats.no_goals": "No goals with a target and linked accounts yet.",
+  "stats.rate_missing": "Some accounts are missing exchange rates and are not included in the total.",
+  "stats.chart_description": "Balance trend chart"
 }

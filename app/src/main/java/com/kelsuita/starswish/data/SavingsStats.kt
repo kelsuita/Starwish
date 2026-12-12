@@ -1,0 +1,181 @@
+package com.kelsuita.starswish.data
+
+import java.math.BigDecimal
+import java.time.Instant
+import java.time.LocalDate
+import java.time.ZoneId
+
+enum class StatsPeriod(val days: Int) {
+    WEEK(7),
+    MONTH(30),
+    QUARTER(90),
+    YEAR(365),
+}
+
+data class StatsBalancePoint(val at: Long, val total: Long)
+
+data class StatsAccountDelta(
+    val id: String,
+    val name: String,
+    val currency: String,
+    val before: Long,
+    val after: Long,
+) {
+    val change: Long get() = after - before
+}
+
+data class StatsGoalDelta(
+    val id: String,
+    val title: String,
+    val currency: String,
+    val target: Long,
+    val savedBefore: Long?,
+    val savedAfter: Long?,
+    val progressBefore: Double,
+    val progressAfter: Double,
+) {
+    val savedChange: Long? get() = if (savedBefore != null && savedAfter != null) savedAfter - savedBefore else null
+    /** Percentage points, not a relative percentage. */
+    val progressChange: Double get() = (progressAfter - progressBefore) * 100.0
+}
+
+data class StatsReport(
+    val period: StatsPeriod,
+    val startAt: Long,
+    val endAt: Long,
+    val monthStartAt: Long,
+    val currentTotal: Long,
+    val rangeBefore: Long,
+    val monthBefore: Long,
+    val points: List<StatsBalancePoint>,
+    val accounts: List<StatsAccountDelta>,
+    val goals: List<StatsGoalDelta>,
+    val rateMissing: Boolean,
+) {
+    val rangeChange: Long get() = currentTotal - rangeBefore
+    val monthChange: Long get() = currentTotal - monthBefore
+}
+
+/**
+ * Builds the statistics page model. All totals are CNY minor units; each account's native
+ * balance is converted with the same rates the home banner uses. Accounts without a usable rate
+ * are left out of totals and the report flags it instead of showing a silently wrong number.
+ *
+ * Historical goal progress is computed from the account balances at each instant, and a growth
+ * goal's snapshot only starts contributing after its own [GoalAccountLink.baselineAt].
+ */
+object SavingsStats {
+
+    fun report(
+        accounts: List<BankAccount>,
+        goals: List<SavingGoal>,
+        rates: ExchangeRates,
+        period: StatsPeriod,
+        now: Long = System.currentTimeMillis(),
+        zone: ZoneId = ZoneId.systemDefault(),
+    ): StatsReport {
+        val today = Instant.ofEpochMilli(now).atZone(zone).toLocalDate()
+        val startDay = today.minusDays((period.days - 1).toLong())
+        val startAt = AccountHistory.startOfDay(startDay, zone)
+        val monthStartAt = AccountHistory.startOfDay(today.withDayOfMonth(1), zone)
+        var rateMissing = false
+
+        fun totalAt(at: Long): Long {
+            var sum = BigDecimal.ZERO
+            accounts.forEach { account ->
+                val converted = rates.convert(AccountHistory.balanceAt(account, at), account.currency, CNY)
+                if (converted == null) rateMissing = true else sum += converted
+            }
+            return sum.roundMinorUnits()
+        }
+
+        val currentTotal = totalAt(now)
+        val rangeBefore = totalAt(startAt)
+        val monthBefore = totalAt(monthStartAt)
+        val points = buildList {
+            for (offset in 0 until period.days) {
+                val day = startDay.plusDays(offset.toLong())
+                val at = if (day == today) now else AccountHistory.endOfDay(day, zone)
+                add(StatsBalancePoint(at, totalAt(at)))
+            }
+        }
+
+        val accountDeltas = accounts.map { account ->
+            StatsAccountDelta(
+                id = account.id,
+                name = account.name,
+                currency = account.currency,
+                before = AccountHistory.balanceAt(account, startAt),
+                after = AccountHistory.balanceAt(account, now),
+            )
+        }
+
+        val goalDeltas = goals
+            .filter { !it.archived && it.target > 0L && it.accountIds.isNotEmpty() }
+            .map { goal ->
+                val before = savedAt(goal, accounts, rates, startAt)
+                val after = savedAt(goal, accounts, rates, now)
+                if (before == null || after == null) rateMissing = true
+                StatsGoalDelta(
+                    id = goal.id,
+                    title = goal.title,
+                    currency = goal.currency,
+                    target = goal.target,
+                    savedBefore = before,
+                    savedAfter = after,
+                    progressBefore = progress(before, goal.target),
+                    progressAfter = progress(after, goal.target),
+                )
+            }
+
+        return StatsReport(
+            period = period,
+            startAt = startAt,
+            endAt = now,
+            monthStartAt = monthStartAt,
+            currentTotal = currentTotal,
+            rangeBefore = rangeBefore,
+            monthBefore = monthBefore,
+            points = points,
+            accounts = accountDeltas,
+            goals = goalDeltas,
+            rateMissing = rateMissing,
+        )
+    }
+
+    private fun progress(saved: Long?, target: Long): Double =
+        if (saved == null || target <= 0L) 0.0 else saved.toDouble() / target
+
+    /**
+     * The same contribution rules as [SavingGoal.convertedSaved], but evaluated against balances
+     * at [at]. A growth link that did not exist yet contributes no growth, not a negative or a
+     * retroactive jump.
+     */
+    private fun savedAt(
+        goal: SavingGoal,
+        accounts: List<BankAccount>,
+        rates: ExchangeRates,
+        at: Long,
+    ): Long? {
+        val linked = accounts.filter { it.id in goal.accountIds }
+        if (linked.isEmpty()) return 0L
+        var sum = BigDecimal.ZERO
+        for (account in linked) {
+            val balance = AccountHistory.balanceAt(account, at)
+            val contribution = when (goal.mode) {
+                GoalMode.BALANCE -> balance
+                GoalMode.GROWTH -> {
+                    val link = goal.links.firstOrNull { it.accountId == account.id }
+                    val baseline = when {
+                        link == null -> BannerAggregate.startsFor(goal, linked)[account.id] ?: balance
+                        link.baselineAt > 0L && at < link.baselineAt -> balance
+                        else -> link.baseline
+                    }
+                    (balance - baseline).coerceAtLeast(0L)
+                }
+            }
+            sum += rates.convert(contribution, account.currency, goal.currency) ?: return null
+        }
+        return sum.roundMinorUnits().coerceAtLeast(0L)
+    }
+}

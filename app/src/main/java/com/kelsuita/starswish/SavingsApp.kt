@@ -98,6 +98,7 @@ import com.kelsuita.starswish.ui.QuoteActionSheet
 import com.kelsuita.starswish.ui.favoriteQuoteItems
 import com.kelsuita.starswish.ui.MoreMenuState
 import com.kelsuita.starswish.ui.iconSettings
+import com.kelsuita.starswish.ui.iconStats
 import com.kelsuita.starswish.data.*
 import com.kelsuita.starswish.data.fetchQuote
 import java.text.Collator
@@ -118,7 +119,7 @@ import com.kelsuita.starswish.ui.SortWriteQueue
 
 @Serializable
 private data class AppRoute(val page: Int) : NavKey
-private val NavIcons = listOf(iconHome, iconBankCards, iconSettings)
+private val NavIcons = listOf(iconHome, iconBankCards, iconStats, iconSettings)
 /** All transient notices share one short, consistent Snackbar duration. */
 private val NoticeDuration = SnackbarDuration.Custom(durationMillis = 2000)
 // A full backup can approach the Bundle transaction limit. Persist the pending import across
@@ -154,7 +155,7 @@ internal fun SavingsApp(
             "currency.cached" else "currency.rates", com.kelsuita.starswish.ui.timeLabel(it.updatedAt * 1000))
     }
     val backStack = rememberNavBackStack<AppRoute>(AppRoute(0))
-    val pagerState = rememberPagerState(pageCount = { 3 })
+    val pagerState = rememberPagerState(pageCount = { 4 })
     val pagerFlingBehavior = PagerDefaults.flingBehavior(pagerState, snapAnimationSpec = PagerNavigationSpringSpec)
     val scope = rememberCoroutineScope()
     // Serialize sorting writes and keep list serialization off the UI thread.
@@ -275,7 +276,7 @@ internal fun SavingsApp(
         }
     }
     fun navigate(page: Int) {
-        if (page >= 3) {
+        if (page >= 4) {
             val existing = backStack.indexOf(AppRoute(page))
             if (existing >= 0) {
                 while (backStack.size > existing + 1) backStack.removeLastOrNull()
@@ -403,6 +404,11 @@ internal fun SavingsApp(
         (goalSort.order.value + vaultSort.order.value).mapNotNull(goalsById::get)
     }
     val accounts = remember(accountsById, accountSort.order.value) { accountSort.order.value.mapNotNull(accountsById::get) }
+    var statsPeriodIndex by rememberSaveable { mutableIntStateOf(0) }
+    val statsPeriod = StatsPeriod.entries.getOrElse(statsPeriodIndex) { StatsPeriod.MONTH }
+    val statsReport = remember(accounts, goals, rates, statsPeriod, selectedTab) {
+        SavingsStats.report(accounts, goals, rates, statsPeriod, System.currentTimeMillis())
+    }
     // The demo's colour page shows primary container as the badge blue. Both the container and
     // its paired content colour follow the active palette, including Monet dynamic colours.
     val badgeContainer = MiuixTheme.colorScheme.primaryContainer
@@ -424,12 +430,13 @@ internal fun SavingsApp(
         }
     } else null
     // Both badges follow the same navigation switch; the settings tab never carries one.
-    val navBadges: List<(@Composable () -> Unit)?> = listOf(homeBadge, accountBadge, null)
+    val navBadges: List<(@Composable () -> Unit)?> = listOf(homeBadge, accountBadge, null, null)
     // Shared by the real bottom bar and the in-page preview.
     val navItems = listOf(
         tr("nav.home") to NavIcons[0],
         tr("account.title") to NavIcons[1],
-        tr("settings.title") to NavIcons[2],
+        tr("nav.statistics") to NavIcons[2],
+        tr("settings.title") to NavIcons[3],
     )
     val needsRates = accounts.any { it.currency != CNY } || goals.any { it.currency != CNY }
     val lifecycle = androidx.lifecycle.compose.LocalLifecycleOwner.current.lifecycle
@@ -873,12 +880,12 @@ internal fun SavingsApp(
     // window-size change does not introduce a second navigation state. Tab destinations all
     // live in the pager under AppRoute(0), so only a pushed secondary route overrides the tab.
     val topRoute = (backStack.lastOrNull() as? AppRoute)?.page ?: 0
-    val railPage = if (backStack.size > 1 && topRoute >= 3) when (topRoute) {
+    val railPage = if (backStack.size > 1 && topRoute >= 4) when (topRoute) {
         6 -> 0
         7 -> 1
         9 -> 0
         10 -> 0
-        else -> 2
+        else -> 3
     } else selectedTab
     val blurActive = appearance.blurEnabled && android.os.Build.VERSION.SDK_INT >= 33 && isRuntimeShaderSupported()
     val modalBackdrop = if (blurActive) rememberLayerBackdrop() else null
@@ -897,7 +904,7 @@ internal fun SavingsApp(
             expandContentDescription = tr("nav.expand"),
             collapseContentDescription = tr("nav.collapse"),
         ) {
-            listOf(tr("nav.home") to NavIcons[0], tr("account.title") to NavIcons[1], tr("settings.title") to NavIcons[2]).forEachIndexed { index, item ->
+            navItems.forEachIndexed { index, item ->
                 NavigationRailItem(
                     selected = railPage == index,
                     onClick = { navigate(index) },
@@ -951,7 +958,7 @@ internal fun SavingsApp(
               else -> NavSwipeDirection.LeftToRight
           },
       ) { route ->
-        val page = if (route.page >= 3) route.page else selectedTab
+        val page = if (route.page >= 4) route.page else selectedTab
         // Wide layouts keep the content in a centred 880dp column. TopAppBar already applies the
         // display-cutout inset to itself, so the title gutter only needs the centring offset plus
         // whatever the column adds on top of that cutout. Subtracting the cutout keeps the large
@@ -963,17 +970,17 @@ internal fun SavingsApp(
         val barTitlePadding = if (wideLayout) (columnStart - cutoutStart).coerceAtLeast(0.dp)
         else TopAppBarDefaults.TitlePadding
         // A LayerBackdrop has one recording owner. Pager neighbours must not overwrite it.
-        val backdrops = List(if (route.page < 3) 3 else 1) {
+        val backdrops = List(if (route.page < 4) 4 else 1) {
             if (blurActive) rememberLayerBackdrop(backgroundColor = pageBackground) else null
         }
         // The bottom bar samples the pager's stable parent, not an individual page.
         // A page's layer can be detached during tab animation or a rapid second tap.
-        val bottomBackdrop = if (blurActive && !wideLayout && route.page < 3 && !useLiquidBar) {
+        val bottomBackdrop = if (blurActive && !wideLayout && route.page < 4 && !useLiquidBar) {
             rememberLayerBackdrop(backgroundColor = pageBackground)
         } else null
         // The Backdrop implementation needs its own recording owner; the Miuix layers above are not
         // interchangeable with it.
-        val liquidBottomBackdrop = if (blurActive && !wideLayout && route.page < 3 && useLiquidBar) {
+        val liquidBottomBackdrop = if (blurActive && !wideLayout && route.page < 4 && useLiquidBar) {
             rememberLiquidLayerBackdrop {
                 drawRect(pageBackground)
                 drawContent()
@@ -985,7 +992,7 @@ internal fun SavingsApp(
         val navSelectedColor = if (appearance.accentIndex == 0) MiuixTheme.colorScheme.onBackground else accent
         Scaffold(
           bottomBar = {
-            val showBottomBar = !wideLayout && page < 3
+            val showBottomBar = !wideLayout && page < 4
             if (showBottomBar) {
                 StarwishNavigationBar(
                     items = navItems,
@@ -1009,10 +1016,11 @@ internal fun SavingsApp(
           contentWindowInsets = WindowInsets(0, 0, 0, 0),
         ) { padding ->
             val pageContent: @Composable (Int) -> Unit = { displayedPage ->
-        val backdrop = backdrops[if (route.page < 3) displayedPage else 0]
+        val backdrop = backdrops[if (route.page < 4) displayedPage else 0]
         val contentScrollBehavior = MiuixScrollBehavior()
         val topBarScrollState = contentScrollBehavior.state
-        val usesLazyList = displayedPage == 0 || displayedPage == 1 || displayedPage == 9 || displayedPage == 15
+        val usesLazyList = displayedPage == 0 || displayedPage == 1 || displayedPage == 2 ||
+            displayedPage == 9 || displayedPage == 15
         val listState = if (usesLazyList) key(displayedPage) { rememberLazyGridState() } else null
         val pageScrollState = key(displayedPage) { rememberScrollState() }
         val hasTopBarMenu = displayedPage in 6..7 || displayedPage in 9..10 ||
@@ -1049,7 +1057,7 @@ internal fun SavingsApp(
         // The About page carries the demo's OS3 background. Only the platform decides whether it
         // can be drawn; the 模糊与动态效果 toggle starts and stops its animation, as in the demo,
         // so the gradient stays as a still image when the toggle is off.
-        val aboutEffectActive = displayedPage == 3 &&
+        val aboutEffectActive = displayedPage == 16 &&
             android.os.Build.VERSION.SDK_INT >= 33 && isRuntimeShaderSupported()
         // The About page keeps the demo's full-viewport tail, so its scroll range always runs past
         // this distance and the fade can reach zero. On a tall portrait window the trimmed tail
@@ -1067,8 +1075,8 @@ internal fun SavingsApp(
                         aboutGradientGone -> MiuixTheme.colorScheme.surface
                         else -> Color.Transparent
                     },
-                    title = when (displayedPage) { 0 -> tr("app.name"); 1 -> tr("account.title"); 2 -> tr("settings.title"); 4 -> tr("theme.title"); 5 -> tr("settings.import_export"); 6 -> tr("sort.goals_title"); 7 -> tr("sort.accounts_title"); 8 -> tr("settings.developer_options"); 9 -> tr("vault.title"); 10 -> tr("vault.sort_title"); 11 -> tr("theme.font"); 12 -> tr("settings.navigation"); 13 -> tr("settings.quote"); 14 -> tr("about.credits"); 15 -> tr("settings.favorite_quotes"); else -> tr("about.title") },
-                    subtitle = if (displayedPage == 2) versionName else "",
+                    title = when (displayedPage) { 0 -> tr("app.name"); 1 -> tr("account.title"); 2 -> tr("stats.title"); 3 -> tr("settings.title"); 4 -> tr("theme.title"); 5 -> tr("settings.import_export"); 6 -> tr("sort.goals_title"); 7 -> tr("sort.accounts_title"); 8 -> tr("settings.developer_options"); 9 -> tr("vault.title"); 10 -> tr("vault.sort_title"); 11 -> tr("theme.font"); 12 -> tr("settings.navigation"); 13 -> tr("settings.quote"); 14 -> tr("about.credits"); 15 -> tr("settings.favorite_quotes"); else -> tr("about.title") },
+                    subtitle = if (displayedPage == 3) versionName else "",
                     // Miuix's AdaptiveTopAppBar collapses on narrow windows; About is the one
                     // page that always keeps its compact bar because its own hero header is large.
                     expandable = displayedPage != 3 && !wideLayout,
@@ -1079,7 +1087,7 @@ internal fun SavingsApp(
                     scrollBehavior = contentScrollBehavior,
                     titleAlpha = {
                         val base = if (useGlassRail) glassRailState.progress else 1f
-                        if (displayedPage == 3) base * aboutTitleAlpha else base
+                        if (displayedPage == 16) base * aboutTitleAlpha else base
                     },
                     centerObstructionStart = if (useGlassRail && !glassRailState.expanded && glassRailState.collapsedWidth > 0.dp) {
                         glassRailState.collapsedStart
@@ -1191,7 +1199,7 @@ internal fun SavingsApp(
                     }
                 },
                 navigationIcon = {
-                    if (displayedPage >= 3) {
+                    if (displayedPage >= 4) {
                         val backDescription = if (displayedPage == 6 || displayedPage == 9) tr("common.back_to_goals")
                             else if (displayedPage == 10) tr("vault.back")
                             else if (displayedPage == 7) tr("common.back_to_accounts")
@@ -1289,6 +1297,12 @@ internal fun SavingsApp(
                 horizontalArrangement = Arrangement.spacedBy(12.dp)) {
                 fullWidthItem { Spacer(Modifier.height(2.dp)) }
                 when (displayedPage) {
+                    2 -> statisticsPageItems(
+                        report = statsReport,
+                        periodIndex = statsPeriod.ordinal,
+                        onPeriodSelected = { statsPeriodIndex = it },
+                        bannerDecimals = appearance.bannerDecimals,
+                    )
                     0 -> homePageItems(
                         goals = goals,
                         accounts = accounts,
@@ -1409,7 +1423,7 @@ internal fun SavingsApp(
                     row = { id -> accountsById[id]?.let { SortRow(it.name, it.balance, it.currency) } },
                     onPersist = { ids -> saveManualSort(accountSort, SortList.ACCOUNTS, ids) },
                 )
-                2 -> SettingsPage(
+                3 -> SettingsPage(
                     quoteEnabled = quoteEnabled,
                     quoteText = hitokoto,
                     quoteLoading = quoteLoading,
@@ -1436,7 +1450,7 @@ internal fun SavingsApp(
                     onOpenQuote = { navigate(13) },
                     onOpenTheme = { navigate(4) },
                     onOpenBackup = { navigate(5) },
-                    onOpenAbout = { navigate(3) },
+                    onOpenAbout = { navigate(16) },
                     onOpenDeveloperOptions = { navigate(8) },
                 )
                 13 -> QuoteSettingsPage(
@@ -1564,7 +1578,7 @@ internal fun SavingsApp(
                     },
                     onImport = { importLauncher.launch(arrayOf("application/json", "text/*", "application/octet-stream")) },
                 )
-                3 -> AboutPage(
+                16 -> AboutPage(
                     versionName = versionName,
                     updateState = updateState,
                     updateDownload = updateDownload,
@@ -1616,7 +1630,7 @@ internal fun SavingsApp(
         Box(Modifier.fillMaxSize()
             .then(if (bottomBackdrop != null) Modifier.layerBackdrop(bottomBackdrop) else Modifier)
             .then(if (liquidBottomBackdrop != null) Modifier.liquidLayerBackdrop(liquidBottomBackdrop) else Modifier)) {
-                if (route.page >= 3) pageContent(route.page)
+                if (route.page >= 4) pageContent(route.page)
                 else HorizontalPager(
                     state = pagerState,
                     modifier = Modifier.fillMaxSize().pagerGestureOverride(
@@ -1701,10 +1715,9 @@ internal fun SavingsApp(
     }
     }
     if (useGlassRail) {
-        val navItems = listOf(tr("nav.home"), tr("account.title"), tr("settings.title"))
         GlassNavigationRail(
-            items = navItems.mapIndexed { index, label ->
-                GlassNavigationItem(NavIcons[index], label, label,
+            items = navItems.mapIndexed { index, item ->
+                GlassNavigationItem(item.second, item.first, item.first,
                     badge = navBadges[index])
             },
             selectedIndex = railPage,

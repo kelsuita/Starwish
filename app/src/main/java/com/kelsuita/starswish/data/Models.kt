@@ -45,6 +45,18 @@ data class BankAccount(
     val currency: String = CNY,
     /** Free-form note shown under the balance; empty for accounts written before it existed. */
     val note: String = "",
+    /** Balance samples, oldest first. One per local day, at most [AccountHistory.MAX_POINTS]. */
+    val history: List<BalancePoint> = emptyList(),
+)
+
+/**
+ * One balance change. [at] is epoch milliseconds and [balance] is in the account's native minor
+ * units, so history stays meaningful when the account currency is converted for the overview.
+ */
+@Serializable
+data class BalancePoint(
+    val at: Long,
+    val balance: Long,
 )
 
 @Serializable

@@ -409,8 +409,10 @@ class SavingsStore(context: Context) {
     @Synchronized fun importBackup(backup: BackupData) {
         backup.validate()
         val value = backup.appearance
+        val now = System.currentTimeMillis()
         val restoredAccounts = backup.accounts.mapIndexed { i, account ->
-            if (account.createdAt == 0L) account.copy(createdAt = i.toLong() + 1) else account
+            val dated = if (account.createdAt == 0L) account.copy(createdAt = i.toLong() + 1) else account
+            dated.copy(history = AccountHistory.reconcile(null, dated, now))
         }
         val restoredGoals = BannerAggregate.migrate(backup.goals.mapIndexed { i, goal ->
             if (goal.createdAt == 0L) goal.copy(createdAt = i.toLong() + 1) else goal
@@ -516,7 +518,7 @@ class SavingsStore(context: Context) {
                 array.getJSONObject(i).let {
                     BankAccount(it.getString("id"), it.getString("name"), it.getLong("balance"),
                         it.getLong("updatedAt"), it.optString("source", "account.source_manual"), it.optLong("createdAt", i.toLong() + 1),
-                        it.optString("currency", CNY), it.optString("note", ""))
+                        it.optString("currency", CNY), it.optString("note", ""), historyFrom(it))
                 }
             }.getOrNull()
         }
@@ -556,9 +558,8 @@ class SavingsStore(context: Context) {
     }
     @Synchronized internal fun applyWebDavPlan(plan: WebDavImportPlan, updatedAt: Long) {
         val updated = plan.updatedAccounts(accounts(), updatedAt)
-        invalidateAccounts()
-        prefs.edit().putString("accounts", accountsJson(updated).toString())
-            .putBoolean("webdav_connected", true).apply()
+        writeAccounts(updated)
+        prefs.edit().putBoolean("webdav_connected", true).apply()
     }
     @Synchronized fun saveGoal(goal: SavingGoal) {
         require(goal.currency in SavingsCurrencies)
@@ -608,6 +609,20 @@ class SavingsStore(context: Context) {
         }
         editor.apply()
     }
+    /**
+     * Seeds a first balance sample for accounts written before history existed. Idempotent: the
+     * stored list is only rewritten when a point is actually added or pruned.
+     */
+    @Synchronized fun migrateAccountHistory(now: Long = System.currentTimeMillis()) {
+        val current = accounts()
+        val migrated = current.map { account ->
+            account.copy(history = AccountHistory.reconcile(null, account, now))
+        }
+        if (migrated != current) {
+            invalidateAccounts()
+            put("accounts", accountsJson(migrated).toString())
+        }
+    }
     internal fun sortSettings(list: SortList): SortSettings {
         val settings = readSortSettings(list)
         // Older builds stored the vault-only achievement criterion as the home criterion.
@@ -646,9 +661,8 @@ class SavingsStore(context: Context) {
         val current = accounts()
         require(ids.size == current.size && ids.toSet().size == ids.size && ids.toSet() == current.map { it.id }.toSet())
         val byId = current.associateBy { it.id }
-        invalidateAccounts()
-        prefs.edit().putString("accounts", accountsJson(ids.map { byId.getValue(it) }).toString())
-            .writeSortSettings(SortList.ACCOUNTS, settings).apply()
+        writeAccounts(ids.map { byId.getValue(it) })
+        prefs.edit().writeSortSettings(SortList.ACCOUNTS, settings).apply()
     }
 
     private fun SharedPreferences.Editor.writeSortSettings(list: SortList, settings: SortSettings) =
@@ -740,15 +754,20 @@ class SavingsStore(context: Context) {
             if (it.id == account.id) it.copy(balance = candidate.balance, updatedAt = candidate.capturedAt,
                 source = "account.source_xiaoxing") else it
         }
-        invalidateAccounts()
-        prefs.edit().putString("accounts", accountsJson(updated).toString()).remove("candidate").apply()
+        writeAccounts(updated)
+        prefs.edit().remove("candidate").apply()
     }
     private fun readArray(key: String): JSONArray = runCatching { JSONArray(prefs.getString(key, "[]")) }
         .getOrElse { JSONArray() }
     private fun put(key: String, value: String) { prefs.edit().putString(key, value).apply() }
-    private fun writeAccounts(accounts: List<BankAccount>) {
+    private fun writeAccounts(incoming: List<BankAccount>) {
+        val now = System.currentTimeMillis()
+        val previous = accounts().associateBy { it.id }
+        val withHistory = incoming.map { account ->
+            account.copy(history = AccountHistory.reconcile(previous[account.id], account, now))
+        }
         invalidateAccounts()
-        put("accounts", accountsJson(accounts).toString())
+        put("accounts", accountsJson(withHistory).toString())
     }
     private fun favoriteQuoteFrom(o: JSONObject): FavoriteQuote? {
         val text = o.optString("text", "").trim()
@@ -768,7 +787,19 @@ class SavingsStore(context: Context) {
     private fun accountsJson(accounts: List<BankAccount>) = JSONArray().apply {
         accounts.forEach { put(JSONObject().put("id", it.id).put("name", it.name)
             .put("balance", it.balance).put("updatedAt", it.updatedAt).put("source", it.source)
-            .put("createdAt", it.createdAt).put("currency", it.currency).put("note", it.note)) }
+            .put("createdAt", it.createdAt).put("currency", it.currency).put("note", it.note)
+            .put("history", JSONArray().apply { it.history.forEach { point ->
+                put(JSONObject().put("at", point.at).put("balance", point.balance))
+            } })) }
+    }
+
+    private fun historyFrom(o: JSONObject): List<BalancePoint> {
+        val array = o.optJSONArray("history") ?: return emptyList()
+        return (0 until array.length()).mapNotNull { i ->
+            runCatching {
+                array.getJSONObject(i).let { BalancePoint(it.getLong("at"), it.getLong("balance")) }
+            }.getOrNull()
+        }.filter { it.at >= 0 && it.balance in -Money.MAX_CENTS..Money.MAX_CENTS }
     }
     private fun goalJson(goal: SavingGoal) = JSONObject().put("id", goal.id).put("title", goal.title)
         .put("target", goal.target).put("accountIds", JSONArray(goal.accountIds.toList()))

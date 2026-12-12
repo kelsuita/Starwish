@@ -8,6 +8,7 @@ import top.yukonga.miuix.kmp.icon.MiuixIcons
 import top.yukonga.miuix.kmp.icon.symbol.BankCards
 import top.yukonga.miuix.kmp.icon.symbol.ChevronBackward
 import top.yukonga.miuix.kmp.icon.symbol.Close1
+import top.yukonga.miuix.kmp.icon.symbol.DigitalStatistics
 import top.yukonga.miuix.kmp.icon.symbol.Favorites
 import top.yukonga.miuix.kmp.icon.symbol.HomeScreen
 import top.yukonga.miuix.kmp.icon.symbol.Link
@@ -23,6 +24,7 @@ import top.yukonga.miuix.kmp.symbol.toImageVector
 internal val iconBack: ImageVector by lazy { MiuixIcons.Symbol.ChevronBackward.toImageVector() }
 internal val iconBankCards: ImageVector by lazy { MiuixIcons.Symbol.BankCards.toImageVector() }
 internal val iconClose: ImageVector by lazy { MiuixIcons.Symbol.Close1.toImageVector() }
+internal val iconStats: ImageVector by lazy { MiuixIcons.Symbol.DigitalStatistics.toImageVector() }
 internal val iconFavorites: ImageVector by lazy { MiuixIcons.Symbol.Favorites.toImageVector() }
 internal val iconHome: ImageVector by lazy { MiuixIcons.Symbol.HomeScreen.toImageVector() }
 internal val iconLink: ImageVector by lazy { MiuixIcons.Symbol.Link.toImageVector() }

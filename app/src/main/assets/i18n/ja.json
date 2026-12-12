@@ -547,5 +547,20 @@
   "webdav.reread": "WebDAV データを再読み込み",
   "webdav.success": "WebDAV から %s 件の口座残高を更新しました（他の口座は変更なし）",
   "webdav.title": "WebDAV 残高の読み込み",
-  "webdav.url": "アドレス（空欄の場合は Jianguoyun の既定値）"
+  "webdav.url": "アドレス（空欄の場合は Jianguoyun の既定値）",
+  "nav.statistics": "統計",
+  "stats.title": "統計",
+  "stats.total": "現在の合計",
+  "stats.week": "7日",
+  "stats.month": "30日",
+  "stats.quarter": "90日",
+  "stats.year": "1年",
+  "stats.range_change": "期間の変化",
+  "stats.month_change": "今月の増加",
+  "stats.accounts": "口座の変化",
+  "stats.goals": "目標の進捗",
+  "stats.no_accounts": "口座がまだありません。口座を追加して残高を記録すると、ここに推移が表示されます。",
+  "stats.no_goals": "目標金額と連携口座がある目標がまだありません。",
+  "stats.rate_missing": "一部の口座に為替レートがないため、合計に含まれていません。",
+  "stats.chart_description": "残高の推移グラフ"
 }

@@ -109,6 +109,8 @@ class MainActivity : ComponentActivity() {
         // main thread on purpose: the UI must not read goals before the migration finishes, and
         // after the first launch the two flag reads make it a no-op.
         store.migrateGoalLinks()
+        // Give legacy accounts their first balance sample before the statistics page can read them.
+        store.migrateAccountHistory()
         // Older builds downloaded four static Noto files; the serif option now uses one VF file, so
         // free the old copies on the first launch after the upgrade.
         AppFonts.cleanupLegacyNoto(this)

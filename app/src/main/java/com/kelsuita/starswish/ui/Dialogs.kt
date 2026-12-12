@@ -309,6 +309,7 @@ internal fun DialogProgressAction(progress: Float, modifier: Modifier = Modifier
 @Composable fun Symbol(kind: String, color: Color, modifier: Modifier) {
     val icon = when (kind) {
         "star" -> iconFavorites
+        "stats" -> iconStats
         "bank" -> iconBankCards
         "link" -> iconLink
         "update" -> iconSystemUpdate

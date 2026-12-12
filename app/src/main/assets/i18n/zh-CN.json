@@ -547,5 +547,20 @@
   "webdav.reread": "重新读取 WebDAV 数据",
   "webdav.success": "已更新 %s 个账户余额，其余账户保持不变",
   "webdav.title": "WebDAV 余额读取",
-  "webdav.url": "地址（留空使用坚果云默认地址）"
+  "webdav.url": "地址（留空使用坚果云默认地址）",
+  "nav.statistics": "统计",
+  "stats.title": "统计",
+  "stats.total": "当前总额",
+  "stats.week": "7 天",
+  "stats.month": "30 天",
+  "stats.quarter": "90 天",
+  "stats.year": "1 年",
+  "stats.range_change": "区间变化",
+  "stats.month_change": "本月新增",
+  "stats.accounts": "账户变化",
+  "stats.goals": "心愿进度",
+  "stats.no_accounts": "还没有账户。添加账户并记录余额后，这里会显示趋势。",
+  "stats.no_goals": "还没有带目标金额和关联账户的心愿。",
+  "stats.rate_missing": "部分账户缺少汇率，未计入总额。",
+  "stats.chart_description": "余额趋势图"
 }

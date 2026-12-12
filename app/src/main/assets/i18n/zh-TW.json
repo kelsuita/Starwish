@@ -547,5 +547,20 @@
   "webdav.reread": "重新讀取 WebDAV 資料",
   "webdav.success": "已更新 %s 個帳戶餘額，其餘帳戶保持不變",
   "webdav.title": "WebDAV 餘額讀取",
-  "webdav.url": "位址（留空使用堅果雲預設位址）"
+  "webdav.url": "位址（留空使用堅果雲預設位址）",
+  "nav.statistics": "統計",
+  "stats.title": "統計",
+  "stats.total": "目前總額",
+  "stats.week": "7 天",
+  "stats.month": "30 天",
+  "stats.quarter": "90 天",
+  "stats.year": "1 年",
+  "stats.range_change": "區間變化",
+  "stats.month_change": "本月新增",
+  "stats.accounts": "帳戶變化",
+  "stats.goals": "心願進度",
+  "stats.no_accounts": "還沒有帳戶。新增帳戶並記錄餘額後，這裡會顯示趨勢。",
+  "stats.no_goals": "還沒有帶目標金額和關聯帳戶的心願。",
+  "stats.rate_missing": "部分帳戶缺少匯率，未計入總額。",
+  "stats.chart_description": "餘額趨勢圖"
 }
