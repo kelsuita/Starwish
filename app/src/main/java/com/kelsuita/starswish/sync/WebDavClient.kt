@@ -28,25 +28,90 @@ internal class WebDavClient(
     private val http = sharedHttp
 
     /** Newest `.lch` file in the backup folder, following the server's `rel="next"` pages. */
-    suspend fun latestBackup(): WebDavBackup = withContext(Dispatchers.IO) {
+    suspend fun latestBackup(): WebDavBackup = latestBackup(BACKUP_FOLDER, ".lch")
+
+    /** Newest file with [extension] in [folder], following the server's `rel="next"` pages. */
+    suspend fun latestBackup(folder: String, extension: String): WebDavBackup =
+        listBackups(folder, extension).maxByOrNull { it.modified }
+            ?: throw SyncError("webdav.error_no_backup")
+
+    /** Every file with [extension] in [folder], newest first. */
+    suspend fun listBackups(folder: String, extension: String): List<WebDavBackup> = withContext(Dispatchers.IO) {
         val base = URL(normalizeRoot(root))
-        var directory = base.toURI().resolve(BACKUP_FOLDER).toURL()
+        var directory = resolve(base, folder)
         val backups = ArrayList<WebDavBackup>()
         val visited = LinkedHashSet<String>()
         while (visited.add(directory.toString())) {
             if (visited.size > MAX_PAGES) throw SyncError("webdav.error_http", "pages")
             val page = request(directory, "PROPFIND", ALL_PROP, "1")
-            backups += parseBackups(page.body)
+            backups += parseBackups(page.body, extension)
             directory = page.next?.let {
                 URL(directory.toURI().resolve(it).toString()).also { next ->
                     requireSameOrigin(base, next)
                 }
             } ?: break
         }
-        backups.maxByOrNull { it.modified } ?: throw SyncError("webdav.error_no_backup")
+        backups.sortedWith(compareByDescending<WebDavBackup> { it.modified }.thenByDescending { it.name })
     }
 
-    private fun parseBackups(xml: String): List<WebDavBackup> {
+    /** Creates [folder] when it is missing. MKCOL returns 405 when the collection already exists. */
+    suspend fun ensureFolder(folder: String) = withContext(Dispatchers.IO) {
+        val base = URL(normalizeRoot(root))
+        ensureCollection(base, resolve(base, folder))
+    }
+
+    /** Uploads one file, creating [folder] first when necessary. */
+    suspend fun upload(folder: String, name: String, bytes: ByteArray, mediaType: String = "application/octet-stream") =
+        withContext(Dispatchers.IO) {
+            val base = URL(normalizeRoot(root))
+            ensureCollection(base, resolve(base, folder))
+            val target = resolve(base, folder + name)
+            val request = Request.Builder().url(target)
+                .put(bytes.toRequestBody(mediaType.toMediaType()))
+                .header("Authorization", authorization())
+                .header("User-Agent", "Starwish/1.0")
+                .build()
+            http.newCall(request).execute().use { response ->
+                if (!response.isSuccessful) throw httpError(response.code)
+            }
+        }
+
+    /** Deletes one remote file. A file that is already gone is treated as deleted. */
+    suspend fun delete(backup: WebDavBackup) = withContext(Dispatchers.IO) {
+        val base = URL(normalizeRoot(root))
+        val target = resolve(base, backup.href)
+        val request = Request.Builder().url(target)
+            .delete()
+            .header("Authorization", authorization())
+            .header("User-Agent", "Starwish/1.0")
+            .build()
+        http.newCall(request).execute().use { response ->
+            if (response.code == 404 || response.code == 410) return@withContext
+            if (!response.isSuccessful) throw httpError(response.code)
+        }
+    }
+
+    /** Downloads a bounded file into memory. Used by the encrypted backup reader. */
+    suspend fun downloadBytes(backup: WebDavBackup, limit: Long): ByteArray = withContext(Dispatchers.IO) {
+        if (backup.length > limit) throw SyncError("webdav.error_download")
+        val base = URL(normalizeRoot(root))
+        val url = resolve(base, backup.href)
+        val request = Request.Builder().url(url).header("Authorization", authorization()).get().build()
+        http.newCall(request).execute().use { response ->
+            if (!response.isSuccessful) throw httpError(response.code)
+            response.body.byteStream().use { input ->
+                val bytes = readLimited(input, limit)
+                if (backup.length > 0 && bytes.size.toLong() != backup.length) throw SyncError("webdav.error_download")
+                bytes
+            }
+        }
+    }
+
+    private fun httpError(code: Int): SyncError =
+        if (code == 401 || code == 403) SyncError("webdav.error_auth")
+        else SyncError("webdav.error_http", code.toString())
+
+    private fun parseBackups(xml: String, extension: String): List<WebDavBackup> {
         // Android's built-in parser rejects the usual JAXP hardening features, so refuse a DTD
         // outright and never expand entity references instead of relying on those features.
         if (xml.contains("<!DOCTYPE", ignoreCase = true)) throw SyncError("webdav.error_http", "doctype")
@@ -77,7 +142,7 @@ internal class WebDavClient(
                 ?: 0
             if (isCollection > 0) return@mapNotNull null
             val name = Uri.decode(href.substringAfterLast('/'))
-            if (!name.endsWith(".lch", ignoreCase = true)) return@mapNotNull null
+            if (!name.endsWith(extension, ignoreCase = true)) return@mapNotNull null
             val modified = prop.getElementsByTagNameNS(DAV_NS, "getlastmodified").item(0)?.textContent.orEmpty()
             val length = prop.getElementsByTagNameNS(DAV_NS, "getcontentlength").item(0)?.textContent
                 ?.toLongOrNull() ?: 0L
@@ -93,13 +158,10 @@ internal class WebDavClient(
         // limit below still bounds the download.
         if (backup.length > MAX_BACKUP_BYTES) throw SyncError("webdav.error_download")
         val base = URL(normalizeRoot(root))
-        val url = base.toURI().resolve(URI(backup.href)).toURL()
-        if (url.protocol != base.protocol || !url.host.equals(base.host, true) || url.port != base.port) {
-            throw SyncError("webdav.error_host")
-        }
+        val url = resolve(base, backup.href)
         val request = Request.Builder().url(url).header("Authorization", authorization()).get().build()
         http.newCall(request).execute().use { response ->
-            if (!response.isSuccessful) throw SyncError("webdav.error_http", response.code.toString())
+            if (!response.isSuccessful) throw httpError(response.code)
             val body = response.body ?: throw SyncError("webdav.error_download")
             body.byteStream().use { input ->
                 output.outputStream().use { out ->
@@ -133,7 +195,7 @@ internal class WebDavClient(
                 else SyncError("webdav.error_http", response.code.toString())
             }
             val body = response.body ?: throw SyncError("webdav.error_http", response.code.toString())
-            val text = readLimited(body.byteStream(), MAX_DAV_XML_BYTES)
+            val text = readLimited(body.byteStream(), MAX_DAV_XML_BYTES.toLong())
                 .toString(Charsets.UTF_8).takeIf { it.isNotBlank() }
                 ?: throw SyncError("webdav.error_http", response.code.toString())
             return DavPage(text, nextLink(response.header("Link")))
@@ -160,9 +222,9 @@ internal class WebDavClient(
     private fun authorization() = "Basic " + Base64.getEncoder()
         .encodeToString("$username:$password".toByteArray(Charsets.UTF_8))
 
-    private fun readLimited(input: java.io.InputStream, limit: Int): ByteArray {
+    private fun readLimited(input: java.io.InputStream, limit: Long): ByteArray {
         input.use { stream ->
-            val output = ByteArrayOutputStream(minOf(limit, 8192))
+            val output = ByteArrayOutputStream(minOf(limit, 8192L).toInt())
             val buffer = ByteArray(8192)
             var total = 0
             while (true) {
@@ -173,6 +235,24 @@ internal class WebDavClient(
                 output.write(buffer, 0, count)
             }
             return output.toByteArray()
+        }
+    }
+
+    private fun resolve(base: URL, relative: String): URL {
+        val url = base.toURI().resolve(relative).toURL()
+        requireSameOrigin(base, url)
+        return url
+    }
+
+    private fun ensureCollection(base: URL, directory: URL) {
+        val request = Request.Builder().url(directory)
+            .method("MKCOL", ByteArray(0).toRequestBody())
+            .header("Authorization", authorization())
+            .header("User-Agent", "Starwish/1.0")
+            .build()
+        http.newCall(request).execute().use { response ->
+            // 405 means the collection already exists; a 2xx response means it was created.
+            if (response.code !in 200..299 && response.code != 405) throw httpError(response.code)
         }
     }
 

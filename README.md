@@ -104,6 +104,13 @@ settings page. Settings are stored on the device and survive restarts.
 - Backups are plain-text files containing account names and balances, so store them safely; up to 1 MB is supported
 - Temporary read requests, pending balances and accessibility permissions are not included; permissions must be enabled again on a new device
 
+### WebDAV backup
+
+- Entry point: "Settings → Backup → Import and export → Cloud backup → WebDAV backup"
+- Uploads an encrypted copy to a WebDAV folder and keeps the newest 30 files; the server, account and encryption password are configured on that page
+- Restore lists the remote backups and imports the selected one through the normal replacement confirmation
+- Automatic backup runs once a day and catches up when the app is opened; the WebDAV credentials and encryption password stay on this device and are not part of the JSON backup
+
 ## Privacy and data
 
 - All goal and account data stays in the app's private storage on the device: no account, no login, no ads, no analytics SDK

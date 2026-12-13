@@ -33,6 +33,7 @@ import com.kelsuita.starswish.data.tr
 import com.kelsuita.starswish.data.FontDownloads
 import com.kelsuita.starswish.data.Languages
 import com.kelsuita.starswish.data.SavingsStore
+import com.kelsuita.starswish.sync.WebDavBackupScheduler
 import com.kelsuita.starswish.sync.XiaoxingAccessibilityService
 import com.kelsuita.starswish.ui.LocalBannerFont
 import com.kelsuita.starswish.ui.LocalBaseTextStyles
@@ -80,6 +81,9 @@ class MainActivity : ComponentActivity() {
     override fun onResume() {
         super.onResume()
         AppForeground.resumed = true
+        // The process can stay alive for days, so the daily catch-up is checked whenever the
+        // app comes back to the foreground, not only when a new process starts.
+        WebDavBackupScheduler.ensure(this, SavingsStore(this))
         revision++
     }
     override fun onPause() {

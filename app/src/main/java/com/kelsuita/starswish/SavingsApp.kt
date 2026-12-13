@@ -1114,7 +1114,7 @@ internal fun SavingsApp(
                         aboutGradientGone -> MiuixTheme.colorScheme.surface
                         else -> Color.Transparent
                     },
-                    title = when (displayedPage) { 0 -> tr("app.name"); 1 -> tr("account.title"); 2 -> tr("stats.title"); 3 -> tr("settings.title"); 4 -> tr("theme.title"); 5 -> tr("settings.import_export"); 6 -> tr("sort.goals_title"); 7 -> tr("sort.accounts_title"); 8 -> tr("settings.developer_options"); 9 -> tr("vault.title"); 10 -> tr("vault.sort_title"); 11 -> tr("theme.font"); 12 -> tr("settings.navigation"); 13 -> tr("settings.quote"); 14 -> tr("about.credits"); 15 -> tr("settings.favorite_quotes"); 17 -> tr("notify.title"); 18 -> goals.firstOrNull { it.id == detailGoalId }?.title ?: tr("goal.detail_title"); else -> tr("about.title") },
+                    title = when (displayedPage) { 0 -> tr("app.name"); 1 -> tr("account.title"); 2 -> tr("stats.title"); 3 -> tr("settings.title"); 4 -> tr("theme.title"); 5 -> tr("settings.import_export"); 19 -> tr("backup.webdav_title"); 6 -> tr("sort.goals_title"); 7 -> tr("sort.accounts_title"); 8 -> tr("settings.developer_options"); 9 -> tr("vault.title"); 10 -> tr("vault.sort_title"); 11 -> tr("theme.font"); 12 -> tr("settings.navigation"); 13 -> tr("settings.quote"); 14 -> tr("about.credits"); 15 -> tr("settings.favorite_quotes"); 17 -> tr("notify.title"); 18 -> goals.firstOrNull { it.id == detailGoalId }?.title ?: tr("goal.detail_title"); else -> tr("about.title") },
                     subtitle = if (displayedPage == 3) versionName else "",
                     // Miuix's AdaptiveTopAppBar collapses on narrow windows; About is the one
                     // page that always keeps its compact bar because its own hero header is large.
@@ -1666,10 +1666,21 @@ internal fun SavingsApp(
                 )
                 5 -> BackupPage(
                     busy = backupBusy,
+                    webDavConfigured = store.webDavBackupConfigured(),
+                    webDavLastAt = store.webDavBackupLastAt(),
                     onExport = {
                         exportLauncher.launch("starswish-backup-${SimpleDateFormat("yyyyMMdd-HHmmss", Locale.ROOT).format(Date())}.json")
                     },
                     onImport = { importLauncher.launch(arrayOf("application/json", "text/*", "application/octet-stream")) },
+                    onOpenWebDav = { navigate(19) },
+                )
+                19 -> WebDavBackupPage(
+                    store = store,
+                    onRestoreBackup = { backup ->
+                        pendingBackupJson = backup.toJson()
+                        importVisible = true
+                    },
+                    onNotice = ::notifyShort,
                 )
                 16 -> AboutPage(
                     versionName = versionName,

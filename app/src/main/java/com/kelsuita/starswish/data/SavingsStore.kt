@@ -17,11 +17,14 @@ internal enum class SortList(val key: String) {
     GOALS("goal_sort"), VAULT("vault_sort"), ACCOUNTS("account_sort"),
 }
 
+data class WebDavBackupFailure(val key: String, val arg: String?)
+
 /** One private preference file. Writes update memory immediately and flush to disk asynchronously. */
 class SavingsStore(context: Context) {
     companion object {
         /** Hard cap enforced by [saveAccount]; the WebDAV picker checks it before creating accounts. */
         const val MAX_ACCOUNTS = 50
+        private const val WEBDAV_BACKUP_INTERVAL_MS = 24L * 60 * 60 * 1000
         // The activity and the accessibility service each own a store for the same file, so the
         // parsed lists are cached once per process and whichever instance writes drops them.
         private val CacheLock = Any()
@@ -82,6 +85,47 @@ class SavingsStore(context: Context) {
         if (credentialsChanged) editor.putBoolean("webdav_connected", false)
         editor.apply()
     }
+    fun webDavBackupEnabled(): Boolean = prefs.getBoolean("webdav_backup_enabled", false)
+    fun setWebDavBackupEnabled(enabled: Boolean) {
+        prefs.edit().putBoolean("webdav_backup_enabled", enabled).apply()
+    }
+    fun webDavBackupUrl(): String = prefs.getString("webdav_backup_url", "").orEmpty()
+    fun webDavBackupAccount(): String = prefs.getString("webdav_backup_account", "").orEmpty()
+    fun encryptedWebDavBackupPassword(): String = prefs.getString("webdav_backup_password", "").orEmpty()
+    fun encryptedWebDavBackupSecret(): String = prefs.getString("webdav_backup_secret", "").orEmpty()
+    fun webDavBackupConfigured(): Boolean =
+        webDavBackupUrl().isNotBlank() && webDavBackupAccount().isNotBlank() &&
+            encryptedWebDavBackupPassword().isNotBlank() && encryptedWebDavBackupSecret().isNotBlank()
+    fun saveWebDavBackupSettings(url: String, account: String, encryptedPassword: String, encryptedSecret: String) {
+        prefs.edit()
+            .putString("webdav_backup_url", url.trim())
+            .putString("webdav_backup_account", account.trim())
+            .putString("webdav_backup_password", encryptedPassword)
+            .putString("webdav_backup_secret", encryptedSecret)
+            .apply()
+    }
+    fun webDavBackupLastAt(): Long = prefs.getLong("webdav_backup_last_at", 0L)
+    fun setWebDavBackupLastAt(at: Long) {
+        prefs.edit().putLong("webdav_backup_last_at", at).apply()
+    }
+    fun webDavBackupLastFailure(): WebDavBackupFailure? {
+        val key = prefs.getString("webdav_backup_error_key", "").orEmpty()
+        return key.takeIf { it.isNotBlank() }?.let {
+            WebDavBackupFailure(it, prefs.getString("webdav_backup_error_arg", null))
+        }
+    }
+    fun setWebDavBackupFailure(key: String, arg: String? = null) {
+        prefs.edit()
+            .putString("webdav_backup_error_key", key)
+            .apply { if (arg == null) remove("webdav_backup_error_arg") else putString("webdav_backup_error_arg", arg) }
+            .apply()
+    }
+    fun clearWebDavBackupFailure() {
+        prefs.edit().remove("webdav_backup_error_key").remove("webdav_backup_error_arg").apply()
+    }
+    fun webDavBackupDue(now: Long = System.currentTimeMillis()): Boolean =
+        webDavBackupEnabled() && webDavBackupConfigured() &&
+            (webDavBackupLastAt() <= 0L || now - webDavBackupLastAt() >= WEBDAV_BACKUP_INTERVAL_MS)
 
     fun hitokoto(): String? = prefs.getString("hitokoto", null)
     fun hitokotoAuthor(): String? = prefs.getString("hitokoto_author", null)
