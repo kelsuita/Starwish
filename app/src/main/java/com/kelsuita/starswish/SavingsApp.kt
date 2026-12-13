@@ -1127,7 +1127,12 @@ internal fun SavingsApp(
         // The stock palette's primary is Miuix blue. In the default theme the selected tab stays
         // neutral instead, so the bottom bar matches the rest of the chrome (this reads as black in
         // the light theme and white in the dark one). Other accents keep colouring the selection.
-        val navSelectedColor = if (appearance.accentIndex == 0) MiuixTheme.colorScheme.onBackground else accent
+        // The liquid bar is the exception: its pill refracts a hidden layer tinted with this colour
+        // (LiquidBottomTabs), so a neutral tint is indistinguishable from the unselected icons and
+        // the selection stops reading as selected. It always carries primary instead.
+        val navSelectedColor = if (appearance.accentIndex == 0 && !useLiquidBar) {
+            MiuixTheme.colorScheme.onBackground
+        } else accent
         Scaffold(
           bottomBar = {
             val showBottomBar = !wideLayout && page < 4
