@@ -714,18 +714,21 @@ internal fun ColumnScope.ThemeSettingsPage(
                 enter = fadeIn() + expandVertically(expandFrom = Alignment.Top),
                 exit = fadeOut() + shrinkVertically(shrinkTowards = Alignment.Top),
             ) {
+                // One filtered list feeds the options, the selection and the write-back; indexing
+                // the unfiltered goals here would pick the wrong wish once any wish is archived.
+                val bannerGoals = goals.filter { !it.archived }
                 GlassDropdownPreference(backdrop = modalBackdrop, title = tr("home.banner_goal"),
-                    items = listOf(tr("theme.auto"), tr("theme.all_goals")) + goals.filter { !it.archived }.map { it.title },
+                    items = listOf(tr("theme.auto"), tr("theme.all_goals")) + bannerGoals.map { it.title },
                     selectedIndex = when {
                         appearance.bannerAllGoals -> 1
-                        else -> goals.filter { !it.archived }.indexOfFirst { it.id == appearance.featuredGoalId }
+                        else -> bannerGoals.indexOfFirst { it.id == appearance.featuredGoalId }
                             .let { if (it < 0) 0 else it + 2 }
                     },
                     onSelectedIndexChange = { value ->
                         onUpdateAppearance {
                             copy(
                                 bannerAllGoals = value == 1,
-                                featuredGoalId = if (value >= 2) goals[value - 2].id else "",
+                                featuredGoalId = if (value >= 2) bannerGoals[value - 2].id else "",
                             )
                         }
                     })
