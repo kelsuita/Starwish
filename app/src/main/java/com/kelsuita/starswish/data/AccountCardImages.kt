@@ -174,12 +174,14 @@ object AccountCardImages {
     }.getOrNull()
 
     private fun writeAtomically(file: File, bitmap: Bitmap) {
-        val temp = File(file.parentFile, file.name + ".tmp")
+        // A unique temp name per call: two concurrent saves of the same card must not share one
+        // .tmp file and interleave their PNG bytes.
+        val temp = File.createTempFile(file.name, ".tmp", file.parentFile)
         runCatching {
             temp.outputStream().use { out -> bitmap.compress(Bitmap.CompressFormat.PNG, 100, out) }
             if (!temp.renameTo(file)) {
                 file.delete()
-                temp.renameTo(file)
+                if (!temp.renameTo(file)) temp.delete()
             }
         }.onFailure { temp.delete() }
     }
