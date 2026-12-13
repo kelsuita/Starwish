@@ -8,6 +8,7 @@ import androidx.compose.foundation.layout.ColumnScope
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableIntStateOf
 import androidx.compose.runtime.mutableStateOf
@@ -40,11 +41,30 @@ import com.kelsuita.starswish.ui.StatusPill
 import com.kelsuita.starswish.ui.TrendChart
 import com.kelsuita.starswish.ui.dateLabel
 import com.kelsuita.starswish.ui.progressAccent
+import kotlinx.coroutines.delay
 import top.yukonga.miuix.kmp.basic.Card
 import top.yukonga.miuix.kmp.basic.Text
 import top.yukonga.miuix.kmp.preference.ArrowPreference
 import top.yukonga.miuix.kmp.theme.MiuixTheme
+import java.time.Duration
 import java.time.LocalDate
+import java.time.LocalDateTime
+
+/**
+ * Today's date as observable state: a page left open across midnight must recompute its deadline
+ * plan instead of keeping yesterday's remaining days.
+ */
+@Composable
+private fun rememberToday(): LocalDate {
+    var today by remember { mutableStateOf(LocalDate.now()) }
+    LaunchedEffect(today) {
+        val now = LocalDateTime.now()
+        val toMidnight = Duration.between(now, now.toLocalDate().plusDays(1).atStartOfDay()).toMillis()
+        delay(toMidnight + 1_000)
+        today = LocalDate.now()
+    }
+    return today
+}
 
 /**
  * The full detail page for one wish, structured into four cohesive Miuix cards:
@@ -71,7 +91,7 @@ internal fun ColumnScope.GoalDetailPage(
     val shownSaved = if (goal.archived && hasTarget) goal.target else goal.convertedSaved(accounts, rates)
     val planSaved = shownSaved ?: 0L
     val linked = accounts.filter { it.id in goal.accountIds }
-    val today = LocalDate.now()
+    val today = rememberToday()
     val deadlineDate = remember(goal.deadline) {
         runCatching { LocalDate.parse(goal.deadline) }.getOrNull()
     }
