@@ -279,7 +279,8 @@ import top.yukonga.miuix.kmp.theme.ThemePaletteStyle
         CurrencyPreference(currency, tr("currency.goal")) {
             if (currency != it) {
                 currency = it
-                amountState.edit { replace(0, length, "") }
+                // Keep the typed number: switching the unit must not silently discard the
+                // amount. Saving re-validates the decimals against the new currency.
                 amountError = ""
             }
         }
