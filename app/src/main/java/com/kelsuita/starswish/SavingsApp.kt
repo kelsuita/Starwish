@@ -319,7 +319,8 @@ internal fun SavingsApp(
     // switching tabs never changes what another list is showing.
     var homeTag by rememberSaveable { mutableStateOf<String?>(null) }
     var vaultTag by rememberSaveable { mutableStateOf<String?>(null) }
-    var statsTag by rememberSaveable { mutableStateOf<String?>(null) }
+    var statsGoalTag by rememberSaveable { mutableStateOf<String?>(null) }
+    var statsAccountTag by rememberSaveable { mutableStateOf<String?>(null) }
     var accountTag by rememberSaveable { mutableStateOf<String?>(null) }
     var goalEditor by rememberSaveable { mutableStateOf(false) }
     var notificationSettings by remember { mutableStateOf(store.notificationSettings()) }
@@ -433,13 +434,18 @@ internal fun SavingsApp(
     val vaultTags = remember(allTags, goals) {
         allTags.filter { tag -> goals.any { it.archived && GoalTags.matches(it, tag) } }
     }
-    val statsTags = remember(allTags, goals) {
+    val statsGoalTags = remember(allTags, goals) {
         allTags.filter { tag ->
             goals.any { !it.archived && it.target > 0L && it.accountIds.isNotEmpty() && GoalTags.matches(it, tag) }
         }
     }
-    val goalsInStatsTag = remember(goals, statsTag) {
-        statsTag?.let { tag -> goals.filter { GoalTags.matches(it, tag) }.mapTo(HashSet()) { it.id } }
+    // Every account appears in the statistics account section, so its chip row uses the whole pool.
+    val statsAccountTags = allAccountTags
+    val goalsInStatsTag = remember(goals, statsGoalTag) {
+        statsGoalTag?.let { tag -> goals.filter { GoalTags.matches(it, tag) }.mapTo(HashSet()) { it.id } }
+    }
+    val accountsInStatsTag = remember(accounts, statsAccountTag) {
+        statsAccountTag?.let { tag -> accounts.filter { AccountTags.matches(it, tag) }.mapTo(HashSet()) { it.id } }
     }
     // Deleting the last wish that carried a tag removes it from the chip row; a filter left
     // pointing at it would hide every card and look like an empty list.
@@ -449,11 +455,12 @@ internal fun SavingsApp(
     LaunchedEffect(vaultTags) {
         if (vaultTag != null && vaultTag !in vaultTags) vaultTag = null
     }
-    LaunchedEffect(statsTags) {
-        if (statsTag != null && statsTag !in statsTags) statsTag = null
+    LaunchedEffect(statsGoalTags) {
+        if (statsGoalTag != null && statsGoalTag !in statsGoalTags) statsGoalTag = null
     }
     LaunchedEffect(allAccountTags) {
         if (accountTag != null && accountTag !in allAccountTags) accountTag = null
+        if (statsAccountTag != null && statsAccountTag !in allAccountTags) statsAccountTag = null
     }
     // A milestone notification opens the wish it belongs to; the detail route is a pushed page so
     // back returns to the tab the user came from.
@@ -1446,9 +1453,13 @@ internal fun SavingsApp(
                         periodIndex = statsPeriod.ordinal,
                         onPeriodSelected = { statsPeriodIndex = it },
                         bannerDecimals = appearance.bannerDecimals,
-                        allTags = statsTags,
-                        selectedTag = statsTag,
-                        onSelectTag = { statsTag = it },
+                        accountTags = statsAccountTags,
+                        selectedAccountTag = statsAccountTag,
+                        onSelectAccountTag = { statsAccountTag = it },
+                        accountsInTag = accountsInStatsTag,
+                        goalTags = statsGoalTags,
+                        selectedGoalTag = statsGoalTag,
+                        onSelectGoalTag = { statsGoalTag = it },
                         goalsInTag = goalsInStatsTag,
                         onOpenGoal = { id -> detailGoalId = id; navigate(18) },
                         onOpenAccount = { id -> detailAccountId = id; navigate(20) },

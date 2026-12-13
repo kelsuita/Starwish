@@ -7,6 +7,7 @@ import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.fillMaxWidth
+import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.lazy.grid.LazyGridScope
 import androidx.compose.runtime.Composable
 import androidx.compose.ui.Alignment
@@ -54,9 +55,13 @@ internal fun LazyGridScope.statisticsPageItems(
     periodIndex: Int,
     onPeriodSelected: (Int) -> Unit,
     bannerDecimals: Int,
-    allTags: List<String>,
-    selectedTag: String?,
-    onSelectTag: (String?) -> Unit,
+    accountTags: List<String>,
+    selectedAccountTag: String?,
+    onSelectAccountTag: (String?) -> Unit,
+    accountsInTag: Set<String>?,
+    goalTags: List<String>,
+    selectedGoalTag: String?,
+    onSelectGoalTag: (String?) -> Unit,
     goalsInTag: Set<String>?,
     onOpenGoal: (String) -> Unit,
     onOpenAccount: (String) -> Unit,
@@ -68,32 +73,39 @@ internal fun LazyGridScope.statisticsPageItems(
             onSelect = onPeriodSelected,
         )
     }
-    if (allTags.isNotEmpty()) {
-        // Sits directly under the period switcher: both narrow the page, and the account numbers
-        // below stay untouched because an account itself has no tags.
-        fullWidthItem(key = "stats_tags") {
-            TagFilterRow(tags = allTags, selected = selectedTag, onSelect = onSelectTag)
-        }
-    }
     fullWidthItem(key = "stats_overview") {
         StandaloneCardItem { StatsOverview(report) }
     }
     fullWidthItem(key = "stats_accounts") {
         CardSection(title = tr("stats.accounts")) {
-            if (report.accounts.isEmpty()) {
-                Panel { Note(tr("stats.no_accounts")) }
+            // Each section owns its filter: account tags narrow the account list only, wish tags
+            // narrow the wish list only, so the two selections never interfere.
+            if (accountTags.isNotEmpty()) {
+                TagFilterRow(tags = accountTags, selected = selectedAccountTag, onSelect = onSelectAccountTag,
+                    modifier = Modifier.padding(bottom = 8.dp))
+            }
+            val accounts = accountsInTag?.let { ids -> report.accounts.filter { it.id in ids } } ?: report.accounts
+            if (accounts.isEmpty()) {
+                Panel {
+                    Note(if (report.accounts.isEmpty()) tr("stats.no_accounts")
+                    else tr("account.tag_filter_empty", selectedAccountTag.orEmpty()))
+                }
             } else {
-                StatsAccountCard(report, onOpenAccount)
+                StatsAccountCard(accounts, onOpenAccount)
             }
         }
     }
     fullWidthItem(key = "stats_goals") {
         CardSection(title = tr("stats.goals")) {
+            if (goalTags.isNotEmpty()) {
+                TagFilterRow(tags = goalTags, selected = selectedGoalTag, onSelect = onSelectGoalTag,
+                    modifier = Modifier.padding(bottom = 8.dp))
+            }
             val goals = goalsInTag?.let { ids -> report.goals.filter { it.id in ids } } ?: report.goals
             if (goals.isEmpty()) {
                 Panel {
                     Note(if (report.goals.isEmpty()) tr("stats.no_goals")
-                    else tr("tag.filter_empty", selectedTag.orEmpty()))
+                    else tr("tag.filter_empty", selectedGoalTag.orEmpty()))
                 }
             } else {
                 StatsGoalCard(goals, bannerDecimals, onOpenGoal)
@@ -182,9 +194,9 @@ private fun StatsOverview(report: StatsReport) {
 }
 
 @Composable
-private fun StatsAccountCard(report: StatsReport, onOpenAccount: (String) -> Unit) {
+private fun StatsAccountCard(accounts: List<StatsAccountDelta>, onOpenAccount: (String) -> Unit) {
     Card(Modifier.fillMaxWidth(), cornerRadius = AppCardRadius) {
-        report.accounts.forEach { account -> AccountRow(account) { onOpenAccount(account.id) } }
+        accounts.forEach { account -> AccountRow(account) { onOpenAccount(account.id) } }
     }
 }
 
