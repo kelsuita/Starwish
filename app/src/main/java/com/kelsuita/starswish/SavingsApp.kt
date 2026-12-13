@@ -185,9 +185,18 @@ internal fun SavingsApp(
     val accountSortQueue = remember { SortWriteQueue(scope) }
     val vaultSortQueue = remember { SortWriteQueue(scope) }
     var navigationJob by remember { mutableStateOf<Job?>(null) }
-    var requestedTab by remember { mutableStateOf<Int?>(null) }
+    // Selection coordinator (Miuix intent lock): a click sets the tab synchronously and holds the
+    // lock while the guarded animation runs; otherwise the highlight follows the settled
+    // currentPage, never the predictive targetPage that oscillates during drags and flings.
+    var tabGeneration by remember { mutableIntStateOf(0) }
+    var isNavigatingTab by remember { mutableStateOf(false) }
+    var selectedTab by remember { mutableIntStateOf(pagerState.currentPage) }
     var navBarInteracting by remember { mutableStateOf(false) }
-    val selectedTab = requestedTab ?: pagerState.targetPage
+    LaunchedEffect(pagerState) {
+        snapshotFlow { pagerState.currentPage }.collect { page ->
+            if (!isNavigatingTab) selectedTab = page
+        }
+    }
     // Compact/medium/expanded breakpoints follow the Miuix adaptive shell: phones keep the
     // bottom bar, landscape phones and tablets switch to a side rail, and the widest windows
     // expand the rail. Content stays centred instead of stretching across a large window.
@@ -293,13 +302,21 @@ internal fun SavingsApp(
         }
         else {
             while (backStack.size > 1) backStack.removeLastOrNull()
+            val token = ++tabGeneration
             navigationJob?.cancel()
-            requestedTab = page
+            selectedTab = page
+            isNavigatingTab = true
             navigationJob = scope.launch {
                 try {
                     pagerState.springAnimateToPage(page)
                 } finally {
-                    if (navigationJob === coroutineContext[Job]) requestedTab = null
+                    // A stale cancelled job must never unlock a newer request. A user swipe takes
+                    // over the scroll mutex and cancels this job, which releases the lock here.
+                    if (token == tabGeneration) {
+                        isNavigatingTab = false
+                        selectedTab = pagerState.currentPage
+                        navigationJob = null
+                    }
                 }
             }
         }
