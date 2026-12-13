@@ -2,6 +2,10 @@ package com.kelsuita.starswish.data
 
 import android.content.Context
 import android.content.Intent
+import android.content.pm.ApplicationInfo
+import android.content.pm.PackageInfo
+import android.content.pm.PackageManager
+import android.content.pm.Signature
 import android.net.Uri
 import android.os.Build
 import android.provider.Settings
@@ -189,6 +193,28 @@ object AppUpdates {
     private fun updatesDir(context: Context): File =
         File(context.cacheDir, UpdatesDirName).apply { mkdirs() }
 
+    /** GET_SIGNING_CERTIFICATES on API 28+, the legacy flag on the two versions below it. */
+    private fun signingFlags(): Int =
+        if (Build.VERSION.SDK_INT >= 28) PackageManager.GET_SIGNING_CERTIFICATES
+        else PackageManager.GET_SIGNATURES
+
+    private fun signaturesOf(info: PackageInfo): Set<Signature> =
+        if (Build.VERSION.SDK_INT >= 28) {
+            info.signingInfo?.apkContentsSigners?.toSet().orEmpty()
+        } else {
+            @Suppress("DEPRECATION")
+            info.signatures?.toSet().orEmpty()
+        }
+
+    /** True when [info] carries exactly the signing certificates of the installed app. */
+    private fun signedLikeInstalled(context: Context, info: PackageInfo): Boolean {
+        val installed = runCatching {
+            context.packageManager.getPackageInfo(context.packageName, signingFlags())
+        }.getOrNull() ?: return false
+        val expected = signaturesOf(installed)
+        return expected.isNotEmpty() && expected == signaturesOf(info)
+    }
+
     internal fun updateFileName(release: ReleaseInfo): String =
         "starwish-" + release.tagName.replace(Regex("[^A-Za-z0-9._-]"), "_") + ".apk"
 
@@ -289,9 +315,16 @@ object AppUpdates {
                         if (written < MinApkBytes) throw IOException("apk too small")
                     }
                 }
-                val info = context.packageManager.getPackageArchiveInfo(temp.path, 0)
+                val info = context.packageManager.getPackageArchiveInfo(temp.path, signingFlags())
                 if (info == null || info.packageName != context.packageName) {
                     throw IOException("not a Starwish package")
+                }
+                // A release install only accepts an APK signed with its own certificate, so a
+                // tampered asset cannot ride the update channel. Debuggable development builds
+                // keep accepting the release key so the flow stays testable.
+                val debuggable = (context.applicationInfo.flags and ApplicationInfo.FLAG_DEBUGGABLE) != 0
+                if (!debuggable && !signedLikeInstalled(context, info)) {
+                    throw IOException("apk signer mismatch")
                 }
                 if (!temp.renameTo(target)) throw IOException("cannot store apk")
             } catch (error: Throwable) {
