@@ -101,6 +101,7 @@ import kotlinx.serialization.Serializable
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Job
 import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.SupervisorJob
 import kotlinx.coroutines.withContext
 import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.launch
@@ -201,7 +202,9 @@ class SortWriteQueue(private val scope: CoroutineScope, private val delayMillis:
 
     /** Runs the pending write immediately on page exit. */
     fun flush() {
-        take()?.let { work -> scope.launch { work() } }
+        // Page exit can coincide with the whole composition going away (rotation, recreation);
+        // the composition scope is cancelled by then, so the flush runs on a process-level one.
+        take()?.let { work -> FlushScope.launch { work() } }
     }
 
     /** Invalidates a delayed write when a newer explicit operation takes ownership. */
@@ -217,6 +220,10 @@ class SortWriteQueue(private val scope: CoroutineScope, private val delayMillis:
         job?.cancel()
         job = null
         return work
+    }
+
+    private companion object {
+        val FlushScope = CoroutineScope(SupervisorJob() + Dispatchers.Main.immediate)
     }
 }
 
