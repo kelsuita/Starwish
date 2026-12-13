@@ -101,6 +101,8 @@ internal fun CardImageSheet(
     }
 
     fun save() {
+        // One save at a time: repeated taps must not launch parallel ensure() writes.
+        if (saving) return
         if (url.isEmpty() || !AccountCardImages.isSupported(url)) {
             error = tr("account.card_image_invalid")
             return
