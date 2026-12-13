@@ -16,6 +16,7 @@ import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
 import com.kelsuita.starswish.data.CNY
+import com.kelsuita.starswish.data.Languages
 import com.kelsuita.starswish.data.Money
 import com.kelsuita.starswish.data.StatsAccountDelta
 import com.kelsuita.starswish.data.StatsGoalDelta
@@ -267,7 +268,12 @@ private fun changeColor(amount: Long): Color = when {
 private fun signedMoney(amount: Long, currency: String): String =
     if (amount > 0L) "+" + Money.display(amount, currency) else Money.display(amount, currency)
 
-private fun signedPercent(points: Double): String = when {
-    points > 0.0 -> "+" + String.format(Locale.getDefault(), "%.1f%%", points)
-    else -> String.format(Locale.getDefault(), "%.1f%%", points)
+private fun signedPercent(points: Double): String {
+    // Follow the app language, not the device locale, like the other formatted numbers.
+    val pack = Languages.current.pack
+    val locale = if (pack.isEmpty()) Locale.getDefault() else Locale.forLanguageTag(pack)
+    return when {
+        points > 0.0 -> "+" + String.format(locale, "%.1f%%", points)
+        else -> String.format(locale, "%.1f%%", points)
+    }
 }
