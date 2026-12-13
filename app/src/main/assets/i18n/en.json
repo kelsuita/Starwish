@@ -684,8 +684,6 @@
   "account.detail_trend_description": "Balance trend chart",
   "account.detail_goals": "Wishes using this account",
   "account.detail_no_goals": "No wish uses this account yet",
-  "account.add_note": "Add note",
-  "account.edit_note": "Edit note",
   "account.note_title": "Account note",
   "account.trend_change_up": "+%s over this range",
   "account.trend_change_down": "%s over this range",
@@ -720,5 +718,7 @@
   "app_lock.locked_summary": "Unlock to see your wishes and accounts",
   "app_lock.unlock_device": "Unlock",
   "app_lock.use_device": "Use the device lock screen",
-  "app_lock.use_pin": "Use Starwish PIN"
+  "app_lock.use_pin": "Use Starwish PIN",
+  "common.edit_note": "Edit note",
+  "goal.note_title": "Wish note"
 }

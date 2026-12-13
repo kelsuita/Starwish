@@ -1730,6 +1730,9 @@ internal fun SavingsApp(
                                 removingGoal = goal
                                 removingVisible = true
                             },
+                            onSaveNote = { note ->
+                                mutate { store.saveGoal(goal.copy(note = note)) }
+                            },
                         )
                     }
                 }

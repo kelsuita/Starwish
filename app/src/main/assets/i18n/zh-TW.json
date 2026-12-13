@@ -684,8 +684,6 @@
   "account.detail_trend_description": "餘額趨勢圖",
   "account.detail_goals": "關聯心願",
   "account.detail_no_goals": "還沒有心願使用這個帳戶",
-  "account.add_note": "新增備註",
-  "account.edit_note": "編輯備註",
   "account.note_title": "帳戶備註",
   "account.trend_change_up": "本期 +%s",
   "account.trend_change_down": "本期 %s",
@@ -720,5 +718,7 @@
   "app_lock.locked_summary": "解鎖後才能查看你的心願和帳戶",
   "app_lock.unlock_device": "解鎖",
   "app_lock.use_device": "使用系統鎖屏解鎖",
-  "app_lock.use_pin": "使用星願 PIN 解鎖"
+  "app_lock.use_pin": "使用星願 PIN 解鎖",
+  "common.edit_note": "編輯備註",
+  "goal.note_title": "心願備註"
 }

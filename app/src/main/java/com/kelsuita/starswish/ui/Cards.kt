@@ -534,6 +534,7 @@ internal fun SavingGoal.hidesUnfundedSummary(): Boolean = target <= 0L && accoun
     onUpdateBalance: () -> Unit,
     onArchive: () -> Unit,
     onRestore: () -> Unit,
+    onEditNote: () -> Unit,
 ) {
     val archived = goal.archived
     GoalCardFrame(
@@ -552,6 +553,13 @@ internal fun SavingGoal.hidesUnfundedSummary(): Boolean = target <= 0L && accoun
             }
         },
         footerActions = { completed, hideUnfunded ->
+            // The memo is the only field this page edits in place; the rest goes through the
+            // wish editor behind the top-bar menu.
+            TextButton(
+                text = tr("common.edit_note"),
+                onClick = onEditNote,
+                modifier = Modifier.fillMaxWidth(),
+            )
             when {
                 archived -> TextButton(
                     text = tr("vault.remove_title"),

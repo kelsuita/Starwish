@@ -10,6 +10,7 @@ import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableIntStateOf
+import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
@@ -32,6 +33,7 @@ import com.kelsuita.starswish.ui.CardSection
 import com.kelsuita.starswish.ui.DetailGoalCard
 import com.kelsuita.starswish.ui.MetricTile
 import com.kelsuita.starswish.ui.Note
+import com.kelsuita.starswish.ui.NoteDialog
 import com.kelsuita.starswish.ui.Panel
 import com.kelsuita.starswish.ui.SegmentedPeriodRow
 import com.kelsuita.starswish.ui.StatusPill
@@ -62,6 +64,7 @@ internal fun ColumnScope.GoalDetailPage(
     onUpdateBalance: () -> Unit,
     onArchive: () -> Unit,
     onRestore: () -> Unit,
+    onSaveNote: (String) -> Unit,
 ) {
     val hasTarget = goal.target > 0L
     val shownSaved = if (goal.archived && hasTarget) goal.target else goal.convertedSaved(accounts, rates)
@@ -83,6 +86,7 @@ internal fun ColumnScope.GoalDetailPage(
     }
 
     // Card 1: Wish summary matching the outer GoalCard with primary actions only.
+    var noteDialog by remember { mutableStateOf(false) }
     DetailGoalCard(
         goal = goal,
         accounts = accounts,
@@ -91,6 +95,18 @@ internal fun ColumnScope.GoalDetailPage(
         onUpdateBalance = onUpdateBalance,
         onArchive = onArchive,
         onRestore = onRestore,
+        onEditNote = { noteDialog = true },
+    )
+    NoteDialog(
+        show = noteDialog,
+        title = tr("goal.note_title"),
+        placeholder = tr("goal.note_placeholder"),
+        initial = goal.note,
+        onDismiss = { noteDialog = false },
+        onSave = { note ->
+            onSaveNote(note)
+            noteDialog = false
+        },
     )
 
     // Card 2: Deadline plan metrics (shown for active wishes with a target).

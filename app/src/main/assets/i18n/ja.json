@@ -684,8 +684,6 @@
   "account.detail_trend_description": "残高推移グラフ",
   "account.detail_goals": "この口座を使う願い",
   "account.detail_no_goals": "この口座を使う願いはまだありません",
-  "account.add_note": "メモを追加",
-  "account.edit_note": "メモを編集",
   "account.note_title": "口座のメモ",
   "account.trend_change_up": "期間中 +%s",
   "account.trend_change_down": "期間中 %s",
@@ -720,5 +718,7 @@
   "app_lock.locked_summary": "ロックを解除すると願いと口座を表示します",
   "app_lock.unlock_device": "ロック解除",
   "app_lock.use_device": "端末のロック画面を使う",
-  "app_lock.use_pin": "星願 PIN を使う"
+  "app_lock.use_pin": "星願 PIN を使う",
+  "common.edit_note": "メモを編集",
+  "goal.note_title": "願いのメモ"
 }

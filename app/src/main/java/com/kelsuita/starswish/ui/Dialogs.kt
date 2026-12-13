@@ -3,6 +3,11 @@ package com.kelsuita.starswish.ui
 import top.yukonga.miuix.kmp.glass.GlassDialogButton
 import top.yukonga.miuix.kmp.glass.GlassDialogButtonDefaults
 import top.yukonga.miuix.kmp.glass.GlassDialogButtonRole
+import androidx.compose.foundation.text.input.InputTransformation
+import androidx.compose.foundation.text.input.TextFieldLineLimits
+import androidx.compose.foundation.text.input.TextFieldState
+import androidx.compose.foundation.text.input.maxLengthTrim
+import top.yukonga.miuix.kmp.glass.GlassTextField
 import androidx.compose.ui.draw.drawBehind
 import androidx.compose.ui.draw.drawWithContent
 import androidx.compose.ui.geometry.Size
@@ -252,6 +257,47 @@ internal fun DialogProgressAction(progress: Float, modifier: Modifier = Modifier
             ) {
                 Text(label, style = MiuixTheme.textStyles.button, color = primary.contentColor)
             }
+        }
+    }
+}
+
+/**
+ * The memo editor shared by the account and wish detail pages. [DialogHost] keeps it composed until
+ * Miuix finishes hiding it, so dismissing by tapping the scrim fades out instead of snapping away.
+ */
+@Composable
+fun NoteDialog(
+    show: Boolean,
+    title: String,
+    placeholder: String,
+    initial: String,
+    onDismiss: () -> Unit,
+    onSave: (String) -> Unit,
+) {
+    DialogHost(show) { finished ->
+        val state = remember { TextFieldState(initial) }
+        AppDialog(
+            show = show,
+            title = title,
+            onDismiss = onDismiss,
+            onDismissFinished = finished,
+            actions = {
+                Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(12.dp)) {
+                    DialogAction(text = tr("common.cancel"), onClick = onDismiss, modifier = Modifier.weight(1f))
+                    DialogAction(
+                        text = tr("common.save"),
+                        onClick = { onSave(state.text.toString().trim()) },
+                        modifier = Modifier.weight(1f),
+                    )
+                }
+            },
+        ) {
+            GlassTextField(
+                state = state,
+                inputTransformation = InputTransformation.maxLengthTrim(500),
+                label = placeholder,
+                lineLimits = TextFieldLineLimits.MultiLine(),
+            )
         }
     }
 }

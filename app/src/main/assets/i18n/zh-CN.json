@@ -684,8 +684,6 @@
   "account.detail_trend_description": "余额趋势图",
   "account.detail_goals": "关联心愿",
   "account.detail_no_goals": "还没有心愿使用这个账户",
-  "account.add_note": "添加备注",
-  "account.edit_note": "编辑备注",
   "account.note_title": "账户备注",
   "account.trend_change_up": "本期 +%s",
   "account.trend_change_down": "本期 %s",
@@ -720,5 +718,7 @@
   "app_lock.locked_summary": "解锁后才能查看你的心愿和账户",
   "app_lock.unlock_device": "解锁",
   "app_lock.use_device": "使用系统锁屏解锁",
-  "app_lock.use_pin": "使用星愿 PIN 解锁"
+  "app_lock.use_pin": "使用星愿 PIN 解锁",
+  "common.edit_note": "编辑备注",
+  "goal.note_title": "心愿备注"
 }

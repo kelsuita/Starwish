@@ -6,10 +6,6 @@ import androidx.compose.foundation.layout.ColumnScope
 import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.fillMaxWidth
-import androidx.compose.foundation.text.input.InputTransformation
-import androidx.compose.foundation.text.input.TextFieldLineLimits
-import androidx.compose.foundation.text.input.TextFieldState
-import androidx.compose.foundation.text.input.maxLengthTrim
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.mutableIntStateOf
 import androidx.compose.runtime.mutableStateOf
@@ -28,12 +24,10 @@ import com.kelsuita.starswish.data.SavingsStats
 import com.kelsuita.starswish.data.StatsPeriod
 import com.kelsuita.starswish.data.tr
 import com.kelsuita.starswish.ui.AppCardRadius
-import com.kelsuita.starswish.ui.AppDialog
 import com.kelsuita.starswish.ui.CardSection
-import com.kelsuita.starswish.ui.DialogAction
-import com.kelsuita.starswish.ui.DialogHost
 import com.kelsuita.starswish.ui.IconTile
 import com.kelsuita.starswish.ui.Note
+import com.kelsuita.starswish.ui.NoteDialog
 import com.kelsuita.starswish.ui.Panel
 import com.kelsuita.starswish.ui.SegmentedPeriodRow
 import com.kelsuita.starswish.ui.StatusPill
@@ -47,7 +41,6 @@ import top.yukonga.miuix.kmp.basic.BasicComponent
 import top.yukonga.miuix.kmp.basic.Card
 import top.yukonga.miuix.kmp.basic.Text
 import top.yukonga.miuix.kmp.basic.TextButton
-import top.yukonga.miuix.kmp.glass.GlassTextField
 import top.yukonga.miuix.kmp.preference.ArrowPreference
 import top.yukonga.miuix.kmp.theme.MiuixTheme
 import kotlin.math.abs
@@ -117,8 +110,10 @@ internal fun ColumnScope.AccountDetailPage(
         }
     }
 
-    AccountNoteDialog(
+    NoteDialog(
         show = noteDialog,
+        title = tr("account.note_title"),
+        placeholder = tr("account.note_placeholder"),
         initial = account.note,
         onDismiss = { noteDialog = false },
         onSave = { note ->
@@ -185,7 +180,7 @@ private fun DetailAccountCard(
             colors = primaryTextButtonColors(),
         )
         TextButton(
-            text = if (account.note.isBlank()) tr("account.add_note") else tr("account.edit_note"),
+            text = tr("common.edit_note"),
             onClick = onEditNote,
             modifier = Modifier.fillMaxWidth(),
         )
@@ -242,43 +237,6 @@ private fun AccountTrendCard(account: BankAccount) {
                     color = if (report.change > 0L) progressAccent() else MiuixTheme.colorScheme.error,
                 )
             }
-        }
-    }
-}
-
-@Composable
-private fun AccountNoteDialog(
-    show: Boolean,
-    initial: String,
-    onDismiss: () -> Unit,
-    onSave: (String) -> Unit,
-) {
-    // DialogHost keeps the sheet composed until Miuix finishes its hide animation, so a tap on the
-    // scrim fades the dialog out instead of removing it in one frame.
-    DialogHost(show) { finished ->
-        val state = remember { TextFieldState(initial) }
-        AppDialog(
-            show = show,
-            title = tr("account.note_title"),
-            onDismiss = onDismiss,
-            onDismissFinished = finished,
-            actions = {
-                Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(12.dp)) {
-                    DialogAction(text = tr("common.cancel"), onClick = onDismiss, modifier = Modifier.weight(1f))
-                    DialogAction(
-                        text = tr("common.save"),
-                        onClick = { onSave(state.text.toString().trim()) },
-                        modifier = Modifier.weight(1f),
-                    )
-                }
-            },
-        ) {
-            GlassTextField(
-                state = state,
-                inputTransformation = InputTransformation.maxLengthTrim(500),
-                label = tr("account.note_placeholder"),
-                lineLimits = TextFieldLineLimits.MultiLine(),
-            )
         }
     }
 }
