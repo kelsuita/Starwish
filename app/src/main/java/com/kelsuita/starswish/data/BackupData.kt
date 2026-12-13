@@ -91,6 +91,9 @@ data class BackupData(
                 it.archivedTrend.size <= 400 &&
                 it.archivedTrend.all { point -> point.at >= 0 && point.balance >= 0 } &&
                 it.archivedTrend.zipWithNext().all { (a, b) -> a.at <= b.at } &&
+                it.tags.size <= GoalTags.MAX_COUNT &&
+                it.tags.distinct().size == it.tags.size &&
+                it.tags.all { tag -> tag.isNotBlank() && tag.length <= GoalTags.MAX_LENGTH } &&
                 it.colorIndex >= 0 && it.createdAt >= 0 && (it.deadline.isEmpty() ||
                 (it.deadline.length == 10 && runCatching { LocalDate.parse(it.deadline) }.isSuccess))) {
                 tr("backup.error_goal_or_account")

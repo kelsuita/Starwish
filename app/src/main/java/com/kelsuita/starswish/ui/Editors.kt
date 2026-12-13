@@ -50,6 +50,7 @@ import androidx.compose.foundation.gestures.scrollBy
 import androidx.compose.foundation.gestures.waitForUpOrCancellation
 import androidx.compose.foundation.background
 import androidx.compose.foundation.clickable
+import androidx.compose.foundation.horizontalScroll
 import androidx.compose.foundation.isSystemInDarkTheme
 import androidx.compose.foundation.layout.*
 import androidx.compose.foundation.lazy.LazyColumn
@@ -59,6 +60,7 @@ import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.ScrollState
 import androidx.compose.foundation.text.BasicText
 import androidx.compose.foundation.text.KeyboardOptions
+import androidx.compose.foundation.text.input.KeyboardActionHandler
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.runtime.*
 import top.yukonga.miuix.kmp.glass.GlassCard
@@ -106,6 +108,7 @@ import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.TextStyle
 import androidx.compose.ui.text.input.KeyboardType
 import androidx.compose.ui.text.input.PasswordVisualTransformation
+import androidx.compose.ui.text.input.ImeAction
 import androidx.compose.ui.unit.DpSize
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
@@ -190,6 +193,7 @@ import top.yukonga.miuix.kmp.theme.ThemePaletteStyle
     show: Boolean,
     existing: SavingGoal?,
     accounts: List<BankAccount>,
+    allTags: List<String> = emptyList(),
     onDismiss: () -> Unit,
     onDismissFinished: () -> Unit,
     onSave: (SavingGoal) -> Unit,
@@ -204,6 +208,9 @@ import top.yukonga.miuix.kmp.theme.ThemePaletteStyle
     val noteState = key(existing?.id) { rememberTextFieldState(existing?.note.orEmpty()) }
     var selected by rememberSaveable(existing?.id) { mutableStateOf(existing?.accountIds?.toList() ?: emptyList<String>()) }
     var growth by rememberSaveable(existing?.id) { mutableStateOf(existing?.mode == GoalMode.GROWTH) }
+    // Tags are edited as a local list and only reach storage with the rest of the form.
+    var tags by rememberSaveable(existing?.id) { mutableStateOf(existing?.tags.orEmpty()) }
+    val tagState = key(existing?.id) { rememberTextFieldState("") }
     var titleError by remember { mutableStateOf("") }
     var amountError by remember { mutableStateOf("") }
     var dateError by remember { mutableStateOf("") }
@@ -257,7 +264,8 @@ import top.yukonga.miuix.kmp.theme.ThemePaletteStyle
                             existing?.colorIndex ?: 0, links = links, archived = existing?.archived ?: false,
                             archivedAt = existing?.archivedAt ?: 0L,
                             deletedLinkedAccounts = existing?.deletedLinkedAccounts.orEmpty(), currency = currency,
-                            note = noteState.text.toString().trim(), archivedTrend = existing?.archivedTrend.orEmpty()))
+                            note = noteState.text.toString().trim(), archivedTrend = existing?.archivedTrend.orEmpty(),
+                            tags = tags))
                     }
                 }, modifier = Modifier.weight(1f),
                     role = GlassDialogButtonRole.Primary)
@@ -288,6 +296,12 @@ import top.yukonga.miuix.kmp.theme.ThemePaletteStyle
         GlassTextField(state = noteState, inputTransformation = InputTransformation.maxLengthTrim(500),
             label = tr("goal.note_placeholder"),
             lineLimits = TextFieldLineLimits.MultiLine())
+        GoalTagSection(
+            tags = tags,
+            allTags = allTags,
+            tagState = tagState,
+            onChange = { tags = it },
+        )
         CardSection(title = tr("goal.linked_accounts")) {
             if (accounts.isEmpty()) {
                 Note(tr("goal.no_accounts"))
@@ -321,6 +335,86 @@ import top.yukonga.miuix.kmp.theme.ThemePaletteStyle
                     selected = growth,
                     onClick = { growth = true },
                 )
+            }
+        }
+    }
+}
+
+/**
+ * The tag editor shared by the wish form. Tags are normalized on every change, so the chips show
+ * exactly what will be stored: trimmed, de-duplicated and capped.
+ */
+@Composable
+private fun GoalTagSection(
+    tags: List<String>,
+    allTags: List<String>,
+    tagState: androidx.compose.foundation.text.input.TextFieldState,
+    onChange: (List<String>) -> Unit,
+) {
+    fun add(raw: String) {
+        val next = GoalTags.normalize(tags + raw)
+        if (next != tags) onChange(next)
+        tagState.edit { replace(0, length, "") }
+    }
+
+    val suggestions = allTags.filter { candidate -> tags.none { it.equals(candidate, ignoreCase = true) } }
+    CardSection(title = tr("goal.tags")) {
+        GlassCard(Modifier.fillMaxWidth()) {
+            Column(
+                Modifier.fillMaxWidth().padding(horizontal = 16.dp, vertical = 14.dp),
+                verticalArrangement = Arrangement.spacedBy(10.dp),
+            ) {
+                if (tags.isNotEmpty()) {
+                    Row(
+                        Modifier.fillMaxWidth().horizontalScroll(rememberScrollState()),
+                        horizontalArrangement = Arrangement.spacedBy(8.dp),
+                    ) {
+                        tags.forEach { tag -> EditableTagChip(tag) { onChange(tags - tag) } }
+                    }
+                }
+                Row(
+                    verticalAlignment = Alignment.CenterVertically,
+                    horizontalArrangement = Arrangement.spacedBy(8.dp),
+                ) {
+                    GlassTextField(
+                        state = tagState,
+                        modifier = Modifier.weight(1f),
+                        inputTransformation = InputTransformation.maxLengthTrim(GoalTags.MAX_LENGTH),
+                        label = tr("goal.tag_placeholder"),
+                        lineLimits = TextFieldLineLimits.SingleLine,
+                        keyboardOptions = KeyboardOptions(
+                            keyboardType = KeyboardType.Text,
+                            imeAction = ImeAction.Done,
+                        ),
+                    )
+                    TextButton(
+                        text = tr("common.add"),
+                        onClick = { add(tagState.text.toString()) },
+                        enabled = tags.size < GoalTags.MAX_COUNT && tagState.text.isNotBlank(),
+                    )
+                }
+                if (suggestions.isNotEmpty() && tags.size < GoalTags.MAX_COUNT) {
+                    Text(
+                        text = tr("goal.tag_suggestions"),
+                        style = MiuixTheme.textStyles.footnote2,
+                        color = MiuixTheme.colorScheme.onSurfaceVariantSummary,
+                    )
+                    Row(
+                        Modifier.fillMaxWidth().horizontalScroll(rememberScrollState()),
+                        horizontalArrangement = Arrangement.spacedBy(8.dp),
+                    ) {
+                        suggestions.forEach { tag ->
+                            TagChip(text = tag, selected = false) { add(tag) }
+                        }
+                    }
+                }
+                if (tags.size >= GoalTags.MAX_COUNT) {
+                    Text(
+                        text = tr("goal.tag_limit", GoalTags.MAX_COUNT),
+                        style = MiuixTheme.textStyles.footnote2,
+                        color = MiuixTheme.colorScheme.onSurfaceVariantSummary,
+                    )
+                }
             }
         }
     }

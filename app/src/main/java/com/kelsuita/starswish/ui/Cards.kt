@@ -645,6 +645,11 @@ private fun GoalCardFrame(
                     color = MiuixTheme.colorScheme.onSurfaceVariantSummary, maxLines = 1,
                     overflow = androidx.compose.ui.text.style.TextOverflow.Ellipsis)
             }
+            // Tags live with the dates, not with the memo: they describe the wish at a glance and
+            // drive the list filters, while the note is the sentence the user wrote about it.
+            if (goal.tags.isNotEmpty()) {
+                TagLabelsRow(goal.tags, max = 3, modifier = Modifier.padding(top = 4.dp))
+            }
         }
         if (!hideUnfunded) {
             Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceBetween, verticalAlignment = Alignment.Bottom) {

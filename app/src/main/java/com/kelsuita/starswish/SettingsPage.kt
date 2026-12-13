@@ -117,6 +117,7 @@ internal fun SettingsPage(
     quoteSource: String?,
     quoteTranslation: String?,
     notificationsEnabled: Boolean,
+    appLockEnabled: Boolean,
     onRefreshQuote: () -> Unit,
     onQuoteLongClick: ((SentenceQuote) -> Unit)?,
     developerMode: Boolean,
@@ -127,6 +128,7 @@ internal fun SettingsPage(
     onOpenNotifications: () -> Unit,
     onOpenAbout: () -> Unit,
     onOpenDeveloperOptions: () -> Unit,
+    onOpenAppLock: () -> Unit,
 ) {
     val modalBackdrop = LocalModalBackdrop.current
     if (quoteEnabled && quotePlacement.showOnSettingsTop) {
@@ -194,6 +196,22 @@ internal fun SettingsPage(
                     )
                 },
                 onClick = onOpenNotifications,
+            )
+        }
+    }
+    CardSection(title = tr("settings.security")) {
+        Card(Modifier.fillMaxWidth(), cornerRadius = AppCardRadius) {
+            ArrowPreference(
+                title = tr("app_lock.title"),
+                summary = tr("app_lock.summary"),
+                endActions = {
+                    Text(
+                        text = if (appLockEnabled) tr("settings.quote_state_on") else tr("settings.quote_state_off"),
+                        fontSize = MiuixTheme.textStyles.body2.fontSize,
+                        color = MiuixTheme.colorScheme.onSurfaceVariantActions,
+                    )
+                },
+                onClick = onOpenAppLock,
             )
         }
     }

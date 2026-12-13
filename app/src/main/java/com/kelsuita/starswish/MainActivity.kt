@@ -1,17 +1,22 @@
 package com.kelsuita.starswish
 
 import android.annotation.SuppressLint
+import android.app.KeyguardManager
 import android.content.ComponentName
 import android.content.Context
 import android.content.Intent
 import android.os.Build
 import android.os.Bundle
 import android.provider.Settings
+import android.view.WindowManager
 import android.widget.Toast
 import androidx.activity.ComponentActivity
 import androidx.activity.compose.setContent
 import androidx.activity.enableEdgeToEdge
+import androidx.activity.result.contract.ActivityResultContracts
 import androidx.compose.foundation.isSystemInDarkTheme
+import androidx.compose.foundation.layout.Box
+import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.runtime.CompositionLocalProvider
 import androidx.compose.runtime.SideEffect
 import androidx.compose.runtime.getValue
@@ -19,6 +24,7 @@ import androidx.compose.runtime.mutableIntStateOf
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
+import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.unit.Density
@@ -26,6 +32,8 @@ import androidx.core.view.WindowInsetsControllerCompat
 import com.kelsuita.starswish.data.AppForeground
 import com.kelsuita.starswish.data.AppLanguage
 import com.kelsuita.starswish.data.AppFonts
+import com.kelsuita.starswish.data.AppLock
+import com.kelsuita.starswish.data.AppLockSettings
 import com.kelsuita.starswish.data.AppUpdates
 import com.kelsuita.starswish.data.GoalMilestones
 import com.kelsuita.starswish.data.NotificationReminders
@@ -72,6 +80,24 @@ private fun monetSeedColor(context: Context): Color? {
 class MainActivity : ComponentActivity() {
     private var revision by mutableIntStateOf(0)
     private var confirmBalanceRequested by mutableStateOf(false)
+    // The app lock is drawn over the app rather than replacing it; [lockSettings] is re-read on
+    // every resume so enabling or changing it needs no restart.
+    private var appLocked by mutableStateOf(false)
+    private var lockSettings by mutableStateOf(AppLockSettings())
+    private var deviceSecure by mutableStateOf(false)
+    // When the app was last paused, so an auto-lock threshold can be applied on return.
+    private var pausedAt = 0L
+    // Set right after a successful credential prompt: the resume that follows must not lock again.
+    private var ignoreNextAutoLock = false
+    private val deviceCredentialLauncher =
+        registerForActivityResult(ActivityResultContracts.StartActivityForResult()) { result ->
+            if (result.resultCode == RESULT_OK) {
+                appLocked = false
+                pausedAt = 0L
+                ignoreNextAutoLock = true
+                revision++
+            }
+        }
     // Set by the finished-download notification; cleared once the theme page is open.
     private var themeRequested by mutableStateOf(false)
     // Set by a milestone notification; the wish detail page opens once the goals are loaded.
@@ -84,11 +110,42 @@ class MainActivity : ComponentActivity() {
         // The process can stay alive for days, so the daily catch-up is checked whenever the
         // app comes back to the foreground, not only when a new process starts.
         WebDavBackupScheduler.ensure(this, SavingsStore(this))
+        refreshAppLock()
         revision++
     }
     override fun onPause() {
         AppForeground.resumed = false
+        pausedAt = System.currentTimeMillis()
         super.onPause()
+    }
+    /** Re-reads the lock options and applies the auto-lock threshold for the time spent away. */
+    private fun refreshAppLock() {
+        val keyguard = getSystemService(KeyguardManager::class.java)
+        deviceSecure = keyguard?.isDeviceSecure == true
+        val settings = SavingsStore(this).appLockSettings()
+        lockSettings = settings
+        when {
+            !settings.enabled -> appLocked = false
+            ignoreNextAutoLock -> ignoreNextAutoLock = false
+            pausedAt > 0L && AppLock.shouldLock(
+                enabled = true,
+                autoLockSeconds = settings.autoLockSeconds,
+                backgroundedForMillis = System.currentTimeMillis() - pausedAt,
+            ) -> appLocked = true
+        }
+        pausedAt = 0L
+    }
+    /** The system lock screen prompt; returns without doing anything on an unsecured device. */
+    private fun requestDeviceUnlock() {
+        val keyguard = getSystemService(KeyguardManager::class.java) ?: return
+        if (!keyguard.isDeviceSecure) return
+        val intent = runCatching {
+            keyguard.createConfirmDeviceCredentialIntent(
+                tr("app_lock.locked_title"),
+                tr("app_lock.locked_summary"),
+            )
+        }.getOrNull() ?: return
+        runCatching { deviceCredentialLauncher.launch(intent) }
     }
     override fun onNewIntent(intent: Intent) {
         super.onNewIntent(intent)
@@ -136,6 +193,10 @@ class MainActivity : ComponentActivity() {
         store.migrateGoalLinks()
         // Give legacy accounts their first balance sample before the statistics page can read them.
         store.migrateAccountHistory()
+        refreshAppLock()
+        // The lock is armed on the very first frame; refreshAppLock() only applies the
+        // background threshold, so a cold start with the switch on must set it here.
+        appLocked = store.appLockSettings().enabled
         // Older builds downloaded four static Noto files; the serif option now uses one VF file, so
         // free the old copies on the first launch after the upgrade.
         AppFonts.cleanupLegacyNoto(this)
@@ -180,6 +241,14 @@ class MainActivity : ComponentActivity() {
                     isAppearanceLightNavigationBars = !dark
                 }
             }
+            // Keep the balances out of the recents thumbnail while the lock screen is up.
+            SideEffect {
+                if (appLocked) {
+                    window.setFlags(WindowManager.LayoutParams.FLAG_SECURE, WindowManager.LayoutParams.FLAG_SECURE)
+                } else {
+                    window.clearFlags(WindowManager.LayoutParams.FLAG_SECURE)
+                }
+            }
             // The chosen font is loaded from storage once and cached; 全部生效 hands it to every
             // Miuix style, 一言生效 / 横幅标题生效 only to that text through the two locals.
             val chosenFont = remember(appearance.fontChoice, appearance.fontWeight, revision) {
@@ -211,6 +280,9 @@ class MainActivity : ComponentActivity() {
                     LocalBaseTextStyles provides baseStyles,
                     LocalBackInterceptor provides backInterceptor,
                 ) {
+                    // The lock screen is drawn over the app: SavingsApp keeps its state and the
+                    // opaque gate (plus FLAG_SECURE below) hides the balances until it passes.
+                    Box(Modifier.fillMaxSize()) {
                     SavingsApp(store, revision, { revision++ }, appearance, dark, monetSeed, ::isReaderEnabled, ::openReaderSettings, ::openXiaoxing,
                         confirmBalanceRequested, { confirmBalanceRequested = false; intent.action = null },
                         themeRequested, {
@@ -225,6 +297,20 @@ class MainActivity : ComponentActivity() {
                             openTabRequested = null
                             intent.removeExtra(EXTRA_OPEN_TAB)
                         })
+                    if (appLocked) {
+                        AppLockGate(
+                            settings = lockSettings,
+                            deviceSecure = deviceSecure,
+                            onUnlockDevice = ::requestDeviceUnlock,
+                            onVerifyPin = { pin -> store.verifyAppLockPin(pin) },
+                            onUnlocked = {
+                                appLocked = false
+                                pausedAt = 0L
+                            },
+                            onExit = { finish() },
+                        )
+                    }
+                    }
                 }
             }
         }

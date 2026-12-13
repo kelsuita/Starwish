@@ -9,19 +9,39 @@ import androidx.compose.ui.unit.dp
 import com.kelsuita.starswish.data.*
 import top.yukonga.miuix.kmp.basic.*
 import com.kelsuita.starswish.ui.GoalCard
+import com.kelsuita.starswish.ui.Note
+import com.kelsuita.starswish.ui.Panel
+import com.kelsuita.starswish.ui.TagFilterRow
+import com.kelsuita.starswish.ui.fullWidthItem
 
 internal fun LazyGridScope.vaultPageItems(
     goals: List<SavingGoal>,
     accounts: List<BankAccount>,
     appearance: Appearance,
+    allTags: List<String>,
+    selectedTag: String?,
+    onSelectTag: (String?) -> Unit,
     onOpen: (SavingGoal) -> Unit,
     onRestore: (SavingGoal) -> Unit,
     onDelete: (SavingGoal) -> Unit,
 ) {
     val vaultGoals = goals.filter { it.archived }
+    // Only the finished wishes are filtered here; the home list keeps its own filter so the two
+    // pages never fight over one selection.
+    val shownGoals = vaultGoals.filter { GoalTags.matches(it, selectedTag) }
     // While the vault is empty the caption sits under the large title (it is
     // drawn by the top bar); the body then stays blank.
     if (vaultGoals.isNotEmpty()) {
+        if (allTags.isNotEmpty()) {
+            fullWidthItem(key = "vault_tags_filter") {
+                TagFilterRow(tags = allTags, selected = selectedTag, onSelect = onSelectTag)
+            }
+        }
+        if (shownGoals.isEmpty()) {
+            fullWidthItem(key = "vault_filtered_empty") {
+                Panel { Note(tr("tag.filter_empty", selectedTag.orEmpty())) }
+            }
+        }
         val vaultCard: @Composable (SavingGoal) -> Unit = { goal ->
             GoalCard(goal, accounts,
                 onOpen = { onOpen(goal) },
@@ -32,7 +52,7 @@ internal fun LazyGridScope.vaultPageItems(
                 collapseActions = appearance.collapseCardActions,
                 decimals = appearance.bannerDecimals)
         }
-        items(vaultGoals, key = { it.id }) { goal ->
+        items(shownGoals, key = { it.id }) { goal ->
             Box(Modifier.fillMaxWidth().animateItem()) { vaultCard(goal) }
         }
     }

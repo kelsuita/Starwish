@@ -65,6 +65,19 @@ data class GoalStatsReport(
     val rateMissing: Boolean,
 )
 
+/** One account's native-currency balance trend, used by the account detail page. */
+data class AccountStatsReport(
+    val period: StatsPeriod,
+    val startAt: Long,
+    val endAt: Long,
+    val points: List<StatsBalancePoint>,
+    val currency: String,
+    val currentBalance: Long,
+    val rangeStartBalance: Long,
+) {
+    val change: Long get() = currentBalance - rangeStartBalance
+}
+
 /**
  * Builds the statistics page model. All totals are CNY minor units; each account's native
  * balance is converted with the same rates the home banner uses. Accounts without a usable rate
@@ -203,6 +216,37 @@ object SavingsStats {
             endAt = endAt,
             points = points,
             rateMissing = rateMissing,
+        )
+    }
+
+    /**
+     * Daily balance of a single account, in its own currency. No exchange rate is involved: the
+     * account detail page always reads the account's native number, matching its card.
+     */
+    fun accountReport(
+        account: BankAccount,
+        period: StatsPeriod,
+        now: Long = System.currentTimeMillis(),
+        zone: ZoneId = ZoneId.systemDefault(),
+    ): AccountStatsReport {
+        val today = Instant.ofEpochMilli(now).atZone(zone).toLocalDate()
+        val startDay = today.minusDays((period.days - 1).toLong())
+        val points = buildList {
+            for (offset in 0 until period.days) {
+                val day = startDay.plusDays(offset.toLong())
+                val at = if (day == today) now else AccountHistory.endOfDay(day, zone)
+                add(StatsBalancePoint(at, AccountHistory.balanceAt(account, at)))
+            }
+        }
+        val startAt = AccountHistory.startOfDay(startDay, zone)
+        return AccountStatsReport(
+            period = period,
+            startAt = startAt,
+            endAt = now,
+            points = points,
+            currency = account.currency,
+            currentBalance = AccountHistory.balanceAt(account, now),
+            rangeStartBalance = AccountHistory.balanceAt(account, startAt),
         )
     }
 

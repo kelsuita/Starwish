@@ -28,6 +28,7 @@ import com.kelsuita.starswish.ui.Panel
 import com.kelsuita.starswish.ui.SegmentedPeriodRow
 import com.kelsuita.starswish.ui.StandaloneCardItem
 import com.kelsuita.starswish.ui.StatusPill
+import com.kelsuita.starswish.ui.TagFilterRow
 import com.kelsuita.starswish.ui.TrendChart
 import com.kelsuita.starswish.ui.dateLabel
 import com.kelsuita.starswish.ui.formatBannerPercent
@@ -53,6 +54,10 @@ internal fun LazyGridScope.statisticsPageItems(
     periodIndex: Int,
     onPeriodSelected: (Int) -> Unit,
     bannerDecimals: Int,
+    allTags: List<String>,
+    selectedTag: String?,
+    onSelectTag: (String?) -> Unit,
+    goalsInTag: Set<String>?,
     onOpenGoal: (String) -> Unit,
 ) {
     fullWidthItem(key = "stats_period") {
@@ -61,6 +66,13 @@ internal fun LazyGridScope.statisticsPageItems(
             selectedIndex = periodIndex,
             onSelect = onPeriodSelected,
         )
+    }
+    if (allTags.isNotEmpty()) {
+        // Sits directly under the period switcher: both narrow the page, and the account numbers
+        // below stay untouched because an account itself has no tags.
+        fullWidthItem(key = "stats_tags") {
+            TagFilterRow(tags = allTags, selected = selectedTag, onSelect = onSelectTag)
+        }
     }
     fullWidthItem(key = "stats_overview") {
         StandaloneCardItem { StatsOverview(report) }
@@ -76,10 +88,14 @@ internal fun LazyGridScope.statisticsPageItems(
     }
     fullWidthItem(key = "stats_goals") {
         CardSection(title = tr("stats.goals")) {
-            if (report.goals.isEmpty()) {
-                Panel { Note(tr("stats.no_goals")) }
+            val goals = goalsInTag?.let { ids -> report.goals.filter { it.id in ids } } ?: report.goals
+            if (goals.isEmpty()) {
+                Panel {
+                    Note(if (report.goals.isEmpty()) tr("stats.no_goals")
+                    else tr("tag.filter_empty", selectedTag.orEmpty()))
+                }
             } else {
-                StatsGoalCard(report, bannerDecimals, onOpenGoal)
+                StatsGoalCard(goals, bannerDecimals, onOpenGoal)
             }
         }
     }
@@ -188,9 +204,9 @@ private fun AccountRow(account: StatsAccountDelta) {
 }
 
 @Composable
-private fun StatsGoalCard(report: StatsReport, bannerDecimals: Int, onOpenGoal: (String) -> Unit) {
+private fun StatsGoalCard(goals: List<StatsGoalDelta>, bannerDecimals: Int, onOpenGoal: (String) -> Unit) {
     Card(Modifier.fillMaxWidth(), cornerRadius = AppCardRadius) {
-        report.goals.forEach { goal ->
+        goals.forEach { goal ->
             GoalRow(goal, bannerDecimals) { onOpenGoal(goal.id) }
         }
     }

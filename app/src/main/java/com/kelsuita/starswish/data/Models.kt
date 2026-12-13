@@ -104,6 +104,11 @@ data class SavingGoal(
      * older archives, which keep reading live account history until the next account deletion.
      */
     val archivedTrend: List<BalancePoint> = emptyList(),
+    /**
+     * Free-form labels used by the home and vault filters. Empty for wishes written before tags
+     * existed; [GoalTags.normalize] keeps storage canonical.
+     */
+    val tags: List<String> = emptyList(),
 ) {
     /** Growth snapshots stay in the linked account's native minor units. */
     fun convertedSaved(accounts: List<BankAccount>, rates: ExchangeRates): Long? {

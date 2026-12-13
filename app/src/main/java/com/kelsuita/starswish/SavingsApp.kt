@@ -1,6 +1,7 @@
 package com.kelsuita.starswish
 
 import android.annotation.SuppressLint
+import android.app.KeyguardManager
 import android.content.ClipData
 import android.content.ClipboardManager
 import androidx.activity.ComponentActivity
@@ -313,6 +314,12 @@ internal fun SavingsApp(
     }
     var editingGoalId by rememberSaveable { mutableStateOf<String?>(null) }
     var detailGoalId by rememberSaveable { mutableStateOf<String?>(null) }
+    var detailAccountId by rememberSaveable { mutableStateOf<String?>(null) }
+    // One filter per list: the home, vault and statistics pages each keep their own selection so
+    // switching tabs never changes what another list is showing.
+    var homeTag by rememberSaveable { mutableStateOf<String?>(null) }
+    var vaultTag by rememberSaveable { mutableStateOf<String?>(null) }
+    var statsTag by rememberSaveable { mutableStateOf<String?>(null) }
     var goalEditor by rememberSaveable { mutableStateOf(false) }
     var notificationSettings by remember { mutableStateOf(store.notificationSettings()) }
     val milestoneQueue = remember { mutableStateListOf<GoalMilestones.Event>() }
@@ -411,6 +418,37 @@ internal fun SavingsApp(
         (goalSort.order.value + vaultSort.order.value).mapNotNull(goalsById::get)
     }
     val accounts = remember(accountsById, accountSort.order.value) { accountSort.order.value.mapNotNull(accountsById::get) }
+    // Tag chips follow the same collation as the sorted lists, so 中文 tags read in pinyin order
+    // instead of UTF-16 order.
+    val tagOrder = remember(nameCollator) { Comparator<String> { a, b -> nameCollator.compare(a, b) } }
+    val allTags = remember(storedGoals, tagOrder) { GoalTags.all(storedGoals, tagOrder) }
+    // A chip that no card in the current list can match would only ever produce an empty list:
+    // the home, vault and statistics rows each get the tags their own cards actually carry.
+    val homeTags = remember(allTags, goals) {
+        allTags.filter { tag -> goals.any { !it.archived && GoalTags.matches(it, tag) } }
+    }
+    val vaultTags = remember(allTags, goals) {
+        allTags.filter { tag -> goals.any { it.archived && GoalTags.matches(it, tag) } }
+    }
+    val statsTags = remember(allTags, goals) {
+        allTags.filter { tag ->
+            goals.any { !it.archived && it.target > 0L && it.accountIds.isNotEmpty() && GoalTags.matches(it, tag) }
+        }
+    }
+    val goalsInStatsTag = remember(goals, statsTag) {
+        statsTag?.let { tag -> goals.filter { GoalTags.matches(it, tag) }.mapTo(HashSet()) { it.id } }
+    }
+    // Deleting the last wish that carried a tag removes it from the chip row; a filter left
+    // pointing at it would hide every card and look like an empty list.
+    LaunchedEffect(homeTags) {
+        if (homeTag != null && homeTag !in homeTags) homeTag = null
+    }
+    LaunchedEffect(vaultTags) {
+        if (vaultTag != null && vaultTag !in vaultTags) vaultTag = null
+    }
+    LaunchedEffect(statsTags) {
+        if (statsTag != null && statsTag !in statsTags) statsTag = null
+    }
     // A milestone notification opens the wish it belongs to; the detail route is a pushed page so
     // back returns to the tab the user came from.
     LaunchedEffect(openGoalRequested) {
@@ -435,6 +473,13 @@ internal fun SavingsApp(
     }
     var statsPeriodIndex by rememberSaveable { mutableIntStateOf(0) }
     val statsPeriod = StatsPeriod.entries.getOrElse(statsPeriodIndex) { StatsPeriod.MONTH }
+    // The settings page and the lock gate read the same snapshot; a save through [mutate]
+    // refreshes the revision and re-reads it.
+    val appLockSettings = remember(revision) { store.appLockSettings() }
+    val deviceSecure = remember {
+        (context.getSystemService(android.content.Context.KEYGUARD_SERVICE) as? KeyguardManager)
+            ?.isDeviceSecure == true
+    }
     val statsReport = remember(accounts, goals, rates, statsPeriod, selectedTab) {
         SavingsStats.report(accounts, goals, rates, statsPeriod, System.currentTimeMillis())
     }
@@ -923,6 +968,7 @@ internal fun SavingsApp(
         9 -> 0
         10 -> 0
         18 -> 0
+        20 -> 1
         else -> 3
     } else selectedTab
     val blurActive = appearance.blurEnabled && android.os.Build.VERSION.SDK_INT >= 33 && isRuntimeShaderSupported()
@@ -1063,7 +1109,8 @@ internal fun SavingsApp(
         val pageScrollState = key(displayedPage) { rememberScrollState() }
         val hasTopBarMenu = displayedPage in 6..7 || displayedPage in 9..10 ||
             (displayedPage == 15 && favorites.isNotEmpty()) ||
-            (displayedPage == 18 && goals.any { it.id == detailGoalId })
+            (displayedPage == 18 && goals.any { it.id == detailGoalId }) ||
+            (displayedPage == 20 && accounts.any { it.id == detailAccountId })
         val contentUnderTopBar by remember(listState, pageScrollState, topBarScrollState, hasTopBarMenu) {
             derivedStateOf {
                 val scrolled = listState?.canScrollBackward ?: pageScrollState.canScrollBackward
@@ -1114,7 +1161,7 @@ internal fun SavingsApp(
                         aboutGradientGone -> MiuixTheme.colorScheme.surface
                         else -> Color.Transparent
                     },
-                    title = when (displayedPage) { 0 -> tr("app.name"); 1 -> tr("account.title"); 2 -> tr("stats.title"); 3 -> tr("settings.title"); 4 -> tr("theme.title"); 5 -> tr("settings.import_export"); 19 -> tr("backup.webdav_title"); 6 -> tr("sort.goals_title"); 7 -> tr("sort.accounts_title"); 8 -> tr("settings.developer_options"); 9 -> tr("vault.title"); 10 -> tr("vault.sort_title"); 11 -> tr("theme.font"); 12 -> tr("settings.navigation"); 13 -> tr("settings.quote"); 14 -> tr("about.credits"); 15 -> tr("settings.favorite_quotes"); 17 -> tr("notify.title"); 18 -> goals.firstOrNull { it.id == detailGoalId }?.title ?: tr("goal.detail_title"); else -> tr("about.title") },
+                    title = when (displayedPage) { 0 -> tr("app.name"); 1 -> tr("account.title"); 2 -> tr("stats.title"); 3 -> tr("settings.title"); 4 -> tr("theme.title"); 5 -> tr("settings.import_export"); 19 -> tr("backup.webdav_title"); 6 -> tr("sort.goals_title"); 7 -> tr("sort.accounts_title"); 8 -> tr("settings.developer_options"); 9 -> tr("vault.title"); 10 -> tr("vault.sort_title"); 11 -> tr("theme.font"); 12 -> tr("settings.navigation"); 13 -> tr("settings.quote"); 14 -> tr("about.credits"); 15 -> tr("settings.favorite_quotes"); 17 -> tr("notify.title"); 18 -> goals.firstOrNull { it.id == detailGoalId }?.title ?: tr("goal.detail_title"); 20 -> accounts.firstOrNull { it.id == detailAccountId }?.name ?: tr("account.detail_title"); 21 -> tr("app_lock.title"); else -> tr("about.title") },
                     subtitle = if (displayedPage == 3) versionName else "",
                     // Miuix's AdaptiveTopAppBar collapses on narrow windows; About is the one
                     // page that always keeps its compact bar because its own hero header is large.
@@ -1221,7 +1268,18 @@ internal fun SavingsApp(
                     if (displayedPage == 9) {
                         MoreMenu(
                             description = tr("vault.menu"),
-                            entries = listOf(DropdownEntry(listOf(DropdownItem(tr("sort.title"), onClick = { navigate(10) })))),
+                            entries = buildList {
+                                add(DropdownEntry(listOf(DropdownItem(tr("sort.title"), onClick = { navigate(10) }))))
+                                if (vaultTags.isNotEmpty()) {
+                                    add(DropdownEntry(
+                                        listOf(DropdownItem(tr("tag.filter_all"), selected = vaultTag == null,
+                                            onClick = { vaultTag = null })) +
+                                            vaultTags.map { tag ->
+                                                DropdownItem(tag, selected = tag == vaultTag, onClick = { vaultTag = tag })
+                                            }
+                                    ))
+                                }
+                            },
                             glassButton = blurActive,
                             floating = blurActive && contentUnderTopBar,
                         )
@@ -1258,12 +1316,31 @@ internal fun SavingsApp(
                             )
                         }
                     }
+                    if (displayedPage == 20) {
+                        accounts.firstOrNull { it.id == detailAccountId }?.let { detailAccount ->
+                            MoreMenu(
+                                description = tr("account.menu"),
+                                entries = listOf(DropdownEntry(listOf(
+                                    DropdownItem(tr("common.edit"), onClick = {
+                                        editingAccountId = detailAccount.id
+                                        accountEditor = true
+                                    }),
+                                    DropdownItem(tr("common.delete"), onClick = {
+                                        deletingAccount = detailAccount
+                                        deletingAccountVisible = true
+                                    }),
+                                ))),
+                                glassButton = blurActive,
+                                floating = blurActive && contentUnderTopBar,
+                            )
+                        }
+                    }
                 },
                 navigationIcon = {
                     if (displayedPage >= 4) {
                         val backDescription = if (displayedPage == 6 || displayedPage == 9 || displayedPage == 18) tr("common.back_to_goals")
                             else if (displayedPage == 10) tr("vault.back")
-                            else if (displayedPage == 7) tr("common.back_to_accounts")
+                            else if (displayedPage == 7 || displayedPage == 20) tr("common.back_to_accounts")
                             else if (displayedPage == 11 || displayedPage == 12) tr("common.back_to_theme")
                             else if (displayedPage == 14) tr("common.back_to_about")
                             else if (displayedPage == 15) tr("common.back_to_quote")
@@ -1363,6 +1440,10 @@ internal fun SavingsApp(
                         periodIndex = statsPeriod.ordinal,
                         onPeriodSelected = { statsPeriodIndex = it },
                         bannerDecimals = appearance.bannerDecimals,
+                        allTags = statsTags,
+                        selectedTag = statsTag,
+                        onSelectTag = { statsTag = it },
+                        goalsInTag = goalsInStatsTag,
                         onOpenGoal = { id -> detailGoalId = id; navigate(18) },
                     )
                     0 -> homePageItems(
@@ -1394,6 +1475,9 @@ internal fun SavingsApp(
                         rateStatus = rateStatus,
                         onOpenVault = { navigate(9) }, onOpenSort = { navigate(6) },
                         onAdd = { editingGoalId = null; goalEditor = true },
+                        allTags = homeTags,
+                        selectedTag = homeTag,
+                        onSelectTag = { homeTag = it },
                         onOpenGoal = { detailGoalId = it.id; navigate(18) },
                         onEdit = { editingGoalId = it.id; goalEditor = true },
                         onDelete = { deletingGoal = it; deletingGoalVisible = true },
@@ -1402,6 +1486,9 @@ internal fun SavingsApp(
                     )
                     9 -> vaultPageItems(
                         goals, accounts, appearance,
+                        allTags = vaultTags,
+                        selectedTag = vaultTag,
+                        onSelectTag = { vaultTag = it },
                         onOpen = { detailGoalId = it.id; navigate(18) },
                         onRestore = { removingGoal = it; removingVisible = true },
                         onDelete = { deletingGoal = it; deletingGoalVisible = true },
@@ -1454,6 +1541,7 @@ internal fun SavingsApp(
                         onRereadWebDav = { webDav.readWebDav(chooseAccounts = false) },
                         onOpenSort = { navigate(7) },
                         onAdd = { editingAccountId = null; accountEditor = true },
+                        onOpen = { detailAccountId = it.id; navigate(20) },
                         onEdit = { editingAccountId = it.id; accountEditor = true },
                         onDelete = { deletingAccount = it; deletingAccountVisible = true },
                     )
@@ -1500,6 +1588,7 @@ internal fun SavingsApp(
                     quoteSource = quoteSource,
                     quoteTranslation = quoteTranslation,
                     notificationsEnabled = notificationSettings.goalMilestones || notificationSettings.monthlyReminder,
+                    appLockEnabled = appLockSettings.enabled,
                     onRefreshQuote = { scope.launch { loadQuote() } },
                     onQuoteLongClick = {
                             quoteActionTarget = it
@@ -1518,6 +1607,7 @@ internal fun SavingsApp(
                     onOpenNotifications = { navigate(17) },
                     onOpenAbout = { navigate(16) },
                     onOpenDeveloperOptions = { navigate(8) },
+                    onOpenAppLock = { navigate(21) },
                 )
                 13 -> QuoteSettingsPage(
                     quoteEnabled = quoteEnabled,
@@ -1643,6 +1733,42 @@ internal fun SavingsApp(
                         )
                     }
                 }
+                20 -> {
+                    val account = accounts.firstOrNull { it.id == detailAccountId }
+                    if (account == null) {
+                        Panel { Note(tr("account.detail_missing")) }
+                    } else {
+                        AccountDetailPage(
+                            account = account,
+                            goals = goals,
+                            accounts = accounts,
+                            rates = rates,
+                            decimals = appearance.bannerDecimals,
+                            onReadBalance = {
+                                if (webDavActive) {
+                                    if (webDavConnected) webDav.readWebDav(listOf(account.id))
+                                    else webDav.beginWebDavRead(listOf(account.id))
+                                } else capture(account)
+                            },
+                            onSaveNote = { note ->
+                                mutate { store.saveAccount(account.copy(note = note)) }
+                            },
+                            onOpenGoal = { id ->
+                                detailGoalId = id
+                                navigate(18)
+                            },
+                        )
+                    }
+                }
+                21 -> AppLockSettingsPage(
+                    settings = appLockSettings,
+                    deviceSecure = deviceSecure,
+                    onEnabledChange = { enabled -> mutate { store.setAppLockEnabled(enabled) } },
+                    onModeChange = { mode -> mutate { store.setAppLockMode(mode) } },
+                    onAutoLockChange = { seconds -> mutate { store.setAppLockAutoLockSeconds(seconds) } },
+                    onSavePin = { pin -> mutate { store.setAppLockPin(pin) } },
+                    onClearPin = { mutate { store.clearAppLockPin() } },
+                )
                 12 -> NavigationSettingsPage(
                     appearance = appearance,
                     navItems = navItems,
@@ -1886,6 +2012,7 @@ internal fun SavingsApp(
             show = goalEditor,
             existing = editingGoal,
             accounts = accounts,
+            allTags = allTags,
             onDismiss = { goalEditor = false },
             onDismissFinished = {
                 editingGoalId = null
@@ -2150,6 +2277,7 @@ internal fun SavingsApp(
                             deletingAccountVisible = false
                         } else if (mutate { store.deleteAccount(account.id, rates) }) {
                             deletingAccountVisible = false
+                            if (topRoute == 20 && detailAccountId == account.id) popRoute()
                         }
                     }, modifier = Modifier.weight(1f),
                         role = GlassDialogButtonRole.Destructive)

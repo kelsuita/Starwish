@@ -22,10 +22,13 @@ import top.yukonga.miuix.kmp.basic.*
 import com.kelsuita.starswish.ui.EmptyCard
 import com.kelsuita.starswish.ui.GoalCard
 import com.kelsuita.starswish.ui.LocalQuoteFont
+import com.kelsuita.starswish.ui.Note
 import com.kelsuita.starswish.ui.Overview
+import com.kelsuita.starswish.ui.Panel
 import com.kelsuita.starswish.ui.SectionCardItem
 import com.kelsuita.starswish.ui.SectionTitlePadding
 import com.kelsuita.starswish.ui.StandaloneCardItem
+import com.kelsuita.starswish.ui.TagFilterRow
 import com.kelsuita.starswish.ui.fullWidthItem
 import com.kelsuita.starswish.ui.iconRefresh
 import top.yukonga.miuix.kmp.theme.MiuixTheme
@@ -56,6 +59,9 @@ internal fun LazyGridScope.homePageItems(
     onOpenVault: () -> Unit,
     onOpenSort: () -> Unit,
     onAdd: () -> Unit,
+    allTags: List<String>,
+    selectedTag: String?,
+    onSelectTag: (String?) -> Unit,
     onOpenGoal: (SavingGoal) -> Unit,
     onEdit: (SavingGoal) -> Unit,
     onDelete: (SavingGoal) -> Unit,
@@ -64,6 +70,9 @@ internal fun LazyGridScope.homePageItems(
 ) {
     // 珍藏馆 keeps the finished wishes out of the active list (and the banner).
     val activeGoals = goals.filter { !it.archived }
+    // The tag filter narrows the list only: the banner and the statistics keep reading every wish,
+    // otherwise a filter would silently change the totals shown above it.
+    val shownGoals = activeGoals.filter { GoalTags.matches(it, selectedTag) }
     // The sentence style card owns the bold toggle; the same value drives the home and settings cards.
     val boldQuote = appearance.boldQuote
     val goalCard: @Composable (SavingGoal) -> Unit = { goal ->
@@ -104,14 +113,32 @@ internal fun LazyGridScope.homePageItems(
                         Icon(iconRefresh, contentDescription = tr("webdav.reread"), modifier = Modifier.size(24.dp))
                     }
                 }
-                MoreMenu(description = tr("goal.menu"), entries = listOf(DropdownEntry(listOf(
-                    DropdownItem(tr("goal.new_goal"), onClick = { onAdd() }),
-                    DropdownItem(tr("sort.title"), onClick = onOpenSort),
-                ))))
+                MoreMenu(description = tr("goal.menu"), entries = buildList {
+                    add(DropdownEntry(listOf(
+                        DropdownItem(tr("goal.new_goal"), onClick = { onAdd() }),
+                        DropdownItem(tr("sort.title"), onClick = onOpenSort),
+                    )))
+                    // The same filter as the chip row, for a list scrolled far enough that the
+                    // chips are off screen; "all" is always first so the menu can clear it too.
+                    if (allTags.isNotEmpty()) {
+                        add(DropdownEntry(
+                            listOf(DropdownItem(tr("tag.filter_all"), selected = selectedTag == null,
+                                onClick = { onSelectTag(null) })) +
+                                allTags.map { tag ->
+                                    DropdownItem(tag, selected = tag == selectedTag, onClick = { onSelectTag(tag) })
+                                }
+                        ))
+                    }
+                })
             }
         }
     }
     fullWidthItem(key = "home_goals_header") { goalHeader() }
+    if (allTags.isNotEmpty()) {
+        fullWidthItem(key = "home_tags_filter") {
+            TagFilterRow(tags = allTags, selected = selectedTag, onSelect = onSelectTag)
+        }
+    }
     if (activeGoals.isEmpty()) {
         fullWidthItem(key = "home_goals_empty") {
             SectionCardItem {
@@ -120,10 +147,18 @@ internal fun LazyGridScope.homePageItems(
                 }
             }
         }
+    } else if (shownGoals.isEmpty()) {
+        // A filter that matches nothing must not look like an empty app: keep the filter row on
+        // screen and explain how to get back to every wish.
+        fullWidthItem(key = "home_goals_filtered_empty") {
+            SectionCardItem {
+                Panel { Note(tr("tag.filter_empty", selectedTag.orEmpty())) }
+            }
+        }
     } else {
         // Each card owns its lazy item in both single- and two-column layouts, so
         // animateItem can target the deleted card in a grid too.
-        items(activeGoals, key = { it.id }) { goal -> SectionCardItem { goalCard(goal) } }
+        items(shownGoals, key = { it.id }) { goal -> SectionCardItem { goalCard(goal) } }
     }
 }
 

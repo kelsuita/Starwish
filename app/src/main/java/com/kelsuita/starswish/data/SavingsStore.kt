@@ -295,6 +295,58 @@ class SavingsStore(context: Context) {
         prefs.edit().putInt("language_v2", value).apply()
     }
 
+    /**
+     * The app lock never stores the PIN itself: [AppLock.hashPin] keeps a salted digest, so a
+     * copy of `savings_v1` (including a WebDAV backup) cannot reveal it. [AppLockSettings.hasPin]
+     * comes from the stored digest rather than a separate flag, so the two can never disagree.
+     */
+    fun appLockSettings(): AppLockSettings {
+        val pin = prefs.getString("app_lock_pin", "").orEmpty()
+        val mode = runCatching {
+            AppLockMode.valueOf(prefs.getString("app_lock_mode", AppLockMode.DEVICE.name).orEmpty())
+        }.getOrDefault(AppLockMode.DEVICE)
+        return AppLockSettings(
+            enabled = prefs.getBoolean("app_lock_enabled", false),
+            mode = mode,
+            autoLockSeconds = prefs.getInt("app_lock_auto_lock", AppLock.DEFAULT_AUTO_LOCK_SECONDS),
+            hasPin = pin.isNotBlank(),
+            pinLength = prefs.getInt("app_lock_pin_length", 0),
+        )
+    }
+
+    fun setAppLockEnabled(enabled: Boolean) {
+        prefs.edit().putBoolean("app_lock_enabled", enabled).apply()
+    }
+
+    fun setAppLockMode(mode: AppLockMode) {
+        prefs.edit().putString("app_lock_mode", mode.name).apply()
+    }
+
+    fun setAppLockAutoLockSeconds(seconds: Int) {
+        prefs.edit().putInt("app_lock_auto_lock", seconds.coerceIn(0, 3_600)).apply()
+    }
+
+    /** Stores a digest for [pin]; the caller must validate it with [AppLock.normalizePin] first. */
+    fun setAppLockPin(pin: String) {
+        require(AppLock.normalizePin(pin) != null)
+        prefs.edit()
+            .putString("app_lock_pin", AppLock.hashPin(pin))
+            .putInt("app_lock_pin_length", pin.length)
+            .apply()
+    }
+
+    fun verifyAppLockPin(pin: String): Boolean =
+        AppLock.verifyPin(pin, prefs.getString("app_lock_pin", "").orEmpty())
+
+    /**
+     * Forgetting the PIN also switches the lock off: leaving it on with neither a PIN nor a usable
+     * device credential would only produce a lock screen nobody can pass.
+     */
+    fun clearAppLockPin() {
+        prefs.edit().remove("app_lock_pin").remove("app_lock_pin_length")
+            .putBoolean("app_lock_enabled", false).apply()
+    }
+
     fun notificationSettings(): NotificationSettings = NotificationSettings(
         goalMilestones = prefs.getBoolean("notify_goal_milestones", false),
         monthlyReminder = prefs.getBoolean("notify_monthly_reminder", false),
@@ -608,7 +660,7 @@ class SavingsStore(context: Context) {
                         o.optJSONObject("deletedLinkedAccounts")?.let { names ->
                             names.keys().asSequence().associateWith { names.getString(it) }
                         }.orEmpty(), o.optString("currency", CNY), o.optString("note", ""),
-                        trendFrom(o))
+                        trendFrom(o), tagsFrom(o))
                 }
             }.getOrNull()
         }
@@ -653,9 +705,13 @@ class SavingsStore(context: Context) {
         require(existing.any { it.id == goal.id } || existing.size < 100) { tr("goal.error_max_goals") }
         // Account-level snapshots are only meaningful for "start from now"; drop anything stale so
         // a wish can never carry a link for an account it no longer uses.
-        val normalized = goal.copy(links = if (goal.mode == GoalMode.GROWTH)
-            goal.links.filter { it.accountId in goal.accountIds }
-        else emptyList())
+        val normalized = goal.copy(
+            links = if (goal.mode == GoalMode.GROWTH)
+                goal.links.filter { it.accountId in goal.accountIds }
+            else emptyList(),
+            // Tags are editable text, so storage keeps the canonical trimmed and de-duplicated form.
+            tags = GoalTags.normalize(goal.tags),
+        )
         invalidateGoals()
         put("goals", JSONArray().apply {
             existing.map { if (it.id == goal.id) normalized.copy(createdAt = it.createdAt) else it }
@@ -886,6 +942,13 @@ class SavingsStore(context: Context) {
 
     private fun historyFrom(o: JSONObject): List<BalancePoint> = pointsFrom(o, "history")
     private fun trendFrom(o: JSONObject): List<BalancePoint> = pointsFrom(o, "archivedTrend")
+    /** Absent in goals written before tags existed; those simply have no tags. */
+    private fun tagsFrom(o: JSONObject): List<String> {
+        val array = o.optJSONArray("tags") ?: return emptyList()
+        return (0 until array.length()).mapNotNull { index ->
+            runCatching { array.getString(index) }.getOrNull()
+        }.let(GoalTags::normalize)
+    }
     private fun pointsFrom(o: JSONObject, key: String): List<BalancePoint> {
         val array = o.optJSONArray(key) ?: return emptyList()
         return (0 until array.length()).mapNotNull { i ->
@@ -907,6 +970,7 @@ class SavingsStore(context: Context) {
             put(JSONObject().put("accountId", link.accountId).put("mode", link.mode.name)
                 .put("baseline", link.baseline).put("baselineAt", link.baselineAt))
         } })
+        .put("tags", JSONArray(goal.tags))
 
     private fun linksFrom(o: JSONObject, accountIds: Set<String>): List<GoalAccountLink> {
         val array = o.optJSONArray("links") ?: return emptyList()

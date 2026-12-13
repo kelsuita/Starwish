@@ -1,0 +1,68 @@
+package com.kelsuita.starswish
+
+import com.kelsuita.starswish.data.AppLock
+import java.security.SecureRandom
+import org.junit.Assert.assertEquals
+import org.junit.Assert.assertFalse
+import org.junit.Assert.assertNotEquals
+import org.junit.Assert.assertNull
+import org.junit.Assert.assertTrue
+import org.junit.Test
+
+class AppLockTest {
+    // A fixed salt keeps the digest stable between the two assertions of one test.
+    private val fixedRandom = object : SecureRandom() {
+        override fun nextBytes(bytes: ByteArray) {
+            bytes.indices.forEach { index -> bytes[index] = index.toByte() }
+        }
+    }
+
+    @Test
+    fun `normalizePin accepts only four to six digits`() {
+        assertEquals("1234", AppLock.normalizePin("1234"))
+        assertEquals("123456", AppLock.normalizePin("123456"))
+        assertNull(AppLock.normalizePin("123"))
+        assertNull(AppLock.normalizePin("1234567"))
+        assertNull(AppLock.normalizePin("12a4"))
+        assertNull(AppLock.normalizePin(" 1234"))
+        assertNull(AppLock.normalizePin(""))
+    }
+
+    @Test
+    fun `hashPin verifies the right pin and rejects others`() {
+        val stored = AppLock.hashPin("2468", fixedRandom)
+        assertTrue(AppLock.verifyPin("2468", stored))
+        assertFalse(AppLock.verifyPin("2469", stored))
+        assertFalse(AppLock.verifyPin("24680", stored))
+    }
+
+    @Test
+    fun `hashPin never stores the pin and salts every digest`() {
+        val first = AppLock.hashPin("1357", fixedRandom)
+        val second = AppLock.hashPin("1357", fixedRandom)
+        assertFalse(first.contains("1357"))
+        assertEquals("A fixed salt must produce the same digest", first, second)
+        assertNotEquals("A random salt must produce a different digest",
+            first, AppLock.hashPin("1357"))
+        assertTrue(first.startsWith("v1\$"))
+    }
+
+    @Test
+    fun `verifyPin rejects malformed stored values`() {
+        assertFalse(AppLock.verifyPin("1234", ""))
+        assertFalse(AppLock.verifyPin("1234", "v2\$120000\$c2FsdA==\$aGFzaA=="))
+        assertFalse(AppLock.verifyPin("1234", "v1\$notanumber\$c2FsdA==\$aGFzaA=="))
+        assertFalse(AppLock.verifyPin("1234", "v1\$120000\$!!!\$aGFzaA=="))
+    }
+
+    @Test
+    fun `shouldLock follows the enabled flag and the threshold`() {
+        assertFalse(AppLock.shouldLock(enabled = false, autoLockSeconds = 60, backgroundedForMillis = 600_000L))
+        assertTrue(AppLock.shouldLock(enabled = true, autoLockSeconds = 0, backgroundedForMillis = 1L))
+        assertFalse(AppLock.shouldLock(enabled = true, autoLockSeconds = 60, backgroundedForMillis = 59_999L))
+        assertTrue(AppLock.shouldLock(enabled = true, autoLockSeconds = 60, backgroundedForMillis = 60_000L))
+        assertTrue(AppLock.shouldLock(enabled = true, autoLockSeconds = 300, backgroundedForMillis = 300_000L))
+        // A negative duration means the clock moved backwards; treat it as "was away long enough".
+        assertTrue(AppLock.shouldLock(enabled = true, autoLockSeconds = 300, backgroundedForMillis = -1L))
+    }
+}

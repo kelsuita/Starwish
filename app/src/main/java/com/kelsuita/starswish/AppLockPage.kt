@@ -1,0 +1,445 @@
+package com.kelsuita.starswish
+
+import androidx.activity.compose.BackHandler
+import androidx.compose.animation.core.Animatable
+import androidx.compose.animation.core.keyframes
+import androidx.compose.foundation.background
+import androidx.compose.foundation.layout.Arrangement
+import androidx.compose.foundation.layout.Box
+import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.ColumnScope
+import androidx.compose.foundation.layout.PaddingValues
+import androidx.compose.foundation.layout.Row
+import androidx.compose.foundation.layout.RowScope
+import androidx.compose.foundation.layout.fillMaxSize
+import androidx.compose.foundation.layout.fillMaxWidth
+import androidx.compose.foundation.layout.offset
+import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.layout.size
+import androidx.compose.foundation.layout.systemBarsPadding
+import androidx.compose.foundation.layout.widthIn
+import androidx.compose.foundation.shape.CircleShape
+import androidx.compose.foundation.text.KeyboardOptions
+import androidx.compose.foundation.text.input.InputTransformation
+import androidx.compose.foundation.text.input.OutputTransformation
+import androidx.compose.foundation.text.input.TextFieldLineLimits
+import androidx.compose.foundation.text.input.TextFieldState
+import androidx.compose.foundation.text.input.maxLengthTrim
+import androidx.compose.foundation.text.input.then
+import androidx.compose.runtime.Composable
+import androidx.compose.runtime.LaunchedEffect
+import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.remember
+import androidx.compose.runtime.setValue
+import androidx.compose.ui.Alignment
+import androidx.compose.ui.Modifier
+import androidx.compose.ui.draw.clip
+import androidx.compose.ui.hapticfeedback.HapticFeedbackType
+import androidx.compose.ui.platform.LocalHapticFeedback
+import androidx.compose.ui.text.font.FontWeight
+import androidx.compose.ui.text.input.KeyboardType
+import androidx.compose.ui.unit.dp
+import com.kelsuita.starswish.data.AppLock
+import com.kelsuita.starswish.data.AppLockMode
+import com.kelsuita.starswish.data.AppLockSettings
+import com.kelsuita.starswish.data.tr
+import com.kelsuita.starswish.ui.AppCardRadius
+import com.kelsuita.starswish.ui.AppDialog
+import com.kelsuita.starswish.ui.CardSection
+import com.kelsuita.starswish.ui.DialogAction
+import com.kelsuita.starswish.ui.FieldError
+import com.kelsuita.starswish.ui.Note
+import com.kelsuita.starswish.ui.Panel
+import com.kelsuita.starswish.ui.Symbol
+import com.kelsuita.starswish.ui.dialogFieldColors
+import com.kelsuita.starswish.ui.primaryButtonColors
+import com.kelsuita.starswish.ui.statusChipBackground
+import com.kelsuita.starswish.ui.statusChipContent
+import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.withContext
+import top.yukonga.miuix.kmp.basic.Button
+import top.yukonga.miuix.kmp.basic.Card
+import top.yukonga.miuix.kmp.basic.CardDefaults
+import top.yukonga.miuix.kmp.basic.Text
+import top.yukonga.miuix.kmp.basic.TextButton
+import top.yukonga.miuix.kmp.glass.GlassTextField
+import top.yukonga.miuix.kmp.preference.ArrowPreference
+import top.yukonga.miuix.kmp.preference.RadioButtonPreference
+import top.yukonga.miuix.kmp.preference.SwitchPreference
+import top.yukonga.miuix.kmp.squircle.squircleSurface
+import top.yukonga.miuix.kmp.theme.MiuixTheme
+import top.yukonga.miuix.kmp.utils.PressFeedbackType
+
+/**
+ * 设置 → 安全 → 应用锁. Two mutually exclusive unlock methods are offered: the device's own lock
+ * screen (preferred, nothing secret is stored by Starwish) and a Starwish PIN for devices without
+ * a secure lock screen.
+ */
+@Composable
+internal fun ColumnScope.AppLockSettingsPage(
+    settings: AppLockSettings,
+    deviceSecure: Boolean,
+    onEnabledChange: (Boolean) -> Unit,
+    onModeChange: (AppLockMode) -> Unit,
+    onAutoLockChange: (Int) -> Unit,
+    onSavePin: (String) -> Unit,
+    onClearPin: () -> Unit,
+) {
+    var pinDialog by remember { mutableStateOf(false) }
+    // Lifting the switch turns the lock on only after a PIN exists, so the app can never end up
+    // locked with no way in.
+    var enablePending by remember { mutableStateOf(false) }
+
+    fun requestEnable(enabled: Boolean) {
+        if (!enabled) {
+            onEnabledChange(false)
+            return
+        }
+        if (deviceSecure || settings.hasPin) onEnabledChange(true)
+        else {
+            enablePending = true
+            pinDialog = true
+        }
+    }
+
+    CardSection(title = tr("app_lock.section_security")) {
+        Card(Modifier.fillMaxWidth(), cornerRadius = AppCardRadius) {
+            SwitchPreference(
+                title = tr("app_lock.title"),
+                summary = tr("app_lock.summary"),
+                checked = settings.enabled,
+                onCheckedChange = ::requestEnable,
+            )
+        }
+        if (!deviceSecure) {
+            Panel { Note(tr("app_lock.device_not_secure")) }
+        }
+    }
+
+    if (settings.enabled) {
+        if (settings.hasPin && deviceSecure) {
+            CardSection(title = tr("app_lock.section_method")) {
+                Card(Modifier.fillMaxWidth(), cornerRadius = AppCardRadius) {
+                    RadioButtonPreference(
+                        title = tr("app_lock.method_device"),
+                        summary = tr("app_lock.method_device_summary"),
+                        selected = settings.mode == AppLockMode.DEVICE,
+                        onClick = { onModeChange(AppLockMode.DEVICE) },
+                    )
+                    RadioButtonPreference(
+                        title = tr("app_lock.method_pin"),
+                        summary = tr("app_lock.method_pin_summary"),
+                        selected = settings.mode == AppLockMode.PIN,
+                        onClick = { onModeChange(AppLockMode.PIN) },
+                    )
+                }
+            }
+        }
+        CardSection(title = tr("app_lock.section_auto")) {
+            Card(Modifier.fillMaxWidth(), cornerRadius = AppCardRadius) {
+                AppLock.AutoLockChoices.forEach { seconds ->
+                    RadioButtonPreference(
+                        title = tr(
+                            when (seconds) {
+                                0 -> "app_lock.auto_immediately"
+                                300 -> "app_lock.auto_five_minutes"
+                                else -> "app_lock.auto_one_minute"
+                            }
+                        ),
+                        selected = settings.autoLockSeconds == seconds,
+                        onClick = { onAutoLockChange(seconds) },
+                    )
+                }
+            }
+        }
+        CardSection(title = tr("app_lock.section_pin")) {
+            Card(Modifier.fillMaxWidth(), cornerRadius = AppCardRadius) {
+                ArrowPreference(
+                    title = if (settings.hasPin) tr("app_lock.pin_change") else tr("app_lock.pin_set"),
+                    summary = if (settings.hasPin) tr("app_lock.pin_set_summary")
+                    else tr("app_lock.pin_missing_summary"),
+                    onClick = {
+                        enablePending = false
+                        pinDialog = true
+                    },
+                )
+                if (settings.hasPin && deviceSecure) {
+                    // A device credential still opens the app after the PIN is removed, so this
+                    // row may stay enabled; without one it would leave the lock unusable.
+                    ArrowPreference(
+                        title = tr("app_lock.pin_clear"),
+                        summary = tr("app_lock.pin_clear_summary"),
+                        onClick = onClearPin,
+                    )
+                }
+            }
+        }
+    }
+
+    if (pinDialog) {
+        AppPinDialog(
+            onDismiss = {
+                pinDialog = false
+                enablePending = false
+            },
+            onSave = { pin ->
+                onSavePin(pin)
+                pinDialog = false
+                if (enablePending) {
+                    enablePending = false
+                    onEnabledChange(true)
+                }
+            },
+        )
+    }
+}
+
+/** Replaces every digit with a dot in the visual buffer; the state keeps the real PIN. */
+private val PinMask = OutputTransformation {
+    if (length > 0) replace(0, length, "•".repeat(length))
+}
+
+/**
+ * Two password fields rather than a step-by-step keypad: the digits stay masked, the confirm step
+ * cannot get out of sync with the first one, and the same dialog serves setting and changing.
+ */
+@Composable
+private fun AppPinDialog(onDismiss: () -> Unit, onSave: (String) -> Unit) {
+    val first = remember { TextFieldState("") }
+    val second = remember { TextFieldState("") }
+    var error by remember { mutableStateOf("") }
+
+    fun submit() {
+        val pin = AppLock.normalizePin(first.text.toString())
+        error = when {
+            pin == null -> tr("app_lock.pin_invalid", AppLock.MIN_PIN_LENGTH, AppLock.MAX_PIN_LENGTH)
+            second.text.toString() != pin -> tr("app_lock.pin_mismatch")
+            else -> ""
+        }
+        if (error.isEmpty() && pin != null) onSave(pin)
+    }
+
+    AppDialog(
+        show = true,
+        title = tr("app_lock.pin_title"),
+        onDismiss = onDismiss,
+        onDismissFinished = {},
+        actions = {
+            Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(12.dp)) {
+                DialogAction(text = tr("common.cancel"), onClick = onDismiss, modifier = Modifier.weight(1f))
+                DialogAction(text = tr("common.save"), onClick = ::submit, modifier = Modifier.weight(1f))
+            }
+        },
+    ) {
+        GlassTextField(
+            state = first,
+            inputTransformation = InputTransformation.maxLengthTrim(AppLock.MAX_PIN_LENGTH)
+                .thenInput { error = "" },
+            label = tr("app_lock.pin_new"),
+            lineLimits = TextFieldLineLimits.SingleLine,
+            keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.NumberPassword),
+            outputTransformation = PinMask,
+            colors = dialogFieldColors(error.isNotEmpty()),
+        )
+        GlassTextField(
+            state = second,
+            inputTransformation = InputTransformation.maxLengthTrim(AppLock.MAX_PIN_LENGTH)
+                .thenInput { error = "" },
+            label = tr("app_lock.pin_confirm"),
+            lineLimits = TextFieldLineLimits.SingleLine,
+            keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.NumberPassword),
+            outputTransformation = PinMask,
+            colors = dialogFieldColors(error.isNotEmpty()),
+        )
+        FieldError(error)
+        Note(tr("app_lock.pin_hint", AppLock.MIN_PIN_LENGTH, AppLock.MAX_PIN_LENGTH))
+    }
+}
+
+/** `then` on an InputTransformation without importing the compose helper at every call site. */
+private fun InputTransformation.thenInput(block: () -> Unit): InputTransformation = then { block() }
+
+/**
+ * The full-screen lock. It is drawn over the app rather than replacing it so nothing has to be
+ * recomposed from scratch after unlocking; the opaque surface plus the activity's FLAG_SECURE keep
+ * the balances out of view and out of the recents thumbnail.
+ */
+@Composable
+internal fun AppLockGate(
+    settings: AppLockSettings,
+    deviceSecure: Boolean,
+    onUnlockDevice: () -> Unit,
+    onVerifyPin: (String) -> Boolean,
+    onUnlocked: () -> Unit,
+    onExit: () -> Unit,
+) {
+    // A PIN-only device cannot offer the system prompt, so the keypad is the only way in.
+    var pinMode by remember(settings.mode, deviceSecure) {
+        mutableStateOf(settings.mode == AppLockMode.PIN || !deviceSecure)
+    }
+    var entered by remember { mutableStateOf("") }
+    var shakeTick by remember { mutableStateOf(0) }
+    val shake = remember { Animatable(0f) }
+    val haptics = LocalHapticFeedback.current
+    val pinLength = settings.pinLength.coerceIn(AppLock.MIN_PIN_LENGTH, AppLock.MAX_PIN_LENGTH)
+
+    // Back leaves the app instead of revealing anything behind the lock screen.
+    BackHandler(enabled = true) { onExit() }
+
+    LaunchedEffect(shakeTick) {
+        if (shakeTick == 0) return@LaunchedEffect
+        shake.snapTo(0f)
+        shake.animateTo(
+            0f,
+            keyframes {
+                durationMillis = 320
+                -14f at 40
+                14f at 90
+                -10f at 140
+                10f at 190
+                -6f at 240
+                6f at 280
+            },
+        )
+    }
+
+    LaunchedEffect(entered) {
+        if (!pinMode || settings.pinLength <= 0 || entered.length != settings.pinLength) return@LaunchedEffect
+        val ok = withContext(Dispatchers.Default) { onVerifyPin(entered) }
+        if (ok) {
+            onUnlocked()
+        } else {
+            haptics.performHapticFeedback(HapticFeedbackType.LongPress)
+            shakeTick++
+            entered = ""
+        }
+    }
+
+    Box(
+        modifier = Modifier
+            .fillMaxSize()
+            .background(MiuixTheme.colorScheme.surface)
+            .systemBarsPadding()
+            .padding(horizontal = 24.dp, vertical = 32.dp),
+        contentAlignment = Alignment.Center,
+    ) {
+        Column(
+            modifier = Modifier.widthIn(max = 340.dp).fillMaxWidth(),
+            horizontalAlignment = Alignment.CenterHorizontally,
+            verticalArrangement = Arrangement.spacedBy(22.dp),
+        ) {
+            Box(
+                modifier = Modifier
+                    .size(76.dp)
+                    .squircleSurface(color = statusChipBackground(), cornerRadius = 26.dp),
+                contentAlignment = Alignment.Center,
+            ) {
+                Symbol("star", statusChipContent(), Modifier.size(40.dp))
+            }
+            Column(
+                horizontalAlignment = Alignment.CenterHorizontally,
+                verticalArrangement = Arrangement.spacedBy(6.dp),
+            ) {
+                Text(
+                    text = tr("app_lock.locked_title"),
+                    style = MiuixTheme.textStyles.title2,
+                    fontWeight = FontWeight.Bold,
+                )
+                Text(
+                    text = tr("app_lock.locked_summary"),
+                    style = MiuixTheme.textStyles.footnote1,
+                    color = MiuixTheme.colorScheme.onSurfaceVariantSummary,
+                )
+            }
+
+            if (pinMode) {
+                Row(
+                    modifier = Modifier.offset(x = shake.value.dp),
+                    horizontalArrangement = Arrangement.spacedBy(14.dp),
+                ) {
+                    repeat(pinLength) { index ->
+                        Box(
+                            modifier = Modifier
+                                .size(13.dp)
+                                .clip(CircleShape)
+                                .background(
+                                    if (index < entered.length) MiuixTheme.colorScheme.primary
+                                    else MiuixTheme.colorScheme.onSurfaceVariantSummary.copy(alpha = 0.28f)
+                                ),
+                        )
+                    }
+                }
+                Column(verticalArrangement = Arrangement.spacedBy(10.dp)) {
+                    listOf(
+                        listOf("1", "2", "3"),
+                        listOf("4", "5", "6"),
+                        listOf("7", "8", "9"),
+                        listOf("", "0", "⌫"),
+                    ).forEach { row ->
+                        Row(
+                            modifier = Modifier.fillMaxWidth(),
+                            horizontalArrangement = Arrangement.spacedBy(10.dp),
+                        ) {
+                            row.forEach { key ->
+                                when {
+                                    key.isEmpty() -> Box(Modifier.weight(1f))
+                                    key == "⌫" -> PinKey(key, Modifier.weight(1f)) {
+                                        if (entered.isNotEmpty()) entered = entered.dropLast(1)
+                                    }
+                                    else -> PinKey(key, Modifier.weight(1f)) {
+                                        if (entered.length < pinLength) entered += key
+                                    }
+                                }
+                            }
+                        }
+                    }
+                }
+                if (deviceSecure) {
+                    TextButton(
+                        text = tr("app_lock.use_device"),
+                        onClick = { entered = ""; pinMode = false },
+                        modifier = Modifier.fillMaxWidth(),
+                    )
+                }
+            } else {
+                Button(
+                    onClick = onUnlockDevice,
+                    modifier = Modifier.fillMaxWidth(),
+                    colors = primaryButtonColors(),
+                ) {
+                    Text(tr("app_lock.unlock_device"))
+                }
+                if (settings.hasPin) {
+                    TextButton(
+                        text = tr("app_lock.use_pin"),
+                        onClick = { pinMode = true },
+                        modifier = Modifier.fillMaxWidth(),
+                    )
+                }
+            }
+        }
+    }
+}
+
+@Composable
+private fun RowScope.PinKey(label: String, modifier: Modifier, onClick: () -> Unit) {
+    Card(
+        onClick = onClick,
+        modifier = modifier,
+        cornerRadius = 18.dp,
+        insideMargin = PaddingValues(vertical = 16.dp),
+        colors = CardDefaults.defaultColors(color = MiuixTheme.colorScheme.surfaceContainerHigh),
+        pressFeedbackType = PressFeedbackType.Sink,
+        showIndication = true,
+    ) {
+        Box(Modifier.fillMaxWidth(), contentAlignment = Alignment.Center) {
+            Text(
+                text = label,
+                style = MiuixTheme.textStyles.title3,
+                fontWeight = FontWeight.Medium,
+                color = MiuixTheme.colorScheme.onSurface,
+            )
+        }
+    }
+}

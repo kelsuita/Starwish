@@ -41,6 +41,7 @@ internal fun LazyGridScope.accountPageItems(
     onRereadWebDav: () -> Unit,
     onOpenSort: () -> Unit,
     onAdd: () -> Unit,
+    onOpen: (BankAccount) -> Unit,
     onEdit: (BankAccount) -> Unit,
     onDelete: (BankAccount) -> Unit,
 ) {
@@ -48,7 +49,7 @@ internal fun LazyGridScope.accountPageItems(
         // 读取小星余额 / 编辑 / 删除 live here in both layouts; the corner menu only
         // decides whether they are rendered inline or folded away.
         val readBalance = { onReadBalance(account) }
-        Panel(topPadding = 12.dp) {
+        Panel(topPadding = 12.dp, onClick = { onOpen(account) }) {
             BasicComponent(
                 startAction = { IconTile("bank") },
                 endActions = if (collapseCardActions) {
