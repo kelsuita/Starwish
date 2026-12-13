@@ -25,6 +25,7 @@ import androidx.activity.enableEdgeToEdge
 import androidx.core.view.WindowInsetsControllerCompat
 import androidx.compose.animation.AnimatedVisibility
 import androidx.compose.animation.animateContentSize
+import androidx.compose.animation.Crossfade
 import androidx.compose.animation.expandVertically
 import androidx.compose.animation.fadeIn
 import androidx.compose.animation.fadeOut
@@ -749,14 +750,17 @@ internal fun MetricTile(
             maxLines = 1,
             overflow = androidx.compose.ui.text.style.TextOverflow.Ellipsis,
         )
-        Text(
-            text = value,
-            style = MiuixTheme.textStyles.title4,
-            fontWeight = FontWeight.Bold,
-            color = valueColor,
-            maxLines = 1,
-            overflow = androidx.compose.ui.text.style.TextOverflow.Ellipsis,
-        )
+        // Period switches rewrite both tiles at once; crossfade keeps the figures from snapping.
+        Crossfade(targetState = value, animationSpec = tween(260), label = "metric-tile-value") { figure ->
+            Text(
+                text = figure,
+                style = MiuixTheme.textStyles.title4,
+                fontWeight = FontWeight.Bold,
+                color = valueColor,
+                maxLines = 1,
+                overflow = androidx.compose.ui.text.style.TextOverflow.Ellipsis,
+            )
+        }
     }
 }
 

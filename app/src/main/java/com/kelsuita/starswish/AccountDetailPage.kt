@@ -1,5 +1,7 @@
 package com.kelsuita.starswish
 
+import androidx.compose.animation.Crossfade
+import androidx.compose.animation.core.tween
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.ColumnScope
@@ -245,11 +247,17 @@ private fun AccountTrendCard(account: BankAccount) {
                     modifier = Modifier.fillMaxWidth(),
                     horizontalArrangement = Arrangement.SpaceBetween,
                 ) {
-                    Text(
-                        text = dateLabel(report.startAt),
-                        style = MiuixTheme.textStyles.footnote2,
-                        color = MiuixTheme.colorScheme.onSurfaceVariantSummary,
-                    )
+                    Crossfade(
+                        targetState = dateLabel(report.startAt),
+                        animationSpec = tween(260),
+                        label = "account-detail-start-date",
+                    ) { startDate ->
+                        Text(
+                            text = startDate,
+                            style = MiuixTheme.textStyles.footnote2,
+                            color = MiuixTheme.colorScheme.onSurfaceVariantSummary,
+                        )
+                    }
                     Text(
                         text = dateLabel(report.endAt),
                         style = MiuixTheme.textStyles.footnote2,

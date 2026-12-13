@@ -1,7 +1,14 @@
 package com.kelsuita.starswish
 
+import androidx.compose.animation.AnimatedContent
 import androidx.compose.animation.Crossfade
+import androidx.compose.animation.animateContentSize
 import androidx.compose.animation.core.tween
+import androidx.compose.animation.fadeIn
+import androidx.compose.animation.fadeOut
+import androidx.compose.animation.slideInVertically
+import androidx.compose.animation.slideOutVertically
+import androidx.compose.animation.togetherWith
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.PaddingValues
@@ -134,12 +141,23 @@ private fun StatsOverview(report: StatsReport) {
                         style = MiuixTheme.textStyles.footnote1,
                         color = MiuixTheme.colorScheme.onSurfaceVariantSummary,
                     )
-                    Text(
-                        text = Money.display(report.currentTotal, CNY),
-                        style = MiuixTheme.textStyles.title1,
-                        fontWeight = FontWeight.Bold,
-                        color = MiuixTheme.colorScheme.onSurfaceContainer,
-                    )
+                    // The headline figure rolls over when the period filter changes, so the eye
+                    // follows the number instead of seeing it snap to a new value.
+                    AnimatedContent(
+                        targetState = report.currentTotal,
+                        transitionSpec = {
+                            (fadeIn(tween(260)) + slideInVertically(tween(260)) { it / 4 }) togetherWith
+                                (fadeOut(tween(260)) + slideOutVertically(tween(260)) { -it / 4 }) using null
+                        },
+                        label = "stats-total",
+                    ) { total ->
+                        Text(
+                            text = Money.display(total, CNY),
+                            style = MiuixTheme.textStyles.title1,
+                            fontWeight = FontWeight.Bold,
+                            color = MiuixTheme.colorScheme.onSurfaceContainer,
+                        )
+                    }
                 }
                 StatusPill(tr(StatsPeriodLabels[report.period.ordinal]))
             }
@@ -196,10 +214,16 @@ private fun StatsOverview(report: StatsReport) {
 
 @Composable
 private fun StatsAccountCard(accounts: List<StatsAccountDelta>, onOpenAccount: (String) -> Unit) {
-    Card(Modifier.fillMaxWidth(), cornerRadius = AppCardRadius) {
-        accounts.forEachIndexed { index, account ->
-            if (index > 0) HorizontalDivider(Modifier.padding(horizontal = 16.dp), color = MiuixTheme.colorScheme.dividerLine)
-            AccountRow(account) { onOpenAccount(account.id) }
+    // Tag filtering swaps the whole row set; crossfade the group and animate the card height so
+    // rows glide in and out instead of the card jumping to its new size.
+    Card(Modifier.fillMaxWidth().animateContentSize(), cornerRadius = AppCardRadius) {
+        Crossfade(targetState = accounts, animationSpec = tween(260), label = "stats-account-rows") { rows ->
+            Column {
+                rows.forEachIndexed { index, account ->
+                    if (index > 0) HorizontalDivider(Modifier.padding(horizontal = 16.dp), color = MiuixTheme.colorScheme.dividerLine)
+                    AccountRow(account) { onOpenAccount(account.id) }
+                }
+            }
         }
     }
 }
@@ -223,10 +247,14 @@ private fun AccountRow(account: StatsAccountDelta, onClick: () -> Unit) {
 
 @Composable
 private fun StatsGoalCard(goals: List<StatsGoalDelta>, bannerDecimals: Int, onOpenGoal: (String) -> Unit) {
-    Card(Modifier.fillMaxWidth(), cornerRadius = AppCardRadius) {
-        goals.forEachIndexed { index, goal ->
-            if (index > 0) HorizontalDivider(Modifier.padding(horizontal = 16.dp), color = MiuixTheme.colorScheme.dividerLine)
-            GoalRow(goal, bannerDecimals) { onOpenGoal(goal.id) }
+    Card(Modifier.fillMaxWidth().animateContentSize(), cornerRadius = AppCardRadius) {
+        Crossfade(targetState = goals, animationSpec = tween(260), label = "stats-goal-rows") { rows ->
+            Column {
+                rows.forEachIndexed { index, goal ->
+                    if (index > 0) HorizontalDivider(Modifier.padding(horizontal = 16.dp), color = MiuixTheme.colorScheme.dividerLine)
+                    GoalRow(goal, bannerDecimals) { onOpenGoal(goal.id) }
+                }
+            }
         }
     }
 }
