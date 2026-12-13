@@ -1761,17 +1761,17 @@ internal fun SavingsApp(
                             onSaveNote = { note ->
                                 mutate { store.saveAccount(account.copy(note = note)) }
                             },
-                            onSaveCardImage = { url, asBackground ->
+                            onSaveCardImage = { url ->
                                 mutate {
                                     store.saveAccount(
-                                        account.copy(cardImageUrl = url, cardImageBackground = asBackground)
+                                        account.copy(cardImageUrl = url)
                                     )
                                 }
                             },
                             onRemoveCardImage = {
                                 val previous = account.cardImageUrl
                                 if (mutate {
-                                        store.saveAccount(account.copy(cardImageUrl = "", cardImageBackground = false))
+                                        store.saveAccount(account.copy(cardImageUrl = ""))
                                     } && previous.isNotBlank()
                                 ) {
                                     AccountCardImages.delete(context, previous)

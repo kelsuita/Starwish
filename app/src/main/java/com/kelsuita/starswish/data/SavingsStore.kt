@@ -639,7 +639,7 @@ class SavingsStore(context: Context) {
                     BankAccount(it.getString("id"), it.getString("name"), it.getLong("balance"),
                         it.getLong("updatedAt"), it.optString("source", "account.source_manual"), it.optLong("createdAt", i.toLong() + 1),
                         it.optString("currency", CNY), it.optString("note", ""), historyFrom(it),
-                        it.optString("cardImage", ""), it.optBoolean("cardImageBackground", false))
+                        it.optString("cardImage", ""))
                 }
             }.getOrNull()
         }
@@ -944,7 +944,7 @@ class SavingsStore(context: Context) {
         accounts.forEach { put(JSONObject().put("id", it.id).put("name", it.name)
             .put("balance", it.balance).put("updatedAt", it.updatedAt).put("source", it.source)
             .put("createdAt", it.createdAt).put("currency", it.currency).put("note", it.note)
-            .put("cardImage", it.cardImageUrl).put("cardImageBackground", it.cardImageBackground)
+            .put("cardImage", it.cardImageUrl)
             .put("history", JSONArray().apply { it.history.forEach { point ->
                 put(JSONObject().put("at", point.at).put("balance", point.balance))
             } })) }

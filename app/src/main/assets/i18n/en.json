@@ -727,8 +727,6 @@
   "account.card_image_failed": "Could not load that image",
   "account.card_image_loading": "Loading preview…",
   "account.card_image_preview": "Preview appears here",
-  "account.card_image_background": "Show on the account card",
-  "account.card_image_background_summary": "Draw the image behind the card's text",
   "account.card_image_remove": "Remove card image",
   "account.error_card_image": "Check the card image link"
 }

@@ -727,8 +727,6 @@
   "account.card_image_failed": "この画像を読み込めませんでした",
   "account.card_image_loading": "プレビューを読み込み中…",
   "account.card_image_preview": "ここにプレビューが表示されます",
-  "account.card_image_background": "口座カードの背景に表示",
-  "account.card_image_background_summary": "画像をカードの文字の背後に表示します",
   "account.card_image_remove": "カード画像を削除",
   "account.error_card_image": "カード画像のリンクを確認してください"
 }

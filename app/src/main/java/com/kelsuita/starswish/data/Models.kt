@@ -52,8 +52,6 @@ data class BankAccount(
      * app-private storage so the card still shows it offline.
      */
     val cardImageUrl: String = "",
-    /** Draw [cardImageUrl] across the whole account card, behind a translucent surface wash. */
-    val cardImageBackground: Boolean = false,
 )
 
 /**

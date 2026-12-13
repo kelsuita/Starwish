@@ -727,8 +727,6 @@
   "account.card_image_failed": "無法載入這張圖片",
   "account.card_image_loading": "正在載入預覽…",
   "account.card_image_preview": "預覽會顯示在這裡",
-  "account.card_image_background": "在帳戶卡片背景中顯示",
-  "account.card_image_background_summary": "將圖片鋪在卡片文字下方",
   "account.card_image_remove": "移除卡片圖片",
   "account.error_card_image": "卡片圖片連結有誤"
 }

@@ -25,7 +25,6 @@ import com.kelsuita.starswish.ui.SectionTitlePadding
 import com.kelsuita.starswish.ui.StandaloneCardItem
 import com.kelsuita.starswish.ui.StatusPill
 import com.kelsuita.starswish.ui.fullWidthItem
-import com.kelsuita.starswish.ui.rememberAccountCardImage
 import com.kelsuita.starswish.ui.timeLabel
 
 internal fun LazyGridScope.accountPageItems(
@@ -51,11 +50,9 @@ internal fun LazyGridScope.accountPageItems(
         // 读取小星余额 / 编辑 / 删除 live here in both layouts; the corner menu only
         // decides whether they are rendered inline or folded away.
         val readBalance = { onReadBalance(account) }
-        val cardImage = rememberAccountCardImage(account.cardImageUrl)
         Panel(
             topPadding = 12.dp,
             onClick = { onOpen(account) },
-            backgroundImage = cardImage.takeIf { account.cardImageBackground },
         ) {
             BasicComponent(
                 startAction = { AccountIconTile(account) },

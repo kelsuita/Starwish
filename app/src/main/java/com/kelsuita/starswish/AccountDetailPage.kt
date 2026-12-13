@@ -62,7 +62,7 @@ internal fun ColumnScope.AccountDetailPage(
     decimals: Int,
     onReadBalance: () -> Unit,
     onSaveNote: (String) -> Unit,
-    onSaveCardImage: (String, Boolean) -> Unit,
+    onSaveCardImage: (String) -> Unit,
     onRemoveCardImage: () -> Unit,
     onOpenGoal: (String) -> Unit,
 ) {
@@ -76,8 +76,8 @@ internal fun ColumnScope.AccountDetailPage(
         onEditNote = { noteDialog = true },
     )
 
-    // A plain button under the summary card: the sheet owns the link, the preview and the
-    // background switch, so the page itself never grows another card.
+    // A plain button under the summary card: the sheet owns the link and the preview,
+    // so the page itself never grows another card.
     TextButton(
         text = tr("account.card_image"),
         onClick = { cardSheet = true },
@@ -87,8 +87,8 @@ internal fun ColumnScope.AccountDetailPage(
         show = cardSheet,
         account = account,
         onDismiss = { cardSheet = false },
-        onSave = { url, asBackground ->
-            onSaveCardImage(url, asBackground)
+        onSave = { url ->
+            onSaveCardImage(url)
             cardSheet = false
         },
         onRemove = {

@@ -727,8 +727,6 @@
   "account.card_image_failed": "无法加载这张图片",
   "account.card_image_loading": "正在加载预览…",
   "account.card_image_preview": "预览会显示在这里",
-  "account.card_image_background": "在账户卡片背景中显示",
-  "account.card_image_background_summary": "将图片铺在卡片文字下方",
   "account.card_image_remove": "移除卡片图片",
   "account.error_card_image": "卡片图片链接有误"
 }

@@ -36,26 +36,23 @@ import androidx.compose.ui.unit.dp
 import com.kelsuita.starswish.data.AccountCardImages
 import com.kelsuita.starswish.data.BankAccount
 import com.kelsuita.starswish.data.tr
-import com.kelsuita.starswish.ui.AppCardRadius
 import com.kelsuita.starswish.ui.FieldError
 import com.kelsuita.starswish.ui.LocalModalBackdrop
 import com.kelsuita.starswish.ui.iconClose
 import com.kelsuita.starswish.ui.iconOk
 import kotlinx.coroutines.delay
 import kotlinx.coroutines.launch
-import top.yukonga.miuix.kmp.basic.Card
 import top.yukonga.miuix.kmp.basic.Icon
 import top.yukonga.miuix.kmp.basic.Text
 import top.yukonga.miuix.kmp.basic.TextButton
 import top.yukonga.miuix.kmp.glass.GlassBottomSheet
 import top.yukonga.miuix.kmp.glass.GlassIconButton
 import top.yukonga.miuix.kmp.glass.GlassTextField
-import top.yukonga.miuix.kmp.preference.SwitchPreference
 import top.yukonga.miuix.kmp.squircle.squircleClip
 import top.yukonga.miuix.kmp.theme.MiuixTheme
 
 /**
- * The card-face sheet: a live preview, the link field, the background switch and the remove action.
+ * The card-face sheet: a live preview, the link field and the remove action.
  *
  * The preview is debounced so typing a long URL does not fire a request per keystroke, and it is
  * loaded with `persist = false`: only "保存" writes the file the card will keep offline.
@@ -65,14 +62,13 @@ internal fun CardImageSheet(
     show: Boolean,
     account: BankAccount,
     onDismiss: () -> Unit,
-    onSave: (String, Boolean) -> Unit,
+    onSave: (String) -> Unit,
     onRemove: () -> Unit,
 ) {
     val backdrop = LocalModalBackdrop.current
     val context = LocalContext.current
     val scope = rememberCoroutineScope()
     val urlState = remember { TextFieldState("") }
-    var background by remember { mutableStateOf(false) }
     var preview by remember { mutableStateOf<ImageBitmap?>(null) }
     var loading by remember { mutableStateOf(false) }
     var saving by remember { mutableStateOf(false) }
@@ -83,7 +79,6 @@ internal fun CardImageSheet(
     LaunchedEffect(show) {
         if (!show) return@LaunchedEffect
         urlState.edit { replace(0, length, account.cardImageUrl) }
-        background = account.cardImageBackground
         error = ""
     }
 
@@ -114,7 +109,7 @@ internal fun CardImageSheet(
         scope.launch {
             val stored = AccountCardImages.ensure(context, url)
             saving = false
-            if (stored) onSave(url, background) else error = tr("account.card_image_failed")
+            if (stored) onSave(url) else error = tr("account.card_image_failed")
         }
     }
 
@@ -173,14 +168,6 @@ internal fun CardImageSheet(
                 keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Uri),
             )
             FieldError(error)
-            Card(Modifier.fillMaxWidth(), cornerRadius = AppCardRadius) {
-                SwitchPreference(
-                    title = tr("account.card_image_background"),
-                    summary = tr("account.card_image_background_summary"),
-                    checked = background,
-                    onCheckedChange = { background = it },
-                )
-            }
             if (account.cardImageUrl.isNotBlank()) {
                 TextButton(
                     text = tr("account.card_image_remove"),
