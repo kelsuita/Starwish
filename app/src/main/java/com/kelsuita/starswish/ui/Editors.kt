@@ -440,7 +440,8 @@ private fun TagSection(
     var nameError by remember { mutableStateOf("") }
     var balanceError by remember { mutableStateOf("") }
     // Which wishes this account takes part in, kept as a draft until 保存 is pressed.
-    var linkedGoalIds by remember(existing?.id) {
+    // rememberSaveable keeps the ticks through rotation like the other draft fields.
+    var linkedGoalIds by rememberSaveable(existing?.id) {
         mutableStateOf(existing?.let { account ->
             goals.filter { account.id in it.accountIds }.map { it.id }.toSet()
         } ?: emptySet())
