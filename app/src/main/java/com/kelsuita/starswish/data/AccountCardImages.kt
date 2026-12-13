@@ -37,6 +37,10 @@ object AccountCardImages {
     private const val MAX_BYTES = 8L * 1024L * 1024L
     private const val MAX_WIDTH_PX = 1200
     private const val DIR_NAME = "card_images"
+    // A desktop-ish UA and a Referer on the image request: several card sites reject the default
+    // OkHttp agent or hot-link protection without one.
+    private const val BROWSER_UA =
+        "Mozilla/5.0 (Linux; Android 14) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/120.0 Mobile Safari/537.36"
 
     private val client = OkHttpClient.Builder()
         .connectTimeout(15, TimeUnit.SECONDS)
@@ -103,24 +107,48 @@ object AccountCardImages {
     }
 
     private fun download(url: String, widthPx: Int): Bitmap? = runCatching {
-        val request = Request.Builder().url(url).header("Accept", "image/*").build()
+        val page = fetch(url) ?: return@runCatching null
+        if (CardImagePageParser.looksLikeHtml(page.contentType, page.bytes)) {
+            // Card-face sites publish one page per card, so read the page and follow the picture it
+            // marks as its main artwork. One hop only: the extracted link is fetched as an image.
+            val imageUrl = CardImagePageParser.extractImageUrl(
+                page.bytes.toString(Charsets.UTF_8),
+                page.finalUrl,
+            ) ?: return@runCatching null
+            val image = fetch(imageUrl, referer = page.finalUrl) ?: return@runCatching null
+            if (CardImagePageParser.looksLikeHtml(image.contentType, image.bytes)) return@runCatching null
+            decode(image.bytes, widthPx)
+        } else {
+            decode(page.bytes, widthPx)
+        }
+    }.getOrNull()
+
+    private fun fetch(url: String, referer: String? = null): Fetched? = runCatching {
+        val request = Request.Builder()
+            .url(url)
+            .header("User-Agent", BROWSER_UA)
+            .header("Accept", "image/avif,image/webp,image/png,image/*;q=0.9,text/html;q=0.8,*/*;q=0.5")
+            .apply { if (referer != null) header("Referer", referer) }
+            .build()
         client.newCall(request).execute().use { response ->
             if (!response.isSuccessful) return@use null
             val body = response.body ?: return@use null
-            val declared = body.contentLength()
-            if (declared > MAX_BYTES) return@use null
-            val stream = body.byteStream()
+            if (body.contentLength() > MAX_BYTES) return@use null
             val buffer = ByteArrayOutputStream()
             val chunk = ByteArray(16 * 1024)
-            while (true) {
-                val read = stream.read(chunk)
-                if (read < 0) break
-                buffer.write(chunk, 0, read)
-                if (buffer.size() > MAX_BYTES) return@use null
+            body.byteStream().use { stream ->
+                while (true) {
+                    val read = stream.read(chunk)
+                    if (read < 0) break
+                    buffer.write(chunk, 0, read)
+                    if (buffer.size() > MAX_BYTES) return@use null
+                }
             }
-            decode(buffer.toByteArray(), widthPx)
+            Fetched(buffer.toByteArray(), body.contentType()?.toString(), response.request.url.toString())
         }
     }.getOrNull()
+
+    private data class Fetched(val bytes: ByteArray, val contentType: String?, val finalUrl: String)
 
     /** Two-pass decode: read the bounds, pick a power-of-two sample, then decode the pixels. */
     private fun decode(bytes: ByteArray, widthPx: Int): Bitmap? = runCatching {
