@@ -388,6 +388,16 @@ private fun TagSection(
                             keyboardType = KeyboardType.Text,
                             imeAction = ImeAction.Done,
                         ),
+                        // Done must add the tag just like the 添加 button; the keyboard stays
+                        // open so several tags can be entered in a row. A blank field or a full
+                        // tag list falls back to the default Done behaviour (hiding the IME).
+                        onKeyboardAction = { performDefaultAction ->
+                            if (tags.size < GoalTags.MAX_COUNT && tagState.text.isNotBlank()) {
+                                add(tagState.text.toString())
+                            } else {
+                                performDefaultAction()
+                            }
+                        },
                     )
                     TextButton(
                         text = tr("common.add"),
