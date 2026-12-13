@@ -1,3 +1,5 @@
+@file:OptIn(ExperimentalScrollBarApi::class)
+
 package com.kelsuita.starswish
 
 import android.annotation.SuppressLint
@@ -71,6 +73,8 @@ import top.yukonga.miuix.kmp.utils.PagerInterceptionMode
 import top.yukonga.miuix.kmp.utils.pagerGestureOverride
 import top.yukonga.miuix.kmp.utils.springAnimateToPage
 import top.yukonga.miuix.kmp.utils.overScrollVertical
+import top.yukonga.miuix.kmp.utils.scrollEndHaptic
+import top.yukonga.miuix.kmp.interfaces.ExperimentalScrollBarApi
 import top.yukonga.miuix.kmp.nav.core.NavDisplay
 import top.yukonga.miuix.kmp.nav.core.NavDisplayEffects
 import top.yukonga.miuix.kmp.nav.core.NavKey
@@ -1462,8 +1466,15 @@ internal fun SavingsApp(
         // under it. sideStart/sideEnd carry the rail inset and the wide column centring.
         val pageModifier = Modifier.fillMaxSize()
             .background(if (aboutEffectActive) Color.Transparent else pageBackground)
+            .scrollEndHaptic()
             .overScrollVertical(onOffsetChanged = onOverscrollChanged)
             .nestedScroll(contentScrollBehavior.nestedScrollConnection)
+        // The scrollbar track skips the same header/footer gutters the content padding uses.
+        val scrollTrackPadding = PaddingValues(start = sideStart, end = sideEnd,
+            top = pagePadding.calculateTopPadding(),
+            bottom = maxOf(padding.calculateBottomPadding(), pagePadding.calculateBottomPadding()))
+        val scrollAdapter = if (listState != null) rememberScrollBarAdapter(listState)
+            else rememberScrollBarAdapter(pageScrollState)
         // The three card pages can hold 100 wishes or 50 accounts, so they build only the rows that
         // fit on screen. The other pages are short forms, and the sort pages keep the shared
         // ScrollState because their drag maths is expressed in scroll offsets.
@@ -1477,9 +1488,8 @@ internal fun SavingsApp(
                 else -> if (accountGrid) 2 else 1
             }
             LazyVerticalGrid(columns = GridCells.Fixed(gridColumns), modifier = pageModifier, state = listState,
-                contentPadding = PaddingValues(start = sideStart, end = sideEnd,
-                    top = pagePadding.calculateTopPadding(),
-                    bottom = maxOf(padding.calculateBottomPadding(), pagePadding.calculateBottomPadding())),
+                contentPadding = scrollTrackPadding,
+                overscrollEffect = null,
                 verticalArrangement = Arrangement.spacedBy(12.dp),
                 horizontalArrangement = Arrangement.spacedBy(12.dp)) {
                 fullWidthItem { Spacer(Modifier.height(2.dp)) }
@@ -1607,10 +1617,8 @@ internal fun SavingsApp(
             }
         } else {
             Column(pageModifier
-                .verticalScroll(pageScrollState, enabled = !navBarInteracting)
-                .padding(start = sideStart, end = sideEnd,
-                    top = pagePadding.calculateTopPadding(),
-                    bottom = maxOf(padding.calculateBottomPadding(), pagePadding.calculateBottomPadding())),
+                .verticalScroll(pageScrollState, enabled = !navBarInteracting, overscrollEffect = null)
+                .padding(scrollTrackPadding),
                 verticalArrangement = Arrangement.spacedBy(12.dp)) {
             Spacer(Modifier.height(2.dp))
             when (displayedPage) {
@@ -1933,6 +1941,11 @@ internal fun SavingsApp(
             Spacer(Modifier.height(8.dp))
         }
         }
+        VerticalScrollBar(
+            adapter = scrollAdapter,
+            modifier = Modifier.align(Alignment.CenterEnd).fillMaxHeight(),
+            trackPadding = scrollTrackPadding,
+        )
         }
         }
         }
