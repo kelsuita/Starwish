@@ -1445,6 +1445,7 @@ internal fun SavingsApp(
                         onSelectTag = { statsTag = it },
                         goalsInTag = goalsInStatsTag,
                         onOpenGoal = { id -> detailGoalId = id; navigate(18) },
+                        onOpenAccount = { id -> detailAccountId = id; navigate(20) },
                     )
                     0 -> homePageItems(
                         goals = goals,
@@ -1732,6 +1733,10 @@ internal fun SavingsApp(
                             },
                             onSaveNote = { note ->
                                 mutate { store.saveGoal(goal.copy(note = note)) }
+                            },
+                            onOpenAccount = { id ->
+                                detailAccountId = id
+                                navigate(20)
                             },
                         )
                     }

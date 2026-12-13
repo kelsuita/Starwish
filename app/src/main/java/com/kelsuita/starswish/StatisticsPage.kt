@@ -59,6 +59,7 @@ internal fun LazyGridScope.statisticsPageItems(
     onSelectTag: (String?) -> Unit,
     goalsInTag: Set<String>?,
     onOpenGoal: (String) -> Unit,
+    onOpenAccount: (String) -> Unit,
 ) {
     fullWidthItem(key = "stats_period") {
         SegmentedPeriodRow(
@@ -82,7 +83,7 @@ internal fun LazyGridScope.statisticsPageItems(
             if (report.accounts.isEmpty()) {
                 Panel { Note(tr("stats.no_accounts")) }
             } else {
-                StatsAccountCard(report)
+                StatsAccountCard(report, onOpenAccount)
             }
         }
     }
@@ -181,17 +182,18 @@ private fun StatsOverview(report: StatsReport) {
 }
 
 @Composable
-private fun StatsAccountCard(report: StatsReport) {
+private fun StatsAccountCard(report: StatsReport, onOpenAccount: (String) -> Unit) {
     Card(Modifier.fillMaxWidth(), cornerRadius = AppCardRadius) {
-        report.accounts.forEach { account -> AccountRow(account) }
+        report.accounts.forEach { account -> AccountRow(account) { onOpenAccount(account.id) } }
     }
 }
 
 @Composable
-private fun AccountRow(account: StatsAccountDelta) {
+private fun AccountRow(account: StatsAccountDelta, onClick: () -> Unit) {
     BasicComponent(
         title = account.name,
         summary = Money.display(account.after, account.currency),
+        onClick = onClick,
         endActions = {
             Text(
                 text = signedMoney(account.change, account.currency),

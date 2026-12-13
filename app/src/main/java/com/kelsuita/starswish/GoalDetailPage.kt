@@ -65,6 +65,7 @@ internal fun ColumnScope.GoalDetailPage(
     onArchive: () -> Unit,
     onRestore: () -> Unit,
     onSaveNote: (String) -> Unit,
+    onOpenAccount: (String) -> Unit,
 ) {
     val hasTarget = goal.target > 0L
     val shownSaved = if (goal.archived && hasTarget) goal.target else goal.convertedSaved(accounts, rates)
@@ -138,6 +139,7 @@ internal fun ColumnScope.GoalDetailPage(
                     BasicComponent(
                         title = account.name,
                         summary = account.note.takeIf { it.isNotBlank() } ?: tr(account.source),
+                        onClick = { onOpenAccount(account.id) },
                         endActions = {
                             Text(
                                 text = Money.display(account.balance, account.currency),
