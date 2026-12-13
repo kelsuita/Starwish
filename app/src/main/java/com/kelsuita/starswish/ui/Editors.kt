@@ -296,7 +296,7 @@ import top.yukonga.miuix.kmp.theme.ThemePaletteStyle
         GlassTextField(state = noteState, inputTransformation = InputTransformation.maxLengthTrim(500),
             label = tr("goal.note_placeholder"),
             lineLimits = TextFieldLineLimits.MultiLine())
-        GoalTagSection(
+        TagSection(
             tags = tags,
             allTags = allTags,
             tagState = tagState,
@@ -341,11 +341,12 @@ import top.yukonga.miuix.kmp.theme.ThemePaletteStyle
 }
 
 /**
- * The tag editor shared by the wish form. Tags are normalized on every change, so the chips show
- * exactly what will be stored: trimmed, de-duplicated and capped.
+ * The tag editor shared by the wish and account forms. Tags are normalized on every change, so the
+ * chips show exactly what will be stored: trimmed, de-duplicated and capped. Each form passes its
+ * own pool's tags as [allTags], keeping wish and account suggestions independent.
  */
 @Composable
-private fun GoalTagSection(
+private fun TagSection(
     tags: List<String>,
     allTags: List<String>,
     tagState: androidx.compose.foundation.text.input.TextFieldState,
@@ -358,7 +359,7 @@ private fun GoalTagSection(
     }
 
     val suggestions = allTags.filter { candidate -> tags.none { it.equals(candidate, ignoreCase = true) } }
-    CardSection(title = tr("goal.tags")) {
+    CardSection(title = tr("tag.tags")) {
         GlassCard(Modifier.fillMaxWidth()) {
             Column(
                 Modifier.fillMaxWidth().padding(horizontal = 16.dp, vertical = 14.dp),
@@ -380,7 +381,7 @@ private fun GoalTagSection(
                         state = tagState,
                         modifier = Modifier.weight(1f),
                         inputTransformation = InputTransformation.maxLengthTrim(GoalTags.MAX_LENGTH),
-                        label = tr("goal.tag_placeholder"),
+                        label = tr("tag.placeholder"),
                         lineLimits = TextFieldLineLimits.SingleLine,
                         keyboardOptions = KeyboardOptions(
                             keyboardType = KeyboardType.Text,
@@ -395,7 +396,7 @@ private fun GoalTagSection(
                 }
                 if (suggestions.isNotEmpty() && tags.size < GoalTags.MAX_COUNT) {
                     Text(
-                        text = tr("goal.tag_suggestions"),
+                        text = tr("tag.suggestions"),
                         style = MiuixTheme.textStyles.footnote2,
                         color = MiuixTheme.colorScheme.onSurfaceVariantSummary,
                     )
@@ -410,7 +411,7 @@ private fun GoalTagSection(
                 }
                 if (tags.size >= GoalTags.MAX_COUNT) {
                     Text(
-                        text = tr("goal.tag_limit", GoalTags.MAX_COUNT),
+                        text = tr("tag.limit", GoalTags.MAX_COUNT),
                         style = MiuixTheme.textStyles.footnote2,
                         color = MiuixTheme.colorScheme.onSurfaceVariantSummary,
                     )
@@ -424,6 +425,7 @@ private fun GoalTagSection(
     show: Boolean,
     existing: BankAccount?,
     goals: List<SavingGoal>,
+    allTags: List<String> = emptyList(),
     onDismiss: () -> Unit,
     onDismissFinished: () -> Unit,
     onSave: (BankAccount, List<SavingGoal>, Boolean) -> Unit,
@@ -431,6 +433,9 @@ private fun GoalTagSection(
     val nameState = key(existing?.id) { rememberTextFieldState(existing?.name.orEmpty()) }
     val balanceState = key(existing?.id) { rememberTextFieldState(existing?.let { Money.input(it.balance, it.currency) }.orEmpty()) }
     val noteState = key(existing?.id) { rememberTextFieldState(existing?.note.orEmpty()) }
+    // Tags are edited as a local list and only reach storage with the rest of the form.
+    var tags by rememberSaveable(existing?.id) { mutableStateOf(existing?.tags.orEmpty()) }
+    val tagState = key(existing?.id) { rememberTextFieldState("") }
     var currency by rememberSaveable(existing?.id) { mutableStateOf(existing?.currency ?: CNY) }
     var nameError by remember { mutableStateOf("") }
     var balanceError by remember { mutableStateOf("") }
@@ -463,7 +468,7 @@ private fun GoalTagSection(
                         val account = BankAccount(existing?.id ?: UUID.randomUUID().toString(), name.trim(), cents,
                             if (balanceChanged) System.currentTimeMillis() else existing.updatedAt,
                             if (balanceChanged) "account.source_manual" else existing.source, currency = currency,
-                            note = noteState.text.toString().trim())
+                            note = noteState.text.toString().trim(), tags = tags)
                         onSave(account, linkAccountToGoals(account, goals, linkedGoalIds), balance.isBlank())
                     }
                 }, modifier = Modifier.weight(1f), role = GlassDialogButtonRole.Primary)
@@ -486,6 +491,12 @@ private fun GoalTagSection(
         GlassTextField(state = noteState, inputTransformation = InputTransformation.maxLengthTrim(500),
             label = tr("account.note_placeholder"),
             lineLimits = TextFieldLineLimits.MultiLine())
+        TagSection(
+            tags = tags,
+            allTags = allTags,
+            tagState = tagState,
+            onChange = { tags = it },
+        )
         // Existing accounts can be linked from either side; the wish editor shows the mirror
         // image of this list. Archived wishes are left out: they are no longer editable.
         val editableGoals = goals.filter { !it.archived }

@@ -24,6 +24,8 @@ import com.kelsuita.starswish.ui.SectionCardItem
 import com.kelsuita.starswish.ui.SectionTitlePadding
 import com.kelsuita.starswish.ui.StandaloneCardItem
 import com.kelsuita.starswish.ui.StatusPill
+import com.kelsuita.starswish.ui.TagLabelsRow
+import com.kelsuita.starswish.ui.TagFilterRow
 import com.kelsuita.starswish.ui.fullWidthItem
 import com.kelsuita.starswish.ui.timeLabel
 
@@ -45,6 +47,9 @@ internal fun LazyGridScope.accountPageItems(
     onOpen: (BankAccount) -> Unit,
     onEdit: (BankAccount) -> Unit,
     onDelete: (BankAccount) -> Unit,
+    allTags: List<String>,
+    selectedTag: String?,
+    onSelectTag: (String?) -> Unit,
 ) {
     val accountCard: @Composable (BankAccount) -> Unit = { account ->
         // 读取小星余额 / 编辑 / 删除 live here in both layouts; the corner menu only
@@ -77,6 +82,7 @@ internal fun LazyGridScope.accountPageItems(
             Text(Money.display(account.balance, account.currency), style = MiuixTheme.textStyles.title2, fontWeight = FontWeight.Bold)
             Text(tr("account.updated_at", timeLabel(account.updatedAt)), style = MiuixTheme.textStyles.footnote1,
                 color = MiuixTheme.colorScheme.onSurfaceVariantSummary)
+            if (account.tags.isNotEmpty()) TagLabelsRow(account.tags, max = 3)
             if (account.note.isNotBlank()) Note(account.note)
             if (!collapseCardActions) {
                 // The read action names the source page, so it is longer than the other
@@ -147,7 +153,18 @@ internal fun LazyGridScope.accountPageItems(
             ))))
         }
     }
-    fullWidthItem(key = "account_list_header") { accountHeader() }
+    val shownAccounts = accounts.filter { AccountTags.matches(it, selectedTag) }
+    fullWidthItem(key = "account_list_header") {
+        // The chips belong to the header, like the home wish filter. The 8dp bottom inset keeps the
+        // net chip-to-card gap at 8dp once the grid's 12dp spacing meets SectionCardItem's -12dp.
+        Column {
+            accountHeader()
+            if (allTags.isNotEmpty()) {
+                TagFilterRow(tags = allTags, selected = selectedTag, onSelect = onSelectTag,
+                    modifier = Modifier.padding(bottom = 8.dp))
+            }
+        }
+    }
     if (accounts.isEmpty()) {
         fullWidthItem(key = "account_list_empty") {
             SectionCardItem {
@@ -156,9 +173,15 @@ internal fun LazyGridScope.accountPageItems(
                 }
             }
         }
+    } else if (shownAccounts.isEmpty()) {
+        // A filter that matches nothing must not look like an empty app: keep the filter row on
+        // screen and explain how to get back to every account.
+        fullWidthItem(key = "account_list_filtered_empty") {
+            SectionCardItem { Panel { Note(tr("account.tag_filter_empty", selectedTag.orEmpty())) } }
+        }
     } else {
         // The grid and the single-column list share this branch: each card is one
         // lazy item, so deleting it animates in place in either layout.
-        items(accounts, key = { it.id }) { account -> SectionCardItem { accountCard(account) } }
+        items(shownAccounts, key = { it.id }) { account -> SectionCardItem { accountCard(account) } }
     }
 }

@@ -639,7 +639,7 @@ class SavingsStore(context: Context) {
                     BankAccount(it.getString("id"), it.getString("name"), it.getLong("balance"),
                         it.getLong("updatedAt"), it.optString("source", "account.source_manual"), it.optLong("createdAt", i.toLong() + 1),
                         it.optString("currency", CNY), it.optString("note", ""), historyFrom(it),
-                        it.optString("cardImage", ""))
+                        it.optString("cardImage", ""), tagsFrom(it))
                 }
             }.getOrNull()
         }
@@ -676,8 +676,10 @@ class SavingsStore(context: Context) {
         require(existing.none { it.id == account.id && it.currency != account.currency })
         require(existing.none { it.id != account.id && it.name == account.name }) { tr("account.error_name_exists") }
         require(existing.any { it.id == account.id } || existing.size < MAX_ACCOUNTS) { tr("account.error_max_accounts") }
-        writeAccounts(existing.map { if (it.id == account.id) account.copy(createdAt = it.createdAt) else it }
-            .let { if (existing.any { it.id == account.id }) it else it + account.copy(createdAt = System.currentTimeMillis()) })
+        // Tags are editable text, so storage keeps the canonical trimmed and de-duplicated form.
+        val normalized = account.copy(tags = AccountTags.normalize(account.tags))
+        writeAccounts(existing.map { if (it.id == account.id) normalized.copy(createdAt = it.createdAt) else it }
+            .let { if (existing.any { it.id == account.id }) it else it + normalized.copy(createdAt = System.currentTimeMillis()) })
     }
     @Synchronized internal fun applyWebDavPlan(plan: WebDavImportPlan, updatedAt: Long) {
         val updated = plan.updatedAccounts(accounts(), updatedAt)
@@ -944,7 +946,7 @@ class SavingsStore(context: Context) {
         accounts.forEach { put(JSONObject().put("id", it.id).put("name", it.name)
             .put("balance", it.balance).put("updatedAt", it.updatedAt).put("source", it.source)
             .put("createdAt", it.createdAt).put("currency", it.currency).put("note", it.note)
-            .put("cardImage", it.cardImageUrl)
+            .put("cardImage", it.cardImageUrl).put("tags", JSONArray(it.tags))
             .put("history", JSONArray().apply { it.history.forEach { point ->
                 put(JSONObject().put("at", point.at).put("balance", point.balance))
             } })) }

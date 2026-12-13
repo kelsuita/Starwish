@@ -52,6 +52,11 @@ data class BankAccount(
      * app-private storage so the card still shows it offline.
      */
     val cardImageUrl: String = "",
+    /**
+     * Free-form labels used by the account and statistics filters. Independent from wish tags;
+     * empty for accounts written before tags existed. [AccountTags.normalize] keeps storage canonical.
+     */
+    val tags: List<String> = emptyList(),
 )
 
 /**

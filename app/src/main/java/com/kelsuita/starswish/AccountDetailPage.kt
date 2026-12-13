@@ -32,6 +32,7 @@ import com.kelsuita.starswish.ui.NoteDialog
 import com.kelsuita.starswish.ui.Panel
 import com.kelsuita.starswish.ui.SegmentedPeriodRow
 import com.kelsuita.starswish.ui.StatusPill
+import com.kelsuita.starswish.ui.TagLabelsRow
 import com.kelsuita.starswish.ui.TrendChart
 import com.kelsuita.starswish.ui.dateLabel
 import com.kelsuita.starswish.ui.formatBannerPercent
@@ -189,6 +190,7 @@ private fun DetailAccountCard(
             style = MiuixTheme.textStyles.footnote1,
             color = MiuixTheme.colorScheme.onSurfaceVariantSummary,
         )
+        if (account.tags.isNotEmpty()) TagLabelsRow(account.tags, max = 3)
         if (account.note.isNotBlank()) {
             Text(
                 text = account.note,

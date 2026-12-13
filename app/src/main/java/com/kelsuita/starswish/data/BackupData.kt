@@ -67,7 +67,10 @@ data class BackupData(
                 isSupportedCardImageUrl(it.cardImageUrl) &&
                 it.history.size <= AccountHistory.MAX_POINTS &&
                 it.history.all { point -> point.at >= 0 && point.balance in -Money.MAX_CENTS..Money.MAX_CENTS } &&
-                it.history.zipWithNext().all { (a, b) -> a.at <= b.at }) {
+                it.history.zipWithNext().all { (a, b) -> a.at <= b.at } &&
+                it.tags.size <= AccountTags.MAX_COUNT &&
+                it.tags.distinct().size == it.tags.size &&
+                it.tags.all { tag -> tag.isNotBlank() && tag.length <= AccountTags.MAX_LENGTH }) {
                 tr("backup.error_accounts")
             }
         }

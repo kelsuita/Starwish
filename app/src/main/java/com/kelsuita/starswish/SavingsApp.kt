@@ -320,6 +320,7 @@ internal fun SavingsApp(
     var homeTag by rememberSaveable { mutableStateOf<String?>(null) }
     var vaultTag by rememberSaveable { mutableStateOf<String?>(null) }
     var statsTag by rememberSaveable { mutableStateOf<String?>(null) }
+    var accountTag by rememberSaveable { mutableStateOf<String?>(null) }
     var goalEditor by rememberSaveable { mutableStateOf(false) }
     var notificationSettings by remember { mutableStateOf(store.notificationSettings()) }
     val milestoneQueue = remember { mutableStateListOf<GoalMilestones.Event>() }
@@ -422,6 +423,8 @@ internal fun SavingsApp(
     // instead of UTF-16 order.
     val tagOrder = remember(nameCollator) { Comparator<String> { a, b -> nameCollator.compare(a, b) } }
     val allTags = remember(storedGoals, tagOrder) { GoalTags.all(storedGoals, tagOrder) }
+    // Accounts keep an independent tag pool, collated the same way so 中文 tags read in pinyin order.
+    val allAccountTags = remember(storedAccounts, tagOrder) { AccountTags.all(storedAccounts, tagOrder) }
     // A chip that no card in the current list can match would only ever produce an empty list:
     // the home, vault and statistics rows each get the tags their own cards actually carry.
     val homeTags = remember(allTags, goals) {
@@ -448,6 +451,9 @@ internal fun SavingsApp(
     }
     LaunchedEffect(statsTags) {
         if (statsTag != null && statsTag !in statsTags) statsTag = null
+    }
+    LaunchedEffect(allAccountTags) {
+        if (accountTag != null && accountTag !in allAccountTags) accountTag = null
     }
     // A milestone notification opens the wish it belongs to; the detail route is a pushed page so
     // back returns to the tab the user came from.
@@ -1545,6 +1551,9 @@ internal fun SavingsApp(
                         onOpen = { detailAccountId = it.id; navigate(20) },
                         onEdit = { editingAccountId = it.id; accountEditor = true },
                         onDelete = { deletingAccount = it; deletingAccountVisible = true },
+                        allTags = allAccountTags,
+                        selectedTag = accountTag,
+                        onSelectTag = { accountTag = it },
                     )
                 }
                 item { Spacer(Modifier.height(8.dp)) }
@@ -2065,6 +2074,7 @@ internal fun SavingsApp(
             onDismiss = { accountEditor = false },
             onDismissFinished = { editingAccountId = null; finished() },
             goals = goals,
+            allTags = allAccountTags,
             onSave = { account, updatedGoals, blankBalance ->
                 if (mutate {
                         store.saveAccount(account)
