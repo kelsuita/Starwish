@@ -79,6 +79,9 @@ private fun monetSeedColor(context: Context): Color? {
 }
 class MainActivity : ComponentActivity() {
     private var revision by mutableIntStateOf(0)
+    // Bumped once per foreground return so the Monet seed is re-read after a wallpaper change
+    // without re-reading it on every store mutation.
+    private var resumeTick by mutableIntStateOf(0)
     private var confirmBalanceRequested by mutableStateOf(false)
     // The app lock is drawn over the app rather than replacing it; [lockSettings] is re-read on
     // every resume so enabling or changing it needs no restart.
@@ -114,6 +117,7 @@ class MainActivity : ComponentActivity() {
         WebDavBackupScheduler.ensure(this, SavingsStore(this))
         refreshAppLock()
         revision++
+        resumeTick++
     }
     override fun onPause() {
         AppForeground.resumed = false
@@ -240,7 +244,7 @@ class MainActivity : ComponentActivity() {
             // Fixed accents derive their palette from the chosen seed. Monet derives it from the
             // wallpaper seed so the palette style and colour spec selections apply there as well;
             // without a seed Miuix would hand back the platform palette and ignore both settings.
-            val monetSeed = remember { monetSeedColor(this@MainActivity) }
+            val monetSeed = remember(resumeTick) { monetSeedColor(this@MainActivity) }
             val seed = if (appearance.accentIndex == 1) monetSeed else AccentColors.getOrNull(appearance.accentIndex - 2)
             val paletteStyle = ThemePaletteStyle.entries[appearance.paletteStyle]
             val colorSpec = ThemeColorSpec.entries[appearance.colorSpec]
