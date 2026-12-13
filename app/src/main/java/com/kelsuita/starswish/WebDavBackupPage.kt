@@ -235,20 +235,25 @@ internal fun ColumnScope.WebDavBackupPage(
         configError = ""
         scope.launch {
             try {
-                withContext(Dispatchers.IO) {
-                    val encryptedPassword = if (typedPassword.isNotEmpty()) {
+                val (encryptedPassword, encryptedSecret) = withContext(Dispatchers.IO) {
+                    val password = if (typedPassword.isNotEmpty()) {
                         WebDavSettings.encryptPassword(typedPassword)
                     } else {
                         store.encryptedWebDavBackupPassword()
                     }
-                    val encryptedSecret = if (typedSecret.isNotEmpty()) {
+                    val secret = if (typedSecret.isNotEmpty()) {
                         WebDavSettings.encryptPassword(typedSecret)
                     } else {
                         store.encryptedWebDavBackupSecret()
                     }
+                    password to secret
+                }
+                // Test first, persist only on success: a typo must not replace a working
+                // configuration or hand broken credentials to the daily backup worker.
+                WebDavBackupService(store).testConnection(url, account, encryptedPassword)
+                withContext(Dispatchers.IO) {
                     store.saveWebDavBackupSettings(url, account, encryptedPassword, encryptedSecret)
                 }
-                WebDavBackupService(store).testConnection()
                 store.clearWebDavBackupFailure()
                 refresh()
                 configVisible = false

@@ -77,6 +77,19 @@ internal class WebDavBackupService(private val store: SavingsStore) {
     }
 
     /**
+     * Proves candidate credentials against the server without persisting them, so a failed test
+     * leaves the stored configuration (and the scheduler that reads it) untouched.
+     */
+    suspend fun testConnection(url: String, account: String, encryptedPassword: String) = withContext(Dispatchers.IO) {
+        val client = WebDavClient(url, account, WebDavSettings.decryptPassword(encryptedPassword))
+        try {
+            client.ensureFolder(WebDavBackupRemote.FOLDER)
+        } finally {
+            client.close()
+        }
+    }
+
+    /**
      * Uses the locally stored secret for a normal restore. A backup made with an older password
      * raises [WebDavBackupCrypto.CryptoException]; the caller then asks the user for that password.
      */
