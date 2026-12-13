@@ -131,7 +131,7 @@ object AppFonts {
         runCatching {
             if (repairLocaFormat(file)) {
                 Log.i("AppFonts", "repaired serif loca format")
-                cachedChoice = -1
+                invalidateFamilyCache()
             }
         }.onFailure { error ->
             Log.w("AppFonts", "cannot repair serif headers", error)
@@ -400,20 +400,26 @@ object AppFonts {
         return if (start < end) start..end else null
     }
 
+    // Both caches below are read during composition (main) and invalidated from download/import
+    // coroutines (IO); every access goes through this lock so no thread sees a torn cache entry.
+    private val CacheLock = Any()
+
+    private fun invalidateFamilyCache() = synchronized(CacheLock) { cachedChoice = -1 }
+
     private var cachedInfoFile: File? = null
     private var cachedInfoStamp = Long.MIN_VALUE
     private var cachedInfo: WeightInfo? = null
 
-    private fun weightInfo(file: File): WeightInfo? {
+    private fun weightInfo(file: File): WeightInfo? = synchronized(CacheLock) {
         // The slider writes on every step while dragging; read the font header only when the file
         // itself changes instead of on each prefs write.
         val stamp = file.length() xor file.lastModified()
-        if (file == cachedInfoFile && stamp == cachedInfoStamp) return cachedInfo
+        if (file == cachedInfoFile && stamp == cachedInfoStamp) return@synchronized cachedInfo
         val info = readWeightInfo(file)
         cachedInfoFile = file
         cachedInfoStamp = stamp
         cachedInfo = info
-        return info
+        info
     }
 
     /** The slider range a custom file can actually draw, or null when it has a single face. */
@@ -492,7 +498,7 @@ object AppFonts {
         val file = serifFile(context)
         file.delete()
         File(file.parentFile, file.name + ".part").delete()
-        cachedChoice = -1
+        invalidateFamilyCache()
     }
 
     /**
@@ -542,19 +548,21 @@ object AppFonts {
             else -> return null
         }
         val stamp = files.fold(0L) { acc, file -> (acc * 31 + file.length()) xor file.lastModified() }
-        if (choice == cachedChoice && weight == cachedWeight && stamp == cachedStamp) return cachedFamily
-        val family = runCatching {
-            when (choice) {
-                DOWNLOADED_SERIF ->
-                    if (isUsableSerif(files[0])) customFamily(files[0], weight) else null
-                else -> if (!isUsableCustom(files[0])) null else customFamily(files[0], weight)
-            }
-        }.getOrNull()
-        cachedChoice = choice
-        cachedWeight = weight
-        cachedStamp = stamp
-        cachedFamily = family
-        return family
+        synchronized(CacheLock) {
+            if (choice == cachedChoice && weight == cachedWeight && stamp == cachedStamp) return cachedFamily
+            val family = runCatching {
+                when (choice) {
+                    DOWNLOADED_SERIF ->
+                        if (isUsableSerif(files[0])) customFamily(files[0], weight) else null
+                    else -> if (!isUsableCustom(files[0])) null else customFamily(files[0], weight)
+                }
+            }.getOrNull()
+            cachedChoice = choice
+            cachedWeight = weight
+            cachedStamp = stamp
+            cachedFamily = family
+            return family
+        }
     }
 
     /**
@@ -587,7 +595,7 @@ object AppFonts {
                 }
             }
             // The cache must not keep serving an older family after the new file lands.
-            cachedChoice = -1
+            invalidateFamilyCache()
         }
     }
 
@@ -620,7 +628,7 @@ object AppFonts {
                 // Parsing here keeps a non-font file from replacing a working one.
                 Typeface.createFromFile(temp)
                 if (!temp.renameTo(customFile(context))) throw IOException("cannot store font")
-                cachedChoice = -1
+                invalidateFamilyCache()
             } finally {
                 temp.delete()
             }
