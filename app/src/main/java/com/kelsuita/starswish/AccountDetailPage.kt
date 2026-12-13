@@ -1,7 +1,5 @@
 package com.kelsuita.starswish
 
-import androidx.compose.animation.Crossfade
-import androidx.compose.animation.core.tween
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.ColumnScope
@@ -36,7 +34,7 @@ import com.kelsuita.starswish.ui.SegmentedPeriodRow
 import com.kelsuita.starswish.ui.StatusPill
 import com.kelsuita.starswish.ui.TagLabelsRow
 import com.kelsuita.starswish.ui.TrendChart
-import com.kelsuita.starswish.ui.dateLabel
+import com.kelsuita.starswish.ui.TrendDateAxis
 import com.kelsuita.starswish.ui.formatBannerPercent
 import com.kelsuita.starswish.ui.primaryTextButtonColors
 import com.kelsuita.starswish.ui.progressAccent
@@ -243,27 +241,7 @@ private fun AccountTrendCard(account: BankAccount) {
                     currency = account.currency,
                     height = 148.dp,
                 )
-                Row(
-                    modifier = Modifier.fillMaxWidth(),
-                    horizontalArrangement = Arrangement.SpaceBetween,
-                ) {
-                    Crossfade(
-                        targetState = dateLabel(report.startAt),
-                        animationSpec = tween(260),
-                        label = "account-detail-start-date",
-                    ) { startDate ->
-                        Text(
-                            text = startDate,
-                            style = MiuixTheme.textStyles.footnote2,
-                            color = MiuixTheme.colorScheme.onSurfaceVariantSummary,
-                        )
-                    }
-                    Text(
-                        text = dateLabel(report.endAt),
-                        style = MiuixTheme.textStyles.footnote2,
-                        color = MiuixTheme.colorScheme.onSurfaceVariantSummary,
-                    )
-                }
+                TrendDateAxis(report.startAt, report.endAt, labelPrefix = "account-detail")
             }
             if (report.change != 0L) {
                 Text(

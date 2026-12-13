@@ -39,7 +39,7 @@ import com.kelsuita.starswish.ui.StandaloneCardItem
 import com.kelsuita.starswish.ui.StatusPill
 import com.kelsuita.starswish.ui.TagFilterRow
 import com.kelsuita.starswish.ui.TrendChart
-import com.kelsuita.starswish.ui.dateLabel
+import com.kelsuita.starswish.ui.TrendDateAxis
 import com.kelsuita.starswish.ui.formatBannerPercent
 import com.kelsuita.starswish.ui.fullWidthItem
 import com.kelsuita.starswish.ui.progressAccent
@@ -185,27 +185,7 @@ private fun StatsOverview(report: StatsReport) {
                     currency = CNY,
                     height = 156.dp,
                 )
-                Row(
-                    modifier = Modifier.fillMaxWidth(),
-                    horizontalArrangement = Arrangement.SpaceBetween,
-                ) {
-                    Crossfade(
-                        targetState = dateLabel(report.startAt),
-                        animationSpec = tween(260),
-                        label = "stats-start-date",
-                    ) { startDate ->
-                        Text(
-                            text = startDate,
-                            style = MiuixTheme.textStyles.footnote2,
-                            color = MiuixTheme.colorScheme.onSurfaceVariantSummary,
-                        )
-                    }
-                    Text(
-                        text = dateLabel(report.endAt),
-                        style = MiuixTheme.textStyles.footnote2,
-                        color = MiuixTheme.colorScheme.onSurfaceVariantSummary,
-                    )
-                }
+                TrendDateAxis(report.startAt, report.endAt, labelPrefix = "stats")
             }
             if (report.rateMissing) Note(tr("stats.rate_missing"))
         }

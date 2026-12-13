@@ -1,6 +1,7 @@
 package com.kelsuita.starswish.ui
 
 import androidx.compose.animation.AnimatedContent
+import androidx.compose.animation.Crossfade
 import androidx.compose.animation.SizeTransform
 import androidx.compose.animation.core.Animatable
 import androidx.compose.animation.core.FastOutSlowInEasing
@@ -9,6 +10,7 @@ import androidx.compose.animation.fadeIn
 import androidx.compose.animation.fadeOut
 import androidx.compose.animation.togetherWith
 import androidx.compose.foundation.Canvas
+import androidx.compose.foundation.gestures.detectDragGesturesAfterLongPress
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
@@ -20,10 +22,15 @@ import androidx.compose.foundation.layout.padding
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.Immutable
 import androidx.compose.runtime.LaunchedEffect
+import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
+import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.geometry.CornerRadius
 import androidx.compose.ui.geometry.Offset
+import androidx.compose.ui.geometry.Size
 import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.Path
@@ -31,8 +38,15 @@ import androidx.compose.ui.graphics.PathEffect
 import androidx.compose.ui.graphics.StrokeCap
 import androidx.compose.ui.graphics.StrokeJoin
 import androidx.compose.ui.graphics.drawscope.Stroke
+import androidx.compose.ui.hapticfeedback.HapticFeedbackType
+import androidx.compose.ui.input.pointer.pointerInput
+import androidx.compose.ui.platform.LocalHapticFeedback
 import androidx.compose.ui.semantics.contentDescription
 import androidx.compose.ui.semantics.semantics
+import androidx.compose.ui.text.AnnotatedString
+import androidx.compose.ui.text.drawText
+import androidx.compose.ui.text.font.FontWeight
+import androidx.compose.ui.text.rememberTextMeasurer
 import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.util.lerp
@@ -47,6 +61,7 @@ import top.yukonga.miuix.kmp.blur.rememberLayerBackdrop
 import top.yukonga.miuix.kmp.glass.GlassSegmentedTabRow
 import top.yukonga.miuix.kmp.theme.MiuixTheme
 import kotlin.math.abs
+import kotlin.math.roundToInt
 import kotlin.math.sqrt
 
 internal const val TREND_SAMPLE_COUNT = 121
@@ -162,6 +177,20 @@ fun TrendChart(
         if (points.isEmpty()) null else resampleNormalizedTrend(points)
     }
 
+    // Press-and-hold readout. Keyed on points so switching period drops a stale selection instead
+    // of pointing at an index that no longer exists in the new series.
+    var scrubIndex by remember(points) { mutableStateOf<Int?>(null) }
+    val textMeasurer = rememberTextMeasurer()
+    val haptic = LocalHapticFeedback.current
+    val scrubBubbleBackground = MiuixTheme.colorScheme.surfaceContainerHighest
+    val scrubDateStyle = MiuixTheme.textStyles.footnote2.copy(
+        color = MiuixTheme.colorScheme.onSurfaceVariantSummary,
+    )
+    val scrubValueStyle = MiuixTheme.textStyles.footnote1.copy(
+        color = MiuixTheme.colorScheme.onSurface,
+        fontWeight = FontWeight.SemiBold,
+    )
+
     val morphState = remember { ChartMorphState(TREND_SAMPLE_COUNT) }
     val morphProgress = remember { Animatable(1f) }
 
@@ -215,13 +244,45 @@ fun TrendChart(
         modifier = modifier
             .fillMaxWidth()
             .height(height)
-            .semantics { contentDescription = description },
+            .semantics {
+                // The bubble is canvas ink, so mirror the live readout into the description for
+                // screen readers. "·" keeps the join language-neutral.
+                val point = scrubIndex?.let { points.getOrNull(it) }
+                contentDescription = if (point != null) {
+                    "$description · ${dateLabel(point.at)} · ${Money.display(point.total, currency)}"
+                } else {
+                    description
+                }
+            },
         verticalAlignment = Alignment.CenterVertically,
     ) {
         Canvas(
             modifier = Modifier
                 .weight(1f)
-                .fillMaxHeight(),
+                .fillMaxHeight()
+                .pointerInput(points) {
+                    val touchPadX = 6.dp.toPx()
+                    fun indexAt(x: Float): Int? {
+                        if (points.size < 2) return null
+                        val plotWidth = (size.width - touchPadX * 2f).coerceAtLeast(1f)
+                        val u = ((x - touchPadX) / plotWidth).coerceIn(0f, 1f)
+                        return (u * (points.size - 1)).roundToInt()
+                    }
+                    // Long-press first so a plain vertical swipe still scrolls the page; once the
+                    // readout is live the drag is consumed and the page stays put.
+                    detectDragGesturesAfterLongPress(
+                        onDragStart = { offset ->
+                            scrubIndex = indexAt(offset.x)
+                            haptic.performHapticFeedback(HapticFeedbackType.LongPress)
+                        },
+                        onDrag = { change, _ ->
+                            change.consume()
+                            scrubIndex = indexAt(change.position.x)
+                        },
+                        onDragEnd = { scrubIndex = null },
+                        onDragCancel = { scrubIndex = null },
+                    )
+                },
         ) {
             val padX = 6.dp.toPx()
             val padY = 8.dp.toPx()
@@ -286,6 +347,56 @@ fun TrendChart(
             )
             drawCircle(accent.copy(alpha = 0.22f), radius = 6.5.dp.toPx(), center = end)
             drawCircle(accent, radius = 3.5.dp.toPx(), center = end)
+
+            val scrub = scrubIndex
+            if (scrub != null && scrub in points.indices) {
+                val point = points[scrub]
+                val u = if (isFlat) 0.5f else {
+                    ((point.total - minTotal).toFloat() / (maxTotal - minTotal).toFloat()).coerceIn(0f, 1f)
+                }
+                val sx = padX + plotWidth * scrub / (points.size - 1).toFloat()
+                val sy = bottomY - u * plotHeight
+                drawLine(
+                    accent.copy(alpha = 0.45f),
+                    Offset(sx, topY),
+                    Offset(sx, bottomY),
+                    strokeWidth = 1.dp.toPx(),
+                )
+                drawCircle(accent.copy(alpha = 0.22f), radius = 7.dp.toPx(), center = Offset(sx, sy))
+                drawCircle(accent, radius = 4.dp.toPx(), center = Offset(sx, sy))
+
+                val dateLayout = textMeasurer.measure(AnnotatedString(dateLabel(point.at)), style = scrubDateStyle)
+                val valueLayout = textMeasurer.measure(
+                    AnnotatedString(Money.display(point.total, currency)),
+                    style = scrubValueStyle,
+                )
+                val bubblePadX = 8.dp.toPx()
+                val bubblePadY = 6.dp.toPx()
+                val lineGap = 2.dp.toPx()
+                val bubbleWidth = maxOf(dateLayout.size.width, valueLayout.size.width) + bubblePadX * 2f
+                val bubbleHeight = dateLayout.size.height + valueLayout.size.height + lineGap + bubblePadY * 2f
+                // Keep the bubble inside the plot, and flip below the dot when the curve runs high.
+                val bubbleLeft = (sx - bubbleWidth / 2f)
+                    .coerceIn(0f, (size.width - bubbleWidth).coerceAtLeast(0f))
+                val aboveTop = sy - bubbleHeight - 10.dp.toPx()
+                val bubbleTop = if (aboveTop >= 0f) aboveTop else {
+                    (sy + 10.dp.toPx()).coerceAtMost((size.height - bubbleHeight).coerceAtLeast(0f))
+                }
+                drawRoundRect(
+                    color = scrubBubbleBackground,
+                    topLeft = Offset(bubbleLeft, bubbleTop),
+                    size = Size(bubbleWidth, bubbleHeight),
+                    cornerRadius = CornerRadius(8.dp.toPx()),
+                )
+                drawText(dateLayout, topLeft = Offset(bubbleLeft + bubblePadX, bubbleTop + bubblePadY))
+                drawText(
+                    valueLayout,
+                    topLeft = Offset(
+                        bubbleLeft + bubblePadX,
+                        bubbleTop + bubblePadY + dateLayout.size.height + lineGap,
+                    ),
+                )
+            }
         }
         if (points.isNotEmpty()) {
             AnimatedContent(
@@ -327,6 +438,54 @@ fun TrendChart(
                 }
             }
         }
+    }
+}
+
+/**
+ * The date axis under a [TrendChart]: start, midpoint and end.
+ *
+ * Shared by all three trend cards so the axis reads identically everywhere, and the midpoint gives
+ * the eye an anchor between the two endpoints. Start and midpoint crossfade when the period changes
+ * to match the curve morph; the end label stays put as the fixed "now" reference.
+ */
+@Composable
+internal fun TrendDateAxis(
+    startAt: Long,
+    endAt: Long,
+    modifier: Modifier = Modifier,
+    labelPrefix: String = "trend",
+) {
+    Row(
+        modifier = modifier.fillMaxWidth(),
+        horizontalArrangement = Arrangement.SpaceBetween,
+    ) {
+        Crossfade(
+            targetState = dateLabel(startAt),
+            animationSpec = tween(260),
+            label = "$labelPrefix-start-date",
+        ) { startDate ->
+            Text(
+                text = startDate,
+                style = MiuixTheme.textStyles.footnote2,
+                color = MiuixTheme.colorScheme.onSurfaceVariantSummary,
+            )
+        }
+        Crossfade(
+            targetState = dateLabel((startAt + endAt) / 2),
+            animationSpec = tween(260),
+            label = "$labelPrefix-mid-date",
+        ) { midDate ->
+            Text(
+                text = midDate,
+                style = MiuixTheme.textStyles.footnote2,
+                color = MiuixTheme.colorScheme.onSurfaceVariantSummary,
+            )
+        }
+        Text(
+            text = dateLabel(endAt),
+            style = MiuixTheme.textStyles.footnote2,
+            color = MiuixTheme.colorScheme.onSurfaceVariantSummary,
+        )
     }
 }
 

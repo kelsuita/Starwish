@@ -1,7 +1,5 @@
 package com.kelsuita.starswish
 
-import androidx.compose.animation.Crossfade
-import androidx.compose.animation.core.tween
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.ColumnScope
@@ -39,7 +37,7 @@ import com.kelsuita.starswish.ui.Panel
 import com.kelsuita.starswish.ui.SegmentedPeriodRow
 import com.kelsuita.starswish.ui.StatusPill
 import com.kelsuita.starswish.ui.TrendChart
-import com.kelsuita.starswish.ui.dateLabel
+import com.kelsuita.starswish.ui.TrendDateAxis
 import com.kelsuita.starswish.ui.progressAccent
 import kotlinx.coroutines.delay
 import top.yukonga.miuix.kmp.basic.Card
@@ -332,27 +330,7 @@ private fun DetailTrendCard(
                         currency = goal.currency,
                         height = 148.dp,
                     )
-                    Row(
-                        modifier = Modifier.fillMaxWidth(),
-                        horizontalArrangement = Arrangement.SpaceBetween,
-                    ) {
-                        Crossfade(
-                            targetState = dateLabel(report.startAt),
-                            animationSpec = tween(260),
-                            label = "detail-start-date",
-                        ) { startDate ->
-                            Text(
-                                text = startDate,
-                                style = MiuixTheme.textStyles.footnote2,
-                                color = MiuixTheme.colorScheme.onSurfaceVariantSummary,
-                            )
-                        }
-                        Text(
-                            text = dateLabel(report.endAt),
-                            style = MiuixTheme.textStyles.footnote2,
-                            color = MiuixTheme.colorScheme.onSurfaceVariantSummary,
-                        )
-                    }
+                    TrendDateAxis(report.startAt, report.endAt, labelPrefix = "detail")
                 }
                 if (report.rateMissing) Note(tr("stats.rate_missing"))
             }
