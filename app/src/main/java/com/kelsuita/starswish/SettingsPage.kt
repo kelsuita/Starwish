@@ -32,7 +32,6 @@ import androidx.compose.runtime.MutableIntState
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableIntStateOf
 import androidx.compose.runtime.remember
-import androidx.compose.runtime.rememberUpdatedState
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
@@ -865,39 +864,6 @@ internal fun NavigationSettingsPage(
 }
 
 /**
- * While the user is touching or dragging the preview bar indicator, temporarily block both
- * horizontal page swipe-back and vertical page scrolling.
- *
- * Down is observed in [PointerEventPass.Initial] (without consuming it) so parent gesture locks
- * engage immediately; move events are consumed in [PointerEventPass.Main] after the child preview
- * bar has read them so neither vertical scroll nor swipe-dismiss can hijack the drag.
- */
-@Composable
-private fun Modifier.lockPreviewGestures(
-    onInteractingChange: (Boolean) -> Unit,
-): Modifier {
-    val onInteractingUpdated by rememberUpdatedState(onInteractingChange)
-    return pointerInput(Unit) {
-        awaitEachGesture {
-            val down = awaitFirstDown(requireUnconsumed = false, pass = PointerEventPass.Initial)
-            onInteractingUpdated(true)
-            try {
-                while (true) {
-                    val event = awaitPointerEvent(PointerEventPass.Main)
-                    val change = event.changes.firstOrNull { it.id == down.id } ?: break
-                    if (!change.pressed) break
-                    if (change.position != change.previousPosition) {
-                        change.consume()
-                    }
-                }
-            } finally {
-                onInteractingUpdated(false)
-            }
-        }
-    }
-}
-
-/**
  * A live specimen of the real bottom bar. Taps only move the preview selection; they never
  * navigate, so the page stays put while the user compares styles.
  */
@@ -952,7 +918,7 @@ private fun NavigationPreviewCard(
             Box(
                 modifier = Modifier
                     .align(Alignment.Center)
-                    .lockPreviewGestures(onInteractingChange),
+                    .lockBarGestures(onInteractingChange),
             ) {
                 StarwishNavigationBar(
                     items = navItems,

@@ -185,7 +185,7 @@ internal fun SavingsApp(
     val vaultSortQueue = remember { SortWriteQueue(scope) }
     var navigationJob by remember { mutableStateOf<Job?>(null) }
     var requestedTab by remember { mutableStateOf<Int?>(null) }
-    var previewBarInteracting by remember { mutableStateOf(false) }
+    var navBarInteracting by remember { mutableStateOf(false) }
     val selectedTab = requestedTab ?: pagerState.targetPage
     // Compact/medium/expanded breakpoints follow the Miuix adaptive shell: phones keep the
     // bottom bar, landscape phones and tablets switch to a side rail, and the widest windows
@@ -1058,7 +1058,7 @@ internal fun SavingsApp(
       // cancellation and settling. The swipe switch is independent of the predictive-back
       // animation, matching KernelSU's two settings. Physical directions are explicit for RTL.
       entry<AppRoute>(
-          swipeDismiss = if (!appearance.swipeBackEnabled || previewBarInteracting) NavSwipeDirection.None else when {
+          swipeDismiss = if (!appearance.swipeBackEnabled || navBarInteracting) NavSwipeDirection.None else when {
               layoutDirection == androidx.compose.ui.unit.LayoutDirection.Rtl -> NavSwipeDirection.RightToLeft
               else -> NavSwipeDirection.LeftToRight
           },
@@ -1112,6 +1112,14 @@ internal fun SavingsApp(
                     liquidBackdrop = liquidBottomBackdrop,
                     isDark = dark,
                     liquidBarBlurRadiusPx = liquidBarBlurRadius.toFloat(),
+                    // The liquid indicator is a drag control: without the same gesture lock the
+                    // settings preview uses, swipe-dismiss hijacks the drag because the ported
+                    // detector never consumes the moves itself.
+                    modifier = if (useLiquidBar) {
+                        Modifier.lockBarGestures { navBarInteracting = it }
+                    } else {
+                        Modifier
+                    },
                 )
             }
           },
@@ -1579,7 +1587,7 @@ internal fun SavingsApp(
             }
         } else {
             Column(pageModifier
-                .verticalScroll(pageScrollState, enabled = !previewBarInteracting)
+                .verticalScroll(pageScrollState, enabled = !navBarInteracting)
                 .padding(start = sideStart, end = sideEnd,
                     top = pagePadding.calculateTopPadding(),
                     bottom = maxOf(padding.calculateBottomPadding(), pagePadding.calculateBottomPadding())),
@@ -1830,7 +1838,7 @@ internal fun SavingsApp(
                     blurActive = blurActive,
                     dark = dark,
                     liquidBarBlurRadius = liquidBarBlurRadius,
-                    onPreviewInteractingChange = { previewBarInteracting = it },
+                    onPreviewInteractingChange = { navBarInteracting = it },
                     onUpdateAppearance = { transform ->
                         mutate { store.saveAppearance(store.appearance().transform()) }
                     },

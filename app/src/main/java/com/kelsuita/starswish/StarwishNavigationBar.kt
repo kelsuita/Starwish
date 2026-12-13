@@ -4,16 +4,22 @@
 package com.kelsuita.starswish
 
 import androidx.compose.foundation.background
+import androidx.compose.foundation.gestures.awaitEachGesture
+import androidx.compose.foundation.gestures.awaitFirstDown
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.BoxWithConstraints
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.width
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.getValue
+import androidx.compose.runtime.rememberUpdatedState
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.RectangleShape
 import androidx.compose.ui.graphics.vector.ImageVector
+import androidx.compose.ui.input.pointer.PointerEventPass
+import androidx.compose.ui.input.pointer.pointerInput
 import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
 import com.kelsuita.starswish.liquidglass.LiquidGlassNavigationBar
@@ -147,3 +153,37 @@ internal fun StarwishNavigationBar(
 // Cap the capsule on wider windows and keep 4 tabs readable on narrow phones.
 internal fun floatingGlassBarWidth(availableWidth: Dp): Dp =
     (availableWidth - 40.dp).coerceIn(0.dp, 356.dp)
+
+/**
+ * While the user is touching or dragging a bar indicator, temporarily block both horizontal
+ * page swipe-back and vertical page scrolling. Shared by the settings preview and the real
+ * liquid bar so the drag is protected in exactly the same way in both places.
+ *
+ * Down is observed in [PointerEventPass.Initial] (without consuming it) so parent gesture locks
+ * engage immediately; move events are consumed in [PointerEventPass.Main] after the child bar
+ * has read them so neither vertical scroll nor swipe-dismiss can hijack the drag.
+ */
+@Composable
+internal fun Modifier.lockBarGestures(
+    onInteractingChange: (Boolean) -> Unit,
+): Modifier {
+    val onInteractingUpdated by rememberUpdatedState(onInteractingChange)
+    return pointerInput(Unit) {
+        awaitEachGesture {
+            val down = awaitFirstDown(requireUnconsumed = false, pass = PointerEventPass.Initial)
+            onInteractingUpdated(true)
+            try {
+                while (true) {
+                    val event = awaitPointerEvent(PointerEventPass.Main)
+                    val change = event.changes.firstOrNull { it.id == down.id } ?: break
+                    if (!change.pressed) break
+                    if (change.position != change.previousPosition) {
+                        change.consume()
+                    }
+                }
+            } finally {
+                onInteractingUpdated(false)
+            }
+        }
+    }
+}
