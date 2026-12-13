@@ -26,6 +26,7 @@ import com.kelsuita.starswish.ui.Note
 import com.kelsuita.starswish.ui.Overview
 import com.kelsuita.starswish.ui.Panel
 import com.kelsuita.starswish.ui.SectionCardItem
+import com.kelsuita.starswish.ui.tightenSectionGap
 import com.kelsuita.starswish.ui.SectionTitlePadding
 import com.kelsuita.starswish.ui.StandaloneCardItem
 import com.kelsuita.starswish.ui.TagFilterRow
@@ -136,11 +137,11 @@ internal fun LazyGridScope.homePageItems(
     fullWidthItem(key = "home_goals_header") {
         // The chips belong to the header. As an item of their own, the grid's 12dp gap stacked on
         // top of the title's own 8dp bottom inset and read as a hole above the filter row.
-        Column {
+        Column(Modifier.tightenSectionGap()) {
             goalHeader()
             if (allTags.isNotEmpty()) {
                 // 8dp bottom inset so the net chip-to-card gap matches the title-to-card rhythm:
-                // 12dp grid spacing − 12dp SectionCardItem offset + 8dp = 8dp.
+                // 12dp grid spacing − 12dp tightenSectionGap + 8dp = 8dp.
                 TagFilterRow(
                     tags = allTags, selected = selectedTag, onSelect = onSelectTag,
                     modifier = Modifier.padding(bottom = 8.dp),

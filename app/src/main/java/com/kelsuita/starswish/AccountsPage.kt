@@ -21,6 +21,7 @@ import com.kelsuita.starswish.ui.XiaoxingIconTile
 import com.kelsuita.starswish.ui.Note
 import com.kelsuita.starswish.ui.Panel
 import com.kelsuita.starswish.ui.SectionCardItem
+import com.kelsuita.starswish.ui.tightenSectionGap
 import com.kelsuita.starswish.ui.SectionTitlePadding
 import com.kelsuita.starswish.ui.StandaloneCardItem
 import com.kelsuita.starswish.ui.StatusPill
@@ -156,8 +157,8 @@ internal fun LazyGridScope.accountPageItems(
     val shownAccounts = accounts.filter { AccountTags.matches(it, selectedTag) }
     fullWidthItem(key = "account_list_header") {
         // The chips belong to the header, like the home wish filter. The 8dp bottom inset keeps the
-        // net chip-to-card gap at 8dp once the grid's 12dp spacing meets SectionCardItem's -12dp.
-        Column {
+        // net chip-to-card gap at 8dp once the grid's 12dp spacing meets tightenSectionGap's -12dp.
+        Column(Modifier.tightenSectionGap()) {
             accountHeader()
             if (allTags.isNotEmpty()) {
                 TagFilterRow(tags = allTags, selected = selectedTag, onSelect = onSelectTag,

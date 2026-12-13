@@ -222,13 +222,14 @@ internal fun CardSection(
  * A card that lives in its own lazy item, so deleting, archiving or restoring it fades and
  * settles with Miuix's stock `animateItem` motion instead of vanishing in one frame.
  *
- * The card pages keep the section title in a separate item. The list's 12dp inter-item spacing
- * would then open the title-to-first-card gap from 8dp to 20dp, so this pulls every card back by
- * the same 12dp; the gaps between cards stay unchanged.
+ * The card stays inside its own item bounds. The 12dp the title-to-first-card gap needs comes off
+ * the section header instead ([tightenSectionGap]): offsetting the card upwards used to draw it
+ * above its slot, and the grid clipped that overhang off the card's top whenever an item animated
+ * near the viewport edge, which is what the tag filters exposed.
  */
 @Composable
 internal fun LazyItemScope.SectionCardItem(content: @Composable () -> Unit) {
-    Box(Modifier.fillMaxWidth().animateItem().offset(y = (-12).dp)) { content() }
+    Box(Modifier.fillMaxWidth().animateItem()) { content() }
 }
 
 /**
@@ -237,7 +238,19 @@ internal fun LazyItemScope.SectionCardItem(content: @Composable () -> Unit) {
  */
 @Composable
 internal fun LazyGridItemScope.SectionCardItem(content: @Composable () -> Unit) {
-    Box(Modifier.fillMaxWidth().animateItem().offset(y = (-12).dp)) { content() }
+    Box(Modifier.fillMaxWidth().animateItem()) { content() }
+}
+
+/**
+ * Shortens a section header's slot by [delta] while its content still draws at full height, so the
+ * overflow lands in the grid's spacing gap below instead of on the next card. That keeps the 8dp
+ * title-to-card rhythm (12dp spacing - 12dp) without pushing any card outside its item bounds.
+ */
+internal fun Modifier.tightenSectionGap(delta: Dp = 12.dp): Modifier = layout { measurable, constraints ->
+    val placeable = measurable.measure(constraints)
+    layout(placeable.width, (placeable.height - delta.roundToPx()).coerceAtLeast(0)) {
+        placeable.placeRelative(0, 0)
+    }
 }
 
 /**
