@@ -47,6 +47,10 @@ object GoalMilestones {
     private const val PREF_KEY = "goal_milestones_v1"
     private const val GOAL_CHANNEL = "goal_milestones"
 
+    // The foreground observer and background writers (accessibility service, WebDAV worker)
+    // read-modify-write the same flag map; without one lock a crossing can be lost or doubled.
+    private val Lock = Any()
+
     data class Flags(val half: Boolean = false, val done: Boolean = false)
     data class Event(val goalId: String, val title: String, val milestone: Int)
 
@@ -69,9 +73,9 @@ object GoalMilestones {
         goals: List<SavingGoal>,
         accounts: List<BankAccount>,
         rates: ExchangeRates,
-    ): List<Event> {
+    ): List<Event> = synchronized(Lock) {
         val prefs = context.getSharedPreferences(PREF_FILE, Context.MODE_PRIVATE)
-        if (!prefs.getBoolean("notify_goal_milestones", false)) return emptyList()
+        if (!prefs.getBoolean("notify_goal_milestones", false)) return@synchronized emptyList()
         val stored = read(prefs)
         val events = mutableListOf<Event>()
         var changed = false
@@ -91,14 +95,14 @@ object GoalMilestones {
     }
 
     /** Drops the stored flags for one wish so a later wish reusing the id can notify again. */
-    fun forget(context: Context, goalId: String) {
+    fun forget(context: Context, goalId: String) = synchronized(Lock) {
         val prefs = context.getSharedPreferences(PREF_FILE, Context.MODE_PRIVATE)
         val stored = read(prefs)
         if (stored.remove(goalId) != null) write(prefs, stored)
     }
 
     /** Drops flags for wishes no longer present, e.g. after a backup replaces the whole list. */
-    fun retain(context: Context, goalIds: Set<String>) {
+    fun retain(context: Context, goalIds: Set<String>) = synchronized(Lock) {
         val prefs = context.getSharedPreferences(PREF_FILE, Context.MODE_PRIVATE)
         val stored = read(prefs)
         if (stored.keys.removeAll { it !in goalIds }) write(prefs, stored)

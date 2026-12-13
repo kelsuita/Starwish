@@ -173,7 +173,7 @@ class SavingsStore(context: Context) {
         prefs.edit().putString("favorites", favoriteQuotesJson(updated).toString()).apply()
     }
 
-    fun clearFavoriteQuotes() {
+    fun clearFavoriteQuotes() = synchronized(FavoriteLock) {
         prefs.edit().putString("favorites", "[]").apply()
     }
 
