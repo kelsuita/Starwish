@@ -212,7 +212,10 @@ internal fun SavingsApp(
     val useGlassBar = useFloatingNav && appearance.floatingNavBarStyle == 1
     val useLiquidBar = useFloatingNav && appearance.floatingNavBarStyle == 2
     var liquidBarBlurRadius by remember(store) { mutableIntStateOf(store.liquidBarBlurRadius()) }
-    val useGlassRail = wideLayout && useGlassBar
+    // The liquid style has no rail of its own. On wide windows (which includes phone landscape)
+    // it borrows the Miuix glass rail, so it keeps the floating glass chrome that style 1 gets
+    // instead of dropping to the plain docked rail, the one non-floating navigation left.
+    val useGlassRail = wideLayout && (useGlassBar || useLiquidBar)
     val expandedNavigation = configuration.screenWidthDp >= 1200
     val railState = rememberNavigationRailState(
         initialValue = if (expandedNavigation) NavigationRailValue.Expanded else NavigationRailValue.Collapsed,
