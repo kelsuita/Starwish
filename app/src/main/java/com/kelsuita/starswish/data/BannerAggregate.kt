@@ -99,11 +99,15 @@ object BannerAggregate {
             bigAmount.multiply(BigInteger.valueOf(weight)).divide(bigTotal)
         }.toMutableList()
         var deficit = bigAmount.subtract(shares.fold(BigInteger.ZERO, BigInteger::add))
-        val order = accounts.indices.sortedWith(
+        // Only positive weights may receive the rounding remainder: a zero-weight account already
+        // sits at its bound (balance == ±MAX in the increase/decrease branches), and one extra
+        // cent there would leave the snapshot outside the per-account limit that backup
+        // validation enforces, making the stored data impossible to export ever again.
+        val order = accounts.indices.filter { weights[it] > 0L }.sortedWith(
             compareByDescending<Int> { bigAmount.multiply(BigInteger.valueOf(weights[it])).mod(bigTotal) }
                 .thenBy { it })
         var cursor = 0
-        while (deficit.signum() > 0) {
+        while (deficit.signum() > 0 && order.isNotEmpty()) {
             val index = order[cursor % order.size]
             shares[index] = shares[index].add(BigInteger.ONE)
             deficit = deficit.subtract(BigInteger.ONE)
