@@ -720,5 +720,15 @@
   "app_lock.use_device": "使用系统锁屏解锁",
   "app_lock.use_pin": "使用星愿 PIN 解锁",
   "common.edit_note": "编辑备注",
-  "goal.note_title": "心愿备注"
+  "goal.note_title": "心愿备注",
+  "account.card_image": "卡片图片",
+  "account.card_image_url": "图片链接",
+  "account.card_image_invalid": "请输入 http 或 https 图片链接",
+  "account.card_image_failed": "无法加载这张图片",
+  "account.card_image_loading": "正在加载预览…",
+  "account.card_image_preview": "预览会显示在这里",
+  "account.card_image_background": "在账户卡片背景中显示",
+  "account.card_image_background_summary": "将图片铺在卡片文字下方",
+  "account.card_image_remove": "移除卡片图片",
+  "account.error_card_image": "卡片图片链接有误"
 }

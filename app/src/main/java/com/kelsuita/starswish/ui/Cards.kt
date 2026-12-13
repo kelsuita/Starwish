@@ -178,6 +178,8 @@ import top.yukonga.miuix.kmp.theme.ThemeColorSpec
 import top.yukonga.miuix.kmp.theme.ThemePaletteStyle
 import com.kelsuita.starswish.R
 import androidx.compose.foundation.Image
+import androidx.compose.ui.graphics.ImageBitmap
+import androidx.compose.ui.layout.ContentScale
 import androidx.compose.ui.res.painterResource
 
 // Cards sit 12dp inside the page edge, so a 16dp title inset keeps section headings one grid step
@@ -706,6 +708,8 @@ private fun GoalCardFrame(
 @Composable fun Panel(
     topPadding: Dp = 16.dp,
     onClick: (() -> Unit)? = null,
+    backgroundImage: ImageBitmap? = null,
+    backgroundImageAlpha: Float = 0.42f,
     content: @Composable ColumnScope.() -> Unit,
 ) {
     Card(
@@ -718,7 +722,22 @@ private fun GoalCardFrame(
         showIndication = onClick != null,
         onClick = onClick,
     ) {
-        Column(verticalArrangement = Arrangement.spacedBy(12.dp), content = content)
+        if (backgroundImage == null) {
+            Column(verticalArrangement = Arrangement.spacedBy(12.dp), content = content)
+        } else {
+            // A card face painted behind the content. The alpha leaves the text on the card's own
+            // surface colour readable whatever the photo looks like.
+            Box(Modifier.fillMaxWidth()) {
+                Image(
+                    bitmap = backgroundImage,
+                    contentDescription = null,
+                    modifier = Modifier.matchParentSize(),
+                    contentScale = ContentScale.Crop,
+                    alpha = backgroundImageAlpha,
+                )
+                Column(verticalArrangement = Arrangement.spacedBy(12.dp), content = content)
+            }
+        }
     }
 }
 

@@ -720,5 +720,15 @@
   "app_lock.use_device": "Use the device lock screen",
   "app_lock.use_pin": "Use Starwish PIN",
   "common.edit_note": "Edit note",
-  "goal.note_title": "Wish note"
+  "goal.note_title": "Wish note",
+  "account.card_image": "Card image",
+  "account.card_image_url": "Image link",
+  "account.card_image_invalid": "Enter an http or https image link",
+  "account.card_image_failed": "Could not load that image",
+  "account.card_image_loading": "Loading preview…",
+  "account.card_image_preview": "Preview appears here",
+  "account.card_image_background": "Show on the account card",
+  "account.card_image_background_summary": "Draw the image behind the card's text",
+  "account.card_image_remove": "Remove card image",
+  "account.error_card_image": "Check the card image link"
 }

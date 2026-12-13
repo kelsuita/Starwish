@@ -1,0 +1,149 @@
+package com.kelsuita.starswish.data
+
+import android.content.Context
+import android.graphics.Bitmap
+import android.graphics.BitmapFactory
+import android.util.LruCache
+import java.io.ByteArrayOutputStream
+import java.io.File
+import java.security.MessageDigest
+import java.util.concurrent.TimeUnit
+import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.withContext
+import okhttp3.OkHttpClient
+import okhttp3.Request
+
+/**
+ * Blank is valid (no image); anything else must be a plain http(s) link. Kept outside the object so
+ * backup validation and storage checks never touch the image loader or its Android caches.
+ */
+fun isSupportedCardImageUrl(url: String): Boolean {
+    val trimmed = url.trim()
+    if (trimmed.isEmpty()) return true
+    if (trimmed.length > AccountCardImages.MAX_URL_LENGTH) return false
+    return trimmed.startsWith("http://") || trimmed.startsWith("https://")
+}
+
+/**
+ * Account card-face images.
+ *
+ * The user only supplies a link. The bitmap is downloaded once, sampled down to a card-sized
+ * width and kept in app-private storage keyed by the URL, so the account card keeps its face
+ * offline and after a restart. Nothing is written outside the app sandbox, and deleting the last
+ * account that uses a link deletes its file too.
+ */
+object AccountCardImages {
+    const val MAX_URL_LENGTH = 2048
+    private const val MAX_BYTES = 8L * 1024L * 1024L
+    private const val MAX_WIDTH_PX = 1200
+    private const val DIR_NAME = "card_images"
+
+    private val client = OkHttpClient.Builder()
+        .connectTimeout(15, TimeUnit.SECONDS)
+        .readTimeout(20, TimeUnit.SECONDS)
+        .followRedirects(true)
+        .build()
+
+    /** Small enough to hold a screenful of accounts; decoding is the expensive part. */
+    private val memory = LruCache<String, Bitmap>(6)
+
+    /** Blank is valid (no image); anything else must be a plain http(s) link. */
+    fun isSupported(url: String): Boolean = isSupportedCardImageUrl(url)
+
+    /**
+     * Returns the bitmap for [url], downloading it when [persist] is set. Previews pass
+     * `persist = false` so browsing links does not litter the cache before the user saves.
+     */
+    suspend fun load(context: Context, url: String, persist: Boolean = true, widthPx: Int = MAX_WIDTH_PX): Bitmap? =
+        withContext(Dispatchers.IO) {
+            val key = url.trim()
+            if (!isSupported(key) || key.isEmpty()) return@withContext null
+            val file = fileFor(context, key)
+            val memo = memory.get(key)?.takeIf { !it.isRecycled }
+            if (persist) {
+                // The preview decoded this URL with `persist = false`, so saving finds it in memory
+                // without a file; write the file here instead of handing the bitmap straight back.
+                if (memo != null) {
+                    if (!file.exists()) writeAtomically(file, memo)
+                    return@withContext memo
+                }
+                if (file.exists()) {
+                    decode(file.readBytes(), widthPx)?.let { fromDisk ->
+                        memory.put(key, fromDisk)
+                        return@withContext fromDisk
+                    }
+                }
+            } else if (memo != null) {
+                return@withContext memo
+            }
+            val downloaded = download(key, widthPx) ?: return@withContext null
+            if (persist) writeAtomically(file, downloaded)
+            memory.put(key, downloaded)
+            downloaded
+        }
+
+    /** Used by the save action: makes sure the file exists before the URL is stored. */
+    suspend fun ensure(context: Context, url: String): Boolean = load(context, url, persist = true) != null
+
+    /** Drops both the file and the decoded copy; safe when the URL is unknown. */
+    fun delete(context: Context, url: String) {
+        val key = url.trim()
+        if (key.isEmpty()) return
+        memory.remove(key)
+        runCatching { fileFor(context, key).delete() }
+    }
+
+    private fun dir(context: Context): File =
+        File(context.filesDir, DIR_NAME).apply { if (!exists()) mkdirs() }
+
+    private fun fileFor(context: Context, url: String): File {
+        val digest = MessageDigest.getInstance("SHA-256").digest(url.toByteArray(Charsets.UTF_8))
+        val name = digest.joinToString("") { byte -> "%02x".format(byte) }
+        return File(dir(context), name)
+    }
+
+    private fun download(url: String, widthPx: Int): Bitmap? = runCatching {
+        val request = Request.Builder().url(url).header("Accept", "image/*").build()
+        client.newCall(request).execute().use { response ->
+            if (!response.isSuccessful) return@use null
+            val body = response.body ?: return@use null
+            val declared = body.contentLength()
+            if (declared > MAX_BYTES) return@use null
+            val stream = body.byteStream()
+            val buffer = ByteArrayOutputStream()
+            val chunk = ByteArray(16 * 1024)
+            while (true) {
+                val read = stream.read(chunk)
+                if (read < 0) break
+                buffer.write(chunk, 0, read)
+                if (buffer.size() > MAX_BYTES) return@use null
+            }
+            decode(buffer.toByteArray(), widthPx)
+        }
+    }.getOrNull()
+
+    /** Two-pass decode: read the bounds, pick a power-of-two sample, then decode the pixels. */
+    private fun decode(bytes: ByteArray, widthPx: Int): Bitmap? = runCatching {
+        val bounds = BitmapFactory.Options().apply { inJustDecodeBounds = true }
+        BitmapFactory.decodeByteArray(bytes, 0, bytes.size, bounds)
+        if (bounds.outWidth <= 0 || bounds.outHeight <= 0) return@runCatching null
+        var sample = 1
+        while (bounds.outWidth / (sample * 2) >= widthPx) sample *= 2
+        val options = BitmapFactory.Options().apply {
+            inSampleSize = sample
+            inPreferredConfig = Bitmap.Config.ARGB_8888
+        }
+        BitmapFactory.decodeByteArray(bytes, 0, bytes.size, options)
+    }.getOrNull()
+
+    private fun writeAtomically(file: File, bitmap: Bitmap) {
+        val temp = File(file.parentFile, file.name + ".tmp")
+        runCatching {
+            temp.outputStream().use { out -> bitmap.compress(Bitmap.CompressFormat.PNG, 100, out) }
+            if (!temp.renameTo(file)) {
+                file.delete()
+                temp.renameTo(file)
+            }
+        }.onFailure { temp.delete() }
+    }
+}

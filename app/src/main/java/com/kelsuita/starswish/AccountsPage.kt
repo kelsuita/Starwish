@@ -15,6 +15,7 @@ import com.kelsuita.starswish.ui.primaryTextButtonColors
 import top.yukonga.miuix.kmp.basic.*
 import top.yukonga.miuix.kmp.theme.MiuixTheme
 import com.kelsuita.starswish.ui.EmptyCard
+import com.kelsuita.starswish.ui.AccountIconTile
 import com.kelsuita.starswish.ui.IconTile
 import com.kelsuita.starswish.ui.XiaoxingIconTile
 import com.kelsuita.starswish.ui.Note
@@ -24,6 +25,7 @@ import com.kelsuita.starswish.ui.SectionTitlePadding
 import com.kelsuita.starswish.ui.StandaloneCardItem
 import com.kelsuita.starswish.ui.StatusPill
 import com.kelsuita.starswish.ui.fullWidthItem
+import com.kelsuita.starswish.ui.rememberAccountCardImage
 import com.kelsuita.starswish.ui.timeLabel
 
 internal fun LazyGridScope.accountPageItems(
@@ -49,9 +51,14 @@ internal fun LazyGridScope.accountPageItems(
         // 读取小星余额 / 编辑 / 删除 live here in both layouts; the corner menu only
         // decides whether they are rendered inline or folded away.
         val readBalance = { onReadBalance(account) }
-        Panel(topPadding = 12.dp, onClick = { onOpen(account) }) {
+        val cardImage = rememberAccountCardImage(account.cardImageUrl)
+        Panel(
+            topPadding = 12.dp,
+            onClick = { onOpen(account) },
+            backgroundImage = cardImage.takeIf { account.cardImageBackground },
+        ) {
             BasicComponent(
-                startAction = { IconTile("bank") },
+                startAction = { AccountIconTile(account) },
                 endActions = if (collapseCardActions) {
                     {
                         MoreMenu(

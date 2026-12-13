@@ -47,6 +47,13 @@ data class BankAccount(
     val note: String = "",
     /** Balance samples, oldest first. One per local day, at most [AccountHistory.MAX_POINTS]. */
     val history: List<BalancePoint> = emptyList(),
+    /**
+     * Card-face image URL (http/https). Empty keeps the generic bank tile. The image is cached in
+     * app-private storage so the card still shows it offline.
+     */
+    val cardImageUrl: String = "",
+    /** Draw [cardImageUrl] across the whole account card, behind a translucent surface wash. */
+    val cardImageBackground: Boolean = false,
 )
 
 /**

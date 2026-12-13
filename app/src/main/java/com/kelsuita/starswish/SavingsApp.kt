@@ -1761,6 +1761,22 @@ internal fun SavingsApp(
                             onSaveNote = { note ->
                                 mutate { store.saveAccount(account.copy(note = note)) }
                             },
+                            onSaveCardImage = { url, asBackground ->
+                                mutate {
+                                    store.saveAccount(
+                                        account.copy(cardImageUrl = url, cardImageBackground = asBackground)
+                                    )
+                                }
+                            },
+                            onRemoveCardImage = {
+                                val previous = account.cardImageUrl
+                                if (mutate {
+                                        store.saveAccount(account.copy(cardImageUrl = "", cardImageBackground = false))
+                                    } && previous.isNotBlank()
+                                ) {
+                                    AccountCardImages.delete(context, previous)
+                                }
+                            },
                             onOpenGoal = { id ->
                                 detailGoalId = id
                                 navigate(18)

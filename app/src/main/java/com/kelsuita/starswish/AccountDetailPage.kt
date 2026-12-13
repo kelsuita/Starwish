@@ -24,6 +24,7 @@ import com.kelsuita.starswish.data.SavingsStats
 import com.kelsuita.starswish.data.StatsPeriod
 import com.kelsuita.starswish.data.tr
 import com.kelsuita.starswish.ui.AppCardRadius
+import com.kelsuita.starswish.ui.AccountIconTile
 import com.kelsuita.starswish.ui.CardSection
 import com.kelsuita.starswish.ui.IconTile
 import com.kelsuita.starswish.ui.Note
@@ -61,15 +62,39 @@ internal fun ColumnScope.AccountDetailPage(
     decimals: Int,
     onReadBalance: () -> Unit,
     onSaveNote: (String) -> Unit,
+    onSaveCardImage: (String, Boolean) -> Unit,
+    onRemoveCardImage: () -> Unit,
     onOpenGoal: (String) -> Unit,
 ) {
     var noteDialog by remember { mutableStateOf(false) }
+    var cardSheet by remember { mutableStateOf(false) }
     val linked = remember(goals, account.id) { goals.filter { account.id in it.accountIds } }
 
     DetailAccountCard(
         account = account,
         onReadBalance = onReadBalance,
         onEditNote = { noteDialog = true },
+    )
+
+    // A plain button under the summary card: the sheet owns the link, the preview and the
+    // background switch, so the page itself never grows another card.
+    TextButton(
+        text = tr("account.card_image"),
+        onClick = { cardSheet = true },
+        modifier = Modifier.fillMaxWidth(),
+    )
+    CardImageSheet(
+        show = cardSheet,
+        account = account,
+        onDismiss = { cardSheet = false },
+        onSave = { url, asBackground ->
+            onSaveCardImage(url, asBackground)
+            cardSheet = false
+        },
+        onRemove = {
+            onRemoveCardImage()
+            cardSheet = false
+        },
     )
 
     AccountTrendCard(account = account)
@@ -131,7 +156,7 @@ private fun DetailAccountCard(
 ) {
     Panel(topPadding = 12.dp) {
         BasicComponent(
-            startAction = { IconTile("bank") },
+            startAction = { AccountIconTile(account) },
             endActions = {
                 // The source already reads under the name; the pill only has to flag a foreign
                 // currency, which changes how the number below should be read.

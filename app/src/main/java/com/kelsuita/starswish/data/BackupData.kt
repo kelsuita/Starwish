@@ -64,6 +64,7 @@ data class BackupData(
             require(it.currency in SavingsCurrencies && it.id.isNotBlank() && it.id.length <= 128 && it.name.isNotBlank() && it.name.length <= 40 &&
                 it.note.length <= 500 &&
                 it.balance in -Money.MAX_CENTS..Money.MAX_CENTS && it.updatedAt >= 0 && it.createdAt >= 0 && it.source.length <= 200 &&
+                isSupportedCardImageUrl(it.cardImageUrl) &&
                 it.history.size <= AccountHistory.MAX_POINTS &&
                 it.history.all { point -> point.at >= 0 && point.balance in -Money.MAX_CENTS..Money.MAX_CENTS } &&
                 it.history.zipWithNext().all { (a, b) -> a.at <= b.at }) {

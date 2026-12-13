@@ -638,7 +638,8 @@ class SavingsStore(context: Context) {
                 array.getJSONObject(i).let {
                     BankAccount(it.getString("id"), it.getString("name"), it.getLong("balance"),
                         it.getLong("updatedAt"), it.optString("source", "account.source_manual"), it.optLong("createdAt", i.toLong() + 1),
-                        it.optString("currency", CNY), it.optString("note", ""), historyFrom(it))
+                        it.optString("currency", CNY), it.optString("note", ""), historyFrom(it),
+                        it.optString("cardImage", ""), it.optBoolean("cardImageBackground", false))
                 }
             }.getOrNull()
         }
@@ -669,6 +670,7 @@ class SavingsStore(context: Context) {
         require(account.currency in SavingsCurrencies)
         require(account.name.isNotBlank() && account.name.length <= 40)
         require(account.note.length <= 500)
+        require(isSupportedCardImageUrl(account.cardImageUrl)) { tr("account.error_card_image") }
         require(account.balance in -Money.MAX_CENTS..Money.MAX_CENTS)
         val existing = accounts()
         require(existing.none { it.id == account.id && it.currency != account.currency })
@@ -832,7 +834,8 @@ class SavingsStore(context: Context) {
             val at = goal.archivedAt.takeIf { it > 0L } ?: System.currentTimeMillis()
             goal.id to SavingsStats.snapshotGoalTrend(goal, accounts, rates, at).orEmpty()
         }
-        val editor = prefs.edit().putString("accounts", accountsJson(accounts.filterNot { it.id == id }).toString())
+        val remaining = accounts.filterNot { it.id == id }
+        val editor = prefs.edit().putString("accounts", accountsJson(remaining).toString())
         if (affected.isNotEmpty()) {
             val detached = detachAccountFromGoals(affected, account).associateBy { it.id }
             editor.putString("goals", JSONArray().apply {
@@ -847,6 +850,12 @@ class SavingsStore(context: Context) {
         invalidateAccounts()
         if (affected.isNotEmpty()) invalidateGoals()
         editor.apply()
+        // The card face belongs to the account: drop the downloaded file when no remaining account
+        // still points at the same link.
+        val face = account.cardImageUrl
+        if (face.isNotBlank() && remaining.none { it.cardImageUrl == face }) {
+            AccountCardImages.delete(appContext, face)
+        }
     }
     /**
      * Account id to name recorded when an older build deleted an account that a vaulted wish still
@@ -935,6 +944,7 @@ class SavingsStore(context: Context) {
         accounts.forEach { put(JSONObject().put("id", it.id).put("name", it.name)
             .put("balance", it.balance).put("updatedAt", it.updatedAt).put("source", it.source)
             .put("createdAt", it.createdAt).put("currency", it.currency).put("note", it.note)
+            .put("cardImage", it.cardImageUrl).put("cardImageBackground", it.cardImageBackground)
             .put("history", JSONArray().apply { it.history.forEach { point ->
                 put(JSONObject().put("at", point.at).put("balance", point.balance))
             } })) }
