@@ -12,8 +12,8 @@ import androidx.compose.foundation.layout.padding
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableIntStateOf
+import androidx.compose.runtime.mutableStateListOf
 import androidx.compose.runtime.mutableStateOf
-import androidx.compose.runtime.remember
 import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Modifier
@@ -39,7 +39,6 @@ import top.yukonga.miuix.kmp.preference.ArrowPreference
 import top.yukonga.miuix.kmp.preference.SwitchPreference
 import top.yukonga.miuix.kmp.theme.MiuixTheme
 
-private const val PERMISSION_NONE = 0
 private const val PERMISSION_GOALS = 1
 private const val PERMISSION_MONTHLY = 2
 
@@ -56,29 +55,34 @@ internal fun ColumnScope.NotificationSettingsPage(
 ) {
     val context = LocalContext.current
     val backdrop = LocalModalBackdrop.current
-    var pending by remember { mutableIntStateOf(PERMISSION_NONE) }
+    // One system permission dialog covers every switch: queue the targets while a request is
+    // in flight instead of overwriting a single slot, and keep the queue across rotation.
+    val pendingTargets = rememberSaveable { mutableStateListOf<Int>() }
+    var asking by rememberSaveable { mutableStateOf(false) }
     var daySheetVisible by rememberSaveable { mutableStateOf(false) }
     var dayDraft by rememberSaveable { mutableIntStateOf(settings.monthlyDay.coerceIn(1, 31)) }
 
     val permission = rememberLauncherForActivityResult(ActivityResultContracts.RequestPermission()) { granted ->
-        val target = pending
-        pending = PERMISSION_NONE
+        asking = false
+        val targets = pendingTargets.toList()
+        pendingTargets.clear()
         if (!granted) {
-            if (target != PERMISSION_NONE) onNotice(tr("notify.permission_denied"))
+            if (targets.isNotEmpty()) onNotice(tr("notify.permission_denied"))
             return@rememberLauncherForActivityResult
         }
-        when (target) {
-            PERMISSION_GOALS -> onSettingsChange(settings.copy(goalMilestones = true))
-            PERMISSION_MONTHLY -> onSettingsChange(settings.copy(monthlyReminder = true))
-        }
+        var next = settings
+        if (PERMISSION_GOALS in targets) next = next.copy(goalMilestones = true)
+        if (PERMISSION_MONTHLY in targets) next = next.copy(monthlyReminder = true)
+        if (next != settings) onSettingsChange(next)
     }
 
     fun commit(next: NotificationSettings, enabling: Boolean, permissionTarget: Int) {
         if (enabling && !notificationsAllowed(context)) {
-            pending = permissionTarget
+            if (permissionTarget !in pendingTargets) pendingTargets += permissionTarget
             // minSdk 26: the runtime permission only exists from Android 13, and there is
             // nothing to grant below it.
-            if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.TIRAMISU) {
+            if (!asking && Build.VERSION.SDK_INT >= Build.VERSION_CODES.TIRAMISU) {
+                asking = true
                 permission.launch(Manifest.permission.POST_NOTIFICATIONS)
             }
             return
