@@ -101,6 +101,15 @@ class BackupDataTest {
         assertThrows(IllegalArgumentException::class.java) { BackupData.fromJson(original.toJson()) }
     }
 
+    @Test fun favoriteBodiesThatCollideAfterTrimAreRejected() {
+        // The store trims bodies on read, so these two would become one duplicate key.
+        val original = backup().copy(favorites = listOf(
+            FavoriteQuote("睡起觉微寒 ", savedAt = 1L),
+            FavoriteQuote("睡起觉微寒", savedAt = 2L),
+        ))
+        assertThrows(IllegalArgumentException::class.java) { original.toJson() }
+    }
+
     @Test fun emptyBackupIsValid() {
         val empty = BackupData(exportedAt = 0, accounts = emptyList(), goals = emptyList(), appearance = Appearance())
         assertEquals(empty, BackupData.fromJson(empty.toJson()))

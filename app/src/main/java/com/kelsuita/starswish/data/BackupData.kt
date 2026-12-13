@@ -124,7 +124,9 @@ data class BackupData(
         require(hitokotoSource == null || (hitokotoSource.isNotBlank() && hitokotoSource.length <= 200)) { tr("backup.error_quote") }
         require(hitokotoTranslation == null || (hitokotoTranslation.isNotBlank() && hitokotoTranslation.length <= 8192)) { tr("backup.error_quote") }
         favorites?.let { saved ->
-            require(saved.map { it.text }.distinct().size == saved.size) {
+            // The store trims bodies on read; dedup on the trimmed text so "x " and "x"
+            // cannot both pass validation and collide after restore.
+            require(saved.map { it.text.trim() }.distinct().size == saved.size) {
                 tr("backup.error_favorites")
             }
             saved.forEach {
