@@ -27,6 +27,11 @@ import top.yukonga.miuix.kmp.utils.PressFeedbackType
  * Miuix 0.9.5 has no chip component, so these sit on the same squircle surface as [StatusPill] and
  * [IconTile] and only use theme roles: the selected chip takes the accent pair, an unselected one
  * the light container wash with summary content.
+ *
+ * Every compact tag here and in [StatusPill] shares one metric set — 10.dp horizontal / 6.dp
+ * vertical inner padding, a 16.dp icon with a 4.dp icon-text gap when one is present — so a label
+ * reads at the same size whether it sits on a card, in the editor or in a filter row. Press
+ * feedback is attached only to the interactive chips.
  */
 
 /** The soft label printed on a wish card. Never clickable, so it stays small and quiet. */
@@ -35,7 +40,7 @@ internal fun TagLabel(text: String) {
     Row(
         modifier = Modifier
             .squircleSurface(color = MiuixTheme.colorScheme.surfaceContainerHigh, cornerRadius = 7.dp)
-            .padding(horizontal = 7.dp, vertical = 3.dp),
+            .padding(horizontal = 10.dp, vertical = 6.dp),
         verticalAlignment = Alignment.CenterVertically,
     ) {
         Text(
@@ -54,7 +59,7 @@ internal fun EditableTagChip(text: String, onRemove: () -> Unit) {
     Card(
         onClick = onRemove,
         cornerRadius = 14.dp,
-        insideMargin = PaddingValues(horizontal = 12.dp, vertical = 6.dp),
+        insideMargin = PaddingValues(horizontal = 10.dp, vertical = 6.dp),
         colors = CardDefaults.defaultColors(color = statusChipBackground()),
         pressFeedbackType = PressFeedbackType.Sink,
         showIndication = true,
@@ -86,7 +91,7 @@ internal fun TagChip(text: String, selected: Boolean, onClick: () -> Unit) {
     Card(
         onClick = onClick,
         cornerRadius = 14.dp,
-        insideMargin = PaddingValues(horizontal = 14.dp, vertical = 7.dp),
+        insideMargin = PaddingValues(horizontal = 10.dp, vertical = 6.dp),
         colors = CardDefaults.defaultColors(color = background),
         pressFeedbackType = PressFeedbackType.Sink,
         showIndication = true,

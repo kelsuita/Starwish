@@ -793,7 +793,7 @@ internal fun MetricTile(
 /** Small status pill. Miuix has no chip component, so keep it on the theme container roles. */
 @Composable fun StatusPill(text: String) {
     Box(Modifier.squircleSurface(color = statusChipBackground(), cornerRadius = 8.dp)
-        .padding(horizontal = 9.dp, vertical = 5.dp)) {
+        .padding(horizontal = 10.dp, vertical = 6.dp)) {
         Text(text, style = MiuixTheme.textStyles.footnote2,
             color = statusChipContent(), fontWeight = FontWeight.Medium)
     }
