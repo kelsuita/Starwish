@@ -70,6 +70,8 @@ import androidx.compose.runtime.saveable.Saver
 import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.focus.FocusRequester
+import androidx.compose.ui.focus.focusRequester
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.zIndex
 import androidx.compose.ui.geometry.Offset
@@ -276,6 +278,13 @@ fun NoteDialog(
 ) {
     DialogHost(show) { finished ->
         val state = remember { TextFieldState(initial) }
+        val focusRequester = remember { FocusRequester() }
+        LaunchedEffect(Unit) {
+            // The dialog is a popup window; wait a frame for it to attach before requesting
+            // focus so the memo field's IME comes up on its own.
+            withFrameNanos { }
+            focusRequester.requestFocus()
+        }
         AppDialog(
             show = show,
             title = title,
@@ -288,12 +297,14 @@ fun NoteDialog(
                         text = tr("common.save"),
                         onClick = { onSave(state.text.toString().trim()) },
                         modifier = Modifier.weight(1f),
+                        role = GlassDialogButtonRole.Primary,
                     )
                 }
             },
         ) {
             GlassTextField(
                 state = state,
+                modifier = Modifier.focusRequester(focusRequester),
                 inputTransformation = InputTransformation.maxLengthTrim(500),
                 label = placeholder,
                 lineLimits = TextFieldLineLimits.MultiLine(),
