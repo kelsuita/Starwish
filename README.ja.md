@@ -20,7 +20,7 @@ Starwish はお金には触れません。「いくら貯めたいか、あと�
 
 ## ダウンロード
 
-現在のリリース：[Starwish Fugue 2.7.0](https://github.com/kelsuita/Starwish/releases/tag/v2.7.0)
+現在のリリース：[Starwish Sunday 2.7.7](https://github.com/kelsuita/Starwish/releases/tag/v2.7.7)
 
 - `app-universal-release.apk`：汎用パッケージ。端末のアーキテクチャが不明な場合はこれを選択
 - `app-armeabi-v7a-release.apk`：32 ビット ARM 端末
@@ -233,3 +233,5 @@ tools/                                 ビルドと隔離エミュレータ検�
 本プロジェクトは [MIT ライセンス](LICENSE) を採用しており、商用利用を含む使用、変更、配布が可能です。配布時は著作権表示とライセンス全文を保持してください。ソフトウェアは現状のまま提供され、いかなる保証も行いません。
 
 サードパーティの依存関係は、それぞれのライセンスに従います。
+
+> AI生成

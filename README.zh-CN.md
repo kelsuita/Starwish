@@ -20,7 +20,7 @@
 
 ## 下载
 
-当前发布版本：[星愿 Fugue 2.7.0](https://github.com/kelsuita/Starwish/releases/tag/v2.7.0)
+当前发布版本：[星愿 Sunday 2.7.7](https://github.com/kelsuita/Starwish/releases/tag/v2.7.7)
 
 - `app-universal-release.apk`：通用架构包，不确定设备架构时选择此包
 - `app-armeabi-v7a-release.apk`：32 位 ARM 设备
@@ -229,3 +229,5 @@ tools/                                 构建与隔离模拟器验证脚本
 本项目采用 [MIT 许可证](LICENSE)，允许使用、修改和分发，包括商业用途；分发时需保留版权声明和许可证全文。软件按原样提供，不作任何担保。
 
 第三方依赖仍遵循各自的许可证。
+
+> AI生成
