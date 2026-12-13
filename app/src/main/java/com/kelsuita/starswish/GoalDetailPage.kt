@@ -40,9 +40,9 @@ import com.kelsuita.starswish.ui.StatusPill
 import com.kelsuita.starswish.ui.TrendChart
 import com.kelsuita.starswish.ui.dateLabel
 import com.kelsuita.starswish.ui.progressAccent
-import top.yukonga.miuix.kmp.basic.BasicComponent
 import top.yukonga.miuix.kmp.basic.Card
 import top.yukonga.miuix.kmp.basic.Text
+import top.yukonga.miuix.kmp.preference.ArrowPreference
 import top.yukonga.miuix.kmp.theme.MiuixTheme
 import java.time.LocalDate
 
@@ -129,14 +129,14 @@ internal fun ColumnScope.GoalDetailPage(
         hasLinkedAccounts = linked.isNotEmpty(),
     )
 
-    // Card 4: Linked accounts card matching the rest of Starwish's BasicComponent rows.
+    // Card 4: Linked accounts card; navigable ArrowPreference rows like the statistics account list.
     CardSection(title = tr("goal.linked_accounts")) {
         if (linked.isEmpty()) {
             Panel { Note(tr("goal.no_linked_accounts")) }
         } else {
             Card(Modifier.fillMaxWidth(), cornerRadius = AppCardRadius) {
                 linked.forEach { account ->
-                    BasicComponent(
+                    ArrowPreference(
                         title = account.name,
                         summary = account.note.takeIf { it.isNotBlank() } ?: tr(account.source),
                         onClick = { onOpenAccount(account.id) },

@@ -35,7 +35,6 @@ import com.kelsuita.starswish.ui.dateLabel
 import com.kelsuita.starswish.ui.formatBannerPercent
 import com.kelsuita.starswish.ui.fullWidthItem
 import com.kelsuita.starswish.ui.progressAccent
-import top.yukonga.miuix.kmp.basic.BasicComponent
 import top.yukonga.miuix.kmp.basic.Card
 import top.yukonga.miuix.kmp.basic.Text
 import top.yukonga.miuix.kmp.preference.ArrowPreference
@@ -202,7 +201,7 @@ private fun StatsAccountCard(accounts: List<StatsAccountDelta>, onOpenAccount: (
 
 @Composable
 private fun AccountRow(account: StatsAccountDelta, onClick: () -> Unit) {
-    BasicComponent(
+    ArrowPreference(
         title = account.name,
         summary = Money.display(account.after, account.currency),
         onClick = onClick,
