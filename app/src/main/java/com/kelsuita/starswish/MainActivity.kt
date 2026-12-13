@@ -9,7 +9,6 @@ import android.os.Build
 import android.os.Bundle
 import android.provider.Settings
 import android.view.WindowManager
-import android.widget.Toast
 import androidx.activity.ComponentActivity
 import androidx.activity.compose.setContent
 import androidx.activity.enableEdgeToEdge
@@ -185,9 +184,9 @@ class MainActivity : ComponentActivity() {
             intent.removeExtra(AppUpdates.EXTRA_INSTALL_UPDATE)
             when (AppUpdates.install(this)) {
                 AppUpdates.InstallResult.NeedsPermission ->
-                    Toast.makeText(this, tr("about.update_allow_install"), Toast.LENGTH_LONG).show()
+                    pendingNotice = tr("about.update_allow_install")
                 AppUpdates.InstallResult.Missing ->
-                    Toast.makeText(this, tr("about.update_file_missing"), Toast.LENGTH_LONG).show()
+                    pendingNotice = tr("about.update_file_missing")
                 else -> Unit
             }
         } else if (intent.getBooleanExtra(AppUpdates.EXTRA_OPEN_UPDATE, false)) {
