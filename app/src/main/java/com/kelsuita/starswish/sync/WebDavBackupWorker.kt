@@ -13,6 +13,8 @@ import androidx.work.WorkerParameters
 import com.kelsuita.starswish.data.SavingsStore
 import com.kelsuita.starswish.data.tr
 import kotlinx.coroutines.CancellationException
+import kotlinx.coroutines.sync.Mutex
+import kotlinx.coroutines.sync.withLock
 import java.io.IOException
 import java.util.concurrent.TimeUnit
 
@@ -24,17 +26,26 @@ internal class WebDavBackupWorker(context: Context, parameters: WorkerParameters
     CoroutineWorker(context, parameters) {
     override suspend fun doWork(): Result {
         val store = SavingsStore(applicationContext)
-        if (!store.webDavBackupDue()) return Result.success()
-        return try {
-            WebDavBackupService(store).backup()
-            Result.success()
-        } catch (error: CancellationException) {
-            throw error
-        } catch (error: Exception) {
-            val failure = backupFailure(error)
-            store.setWebDavBackupFailure(failure.first, failure.second)
-            if (isPermanent(error)) Result.failure() else Result.retry()
+        // The periodic worker and the app-open catch-up can run at the same time. Claim the
+        // upload under one process-wide lock and re-check due inside it, so the second runner
+        // sees the fresh timestamp and skips instead of uploading the same day twice.
+        return backupMutex.withLock {
+            if (!store.webDavBackupDue()) return@withLock Result.success()
+            try {
+                WebDavBackupService(store).backup()
+                Result.success()
+            } catch (error: CancellationException) {
+                throw error
+            } catch (error: Exception) {
+                val failure = backupFailure(error)
+                store.setWebDavBackupFailure(failure.first, failure.second)
+                if (isPermanent(error)) Result.failure() else Result.retry()
+            }
         }
+    }
+
+    private companion object {
+        val backupMutex = Mutex()
     }
 }
 
