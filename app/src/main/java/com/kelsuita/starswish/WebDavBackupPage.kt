@@ -27,6 +27,8 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.alpha
 import androidx.compose.ui.graphics.vector.ImageVector
 import androidx.compose.ui.platform.LocalContext
+import androidx.compose.ui.semantics.disabled
+import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.text.input.KeyboardType
 import androidx.compose.ui.unit.DpSize
 import androidx.compose.ui.unit.dp
@@ -573,7 +575,9 @@ private fun BackupSheetAction(
 ) {
     GlassIconButton(
         onClick = { if (enabled) onClick() },
-        modifier = Modifier.alpha(if (enabled) 1f else 0.38f),
+        modifier = Modifier
+            .alpha(if (enabled) 1f else 0.38f)
+            .semantics { if (!enabled) disabled() },
     ) {
         Icon(icon, contentDescription = description, tint = MiuixTheme.colorScheme.onSurface)
     }
