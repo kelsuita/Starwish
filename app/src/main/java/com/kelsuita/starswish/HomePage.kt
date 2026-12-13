@@ -133,10 +133,14 @@ internal fun LazyGridScope.homePageItems(
             }
         }
     }
-    fullWidthItem(key = "home_goals_header") { goalHeader() }
-    if (allTags.isNotEmpty()) {
-        fullWidthItem(key = "home_tags_filter") {
-            TagFilterRow(tags = allTags, selected = selectedTag, onSelect = onSelectTag)
+    fullWidthItem(key = "home_goals_header") {
+        // The chips belong to the header. As an item of their own, the grid's 12dp gap stacked on
+        // top of the title's own 8dp bottom inset and read as a hole above the filter row.
+        Column {
+            goalHeader()
+            if (allTags.isNotEmpty()) {
+                TagFilterRow(tags = allTags, selected = selectedTag, onSelect = onSelectTag)
+            }
         }
     }
     if (activeGoals.isEmpty()) {
