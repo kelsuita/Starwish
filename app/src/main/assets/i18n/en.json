@@ -720,6 +720,7 @@
   "app_lock.unlock_device": "Unlock",
   "app_lock.use_device": "Use the device lock screen",
   "app_lock.use_pin": "Use Starwish PIN",
+  "app_lock.disabled_no_credential": "App lock turned off: no PIN is set and the device lock screen was removed",
   "common.edit_note": "Edit note",
   "goal.note_title": "Wish note",
   "account.card_image": "Card image",

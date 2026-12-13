@@ -149,6 +149,7 @@ internal fun SavingsApp(
     openThemeRequested: Boolean, onThemeOpened: () -> Unit,
     openGoalRequested: String?, onGoalOpened: () -> Unit,
     openTabRequested: Int?, onTabOpened: () -> Unit,
+    pendingNotice: String?, onNoticeShown: () -> Unit,
 ) {
     val context = LocalContext.current
     val exchangeRateRepository = remember(context) { ExchangeRateRepository(context) }
@@ -582,6 +583,13 @@ internal fun SavingsApp(
                 message = text,
                 duration = SnackbarDuration.Short,
             )
+        }
+    }
+    // A notice handed over by the activity (e.g. the lock auto-disabled) is shown exactly once.
+    LaunchedEffect(pendingNotice) {
+        if (pendingNotice != null) {
+            notify(pendingNotice)
+            onNoticeShown()
         }
     }
     // The font download belongs to a foreground service, so it can finish while any page is up —

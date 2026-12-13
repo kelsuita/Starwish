@@ -18,10 +18,7 @@ data class AppLockSettings(
     val hasPin: Boolean = false,
     /** Digits of the stored PIN, so the lock screen can draw the right number of dots. */
     val pinLength: Int = 0,
-) {
-    /** With no PIN and no secure device credential the switch cannot protect anything. */
-    val usable: Boolean get() = hasPin
-}
+)
 
 /**
  * App lock primitives shared by the settings page, the lock screen and the unit tests.
@@ -37,6 +34,9 @@ object AppLock {
 
     /** Auto-lock choices offered in settings: immediately, one minute, five minutes. */
     val AutoLockChoices = listOf(0, 60, 300)
+
+    /** The lock can only be passed with a PIN or a promptable device credential. */
+    fun usable(settings: AppLockSettings, deviceSecure: Boolean): Boolean = settings.hasPin || deviceSecure
 
     private const val VERSION = "v1"
     private const val ITERATIONS = 120_000

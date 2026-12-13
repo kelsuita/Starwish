@@ -104,6 +104,8 @@ class MainActivity : ComponentActivity() {
     private var openGoalRequested by mutableStateOf<String?>(null)
     // Set by the monthly reminder; a base tab index (0..3) is opened through the pager.
     private var openTabRequested by mutableStateOf<Int?>(null)
+    // A notice for the app's snackbar host, handed over once (e.g. the lock auto-disabled).
+    private var pendingNotice by mutableStateOf<String?>(null)
     override fun onResume() {
         super.onResume()
         AppForeground.resumed = true
@@ -129,10 +131,19 @@ class MainActivity : ComponentActivity() {
     private fun refreshAppLock() {
         val keyguard = getSystemService(KeyguardManager::class.java)
         deviceSecure = keyguard?.isDeviceSecure == true
-        val settings = SavingsStore(this).appLockSettings()
+        val store = SavingsStore(this)
+        val settings = store.appLockSettings()
         lockSettings = settings
         when {
             !settings.enabled -> appLocked = false
+            !AppLock.usable(settings, deviceSecure) -> {
+                // The device credential was removed and no PIN was ever set: no prompt could
+                // ever pass, so turn the lock off instead of locking the user out for good.
+                store.setAppLockEnabled(false)
+                lockSettings = settings.copy(enabled = false)
+                appLocked = false
+                pendingNotice = tr("app_lock.disabled_no_credential")
+            }
             ignoreNextAutoLock -> ignoreNextAutoLock = false
             pausedAt > 0L && AppLock.shouldLock(
                 enabled = true,
@@ -207,7 +218,7 @@ class MainActivity : ComponentActivity() {
         refreshAppLock()
         // A cold start arms the lock on the very first frame; refreshAppLock() only applies the
         // background threshold. A recreation keeps the state restored above.
-        if (savedInstanceState == null) appLocked = store.appLockSettings().enabled
+        if (savedInstanceState == null) appLocked = lockSettings.enabled
         // Older builds downloaded four static Noto files; the serif option now uses one VF file, so
         // free the old copies on the first launch after the upgrade.
         AppFonts.cleanupLegacyNoto(this)
@@ -307,7 +318,8 @@ class MainActivity : ComponentActivity() {
                         openTabRequested, {
                             openTabRequested = null
                             intent.removeExtra(EXTRA_OPEN_TAB)
-                        })
+                        },
+                        pendingNotice, { pendingNotice = null })
                     if (appLocked) {
                         AppLockGate(
                             settings = lockSettings,
