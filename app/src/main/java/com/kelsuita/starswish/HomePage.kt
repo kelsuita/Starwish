@@ -139,7 +139,12 @@ internal fun LazyGridScope.homePageItems(
         Column {
             goalHeader()
             if (allTags.isNotEmpty()) {
-                TagFilterRow(tags = allTags, selected = selectedTag, onSelect = onSelectTag)
+                // 8dp bottom inset so the net chip-to-card gap matches the title-to-card rhythm:
+                // 12dp grid spacing − 12dp SectionCardItem offset + 8dp = 8dp.
+                TagFilterRow(
+                    tags = allTags, selected = selectedTag, onSelect = onSelectTag,
+                    modifier = Modifier.padding(bottom = 8.dp),
+                )
             }
         }
     }
