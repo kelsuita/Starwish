@@ -45,6 +45,7 @@ object AppForeground {
 object GoalMilestones {
     internal const val PREF_FILE = "savings_v1"
     private const val PREF_KEY = "goal_milestones_v1"
+    private const val ID_KEY = "goal_notification_ids_v1"
     private const val GOAL_CHANNEL = "goal_milestones"
 
     // The foreground observer and background writers (accessibility service, WebDAV worker)
@@ -57,13 +58,18 @@ object GoalMilestones {
     /**
      * Advances one wish's record. A missing record is the first sight of the wish and never emits.
      * Crossing straight from below half to done reports only the 100% event.
+     *
+     * The thresholds compare whole cents: a float quotient rounds a wish one cent short of a
+     * large target up to 100% and would fire the done milestone early.
      */
-    internal fun advance(previous: Flags?, percent: Float): Pair<Flags, Int?> {
+    internal fun advance(previous: Flags?, saved: Long, target: Long): Pair<Flags, Int?> {
+        val half = saved * 2 >= target
+        val done = saved >= target
         if (previous == null) {
-            return Flags(half = percent >= Half, done = percent >= Full) to null
+            return Flags(half = half, done = done) to null
         }
-        if (percent >= Full && !previous.done) return Flags(half = true, done = true) to 100
-        if (percent >= Half && !previous.half) return Flags(half = true, done = previous.done) to 50
+        if (done && !previous.done) return Flags(half = true, done = true) to 100
+        if (half && !previous.half) return Flags(half = true, done = previous.done) to 50
         return previous to null
     }
 
@@ -82,8 +88,7 @@ object GoalMilestones {
         goals.filterNot { it.archived }.forEach { goal ->
             if (goal.target <= 0L) return@forEach
             val saved = goal.convertedSaved(accounts, rates) ?: return@forEach
-            val percent = (saved.toDouble() / goal.target).toFloat()
-            val (flags, milestone) = advance(stored[goal.id], percent)
+            val (flags, milestone) = advance(stored[goal.id], saved, goal.target)
             if (flags != stored[goal.id]) {
                 stored[goal.id] = flags
                 changed = true
@@ -106,6 +111,8 @@ object GoalMilestones {
         val prefs = context.getSharedPreferences(PREF_FILE, Context.MODE_PRIVATE)
         val stored = read(prefs)
         if (stored.keys.removeAll { it !in goalIds }) write(prefs, stored)
+        val ids = readIds(prefs)
+        if (ids.keys.removeAll { it !in goalIds }) writeIds(prefs, ids)
     }
 
     /** Used by background balance writers; the foreground UI reports its own events instead. */
@@ -123,11 +130,12 @@ object GoalMilestones {
         if (!notificationsAllowed(context)) return
         val manager = context.getSystemService(NotificationManager::class.java) ?: return
         ensureChannels(context)
+        val id = notificationId(context, event.goalId, event.milestone)
         val title = tr(
-            if (event.milestone >= Full) "notify.done_title" else "notify.half_title",
+            if (event.milestone >= 100) "notify.done_title" else "notify.half_title",
             event.title,
         )
-        val body = tr(if (event.milestone >= Full) "notify.done_body" else "notify.half_body")
+        val body = tr(if (event.milestone >= 100) "notify.done_body" else "notify.half_body")
         val notification = Notification.Builder(context, GOAL_CHANNEL)
             .setSmallIcon(R.drawable.ic_notification_star)
             .setContentTitle(title)
@@ -135,13 +143,43 @@ object GoalMilestones {
             .setStyle(Notification.BigTextStyle().bigText(body))
             .setAutoCancel(true)
             .setCategory(Notification.CATEGORY_STATUS)
-            .setContentIntent(openGoalIntent(context, event.goalId, event.milestone))
+            .setContentIntent(openGoalIntent(context, event.goalId, id))
             .build()
-        manager.notify(event.goalId.hashCode() * 31 + event.milestone, notification)
+        manager.notify(id, notification)
     }
 
-    private const val Half = 0.5f
-    private const val Full = 1f
+    /**
+     * A stable per-wish index so two wishes can never share a notification id or a PendingIntent
+     * request code: String.hashCode collisions let one wish's notification replace another's and
+     * even open the wrong wish. The milestone bit keeps the 50% and 100% slots apart.
+     */
+    private fun notificationId(context: Context, goalId: String, milestone: Int): Int = synchronized(Lock) {
+        val prefs = context.getSharedPreferences(PREF_FILE, Context.MODE_PRIVATE)
+        val map = readIds(prefs)
+        val index = map[goalId] ?: ((map.values.maxOrNull() ?: 0) + 1).also {
+            map[goalId] = it
+            writeIds(prefs, map)
+        }
+        index * 2 + if (milestone >= 100) 1 else 0
+    }
+
+    private fun readIds(prefs: android.content.SharedPreferences): MutableMap<String, Int> {
+        val raw = prefs.getString(ID_KEY, null) ?: return mutableMapOf()
+        return runCatching {
+            val json = JSONObject(raw)
+            buildMap<String, Int> {
+                json.keys().forEach { id ->
+                    json.optInt(id, 0).takeIf { it > 0 }?.let { put(id, it) }
+                }
+            }.toMutableMap()
+        }.getOrDefault(mutableMapOf())
+    }
+
+    private fun writeIds(prefs: android.content.SharedPreferences, ids: Map<String, Int>) {
+        val json = JSONObject()
+        ids.forEach { (id, index) -> json.put(id, index) }
+        prefs.edit().putString(ID_KEY, json.toString()).apply()
+    }
 
     private fun read(prefs: android.content.SharedPreferences): MutableMap<String, Flags> {
         val raw = prefs.getString(PREF_KEY, null) ?: return mutableMapOf()
@@ -180,14 +218,14 @@ object GoalMilestones {
         manager.createNotificationChannels(listOf(goal, monthly))
     }
 
-    private fun openGoalIntent(context: Context, goalId: String, milestone: Int): PendingIntent {
+    private fun openGoalIntent(context: Context, goalId: String, requestCode: Int): PendingIntent {
         val intent = Intent(context, MainActivity::class.java).apply {
             action = MainActivity.ACTION_OPEN_GOAL
             putExtra(MainActivity.EXTRA_GOAL_ID, goalId)
         }
         return PendingIntent.getActivity(
             context,
-            goalId.hashCode() * 31 + milestone,
+            requestCode,
             intent,
             PendingIntent.FLAG_UPDATE_CURRENT or PendingIntent.FLAG_IMMUTABLE,
         )

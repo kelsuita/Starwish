@@ -3,6 +3,7 @@ package com.kelsuita.starswish
 import com.kelsuita.starswish.data.GoalMilestones
 import com.kelsuita.starswish.data.NotificationReminders
 import org.junit.Assert.assertEquals
+import org.junit.Assert.assertFalse
 import org.junit.Assert.assertNull
 import org.junit.Assert.assertTrue
 import org.junit.Test
@@ -14,11 +15,11 @@ class NotificationsTest {
 
     @Test
     fun firstObservationOnlyRecordsTheCurrentMilestone() {
-        val (flags, event) = GoalMilestones.advance(null, 0.8f)
+        val (flags, event) = GoalMilestones.advance(null, 80L, 100L)
         assertEquals(GoalMilestones.Flags(half = true, done = false), flags)
         assertNull(event)
 
-        val (doneFlags, doneEvent) = GoalMilestones.advance(null, 1f)
+        val (doneFlags, doneEvent) = GoalMilestones.advance(null, 100L, 100L)
         assertEquals(GoalMilestones.Flags(half = true, done = true), doneFlags)
         assertNull(doneEvent)
     }
@@ -26,23 +27,32 @@ class NotificationsTest {
     @Test
     fun crossingHalfThenFullReportsEachOnce() {
         var flags = GoalMilestones.Flags()
-        val half = GoalMilestones.advance(flags, 0.5f)
+        val half = GoalMilestones.advance(flags, 50L, 100L)
         assertEquals(50, half.second)
         flags = half.first
 
-        val full = GoalMilestones.advance(flags, 1f)
+        val full = GoalMilestones.advance(flags, 100L, 100L)
         assertEquals(100, full.second)
         flags = full.first
 
-        assertNull(GoalMilestones.advance(flags, 1f).second)
-        assertNull(GoalMilestones.advance(flags, 0.4f).second)
+        assertNull(GoalMilestones.advance(flags, 100L, 100L).second)
+        assertNull(GoalMilestones.advance(flags, 40L, 100L).second)
     }
 
     @Test
     fun crossingStraightToDoneDoesNotDuplicateHalf() {
-        val (flags, event) = GoalMilestones.advance(GoalMilestones.Flags(), 1.2f)
+        val (flags, event) = GoalMilestones.advance(GoalMilestones.Flags(), 120L, 100L)
         assertEquals(100, event)
         assertTrue(flags.done)
+    }
+
+    @Test
+    fun oneCentShortOfALargeTargetIsNotDone() {
+        // A float quotient rounds this to 100%; whole-cent comparison must not.
+        val target = 1_000_000_000_000L
+        val (flags, event) = GoalMilestones.advance(GoalMilestones.Flags(half = true), target - 1, target)
+        assertNull(event)
+        assertFalse(flags.done)
     }
 
     @Test
