@@ -27,6 +27,7 @@ import androidx.compose.runtime.saveable.Saver
 import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.RectangleShape
 import com.kyant.backdrop.backdrops.layerBackdrop as liquidLayerBackdrop
@@ -975,9 +976,17 @@ internal fun SavingsApp(
         }
     }
     val accent = MiuixTheme.colorScheme.primary
-    // Grouped cards use surfaceContainer; surface keeps their boundary visible in
-    // the stock palette too (background and surfaceContainer are both white).
+    // Grouped cards use surfaceContainer. In the stock light palette surface (#F7F7F7) and
+    // surfaceContainer (#FFFFFF) differ by only ~3%, so the cards all but vanish into the page;
+    // that palette gets the demo's warm canvas instead, see pageCanvasBrush below.
     val pageBackground = if (dark && appearance.pureBlackBackground) Color.Black else MiuixTheme.colorScheme.surface
+    // The demo paints its pages on a warm gradient (DemoBackground.kt) rather than a flat theme
+    // surface, and that is what separates its white cards from the canvas. Copy it for the stock
+    // light palette only: Monet and the fixed accents already tint the surface, and dark mode
+    // keeps its own canvas. Bars and backdrops still record the flat pageBackground.
+    val pageCanvasBrush = if (appearance.accentIndex == 0 && !dark) {
+        Brush.linearGradient(listOf(Color(0xFFFFEDD5), Color(0xFFFEE2E2)))
+    } else null
     val backDialogsOpen = goalEditor || accountEditor || disclosure ||
         deletingGoalVisible || deletingAccountVisible || importVisible || bannerDecimalsSheet ||
         archivingVisible || removingVisible || restoringMissingVisible || accountDeleteStep2
@@ -1210,6 +1219,7 @@ internal fun SavingsApp(
                 StarwishTopAppBar(
                     glass = blurActive,
                     pageBackground = when {
+                        pageCanvasBrush != null && !blurActive && !aboutEffectActive -> Color.Transparent
                         !aboutEffectActive || blurActive -> pageBackground
                         aboutGradientGone -> MiuixTheme.colorScheme.surface
                         else -> Color.Transparent
@@ -1419,6 +1429,11 @@ internal fun SavingsApp(
         val aboutBackdrop = if (aboutEffectActive && blurActive) {
             rememberLayerBackdrop(backgroundColor = pageBackground)
         } else null
+        // The warm canvas spans the whole pane, including behind the top bar, just as the demo
+        // paints it on the box wrapping the page. The bar is made transparent over it below.
+        if (pageCanvasBrush != null && !aboutEffectActive) {
+            Box(Modifier.fillMaxSize().background(pageCanvasBrush))
+        }
         if (aboutEffectActive) {
             AboutBackground(
                 dynamicBackground = appearance.blurEnabled,
@@ -1465,7 +1480,7 @@ internal fun SavingsApp(
         // Full pane width: the glass rail is an overlay, so the scrollable must be able to run
         // under it. sideStart/sideEnd carry the rail inset and the wide column centring.
         val pageModifier = Modifier.fillMaxSize()
-            .background(if (aboutEffectActive) Color.Transparent else pageBackground)
+            .background(if (aboutEffectActive || pageCanvasBrush != null) Color.Transparent else pageBackground)
             .scrollEndHaptic()
             .overScrollVertical(onOffsetChanged = onOverscrollChanged)
             .nestedScroll(contentScrollBehavior.nestedScrollConnection)
