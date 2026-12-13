@@ -41,6 +41,8 @@ import com.kelsuita.starswish.ui.progressAccent
 import com.kelsuita.starswish.ui.timeLabel
 import top.yukonga.miuix.kmp.basic.BasicComponent
 import top.yukonga.miuix.kmp.basic.Card
+import top.yukonga.miuix.kmp.basic.HorizontalDivider
+import androidx.compose.foundation.layout.padding
 import top.yukonga.miuix.kmp.basic.Text
 import top.yukonga.miuix.kmp.basic.TextButton
 import top.yukonga.miuix.kmp.preference.ArrowPreference
@@ -99,7 +101,8 @@ internal fun ColumnScope.AccountDetailPage(
             Panel { Note(tr("account.detail_no_goals")) }
         } else {
             Card(Modifier.fillMaxWidth(), cornerRadius = AppCardRadius) {
-                linked.forEach { goal ->
+                linked.forEachIndexed { index, goal ->
+                    if (index > 0) HorizontalDivider(Modifier.padding(horizontal = 16.dp), color = MiuixTheme.colorScheme.dividerLine)
                     val archived = goal.archived
                     val saved = if (archived && goal.target > 0L) goal.target
                     else goal.convertedSaved(accounts, rates)

@@ -37,6 +37,7 @@ import com.kelsuita.starswish.ui.formatBannerPercent
 import com.kelsuita.starswish.ui.fullWidthItem
 import com.kelsuita.starswish.ui.progressAccent
 import top.yukonga.miuix.kmp.basic.Card
+import top.yukonga.miuix.kmp.basic.HorizontalDivider
 import top.yukonga.miuix.kmp.basic.Text
 import top.yukonga.miuix.kmp.preference.ArrowPreference
 import top.yukonga.miuix.kmp.theme.MiuixTheme
@@ -196,7 +197,10 @@ private fun StatsOverview(report: StatsReport) {
 @Composable
 private fun StatsAccountCard(accounts: List<StatsAccountDelta>, onOpenAccount: (String) -> Unit) {
     Card(Modifier.fillMaxWidth(), cornerRadius = AppCardRadius) {
-        accounts.forEach { account -> AccountRow(account) { onOpenAccount(account.id) } }
+        accounts.forEachIndexed { index, account ->
+            if (index > 0) HorizontalDivider(Modifier.padding(horizontal = 16.dp), color = MiuixTheme.colorScheme.dividerLine)
+            AccountRow(account) { onOpenAccount(account.id) }
+        }
     }
 }
 
@@ -220,7 +224,8 @@ private fun AccountRow(account: StatsAccountDelta, onClick: () -> Unit) {
 @Composable
 private fun StatsGoalCard(goals: List<StatsGoalDelta>, bannerDecimals: Int, onOpenGoal: (String) -> Unit) {
     Card(Modifier.fillMaxWidth(), cornerRadius = AppCardRadius) {
-        goals.forEach { goal ->
+        goals.forEachIndexed { index, goal ->
+            if (index > 0) HorizontalDivider(Modifier.padding(horizontal = 16.dp), color = MiuixTheme.colorScheme.dividerLine)
             GoalRow(goal, bannerDecimals) { onOpenGoal(goal.id) }
         }
     }

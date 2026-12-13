@@ -43,6 +43,8 @@ import com.kelsuita.starswish.ui.dateLabel
 import com.kelsuita.starswish.ui.progressAccent
 import kotlinx.coroutines.delay
 import top.yukonga.miuix.kmp.basic.Card
+import top.yukonga.miuix.kmp.basic.HorizontalDivider
+import androidx.compose.foundation.layout.padding
 import top.yukonga.miuix.kmp.basic.Text
 import top.yukonga.miuix.kmp.preference.ArrowPreference
 import top.yukonga.miuix.kmp.theme.MiuixTheme
@@ -155,7 +157,8 @@ internal fun ColumnScope.GoalDetailPage(
             Panel { Note(tr("goal.no_linked_accounts")) }
         } else {
             Card(Modifier.fillMaxWidth(), cornerRadius = AppCardRadius) {
-                linked.forEach { account ->
+                linked.forEachIndexed { index, account ->
+                    if (index > 0) HorizontalDivider(Modifier.padding(horizontal = 16.dp), color = MiuixTheme.colorScheme.dividerLine)
                     ArrowPreference(
                         title = account.name,
                         summary = account.note.takeIf { it.isNotBlank() } ?: tr(account.source),
