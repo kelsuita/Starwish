@@ -1957,6 +1957,9 @@ internal fun SavingsApp(
                     flingBehavior = pagerFlingBehavior,
                     verticalAlignment = Alignment.Top,
                     beyondViewportPageCount = 0,
+                    // Each page scrolls on its own; a pager-level overscroll would
+                    // stretch a second time over the lists' own edge effect.
+                    overscrollEffect = null,
                 ) { displayedPage -> pageContent(displayedPage) }
             }
         }
