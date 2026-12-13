@@ -57,6 +57,7 @@ import com.kelsuita.starswish.ui.primaryButtonColors
 import com.kelsuita.starswish.ui.statusChipBackground
 import com.kelsuita.starswish.ui.statusChipContent
 import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.delay
 import kotlinx.coroutines.withContext
 import top.yukonga.miuix.kmp.basic.Button
 import top.yukonga.miuix.kmp.basic.Card
@@ -271,6 +272,7 @@ internal fun AppLockGate(
     deviceSecure: Boolean,
     onUnlockDevice: () -> Unit,
     onVerifyPin: (String) -> Boolean,
+    pinRetryAfterMillis: () -> Long,
     onUnlocked: () -> Unit,
     onExit: () -> Unit,
 ) {
@@ -283,6 +285,15 @@ internal fun AppLockGate(
     val shake = remember { Animatable(0f) }
     val haptics = LocalHapticFeedback.current
     val pinLength = settings.pinLength.coerceIn(AppLock.MIN_PIN_LENGTH, AppLock.MAX_PIN_LENGTH)
+    var retryAfter by remember { mutableStateOf(pinRetryAfterMillis()) }
+    // Tick the cooldown down once a second; the deadline itself lives in the store so a
+    // rotation or a process restart cannot skip it.
+    LaunchedEffect(retryAfter > 0L) {
+        while (retryAfter > 0L) {
+            delay(1_000)
+            retryAfter = pinRetryAfterMillis()
+        }
+    }
 
     // Back leaves the app instead of revealing anything behind the lock screen.
     BackHandler(enabled = true) { onExit() }
@@ -313,6 +324,7 @@ internal fun AppLockGate(
             haptics.performHapticFeedback(HapticFeedbackType.LongPress)
             shakeTick++
             entered = ""
+            retryAfter = pinRetryAfterMillis()
         }
     }
 
@@ -385,15 +397,22 @@ internal fun AppLockGate(
                                 when {
                                     key.isEmpty() -> Box(Modifier.weight(1f))
                                     key == "⌫" -> PinKey(key, Modifier.weight(1f)) {
-                                        if (entered.isNotEmpty()) entered = entered.dropLast(1)
+                                        if (retryAfter <= 0L && entered.isNotEmpty()) entered = entered.dropLast(1)
                                     }
                                     else -> PinKey(key, Modifier.weight(1f)) {
-                                        if (entered.length < pinLength) entered += key
+                                        if (retryAfter <= 0L && entered.length < pinLength) entered += key
                                     }
                                 }
                             }
                         }
                     }
+                }
+                if (retryAfter > 0L) {
+                    Text(
+                        text = tr("app_lock.pin_cooldown", (retryAfter + 999L) / 1000L),
+                        style = MiuixTheme.textStyles.footnote1,
+                        color = MiuixTheme.colorScheme.error,
+                    )
                 }
                 if (deviceSecure) {
                     TextButton(

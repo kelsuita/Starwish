@@ -333,11 +333,33 @@ class SavingsStore(context: Context) {
         prefs.edit()
             .putString("app_lock_pin", AppLock.hashPin(pin))
             .putInt("app_lock_pin_length", pin.length)
+            .remove("app_lock_pin_fails").remove("app_lock_pin_locked_until")
             .apply()
     }
 
-    fun verifyAppLockPin(pin: String): Boolean =
-        AppLock.verifyPin(pin, prefs.getString("app_lock_pin", "").orEmpty())
+    /**
+     * Verifies the PIN and throttles repeated failures: the counter and the cooldown deadline
+     * live in prefs so rotating or restarting the app cannot reset them.
+     */
+    fun verifyAppLockPin(pin: String): Boolean = synchronized(StoreLock) {
+        val now = System.currentTimeMillis()
+        if (now < prefs.getLong("app_lock_pin_locked_until", 0L)) return@synchronized false
+        val ok = AppLock.verifyPin(pin, prefs.getString("app_lock_pin", "").orEmpty())
+        if (ok) {
+            prefs.edit().remove("app_lock_pin_fails").remove("app_lock_pin_locked_until").apply()
+        } else {
+            val fails = prefs.getInt("app_lock_pin_fails", 0) + 1
+            val editor = prefs.edit().putInt("app_lock_pin_fails", fails)
+            val lockout = AppLock.pinLockoutMillis(fails)
+            if (lockout > 0L) editor.putLong("app_lock_pin_locked_until", now + lockout)
+            editor.apply()
+        }
+        ok
+    }
+
+    /** Milliseconds left before the next PIN attempt is accepted; 0 when attempts are free. */
+    fun appLockPinRetryAfterMillis(): Long =
+        (prefs.getLong("app_lock_pin_locked_until", 0L) - System.currentTimeMillis()).coerceAtLeast(0L)
 
     /**
      * Forgetting the PIN also switches the lock off: leaving it on with neither a PIN nor a usable
@@ -345,6 +367,7 @@ class SavingsStore(context: Context) {
      */
     fun clearAppLockPin() {
         prefs.edit().remove("app_lock_pin").remove("app_lock_pin_length")
+            .remove("app_lock_pin_fails").remove("app_lock_pin_locked_until")
             .putBoolean("app_lock_enabled", false).apply()
     }
 

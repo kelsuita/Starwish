@@ -326,6 +326,7 @@ class MainActivity : ComponentActivity() {
                             deviceSecure = deviceSecure,
                             onUnlockDevice = ::requestDeviceUnlock,
                             onVerifyPin = { pin -> store.verifyAppLockPin(pin) },
+                            pinRetryAfterMillis = { store.appLockPinRetryAfterMillis() },
                             onUnlocked = {
                                 appLocked = false
                                 pausedAt = 0L

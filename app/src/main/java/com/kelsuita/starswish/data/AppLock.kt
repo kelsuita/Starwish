@@ -35,6 +35,20 @@ object AppLock {
     /** Auto-lock choices offered in settings: immediately, one minute, five minutes. */
     val AutoLockChoices = listOf(0, 60, 300)
 
+    /** Wrong PIN attempts allowed before the first cooldown kicks in. */
+    const val PIN_FREE_ATTEMPTS = 5
+
+    /**
+     * Cooldown after [failedAttempts] consecutive wrong PINs: none below [PIN_FREE_ATTEMPTS],
+     * then 30 s doubling per further failure, capped at 15 minutes. Persisting the deadline in
+     * the store keeps a rotation or a process restart from resetting the throttle.
+     */
+    fun pinLockoutMillis(failedAttempts: Int): Long {
+        if (failedAttempts < PIN_FREE_ATTEMPTS) return 0L
+        val steps = (failedAttempts - PIN_FREE_ATTEMPTS).coerceAtMost(5)
+        return (30_000L shl steps).coerceAtMost(15 * 60_000L)
+    }
+
     /** The lock can only be passed with a PIN or a promptable device credential. */
     fun usable(settings: AppLockSettings, deviceSecure: Boolean): Boolean = settings.hasPin || deviceSecure
 

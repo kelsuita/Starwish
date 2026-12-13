@@ -65,4 +65,15 @@ class AppLockTest {
         // A negative duration means the clock moved backwards; treat it as "was away long enough".
         assertTrue(AppLock.shouldLock(enabled = true, autoLockSeconds = 300, backgroundedForMillis = -1L))
     }
+
+    @Test
+    fun `pinLockoutMillis stays free then doubles up to the cap`() {
+        assertEquals(0L, AppLock.pinLockoutMillis(0))
+        assertEquals(0L, AppLock.pinLockoutMillis(AppLock.PIN_FREE_ATTEMPTS - 1))
+        assertEquals(30_000L, AppLock.pinLockoutMillis(AppLock.PIN_FREE_ATTEMPTS))
+        assertEquals(60_000L, AppLock.pinLockoutMillis(AppLock.PIN_FREE_ATTEMPTS + 1))
+        assertEquals(120_000L, AppLock.pinLockoutMillis(AppLock.PIN_FREE_ATTEMPTS + 2))
+        assertEquals(15 * 60_000L, AppLock.pinLockoutMillis(AppLock.PIN_FREE_ATTEMPTS + 5))
+        assertEquals(15 * 60_000L, AppLock.pinLockoutMillis(10_000))
+    }
 }

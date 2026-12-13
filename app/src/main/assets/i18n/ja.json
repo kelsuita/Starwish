@@ -720,6 +720,7 @@
   "app_lock.unlock_device": "ロック解除",
   "app_lock.use_device": "端末のロック画面を使う",
   "app_lock.use_pin": "星願 PIN を使う",
+  "app_lock.pin_cooldown": "試行回数が多すぎます。%1$d 秒後にもう一度お試しください",
   "app_lock.disabled_no_credential": "アプリロックをオフにしました：PIN が未設定で、端末のロック画面も削除されています",
   "common.edit_note": "メモを編集",
   "goal.note_title": "願いのメモ",
