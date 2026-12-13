@@ -50,7 +50,9 @@ internal fun LazyGridScope.vaultPageItems(
                 onSync = {},
                 onArchive = {},
                 collapseActions = appearance.collapseCardActions,
-                decimals = appearance.bannerDecimals)
+                decimals = appearance.bannerDecimals,
+                // The vault card's "edit" slot actually restores the wish, so it must say so.
+                editLabel = tr("vault.remove_title"))
         }
         items(shownGoals, key = { it.id }) { goal ->
             Box(Modifier.fillMaxWidth().animateItem()) { vaultCard(goal) }

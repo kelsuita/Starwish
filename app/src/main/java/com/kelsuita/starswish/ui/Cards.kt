@@ -460,7 +460,7 @@ private const val KnownCreationTime = 946_684_800_000L
 /** No target and no account means there is no balance story to tell on the banner or the card. */
 internal fun SavingGoal.hidesUnfundedSummary(): Boolean = target <= 0L && accountIds.isEmpty()
 
-@Composable fun GoalCard(goal: SavingGoal, accounts: List<BankAccount>, onEdit: () -> Unit, onDelete: () -> Unit, onSync: () -> Unit, onArchive: () -> Unit, collapseActions: Boolean, decimals: Int, rates: ExchangeRates = ExchangeRates(), onOpen: (() -> Unit)? = null) {
+@Composable fun GoalCard(goal: SavingGoal, accounts: List<BankAccount>, onEdit: () -> Unit, onDelete: () -> Unit, onSync: () -> Unit, onArchive: () -> Unit, collapseActions: Boolean, decimals: Int, rates: ExchangeRates = ExchangeRates(), onOpen: (() -> Unit)? = null, editLabel: String = tr("common.edit")) {
     val archived = goal.archived
     GoalCardFrame(
         goal = goal,
@@ -478,7 +478,7 @@ internal fun SavingGoal.hidesUnfundedSummary(): Boolean = target <= 0L && accoun
                     if (!archived && completed) add(DropdownItem(tr("goal.bittersweet"), onClick = onArchive))
                     if (!archived && !hideUnfunded) add(DropdownItem(tr("account.update_balance"), onClick = onSync,
                         enabled = goal.accountIds.isNotEmpty()))
-                    add(DropdownItem(tr("common.edit"), onClick = onEdit))
+                    add(DropdownItem(editLabel, onClick = onEdit))
                     add(DropdownItem(tr("common.delete"), onClick = onDelete))
                 }
                 MoreMenu(
@@ -512,7 +512,7 @@ internal fun SavingGoal.hidesUnfundedSummary(): Boolean = target <= 0L && accoun
                         enabled = goal.accountIds.isNotEmpty())
                 }
                 Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(12.dp)) {
-                    TextButton(text = tr("common.edit"), onClick = onEdit, modifier = Modifier.weight(1f))
+                    TextButton(text = editLabel, onClick = onEdit, modifier = Modifier.weight(1f))
                     TextButton(text = tr("common.delete"), onClick = onDelete, modifier = Modifier.weight(1f))
                 }
             }
