@@ -14,10 +14,12 @@ import java.io.RandomAccessFile
 import java.net.HttpURLConnection
 import java.net.URL
 import java.util.Locale
+import kotlin.coroutines.coroutineContext
 import kotlin.math.ceil
 import kotlin.math.floor
 import kotlin.math.roundToInt
 import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.ensureActive
 import kotlinx.coroutines.withContext
 
 /**
@@ -605,6 +607,7 @@ object AppFonts {
                         val buffer = ByteArray(64 * 1024)
                         var written = 0L
                         while (true) {
+                            ensureActive()
                             val read = source.read(buffer)
                             if (read < 0) break
                             written += read
@@ -652,6 +655,7 @@ object AppFonts {
                             val buffer = ByteArray(64 * 1024)
                             var written = 0L
                             while (true) {
+                                coroutineContext.ensureActive()
                                 val read = input.read(buffer)
                                 if (read < 0) break
                                 output.write(buffer, 0, read)
