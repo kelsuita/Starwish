@@ -75,15 +75,9 @@ internal fun ColumnScope.AccountDetailPage(
         account = account,
         onReadBalance = onReadBalance,
         onEditNote = { noteDialog = true },
+        onEditCardImage = { cardSheet = true },
     )
 
-    // A plain button under the summary card: the sheet owns the link and the preview,
-    // so the page itself never grows another card.
-    TextButton(
-        text = tr("account.card_image"),
-        onClick = { cardSheet = true },
-        modifier = Modifier.fillMaxWidth(),
-    )
     CardImageSheet(
         show = cardSheet,
         account = account,
@@ -154,6 +148,7 @@ private fun DetailAccountCard(
     account: BankAccount,
     onReadBalance: () -> Unit,
     onEditNote: () -> Unit,
+    onEditCardImage: () -> Unit,
 ) {
     Panel(topPadding = 12.dp) {
         BasicComponent(
@@ -198,8 +193,8 @@ private fun DetailAccountCard(
                 color = MiuixTheme.colorScheme.onSurfaceVariantSummary,
             )
         }
-        // Same full-width primary action as 更新余额 on a wish card, plus a quieter note action:
-        // the memo is the only field this page edits in place.
+        // Same full-width primary action as 更新余额 on a wish card, plus quieter note and card-image
+        // actions stacked under it: the memo and the card face are the fields this page edits in place.
         TextButton(
             text = tr("accessibility.read_balance"),
             onClick = onReadBalance,
@@ -209,6 +204,11 @@ private fun DetailAccountCard(
         TextButton(
             text = tr("common.edit_note"),
             onClick = onEditNote,
+            modifier = Modifier.fillMaxWidth(),
+        )
+        TextButton(
+            text = tr("account.card_image"),
+            onClick = onEditCardImage,
             modifier = Modifier.fillMaxWidth(),
         )
     }
