@@ -9,6 +9,7 @@ import java.io.File
 import java.security.MessageDigest
 import java.util.concurrent.TimeUnit
 import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.runInterruptible
 import kotlinx.coroutines.withContext
 import okhttp3.OkHttpClient
 import okhttp3.Request
@@ -45,6 +46,8 @@ object AccountCardImages {
     private val client = OkHttpClient.Builder()
         .connectTimeout(15, TimeUnit.SECONDS)
         .readTimeout(20, TimeUnit.SECONDS)
+        // A stalled server must not hold the loader forever even when nothing cancels it.
+        .callTimeout(60, TimeUnit.SECONDS)
         .followRedirects(true)
         .build()
 
@@ -106,7 +109,7 @@ object AccountCardImages {
         return File(dir(context), name)
     }
 
-    private fun download(url: String, widthPx: Int): Bitmap? = runCatching {
+    private suspend fun download(url: String, widthPx: Int): Bitmap? = runCatching {
         val page = fetch(url) ?: return@runCatching null
         if (CardImagePageParser.looksLikeHtml(page.contentType, page.bytes)) {
             // Card-face sites publish one page per card, so read the page and follow the picture it
@@ -123,28 +126,34 @@ object AccountCardImages {
         }
     }.getOrNull()
 
-    private fun fetch(url: String, referer: String? = null): Fetched? = runCatching {
-        val request = Request.Builder()
-            .url(url)
-            .header("User-Agent", BROWSER_UA)
-            .header("Accept", "image/avif,image/webp,image/png,image/*;q=0.9,text/html;q=0.8,*/*;q=0.5")
-            .apply { if (referer != null) header("Referer", referer) }
-            .build()
-        client.newCall(request).execute().use { response ->
-            if (!response.isSuccessful) return@use null
-            val body = response.body ?: return@use null
-            if (body.contentLength() > MAX_BYTES) return@use null
-            val buffer = ByteArrayOutputStream()
-            val chunk = ByteArray(16 * 1024)
-            body.byteStream().use { stream ->
-                while (true) {
-                    val read = stream.read(chunk)
-                    if (read < 0) break
-                    buffer.write(chunk, 0, read)
-                    if (buffer.size() > MAX_BYTES) return@use null
+    private suspend fun fetch(url: String, referer: String? = null): Fetched? = runCatching {
+        // runInterruptible answers cancellation with a thread interrupt, which the blocking OkHttp
+        // read reports as an IOException; leaving the page no longer keeps the transfer running.
+        runInterruptible {
+            val request = Request.Builder()
+                .url(url)
+                .header("User-Agent", BROWSER_UA)
+                .header("Accept", "image/avif,image/webp,image/png,image/*;q=0.9,text/html;q=0.8,*/*;q=0.5")
+                .apply { if (referer != null) header("Referer", referer) }
+                .build()
+            // The label matters: an unlabelled return@use inside the stream loop would only leave
+            // the inner lambda, and the oversized buffer would still be handed back as a valid fetch.
+            client.newCall(request).execute().use response@{ response ->
+                if (!response.isSuccessful) return@response null
+                val body = response.body ?: return@response null
+                if (body.contentLength() > MAX_BYTES) return@response null
+                val buffer = ByteArrayOutputStream()
+                val chunk = ByteArray(16 * 1024)
+                body.byteStream().use { stream ->
+                    while (true) {
+                        val read = stream.read(chunk)
+                        if (read < 0) break
+                        buffer.write(chunk, 0, read)
+                        if (buffer.size() > MAX_BYTES) return@response null
+                    }
                 }
+                Fetched(buffer.toByteArray(), body.contentType()?.toString(), response.request.url.toString())
             }
-            Fetched(buffer.toByteArray(), body.contentType()?.toString(), response.request.url.toString())
         }
     }.getOrNull()
 
