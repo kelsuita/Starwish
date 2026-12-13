@@ -164,8 +164,14 @@ object AppUpdates {
 
     fun cancelDownload(context: Context) {
         context.stopService(Intent(context, UpdateDownloadService::class.java))
-        updatesDir(context).listFiles { file -> file.name.endsWith(".part") }?.forEach { it.delete() }
         _download.value = Download.Idle
+        // Sweeping the leftovers is disk IO; keep it off the caller's (main) thread, and skip it
+        // when a fresh download already owns the directory.
+        val app = context.applicationContext
+        scope.launch(Dispatchers.IO) {
+            if (_download.value is Download.Running) return@launch
+            updatesDir(app).listFiles { file -> file.name.endsWith(".part") }?.forEach { it.delete() }
+        }
     }
 
     internal fun publishProgress(progress: Float) {
