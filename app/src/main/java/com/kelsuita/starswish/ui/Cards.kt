@@ -653,11 +653,6 @@ private fun GoalCardFrame(
                     color = MiuixTheme.colorScheme.onSurfaceVariantSummary, maxLines = 1,
                     overflow = androidx.compose.ui.text.style.TextOverflow.Ellipsis)
             }
-            // Tags live with the dates, not with the memo: they describe the wish at a glance and
-            // drive the list filters, while the note is the sentence the user wrote about it.
-            if (goal.tags.isNotEmpty()) {
-                TagLabelsRow(goal.tags, max = 3, modifier = Modifier.padding(top = 4.dp))
-            }
         }
         if (!hideUnfunded) {
             Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceBetween, verticalAlignment = Alignment.Bottom) {
@@ -694,6 +689,10 @@ private fun GoalCardFrame(
         if (saved != null && hasTarget) AnimatedProgressBar(progress, accentColor, MiuixTheme.colorScheme.secondaryContainer,
             Modifier.semantics { contentDescription = tr("home.progress_percent", percentLabel) },
             height = 6.dp)
+        // Under the progress bar: the labels belong to the wish's state, not to its title block.
+        if (goal.tags.isNotEmpty()) {
+            TagLabelsRow(goal.tags, max = 3)
+        }
         // The note belongs to the wish, not to its progress: show it on active and vault cards alike,
         // and keep its own line breaks instead of truncating what the user wrote.
         if (goal.note.isNotBlank()) {
