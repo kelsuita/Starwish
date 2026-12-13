@@ -34,10 +34,18 @@ internal fun CreditsPage() {
                 url = "https://github.com/Kyant0/AndroidLiquidGlass",
             )
             CreditRow(
+                title = "kyant0:backdrop",
+                summary = tr("about.credits_backdrop"),
+                endLabel = "GitHub",
+                // Backdrop is published from the same repository as AndroidLiquidGlass, but it is
+                // a separate artifact, so it gets its own row rather than folding into that one.
+                url = "https://github.com/Kyant0/AndroidLiquidGlass",
+            )
+            CreditRow(
                 title = "kyant0:shapes",
                 summary = tr("about.credits_shapes"),
                 endLabel = "GitHub",
-                url = "https://github.com/Kyant0/AndroidLiquidGlass",
+                url = "https://github.com/Kyant0/Shapes",
             )
             CreditRow(
                 title = "Jetpack Compose",
@@ -72,6 +80,12 @@ internal fun CreditsPage() {
                 summary = tr("about.credits_zip4j"),
                 endLabel = "GitHub",
                 url = "https://github.com/srikanth-lingala/zip4j",
+            )
+            CreditRow(
+                title = "AndroidX WorkManager",
+                summary = tr("about.credits_workmanager"),
+                endLabel = "Android",
+                url = "https://developer.android.com/topic/libraries/architecture/workmanager",
             )
         }
     }
