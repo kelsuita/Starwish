@@ -118,6 +118,13 @@ class MainActivity : ComponentActivity() {
         pausedAt = System.currentTimeMillis()
         super.onPause()
     }
+    override fun onSaveInstanceState(outState: Bundle) {
+        super.onSaveInstanceState(outState)
+        // A recreation (rotation, theme change) must keep the current lock state instead of
+        // re-locking; the background timestamp lets the auto-lock threshold still apply.
+        outState.putBoolean(STATE_APP_LOCKED, appLocked)
+        outState.putLong(STATE_PAUSED_AT, pausedAt)
+    }
     /** Re-reads the lock options and applies the auto-lock threshold for the time spent away. */
     private fun refreshAppLock() {
         val keyguard = getSystemService(KeyguardManager::class.java)
@@ -193,10 +200,14 @@ class MainActivity : ComponentActivity() {
         store.migrateGoalLinks()
         // Give legacy accounts their first balance sample before the statistics page can read them.
         store.migrateAccountHistory()
+        if (savedInstanceState != null) {
+            appLocked = savedInstanceState.getBoolean(STATE_APP_LOCKED, false)
+            pausedAt = savedInstanceState.getLong(STATE_PAUSED_AT, 0L)
+        }
         refreshAppLock()
-        // The lock is armed on the very first frame; refreshAppLock() only applies the
-        // background threshold, so a cold start with the switch on must set it here.
-        appLocked = store.appLockSettings().enabled
+        // A cold start arms the lock on the very first frame; refreshAppLock() only applies the
+        // background threshold. A recreation keeps the state restored above.
+        if (savedInstanceState == null) appLocked = store.appLockSettings().enabled
         // Older builds downloaded four static Noto files; the serif option now uses one VF file, so
         // free the old copies on the first launch after the upgrade.
         AppFonts.cleanupLegacyNoto(this)
@@ -333,5 +344,7 @@ class MainActivity : ComponentActivity() {
         const val ACTION_OPEN_TAB = "com.kelsuita.starswish.action.OPEN_TAB"
         const val EXTRA_GOAL_ID = "goal_id"
         const val EXTRA_OPEN_TAB = "open_tab"
+        private const val STATE_APP_LOCKED = "app_locked"
+        private const val STATE_PAUSED_AT = "paused_at"
     }
 }
