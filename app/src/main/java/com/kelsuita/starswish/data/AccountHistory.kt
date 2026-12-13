@@ -97,7 +97,12 @@ object AccountHistory {
         return history
     }
 
-    /** Balance in native minor units at [at]. Before an account existed, its contribution is 0. */
+    /**
+     * Balance in native minor units at [at]. Before the account existed the contribution is 0.
+     * Between creation and the oldest retained sample the earliest known balance is carried
+     * backwards on purpose: retention pruning must not fabricate a giant gain for an old account
+     * by pretending its balance was zero before the first surviving point.
+     */
     fun balanceAt(account: BankAccount, at: Long): Long {
         val created = account.createdAt.takeIf { it > 0L }
         if (created != null && created > at) return 0L
