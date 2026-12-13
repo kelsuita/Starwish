@@ -794,6 +794,8 @@ internal fun SavingsApp(
                 1 -> wishes.sortedBy { it.createdAt }
                 2 -> sortKnown(wishes) { rates.convert(it.target, it.currency, CNY) }
                 3 -> sortKnown(wishes) { goal ->
+                    // Project convention (confirmed): a wish without a target has nothing left to
+                    // save, so it sorts alongside fully completed wishes instead of going last.
                     if (goal.target <= 0L) -1.0
                     else goal.convertedSaved(accounts, rates)?.let { -(it.toDouble() / goal.target).coerceIn(0.0, 1.0) }
                 }
