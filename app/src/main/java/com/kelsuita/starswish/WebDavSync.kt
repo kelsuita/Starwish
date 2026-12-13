@@ -268,6 +268,9 @@ internal class WebDavSync(
                         // Wait for the credential sheet's hide animation, then reveal the picker.
                         pendingWebDavPicker = options
                     } else presentWebDavPicker(options)
+                    // Handing over to the picker is a successful outcome, not an interruption;
+                    // leaving the flag set would report a false "read interrupted" after rotation.
+                    completed = true
                     return@launch
                 }
                 val localAccounts = store.accounts()
