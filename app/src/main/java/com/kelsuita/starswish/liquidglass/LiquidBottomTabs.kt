@@ -266,7 +266,9 @@ internal fun LiquidBottomTabs(
                 }
         }
 
-        val interactiveHighlight = remember(animationScope, tabWidth, isLtr) {
+        // Key on the drag animation itself: a tabsCount change can recreate it while tabWidth
+        // stays equal, and the highlight must never point at the retired instance.
+        val interactiveHighlight = remember(animationScope, tabWidth, isLtr, tabsCount, dampedDragAnimation) {
             InteractiveHighlight(
                 animationScope = animationScope,
                 position = { size, _ ->
