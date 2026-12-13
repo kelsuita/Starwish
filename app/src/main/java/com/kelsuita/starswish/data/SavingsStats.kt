@@ -288,6 +288,11 @@ object SavingsStats {
      * The same contribution rules as [SavingGoal.convertedSaved], but evaluated against balances
      * at [at]. A growth link that did not exist yet contributes no growth, not a negative or a
      * retroactive jump.
+     *
+     * Accepted convention (confirmed): for un-migrated legacy GROWTH wishes the live native path
+     * ([SavingGoal.saved]) clamps the aggregate once while this historical path clamps per
+     * account. Startup migration completes the links, after which both agree; the per-account
+     * clamp stays here so a historical dip cannot zero out the whole wish retroactively.
      */
     private fun savedAt(
         goal: SavingGoal,
