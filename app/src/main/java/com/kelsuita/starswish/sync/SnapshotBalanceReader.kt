@@ -22,28 +22,53 @@ internal data class SnapshotAccountBalance(
 internal object SnapshotBalanceReader {
     private data class Property(val name: String, val type: Int, val offset: Int)
     private data class Entity(val id: Int, val name: String, val properties: List<Property>)
-    private class Table(private val data: ByteArray, private val pos: Int = Constants.u32(data, 0).toInt()) {
-        private val vtable = pos - Constants.i32(data, pos)
+    private class Table(private val data: ByteArray, requestedPos: Int = -1) {
+        private val pos: Int
+        private val vtable: Int
+        private val vtableSize: Int
+        init {
+            // A malformed snapshot must fail with a readable error, never an index crash.
+            require(data.size >= 4) { "快照表数据过短" }
+            pos = if (requestedPos >= 0) requestedPos else Constants.u32(data, 0).toInt()
+            require(pos >= 0 && pos + 4 <= data.size) { "快照表位置越界" }
+            vtable = pos - Constants.i32(data, pos)
+            require(vtable >= 0 && vtable + 2 <= data.size) { "快照 vtable 越界" }
+            vtableSize = Constants.u16(data, vtable)
+            require(vtableSize >= 4 && vtable + vtableSize <= data.size) { "快照 vtable 越界" }
+        }
         fun field(slot: Int): Int? {
             val entry = 4 + slot * 2
-            if (entry + 2 > Constants.u16(data, vtable)) return null
+            if (entry + 2 > vtableSize) return null
             val offset = Constants.u16(data, vtable + entry)
             return if (offset == 0) null else pos + offset
         }
-        fun uint(slot: Int, default: Long = 0L): Long = field(slot)?.let { Constants.u32(data, it) } ?: default
-        fun long(slot: Int): Long = field(slot)?.let { Constants.i64(data, it) } ?: 0L
-        fun ushort(slot: Int): Int = field(slot)?.let { Constants.u16(data, it) } ?: 0
-        fun string(slot: Int): String? = field(slot)?.let { p ->
+        /** Resolves a field pointer and proves [len] readable bytes before any scalar load. */
+        private fun at(slot: Int, len: Int): Int? {
+            val p = field(slot) ?: return null
+            require(p >= 0 && p + len <= data.size) { "快照字段越界" }
+            return p
+        }
+        fun bool(slot: Int): Boolean = at(slot, 1)?.let { data[it].toInt() != 0 } ?: false
+        fun byte(slot: Int): Int = at(slot, 1)?.let { data[it].toInt() } ?: 0
+        fun uint(slot: Int, default: Long = 0L): Long = at(slot, 4)?.let { Constants.u32(data, it) } ?: default
+        fun int(slot: Int): Int = at(slot, 4)?.let { Constants.i32(data, it) } ?: 0
+        fun long(slot: Int): Long = at(slot, 8)?.let { Constants.i64(data, it) } ?: 0L
+        fun ushort(slot: Int): Int = at(slot, 2)?.let { Constants.u16(data, it) } ?: 0
+        fun float(slot: Int): Float = at(slot, 4)?.let { Float.fromBits(Constants.i32(data, it)) } ?: 0f
+        fun double(slot: Int): Double = at(slot, 8)?.let { Double.fromBits(Constants.i64(data, it)) } ?: 0.0
+        fun string(slot: Int): String? = at(slot, 4)?.let { p ->
             val target = p + Constants.u32(data, p).toInt()
+            require(target >= 0 && target + 4 <= data.size) { "快照字段越界" }
             val size = Constants.u32(data, target).toInt()
-            require(size >= 0 && target + 4 + size <= data.size)
+            require(size >= 0 && target + 4L + size <= data.size) { "快照字段越界" }
             StandardCharsets.UTF_8.newDecoder().onMalformedInput(CodingErrorAction.REPORT)
                 .onUnmappableCharacter(CodingErrorAction.REPORT).decode(ByteBuffer.wrap(data, target + 4, size)).toString()
         }
-        fun tables(slot: Int): List<Table> = field(slot)?.let { p ->
+        fun tables(slot: Int): List<Table> = at(slot, 4)?.let { p ->
             val target = p + Constants.u32(data, p).toInt()
+            require(target >= 0 && target + 4 <= data.size) { "快照字段越界" }
             val size = Constants.u32(data, target).toInt()
-            require(size in 0..100_000 && target + 4L + size * 4L <= data.size)
+            require(size in 0..100_000 && target + 4L + size * 4L <= data.size) { "快照字段越界" }
             (0 until size).map { index ->
                 val element = target + 4 + index * 4
                 Table(data, element + Constants.u32(data, element).toInt())
@@ -135,7 +160,7 @@ internal object SnapshotBalanceReader {
             val table = Table(value)
             val row = entity.properties.associate { property ->
                 val slot = (property.offset - 4) / 2
-                property.name to readValue(table, value, slot, property.type)
+                property.name to readValue(table, slot, property.type)
             }
             check((row["id"] as? Number)?.toLong() == Constants.u32be(key, 4)) { "${entity.name} 记录 ID 与 LMDB 键不一致" }
             output += row
@@ -143,17 +168,16 @@ internal object SnapshotBalanceReader {
         return output
     }
 
-    private fun readValue(table: Table, bytes: ByteArray, slot: Int, type: Int): Any? = when (type) {
-        1 -> table.field(slot)?.let { bytes[it].toInt() != 0 } ?: false
-        2 -> table.field(slot)?.let { bytes[it].toInt() } ?: 0
-        3, 4 -> table.field(slot)?.let { Constants.u16(bytes, it) } ?: 0
-        5 -> table.field(slot)?.let { Constants.i32(bytes, it) } ?: 0
-        6, 10, 12 -> table.field(slot)?.let { Constants.i64(bytes, it) } ?: 0L
-        // ObjectBox stores a ToOne relation inline as an unsigned 64-bit target id; the
+    private fun readValue(table: Table, slot: Int, type: Int): Any? = when (type) {
+        1 -> table.bool(slot)
+        2 -> table.byte(slot)
+        3, 4 -> table.ushort(slot)
+        5 -> table.int(slot)
+        // ObjectBox stores a ToOne relation (11) inline as an unsigned 64-bit target id; the
         // account/detail links rely on it, so it must be read rather than skipped.
-        11 -> table.field(slot)?.let { Constants.i64(bytes, it) } ?: 0L
-        7 -> table.field(slot)?.let { Float.fromBits(Constants.i32(bytes, it)) } ?: 0f
-        8 -> table.field(slot)?.let { Double.fromBits(Constants.i64(bytes, it)) } ?: 0.0
+        6, 10, 11, 12 -> table.long(slot)
+        7 -> table.float(slot)
+        8 -> table.double(slot)
         9 -> table.string(slot)
         // A byte array is never consumed here, and hex-encoding a blob up to the 16 MB field cap
         // would build a string several times that size one formatted byte at a time, so it is
