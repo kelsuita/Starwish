@@ -150,6 +150,7 @@ internal fun SavingsApp(
     openGoalRequested: String?, onGoalOpened: () -> Unit,
     openTabRequested: Int?, onTabOpened: () -> Unit,
     pendingNotice: String?, onNoticeShown: () -> Unit,
+    appLocked: Boolean,
 ) {
     val context = LocalContext.current
     val exchangeRateRepository = remember(context) { ExchangeRateRepository(context) }
@@ -2146,7 +2147,12 @@ internal fun SavingsApp(
             milestoneVisible = milestoneEvent != null
         }
     }
-    DialogHost(milestoneVisible) { finished ->
+    // The milestone dialog lives in its own popup window above the activity, so the in-app lock
+    // gate cannot cover it and FLAG_SECURE on the activity window does not reach it. Keep the
+    // host unmounted while locked: the queue waits, and the dialog reappears after the unlock
+    // instead of leaking wish titles over the gate. Unmounting (rather than show=false) skips
+    // the hide animation, so no unlocked frame survives above the gate either.
+    if (!appLocked) DialogHost(milestoneVisible) { finished ->
         milestoneEvent?.let { event ->
             AppDialog(
                 show = milestoneVisible,

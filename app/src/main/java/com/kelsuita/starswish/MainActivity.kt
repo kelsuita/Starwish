@@ -319,7 +319,7 @@ class MainActivity : ComponentActivity() {
                             openTabRequested = null
                             intent.removeExtra(EXTRA_OPEN_TAB)
                         },
-                        pendingNotice, { pendingNotice = null })
+                        pendingNotice, { pendingNotice = null }, appLocked)
                     if (appLocked) {
                         AppLockGate(
                             settings = lockSettings,
