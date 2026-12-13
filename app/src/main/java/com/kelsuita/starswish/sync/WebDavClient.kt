@@ -2,6 +2,8 @@ package com.kelsuita.starswish.sync
 
 import android.net.Uri
 import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.ensureActive
+import kotlinx.coroutines.runInterruptible
 import kotlinx.coroutines.withContext
 import okhttp3.MediaType.Companion.toMediaType
 import okhttp3.OkHttpClient
@@ -42,6 +44,7 @@ internal class WebDavClient(
         val backups = ArrayList<WebDavBackup>()
         val visited = LinkedHashSet<String>()
         while (visited.add(directory.toString())) {
+            ensureActive()
             if (visited.size > MAX_PAGES) throw SyncError("webdav.error_http", "pages")
             val page = request(directory, "PROPFIND", ALL_PROP, "1")
             backups += parseBackups(page.body, extension)
@@ -71,8 +74,12 @@ internal class WebDavClient(
                 .header("Authorization", authorization())
                 .header("User-Agent", "Starwish/1.0")
                 .build()
-            http.newCall(request).execute().use { response ->
-                if (!response.isSuccessful) throw httpError(response.code)
+            // runInterruptible answers cancellation with a thread interrupt, which the blocking
+            // OkHttp call reports as an IOException; leaving the page stops the transfer.
+            runInterruptible {
+                http.newCall(request).execute().use { response ->
+                    if (!response.isSuccessful) throw httpError(response.code)
+                }
             }
         }
 
@@ -85,9 +92,11 @@ internal class WebDavClient(
             .header("Authorization", authorization())
             .header("User-Agent", "Starwish/1.0")
             .build()
-        http.newCall(request).execute().use { response ->
-            if (response.code == 404 || response.code == 410) return@withContext
-            if (!response.isSuccessful) throw httpError(response.code)
+        runInterruptible {
+            http.newCall(request).execute().use { response ->
+                if (response.code == 404 || response.code == 410) return@use
+                if (!response.isSuccessful) throw httpError(response.code)
+            }
         }
     }
 
@@ -97,12 +106,14 @@ internal class WebDavClient(
         val base = URL(normalizeRoot(root))
         val url = resolve(base, backup.href)
         val request = Request.Builder().url(url).header("Authorization", authorization()).get().build()
-        http.newCall(request).execute().use { response ->
-            if (!response.isSuccessful) throw httpError(response.code)
-            response.body.byteStream().use { input ->
-                val bytes = readLimited(input, limit)
-                if (backup.length > 0 && bytes.size.toLong() != backup.length) throw SyncError("webdav.error_download")
-                bytes
+        runInterruptible {
+            http.newCall(request).execute().use { response ->
+                if (!response.isSuccessful) throw httpError(response.code)
+                response.body.byteStream().use { input ->
+                    val bytes = readLimited(input, limit)
+                    if (backup.length > 0 && bytes.size.toLong() != backup.length) throw SyncError("webdav.error_download")
+                    bytes
+                }
             }
         }
     }
@@ -160,21 +171,24 @@ internal class WebDavClient(
         val base = URL(normalizeRoot(root))
         val url = resolve(base, backup.href)
         val request = Request.Builder().url(url).header("Authorization", authorization()).get().build()
-        http.newCall(request).execute().use { response ->
-            if (!response.isSuccessful) throw httpError(response.code)
-            val body = response.body ?: throw SyncError("webdav.error_download")
-            body.byteStream().use { input ->
-                output.outputStream().use { out ->
-                    val buffer = ByteArray(8192)
-                    var total = 0L
-                    while (true) {
-                        val count = input.read(buffer)
-                        if (count < 0) break
-                        total += count
-                        if (total > MAX_BACKUP_BYTES) throw SyncError("webdav.error_download")
-                        out.write(buffer, 0, count)
+        runInterruptible {
+            http.newCall(request).execute().use { response ->
+                if (!response.isSuccessful) throw httpError(response.code)
+                val body = response.body ?: throw SyncError("webdav.error_download")
+                body.byteStream().use { input ->
+                    output.outputStream().use { out ->
+                        val buffer = ByteArray(8192)
+                        var total = 0L
+                        while (true) {
+                            ensureActive()
+                            val count = input.read(buffer)
+                            if (count < 0) break
+                            total += count
+                            if (total > MAX_BACKUP_BYTES) throw SyncError("webdav.error_download")
+                            out.write(buffer, 0, count)
+                        }
+                        if (backup.length > 0 && total != backup.length) throw SyncError("webdav.error_download")
                     }
-                    if (backup.length > 0 && total != backup.length) throw SyncError("webdav.error_download")
                 }
             }
         }
@@ -182,7 +196,7 @@ internal class WebDavClient(
 
     private data class DavPage(val body: String, val next: String?)
 
-    private fun request(url: URL, method: String, body: String, depth: String): DavPage {
+    private suspend fun request(url: URL, method: String, body: String, depth: String): DavPage = runInterruptible {
         val request = Request.Builder().url(url)
             .method(method, body.toRequestBody(XML_MEDIA_TYPE.toMediaType()))
             .header("Authorization", authorization())
@@ -198,7 +212,7 @@ internal class WebDavClient(
             val text = readLimited(body.byteStream(), MAX_DAV_XML_BYTES.toLong())
                 .toString(Charsets.UTF_8).takeIf { it.isNotBlank() }
                 ?: throw SyncError("webdav.error_http", response.code.toString())
-            return DavPage(text, nextLink(response.header("Link")))
+            DavPage(text, nextLink(response.header("Link")))
         }
     }
 
@@ -244,7 +258,7 @@ internal class WebDavClient(
         return url
     }
 
-    private fun ensureCollection(base: URL, directory: URL) {
+    private suspend fun ensureCollection(base: URL, directory: URL) = runInterruptible {
         val request = Request.Builder().url(directory)
             .method("MKCOL", ByteArray(0).toRequestBody())
             .header("Authorization", authorization())
