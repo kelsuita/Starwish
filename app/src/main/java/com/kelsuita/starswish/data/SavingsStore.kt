@@ -532,6 +532,11 @@ class SavingsStore(context: Context) {
         val restoredGoals = BannerAggregate.migrate(backup.goals.mapIndexed { i, goal ->
             if (goal.createdAt == 0L) goal.copy(createdAt = i.toLong() + 1) else goal
         }, restoredAccounts, System.currentTimeMillis())
+        // The migration must keep every snapshot inside the per-account bound; data written
+        // outside it could never pass export validation again.
+        require(restoredGoals.all { goal ->
+            goal.links.all { it.baseline in -Money.MAX_CENTS..Money.MAX_CENTS }
+        }) { tr("backup.error_goal_or_account") }
         // Commit the complete replacement once, only after every field has passed validation.
         val editor = prefs.edit()
             .putString("accounts", accountsJson(restoredAccounts).toString())
@@ -633,39 +638,39 @@ class SavingsStore(context: Context) {
     fun accounts(): List<BankAccount> = synchronized(StoreLock) {
         accountsCache ?: parseAccounts().also { accountsCache = it }
     }
-    private fun parseAccounts(): List<BankAccount> = readArray("accounts").let { array ->
-        (0 until array.length()).mapNotNull { i ->
-            runCatching {
-                array.getJSONObject(i).let {
-                    BankAccount(it.getString("id"), it.getString("name"), it.getLong("balance"),
-                        it.getLong("updatedAt"), it.optString("source", "account.source_manual"), it.optLong("createdAt", i.toLong() + 1),
-                        it.optString("currency", CNY), it.optString("note", ""), historyFrom(it),
-                        it.optString("cardImage", ""), tagsFrom(it))
-                }
-            }.getOrNull()
-        }
+    private fun parseAccounts(): List<BankAccount> = parseArray("accounts") { o, i ->
+        val currency = o.optString("currency", CNY)
+        val balance = o.getLong("balance")
+        // An unknown currency code would crash every formatter that reads the account, and an
+        // out-of-range balance could never be exported again; treat both as a bad entry.
+        require(currency in SavingsCurrencies)
+        require(balance in -Money.MAX_CENTS..Money.MAX_CENTS)
+        BankAccount(o.getString("id"), o.getString("name"), balance,
+            o.getLong("updatedAt"), o.optString("source", "account.source_manual"), o.optLong("createdAt", i.toLong() + 1),
+            currency, o.optString("note", ""), historyFrom(o),
+            o.optString("cardImage", ""), tagsFrom(o))
     }
     fun goals(): List<SavingGoal> = synchronized(StoreLock) {
         goalsCache ?: parseGoals().also { goalsCache = it }
     }
-    private fun parseGoals(): List<SavingGoal> = readArray("goals").let { array ->
-        (0 until array.length()).mapNotNull { i ->
-            runCatching {
-                array.getJSONObject(i).let { o ->
-                    val ids = o.optJSONArray("accountIds") ?: JSONArray()
-                    val accountIds = (0 until ids.length()).map { ids.getString(it) }.toSet()
-                    SavingGoal(o.getString("id"), o.getString("title"), o.getLong("target"), accountIds,
-                        runCatching { GoalMode.valueOf(o.optString("mode", "BALANCE")) }
-                            .getOrDefault(GoalMode.BALANCE), o.optLong("baseline"),
-                        o.optString("deadline"), o.optInt("colorIndex"), o.optLong("createdAt", i.toLong() + 1),
-                        linksFrom(o, accountIds), o.optBoolean("archived", false), o.optLong("archivedAt", 0L),
-                        o.optJSONObject("deletedLinkedAccounts")?.let { names ->
-                            names.keys().asSequence().associateWith { names.getString(it) }
-                        }.orEmpty(), o.optString("currency", CNY), o.optString("note", ""),
-                        trendFrom(o), tagsFrom(o))
-                }
-            }.getOrNull()
-        }
+    private fun parseGoals(): List<SavingGoal> = parseArray("goals") { o, i ->
+        val ids = o.optJSONArray("accountIds") ?: JSONArray()
+        val accountIds = (0 until ids.length()).map { ids.getString(it) }.toSet()
+        val currency = o.optString("currency", CNY)
+        val target = o.getLong("target")
+        val baseline = o.optLong("baseline")
+        require(currency in SavingsCurrencies)
+        require(target in 0..Money.MAX_CENTS)
+        require(baseline in -(50 * Money.MAX_CENTS)..(50 * Money.MAX_CENTS))
+        SavingGoal(o.getString("id"), o.getString("title"), target, accountIds,
+            runCatching { GoalMode.valueOf(o.optString("mode", "BALANCE")) }
+                .getOrDefault(GoalMode.BALANCE), baseline,
+            o.optString("deadline"), o.optInt("colorIndex"), o.optLong("createdAt", i.toLong() + 1),
+            linksFrom(o, accountIds), o.optBoolean("archived", false), o.optLong("archivedAt", 0L),
+            o.optJSONObject("deletedLinkedAccounts")?.let { names ->
+                names.keys().asSequence().associateWith { names.getString(it) }
+            }.orEmpty(), currency, o.optString("note", ""),
+            trendFrom(o), tagsFrom(o))
     }
     fun saveAccount(account: BankAccount) = synchronized(StoreLock) {
         require(account.currency in SavingsCurrencies)
@@ -916,8 +921,36 @@ class SavingsStore(context: Context) {
         writeAccounts(updated)
         prefs.edit().remove("candidate").apply()
     }
-    private fun readArray(key: String): JSONArray = runCatching { JSONArray(prefs.getString(key, "[]")) }
-        .getOrElse { JSONArray() }
+    private fun readArray(key: String): JSONArray {
+        val raw = prefs.getString(key, "[]") ?: "[]"
+        return runCatching { JSONArray(raw) }.getOrElse {
+            // Keep the unreadable payload once so the next write cannot cement the loss silently.
+            if (!prefs.contains("$key.corrupt")) prefs.edit().putString("$key.corrupt", raw).apply()
+            JSONArray()
+        }
+    }
+
+    /**
+     * Parses every element of a stored array. An element that cannot be read or fails validation
+     * is kept verbatim under "<key>.dropped" (once) instead of vanishing without a trace; the
+     * valid elements still load, so one bad entry cannot take the whole list down.
+     */
+    private fun <T> parseArray(key: String, parse: (JSONObject, Int) -> T): List<T> {
+        val array = readArray(key)
+        val dropped = JSONArray()
+        val parsed = (0 until array.length()).mapNotNull { i ->
+            val element = runCatching { array.getJSONObject(i) }.getOrNull()
+            val value = element?.let { runCatching { parse(it, i) }.getOrNull() }
+            if (value == null) {
+                dropped.put(element ?: runCatching { array.get(i) }.getOrNull() ?: JSONObject.NULL)
+            }
+            value
+        }
+        if (dropped.length() > 0 && !prefs.contains("$key.dropped")) {
+            prefs.edit().putString("$key.dropped", dropped.toString()).apply()
+        }
+        return parsed
+    }
     private fun put(key: String, value: String) { prefs.edit().putString(key, value).apply() }
     private fun writeAccounts(incoming: List<BankAccount>) {
         val now = System.currentTimeMillis()
@@ -954,7 +987,9 @@ class SavingsStore(context: Context) {
     }
 
     private fun historyFrom(o: JSONObject): List<BalancePoint> = pointsFrom(o, "history")
-    private fun trendFrom(o: JSONObject): List<BalancePoint> = pointsFrom(o, "archivedTrend")
+    // A frozen trend is a sum over up to 50 accounts converted into the wish currency, so it can
+    // legitimately exceed one account's bound; only guard against absurd overflow values.
+    private fun trendFrom(o: JSONObject): List<BalancePoint> = pointsFrom(o, "archivedTrend", Long.MAX_VALUE / 4)
     /** Absent in goals written before tags existed; those simply have no tags. */
     private fun tagsFrom(o: JSONObject): List<String> {
         val array = o.optJSONArray("tags") ?: return emptyList()
@@ -962,13 +997,13 @@ class SavingsStore(context: Context) {
             runCatching { array.getString(index) }.getOrNull()
         }.let(GoalTags::normalize)
     }
-    private fun pointsFrom(o: JSONObject, key: String): List<BalancePoint> {
+    private fun pointsFrom(o: JSONObject, key: String, maxBalance: Long = Money.MAX_CENTS): List<BalancePoint> {
         val array = o.optJSONArray(key) ?: return emptyList()
         return (0 until array.length()).mapNotNull { i ->
             runCatching {
                 array.getJSONObject(i).let { BalancePoint(it.getLong("at"), it.getLong("balance")) }
             }.getOrNull()
-        }.filter { it.at >= 0 && it.balance in -Money.MAX_CENTS..Money.MAX_CENTS }
+        }.filter { it.at >= 0 && it.balance in -maxBalance..maxBalance }
     }
     private fun goalJson(goal: SavingGoal) = JSONObject().put("id", goal.id).put("title", goal.title)
         .put("target", goal.target).put("accountIds", JSONArray(goal.accountIds.toList()))
@@ -996,6 +1031,7 @@ class SavingsStore(context: Context) {
                         link.optLong("baseline"), link.optLong("baselineAt"))
                 }
             }.getOrNull()
-        }.filter { it.accountId in accountIds }.distinctBy { it.accountId }
+        }.filter { it.accountId in accountIds && it.baseline in -Money.MAX_CENTS..Money.MAX_CENTS }
+            .distinctBy { it.accountId }
     }
 }

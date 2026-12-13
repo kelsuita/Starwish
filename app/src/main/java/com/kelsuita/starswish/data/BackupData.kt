@@ -93,7 +93,7 @@ data class BackupData(
                         link.baseline in -Money.MAX_CENTS..Money.MAX_CENTS && link.baselineAt >= 0
                 } &&
                 it.archivedTrend.size <= 400 &&
-                it.archivedTrend.all { point -> point.at >= 0 && point.balance >= 0 } &&
+                it.archivedTrend.all { point -> point.at >= 0 && point.balance in 0..(Long.MAX_VALUE / 4) } &&
                 it.archivedTrend.zipWithNext().all { (a, b) -> a.at <= b.at } &&
                 it.tags.size <= GoalTags.MAX_COUNT &&
                 it.tags.distinct().size == it.tags.size &&
