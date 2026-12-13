@@ -152,6 +152,9 @@ internal fun ColumnScope.WebDavBackupPage(
     }
 
     fun loadRemote() {
+        // One listing at a time: repeated taps must not race two list() calls whose results
+        // could land out of order.
+        if (remoteLoading) return
         remoteLoading = true
         remoteError = ""
         scope.launch {
