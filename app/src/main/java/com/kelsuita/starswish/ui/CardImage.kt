@@ -3,7 +3,8 @@ package com.kelsuita.starswish.ui
 import androidx.compose.foundation.Image
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.fillMaxSize
-import androidx.compose.foundation.layout.size
+import androidx.compose.foundation.layout.height
+import androidx.compose.foundation.layout.width
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
@@ -37,7 +38,8 @@ fun rememberAccountCardImage(url: String, persist: Boolean = true): ImageBitmap?
 
 /**
  * The account card's leading block: the downloaded card face when the user set one, the generic
- * bank tile otherwise. Both keep Miuix's 44dp / 15dp squircle so rows never shift.
+ * bank tile otherwise. The image keeps a fixed 44dp height and its width follows the bitmap's own
+ * aspect ratio (clamped to 0.6–2.5) so bank cards read wider without shifting the row height.
  */
 @Composable
 fun AccountIconTile(account: BankAccount) {
@@ -45,7 +47,8 @@ fun AccountIconTile(account: BankAccount) {
     if (image == null) {
         IconTile("bank")
     } else {
-        Box(Modifier.size(44.dp).squircleClip(15.dp)) {
+        val ratio = (image.width.toFloat() / image.height.toFloat()).coerceIn(0.6f, 2.5f)
+        Box(Modifier.height(44.dp).width(44.dp * ratio).squircleClip(15.dp)) {
             Image(
                 bitmap = image,
                 contentDescription = null,
