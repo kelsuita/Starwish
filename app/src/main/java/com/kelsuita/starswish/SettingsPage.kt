@@ -779,10 +779,12 @@ internal fun ColumnScope.ThemeSettingsPage(
                             }
                         },
                         modifier = Modifier.pointerInput(Unit) {
-                            val sliderSize = size
                             awaitEachGesture {
                                 val down = awaitFirstDown(requireUnconsumed = false, pass = PointerEventPass.Initial)
                                 waitForUpOrCancellation(pass = PointerEventPass.Initial) ?: return@awaitEachGesture
+                                // Read the size per gesture: a rotation or UI-scale change must
+                                // not leave the tap mapping on a stale width.
+                                val sliderSize = size
                                 val thumbRadius = sliderSize.height / 2f
                                 val available = (sliderSize.width - 2f * thumbRadius).coerceAtLeast(1f)
                                 val fraction = ((down.position.x - thumbRadius) / available).coerceIn(0f, 1f)
