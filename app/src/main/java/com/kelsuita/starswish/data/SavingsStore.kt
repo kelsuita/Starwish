@@ -25,15 +25,16 @@ class SavingsStore(context: Context) {
         /** Hard cap enforced by [saveAccount]; the WebDAV picker checks it before creating accounts. */
         const val MAX_ACCOUNTS = 50
         private const val WEBDAV_BACKUP_INTERVAL_MS = 24L * 60 * 60 * 1000
-        // The activity and the accessibility service each own a store for the same file, so the
-        // parsed lists are cached once per process and whichever instance writes drops them.
-        private val CacheLock = Any()
+        // The activity, the accessibility service and the backup worker each own a store for the
+        // same file. One process-wide lock guards every read-modify-write so concurrent instances
+        // cannot lose updates; the parsed lists are cached once per process.
+        private val StoreLock = Any()
         private val FavoriteLock = Any()
         private var accountsCache: List<BankAccount>? = null
         private var goalsCache: List<SavingGoal>? = null
 
-        private fun invalidateAccounts() { synchronized(CacheLock) { accountsCache = null } }
-        private fun invalidateGoals() { synchronized(CacheLock) { goalsCache = null } }
+        private fun invalidateAccounts() { synchronized(StoreLock) { accountsCache = null } }
+        private fun invalidateGoals() { synchronized(StoreLock) { goalsCache = null } }
     }
     private val prefs = context.applicationContext.getSharedPreferences("savings_v1", Context.MODE_PRIVATE)
     private val appContext = context.applicationContext
@@ -496,7 +497,7 @@ class SavingsStore(context: Context) {
         prefs.edit().putInt("font_choice", AppFonts.FOLLOW_SYSTEM).apply()
     }
 
-    @Synchronized fun exportBackup(): BackupData {
+    fun exportBackup(): BackupData = synchronized(StoreLock) {
         val goals = goals()
         val appearance = appearance().let { value ->
             if (goals.any { it.id == value.featuredGoalId }) value else value.copy(featuredGoalId = "")
@@ -520,7 +521,7 @@ class SavingsStore(context: Context) {
             notifyMonthlyDay = notifications.monthlyDay).validate()
     }
 
-    @Synchronized fun importBackup(backup: BackupData) {
+    fun importBackup(backup: BackupData) = synchronized(StoreLock) {
         backup.validate()
         val value = backup.appearance
         val now = System.currentTimeMillis()
@@ -629,7 +630,7 @@ class SavingsStore(context: Context) {
         invalidateGoals()
     }
 
-    @Synchronized fun accounts(): List<BankAccount> = synchronized(CacheLock) {
+    fun accounts(): List<BankAccount> = synchronized(StoreLock) {
         accountsCache ?: parseAccounts().also { accountsCache = it }
     }
     private fun parseAccounts(): List<BankAccount> = readArray("accounts").let { array ->
@@ -644,7 +645,7 @@ class SavingsStore(context: Context) {
             }.getOrNull()
         }
     }
-    @Synchronized fun goals(): List<SavingGoal> = synchronized(CacheLock) {
+    fun goals(): List<SavingGoal> = synchronized(StoreLock) {
         goalsCache ?: parseGoals().also { goalsCache = it }
     }
     private fun parseGoals(): List<SavingGoal> = readArray("goals").let { array ->
@@ -666,7 +667,7 @@ class SavingsStore(context: Context) {
             }.getOrNull()
         }
     }
-    @Synchronized fun saveAccount(account: BankAccount) {
+    fun saveAccount(account: BankAccount) = synchronized(StoreLock) {
         require(account.currency in SavingsCurrencies)
         require(account.name.isNotBlank() && account.name.length <= 40)
         require(account.note.length <= 500)
@@ -681,7 +682,7 @@ class SavingsStore(context: Context) {
         writeAccounts(existing.map { if (it.id == account.id) normalized.copy(createdAt = it.createdAt) else it }
             .let { if (existing.any { it.id == account.id }) it else it + normalized.copy(createdAt = System.currentTimeMillis()) })
     }
-    @Synchronized internal fun applyWebDavPlan(plan: WebDavImportPlan, updatedAt: Long) {
+    internal fun applyWebDavPlan(plan: WebDavImportPlan, updatedAt: Long) = synchronized(StoreLock) {
         val updated = plan.updatedAccounts(accounts(), updatedAt)
         writeAccounts(updated)
         prefs.edit().putBoolean("webdav_connected", true).apply()
@@ -691,12 +692,12 @@ class SavingsStore(context: Context) {
      * detached. Archiving used to be a plain [saveGoal] copy, which left the vault trend reading
      * live account history and therefore changing when a linked account was deleted.
      */
-    @Synchronized fun archiveGoal(goal: SavingGoal, rates: ExchangeRates = ExchangeRates()) {
+    fun archiveGoal(goal: SavingGoal, rates: ExchangeRates = ExchangeRates()) = synchronized(StoreLock) {
         val archivedAt = System.currentTimeMillis()
         val trend = SavingsStats.snapshotGoalTrend(goal, accounts(), rates, archivedAt).orEmpty()
         saveGoal(goal.copy(archived = true, archivedAt = archivedAt, archivedTrend = trend))
     }
-    @Synchronized fun saveGoal(goal: SavingGoal) {
+    fun saveGoal(goal: SavingGoal) = synchronized(StoreLock) {
         require(goal.currency in SavingsCurrencies)
         require(goal.title.isNotBlank() && goal.title.length <= 40)
         require(goal.note.length <= 500)
@@ -716,17 +717,17 @@ class SavingsStore(context: Context) {
             // Tags are editable text, so storage keeps the canonical trimmed and de-duplicated form.
             tags = GoalTags.normalize(goal.tags),
         )
-        invalidateGoals()
         put("goals", JSONArray().apply {
             existing.map { if (it.id == goal.id) normalized.copy(createdAt = it.createdAt) else it }
                 .let { if (existing.any { it.id == goal.id }) it else it + normalized.copy(createdAt = System.currentTimeMillis()) }
                 .forEach { put(goalJson(it)) }
         }.toString())
+        invalidateGoals()
     }
     /**
      * One-time upgrade from a goal-wide baseline to per-account snapshots.
      */
-    @Synchronized fun migrateGoalLinks(now: Long = System.currentTimeMillis()) {
+    fun migrateGoalLinks(now: Long = System.currentTimeMillis()): Unit = synchronized(StoreLock) {
         val migrateBaselines = !prefs.getBoolean("goal_links_v2", false)
         val migrateMissingAccounts = !prefs.getBoolean("goal_missing_accounts_migrated", false)
         if (!migrateBaselines && !migrateMissingAccounts) return
@@ -743,23 +744,23 @@ class SavingsStore(context: Context) {
             .putBoolean("goal_missing_accounts_migrated", true)
             .remove("deleted_account_names")
         if (migrated != current) {
-            invalidateGoals()
             editor.putString("goals", JSONArray().apply { migrated.forEach { put(goalJson(it)) } }.toString())
         }
         editor.apply()
+        if (migrated != current) invalidateGoals()
     }
     /**
      * Seeds a first balance sample for accounts written before history existed. Idempotent: the
      * stored list is only rewritten when a point is actually added or pruned.
      */
-    @Synchronized fun migrateAccountHistory(now: Long = System.currentTimeMillis()) {
+    fun migrateAccountHistory(now: Long = System.currentTimeMillis()) = synchronized(StoreLock) {
         val current = accounts()
         val migrated = current.map { account ->
             account.copy(history = AccountHistory.reconcile(null, account, now))
         }
         if (migrated != current) {
-            invalidateAccounts()
             put("accounts", accountsJson(migrated).toString())
+            invalidateAccounts()
         }
     }
     internal fun sortSettings(list: SortList): SortSettings {
@@ -781,7 +782,7 @@ class SavingsStore(context: Context) {
             order?.let { array -> List(array.length()) { array.getString(it) } })
     }.getOrDefault(SortSettings())
 
-    @Synchronized internal fun reorderGoals(ids: List<String>, settings: SortSettings, list: SortList) {
+    internal fun reorderGoals(ids: List<String>, settings: SortSettings, list: SortList) = synchronized(StoreLock) {
         require(list != SortList.ACCOUNTS)
         val current = goals()
         val archived = list == SortList.VAULT
@@ -796,7 +797,7 @@ class SavingsStore(context: Context) {
         }.toString()).writeSortSettings(list, settings).apply()
         invalidateGoals()
     }
-    @Synchronized fun reorderAccounts(ids: List<String>, settings: SortSettings) {
+    fun reorderAccounts(ids: List<String>, settings: SortSettings) = synchronized(StoreLock) {
         val current = accounts()
         require(ids.size == current.size && ids.toSet().size == ids.size && ids.toSet() == current.map { it.id }.toSet())
         val byId = current.associateBy { it.id }
@@ -809,7 +810,7 @@ class SavingsStore(context: Context) {
             .put("criterion", settings.criterion)
             .put("descending", settings.descending)
             .put("manualOrder", settings.manualOrder?.let { JSONArray(it) }).toString())
-    @Synchronized fun deleteGoal(id: String) {
+    fun deleteGoal(id: String) = synchronized(StoreLock) {
         val remaining = goals().filterNot { it.id == id }
         val editor = prefs.edit()
             .putString("goals", JSONArray().apply { remaining.forEach { put(goalJson(it)) } }.toString())
@@ -819,10 +820,10 @@ class SavingsStore(context: Context) {
         // A wish id is never reused while the old wish exists, but imports and re-creation can
         // bring the same id back. Forget its milestone flags so it can notify again.
         GoalMilestones.forget(appContext, id)
-        invalidateGoals()
         editor.apply()
+        invalidateGoals()
     }
-    @Synchronized fun deleteAccount(id: String, rates: ExchangeRates = ExchangeRates()) {
+    fun deleteAccount(id: String, rates: ExchangeRates = ExchangeRates()): Unit = synchronized(StoreLock) {
         // No wish blocks a deletion: the confirmation warns that the wish loses this account, and
         // the account is detached here from every wish that links it — vaulted ones included — so
         // nothing keeps counting a balance that no longer exists.
@@ -849,9 +850,9 @@ class SavingsStore(context: Context) {
         }
         if (candidate()?.accountId == id) editor.remove("candidate")
         if (request()?.accountId == id) editor.remove("capture")
+        editor.apply()
         invalidateAccounts()
         if (affected.isNotEmpty()) invalidateGoals()
-        editor.apply()
         // The card face belongs to the account: drop the downloaded file when no remaining account
         // still points at the same link.
         val face = account.cardImageUrl
@@ -872,7 +873,7 @@ class SavingsStore(context: Context) {
             names.optString(id, "").takeIf { it.isNotEmpty() }?.let { id to it }
         }.toMap()
     }
-    @Synchronized fun forgetDeletedAccountNames(ids: Collection<String>) {
+    fun forgetDeletedAccountNames(ids: Collection<String>): Unit = synchronized(StoreLock) {
         if (ids.isEmpty()) return
         val names = deletedAccountNamesJson()
         ids.forEach { names.remove(it) }
@@ -902,7 +903,7 @@ class SavingsStore(context: Context) {
             .remove("capture").apply()
     }
     fun clearCandidate() { prefs.edit().remove("candidate").apply() }
-    @Synchronized fun acceptCandidate() {
+    fun acceptCandidate(): Unit = synchronized(StoreLock) {
         val candidate = candidate() ?: return
         require(candidate.balance in -Money.MAX_CENTS..Money.MAX_CENTS)
         val current = accounts()
@@ -924,8 +925,8 @@ class SavingsStore(context: Context) {
         val withHistory = incoming.map { account ->
             account.copy(history = AccountHistory.reconcile(previous[account.id], account, now))
         }
-        invalidateAccounts()
         put("accounts", accountsJson(withHistory).toString())
+        invalidateAccounts()
     }
     private fun favoriteQuoteFrom(o: JSONObject): FavoriteQuote? {
         val text = o.optString("text", "").trim()
