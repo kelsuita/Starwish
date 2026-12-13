@@ -86,6 +86,7 @@ import top.yukonga.miuix.kmp.nav.transition.NavTransitions
 import com.kelsuita.starswish.ui.AboutBackground
 import com.kelsuita.starswish.ui.AppCardRadius
 import com.kelsuita.starswish.ui.iconBack
+import com.kelsuita.starswish.ui.iconRefresh
 import com.kelsuita.starswish.ui.LocalModalBackdrop
 import com.kelsuita.starswish.ui.fullWidthItem
 import com.kelsuita.starswish.ui.iconBankCards
@@ -1354,6 +1355,18 @@ internal fun SavingsApp(
                             glassButton = blurActive,
                             floating = blurActive && contentUnderTopBar,
                         )
+                    }
+                    if (displayedPage == 13) {
+                        val refreshDescription = tr("common.refresh")
+                        val refreshContent: @Composable () -> Unit = {
+                            Icon(iconRefresh, contentDescription = refreshDescription,
+                                modifier = Modifier.size(28.dp))
+                        }
+                        // loadQuote carries no re-entry guard, so a second tap while a fetch is
+                        // still in flight must not start another one.
+                        val refresh: () -> Unit = { if (!quoteLoading) scope.launch { loadQuote() } }
+                        if (blurActive) GlassIconButton(onClick = refresh, content = refreshContent)
+                        else IconButton(onClick = refresh, content = refreshContent)
                     }
                     if (displayedPage == 15 && favorites.isNotEmpty()) {
                         MoreMenu(
