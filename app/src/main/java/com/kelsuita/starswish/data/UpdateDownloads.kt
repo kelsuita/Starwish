@@ -25,7 +25,10 @@ import kotlinx.coroutines.launch
  */
 class UpdateDownloadService : Service() {
     private val scope = CoroutineScope(SupervisorJob() + Dispatchers.Main.immediate)
-    private var started = false
+    // True only while the transfer itself runs; a start arriving after completion but before
+    // onDestroy must begin a fresh download instead of being swallowed.
+    private var downloading = false
+    private var generation = 0
 
     override fun onBind(intent: Intent?): IBinder? = null
 
@@ -35,13 +38,16 @@ class UpdateDownloadService : Service() {
             cancelNotification(ProgressId)
             return START_NOT_STICKY
         }
-        if (started) return START_NOT_STICKY
+        if (downloading) return START_NOT_STICKY
         val release = AppUpdates.downloadingRelease
         if (release == null) {
+            // startDownload already published Running; do not leave it stuck there.
+            AppUpdates.finishDownload(false)
             stopSelf()
             return START_NOT_STICKY
         }
-        started = true
+        downloading = true
+        val run = ++generation
         createChannel()
         startForeground(ProgressId, progressNotification(release, 0f))
         scope.launch {
@@ -59,7 +65,8 @@ class UpdateDownloadService : Service() {
             }
             // 取消 stops the service first, which cancels this scope; a cancelled run must not
             // replace the cleared state with a failure the dialog would then reappear for.
-            if (isActive) {
+            downloading = false
+            if (isActive && run == generation) {
                 AppUpdates.finishDownload(success)
                 stopForeground(STOP_FOREGROUND_DETACH)
                 cancelNotification(ProgressId)
@@ -68,7 +75,7 @@ class UpdateDownloadService : Service() {
                     if (success) doneNotification(release) else failedNotification(),
                 )
             }
-            stopSelf()
+            stopSelf(startId)
         }
         return START_NOT_STICKY
     }

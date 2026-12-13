@@ -113,7 +113,11 @@ object FontDownloads {
  */
 class FontDownloadService : Service() {
     private val scope = CoroutineScope(SupervisorJob() + Dispatchers.Main.immediate)
-    private var started = false
+    // True only while the transfer itself runs. The finished notice keeps the service alive for a
+    // few seconds; a new start in that window must begin a fresh download instead of being
+    // swallowed while the state flow already says Running.
+    private var downloading = false
+    private var generation = 0
 
     override fun onBind(intent: Intent?): IBinder? = null
 
@@ -127,9 +131,10 @@ class FontDownloadService : Service() {
             FontDownloads.cancel(this)
             return START_NOT_STICKY
         }
-        // A second start while the download runs would start the file over.
-        if (started) return START_NOT_STICKY
-        started = true
+        // A second start while the transfer runs would start the file over.
+        if (downloading) return START_NOT_STICKY
+        downloading = true
+        val run = ++generation
         createChannel()
         startForeground(FontDownloads.ProgressId, progressNotification(0f))
         scope.launch {
@@ -148,20 +153,27 @@ class FontDownloadService : Service() {
             }
             // 取消 stops the service first, which cancels this scope; a cancelled run must not
             // replace the cleared state with a failure the dialog would then reappear for.
-            if (coroutineContext.isActive) {
+            downloading = false
+            // A newer start during the finished notice owns the state and the notification now.
+            if (coroutineContext.isActive && run == generation) {
                 FontDownloads.finish(success)
                 if (success) {
                     notify(FontDownloads.ProgressId, doneNotification())
                     // The service has to outlive the notification for its few seconds on screen.
                     delay(FontDownloads.DoneNoticeMs)
                 }
-                // Detach instead of remove: the notification on screen is only the one the service
-                // posted by id, and clearing it by that same id says "the notice is done" rather
-                // than leaving it to the side effect of dropping the foreground state.
-                stopForeground(STOP_FOREGROUND_DETACH)
-                cancelNotification(FontDownloads.ProgressId)
+                if (run == generation) {
+                    // Detach instead of remove: the notification on screen is only the one the
+                    // service posted by id, and clearing it by that same id says "the notice is
+                    // done" rather than leaving it to the side effect of dropping the foreground
+                    // state.
+                    stopForeground(STOP_FOREGROUND_DETACH)
+                    cancelNotification(FontDownloads.ProgressId)
+                }
             }
-            stopSelf()
+            // Only the newest start may stop the service; an older run finishing its notice must
+            // not kill a download that began in the meantime.
+            stopSelf(startId)
         }
         return START_NOT_STICKY
     }
