@@ -42,6 +42,7 @@ import com.kelsuita.starswish.ui.iconClose
 import com.kelsuita.starswish.ui.iconOk
 import kotlinx.coroutines.delay
 import kotlinx.coroutines.launch
+import top.yukonga.miuix.kmp.basic.ButtonDefaults
 import top.yukonga.miuix.kmp.basic.Icon
 import top.yukonga.miuix.kmp.basic.Text
 import top.yukonga.miuix.kmp.basic.TextButton
@@ -175,6 +176,13 @@ internal fun CardImageSheet(
                     text = tr("account.card_image_remove"),
                     onClick = onRemove,
                     modifier = Modifier.fillMaxWidth(),
+                    // Removing the card face is destructive, so the label carries the same error
+                    // role Miuix uses for GlassDialogButtonRole.Destructive, including its
+                    // disabled alpha.
+                    colors = ButtonDefaults.textButtonColors(
+                        textColor = MiuixTheme.colorScheme.error,
+                        disabledTextColor = MiuixTheme.colorScheme.error.copy(alpha = 0.3f),
+                    ),
                 )
             }
         }
