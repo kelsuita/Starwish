@@ -13,6 +13,10 @@ import androidx.activity.ComponentActivity
 import androidx.activity.compose.setContent
 import androidx.activity.enableEdgeToEdge
 import androidx.activity.result.contract.ActivityResultContracts
+import androidx.compose.animation.AnimatedVisibility
+import androidx.compose.animation.core.tween
+import androidx.compose.animation.fadeIn
+import androidx.compose.animation.fadeOut
 import androidx.compose.foundation.isSystemInDarkTheme
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.fillMaxSize
@@ -326,10 +330,17 @@ class MainActivity : ComponentActivity() {
                             intent.removeExtra(EXTRA_OPEN_TAB)
                         },
                         pendingNotice, { pendingNotice = null }, appLocked)
-                    if (appLocked) {
+                    // The gate fades out over the app instead of vanishing in one frame; it stays
+                    // composed through the tail, so back must stop exiting the activity by then.
+                    AnimatedVisibility(
+                        visible = appLocked,
+                        enter = fadeIn(tween(260)),
+                        exit = fadeOut(tween(260)),
+                    ) {
                         AppLockGate(
                             settings = lockSettings,
                             deviceSecure = deviceSecure,
+                            interactive = appLocked,
                             onUnlockDevice = ::requestDeviceUnlock,
                             onVerifyPin = { pin -> store.verifyAppLockPin(pin) },
                             pinRetryAfterMillis = { store.appLockPinRetryAfterMillis() },

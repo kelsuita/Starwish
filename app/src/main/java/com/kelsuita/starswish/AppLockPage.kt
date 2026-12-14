@@ -1,13 +1,17 @@
 package com.kelsuita.starswish
 
 import androidx.activity.compose.BackHandler
+import androidx.compose.animation.AnimatedContent
 import androidx.compose.animation.AnimatedVisibility
+import androidx.compose.animation.animateColorAsState
 import androidx.compose.animation.core.Animatable
 import androidx.compose.animation.core.keyframes
+import androidx.compose.animation.core.tween
 import androidx.compose.animation.expandVertically
 import androidx.compose.animation.fadeIn
 import androidx.compose.animation.fadeOut
 import androidx.compose.animation.shrinkVertically
+import androidx.compose.animation.togetherWith
 import androidx.compose.foundation.background
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
@@ -308,6 +312,8 @@ internal fun AppLockGate(
     pinRetryAfterMillis: () -> Long,
     onUnlocked: () -> Unit,
     onExit: () -> Unit,
+    /** False while the gate is fading out after a successful unlock. */
+    interactive: Boolean = true,
 ) {
     // A PIN-only device cannot offer the system prompt, so the keypad is the only way in.
     var pinMode by remember(settings.mode, deviceSecure) {
@@ -328,8 +334,9 @@ internal fun AppLockGate(
         }
     }
 
-    // Back leaves the app instead of revealing anything behind the lock screen.
-    BackHandler(enabled = true) { onExit() }
+    // Back leaves the app instead of revealing anything behind the lock screen. Once the unlock
+    // succeeded the gate only plays its fade-out, so back must fall through to the app again.
+    BackHandler(enabled = interactive) { onExit() }
 
     LaunchedEffect(shakeTick) {
         if (shakeTick == 0) return@LaunchedEffect
@@ -398,76 +405,91 @@ internal fun AppLockGate(
                 )
             }
 
-            if (pinMode) {
-                Row(
-                    modifier = Modifier.offset(x = shake.value.dp),
-                    horizontalArrangement = Arrangement.spacedBy(14.dp),
+            AnimatedContent(
+                targetState = pinMode,
+                transitionSpec = { fadeIn(tween(260)) togetherWith fadeOut(tween(260)) },
+                label = "unlock-method",
+            ) { pin ->
+                Column(
+                    modifier = Modifier.fillMaxWidth(),
+                    horizontalAlignment = Alignment.CenterHorizontally,
+                    verticalArrangement = Arrangement.spacedBy(22.dp),
                 ) {
-                    repeat(pinLength) { index ->
-                        Box(
-                            modifier = Modifier
-                                .size(13.dp)
-                                .clip(CircleShape)
-                                .background(
-                                    if (index < entered.length) MiuixTheme.colorScheme.primary
-                                    else MiuixTheme.colorScheme.onSurfaceVariantSummary.copy(alpha = 0.28f)
-                                ),
-                        )
-                    }
-                }
-                Column(verticalArrangement = Arrangement.spacedBy(10.dp)) {
-                    listOf(
-                        listOf("1", "2", "3"),
-                        listOf("4", "5", "6"),
-                        listOf("7", "8", "9"),
-                        listOf("", "0", "⌫"),
-                    ).forEach { row ->
+                    if (pin) {
                         Row(
-                            modifier = Modifier.fillMaxWidth(),
-                            horizontalArrangement = Arrangement.spacedBy(10.dp),
+                            modifier = Modifier.offset(x = shake.value.dp),
+                            horizontalArrangement = Arrangement.spacedBy(14.dp),
                         ) {
-                            row.forEach { key ->
-                                when {
-                                    key.isEmpty() -> Box(Modifier.weight(1f))
-                                    key == "⌫" -> PinKey(key, Modifier.weight(1f)) {
-                                        if (retryAfter <= 0L && entered.isNotEmpty()) entered = entered.dropLast(1)
-                                    }
-                                    else -> PinKey(key, Modifier.weight(1f)) {
-                                        if (retryAfter <= 0L && entered.length < pinLength) entered += key
+                            repeat(pinLength) { index ->
+                                val dotColor by animateColorAsState(
+                                    targetValue = if (index < entered.length) MiuixTheme.colorScheme.primary
+                                    else MiuixTheme.colorScheme.onSurfaceVariantSummary.copy(alpha = 0.28f),
+                                    animationSpec = tween(260),
+                                    label = "pin-dot",
+                                )
+                                Box(
+                                    modifier = Modifier
+                                        .size(13.dp)
+                                        .clip(CircleShape)
+                                        .background(dotColor),
+                                )
+                            }
+                        }
+                        Column(verticalArrangement = Arrangement.spacedBy(10.dp)) {
+                            listOf(
+                                listOf("1", "2", "3"),
+                                listOf("4", "5", "6"),
+                                listOf("7", "8", "9"),
+                                listOf("", "0", "⌫"),
+                            ).forEach { row ->
+                                Row(
+                                    modifier = Modifier.fillMaxWidth(),
+                                    horizontalArrangement = Arrangement.spacedBy(10.dp),
+                                ) {
+                                    row.forEach { key ->
+                                        when {
+                                            key.isEmpty() -> Box(Modifier.weight(1f))
+                                            key == "⌫" -> PinKey(key, Modifier.weight(1f)) {
+                                                if (retryAfter <= 0L && entered.isNotEmpty()) entered = entered.dropLast(1)
+                                            }
+                                            else -> PinKey(key, Modifier.weight(1f)) {
+                                                if (retryAfter <= 0L && entered.length < pinLength) entered += key
+                                            }
+                                        }
                                     }
                                 }
                             }
                         }
+                        if (retryAfter > 0L) {
+                            Text(
+                                text = tr("app_lock.pin_cooldown", (retryAfter + 999L) / 1000L),
+                                style = MiuixTheme.textStyles.footnote1,
+                                color = MiuixTheme.colorScheme.error,
+                            )
+                        }
+                        if (deviceSecure) {
+                            TextButton(
+                                text = tr("app_lock.use_device"),
+                                onClick = { entered = ""; pinMode = false },
+                                modifier = Modifier.fillMaxWidth(),
+                            )
+                        }
+                    } else {
+                        Button(
+                            onClick = onUnlockDevice,
+                            modifier = Modifier.fillMaxWidth(),
+                            colors = primaryButtonColors(),
+                        ) {
+                            Text(tr("app_lock.unlock_device"))
+                        }
+                        if (settings.hasPin) {
+                            TextButton(
+                                text = tr("app_lock.use_pin"),
+                                onClick = { entered = ""; pinMode = true },
+                                modifier = Modifier.fillMaxWidth(),
+                            )
+                        }
                     }
-                }
-                if (retryAfter > 0L) {
-                    Text(
-                        text = tr("app_lock.pin_cooldown", (retryAfter + 999L) / 1000L),
-                        style = MiuixTheme.textStyles.footnote1,
-                        color = MiuixTheme.colorScheme.error,
-                    )
-                }
-                if (deviceSecure) {
-                    TextButton(
-                        text = tr("app_lock.use_device"),
-                        onClick = { entered = ""; pinMode = false },
-                        modifier = Modifier.fillMaxWidth(),
-                    )
-                }
-            } else {
-                Button(
-                    onClick = onUnlockDevice,
-                    modifier = Modifier.fillMaxWidth(),
-                    colors = primaryButtonColors(),
-                ) {
-                    Text(tr("app_lock.unlock_device"))
-                }
-                if (settings.hasPin) {
-                    TextButton(
-                        text = tr("app_lock.use_pin"),
-                        onClick = { pinMode = true },
-                        modifier = Modifier.fillMaxWidth(),
-                    )
                 }
             }
         }
