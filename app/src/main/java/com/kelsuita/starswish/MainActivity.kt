@@ -329,7 +329,7 @@ class MainActivity : ComponentActivity() {
                             openTabRequested = null
                             intent.removeExtra(EXTRA_OPEN_TAB)
                         },
-                        pendingNotice, { pendingNotice = null }, appLocked)
+                        pendingNotice, { pendingNotice = null }, appLocked, { appLocked = true })
                     // The gate fades out over the app instead of vanishing in one frame; it stays
                     // composed through the tail, so back must stop exiting the activity by then.
                     AnimatedVisibility(
@@ -344,6 +344,7 @@ class MainActivity : ComponentActivity() {
                             onUnlockDevice = ::requestDeviceUnlock,
                             onVerifyPin = { pin -> store.verifyAppLockPin(pin) },
                             pinRetryAfterMillis = { store.appLockPinRetryAfterMillis() },
+                            pinFailedAttempts = { store.appLockPinFailedAttempts() },
                             onUnlocked = {
                                 appLocked = false
                                 pausedAt = 0L

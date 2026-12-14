@@ -364,6 +364,9 @@ class SavingsStore(context: Context) {
     fun checkAppLockPin(pin: String): Boolean =
         AppLock.verifyPin(pin, prefs.getString("app_lock_pin", "").orEmpty())
 
+    /** Consecutive wrong PINs so far, so the lock screen can warn before the cooldown starts. */
+    fun appLockPinFailedAttempts(): Int = prefs.getInt("app_lock_pin_fails", 0)
+
     /** Milliseconds left before the next PIN attempt is accepted; 0 when attempts are free. */
     fun appLockPinRetryAfterMillis(): Long =
         (prefs.getLong("app_lock_pin_locked_until", 0L) - System.currentTimeMillis()).coerceAtLeast(0L)

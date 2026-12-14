@@ -38,6 +38,13 @@ object AppLock {
     /** Wrong PIN attempts allowed before the first cooldown kicks in. */
     const val PIN_FREE_ATTEMPTS = 5
 
+    /** Failures from which the lock screen starts warning about the remaining free attempts. */
+    const val PIN_WARN_ATTEMPTS = 3
+
+    /** Free attempts still left before [pinLockoutMillis] starts throttling; never negative. */
+    fun remainingFreeAttempts(failedAttempts: Int): Int =
+        (PIN_FREE_ATTEMPTS - failedAttempts).coerceAtLeast(0)
+
     /**
      * Cooldown after [failedAttempts] consecutive wrong PINs: none below [PIN_FREE_ATTEMPTS],
      * then 30 s doubling per further failure, capped at 15 minutes. Persisting the deadline in

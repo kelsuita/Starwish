@@ -99,6 +99,7 @@ internal fun ColumnScope.AppLockSettingsPage(
     onSavePin: (String) -> Unit,
     onClearPin: () -> Unit,
     onCheckPin: (String) -> Boolean,
+    onLockNow: () -> Unit,
 ) {
     var pinDialog by remember { mutableStateOf(false) }
     // Lifting the switch turns the lock on only after a PIN exists, so the app can never end up
@@ -129,6 +130,17 @@ internal fun ColumnScope.AppLockSettingsPage(
                 checked = settings.enabled,
                 onCheckedChange = ::requestEnable,
             )
+            AnimatedVisibility(
+                visible = settings.enabled,
+                enter = fadeIn() + expandVertically(expandFrom = Alignment.Top),
+                exit = fadeOut() + shrinkVertically(shrinkTowards = Alignment.Top),
+            ) {
+                ArrowPreference(
+                    title = tr("app_lock.lock_now"),
+                    summary = tr("app_lock.lock_now_summary"),
+                    onClick = onLockNow,
+                )
+            }
         }
         AnimatedVisibility(
             visible = !deviceSecure,
@@ -355,6 +367,7 @@ internal fun AppLockGate(
     onUnlockDevice: () -> Unit,
     onVerifyPin: (String) -> Boolean,
     pinRetryAfterMillis: () -> Long,
+    pinFailedAttempts: () -> Int,
     onUnlocked: () -> Unit,
     onExit: () -> Unit,
     /** False while the gate is fading out after a successful unlock. */
@@ -370,6 +383,7 @@ internal fun AppLockGate(
     val haptics = LocalHapticFeedback.current
     val pinLength = settings.pinLength.coerceIn(AppLock.MIN_PIN_LENGTH, AppLock.MAX_PIN_LENGTH)
     var retryAfter by remember { mutableStateOf(pinRetryAfterMillis()) }
+    var failedAttempts by remember { mutableStateOf(pinFailedAttempts()) }
     // Tick the cooldown down once a second; the deadline itself lives in the store so a
     // rotation or a process restart cannot skip it.
     LaunchedEffect(retryAfter > 0L) {
@@ -410,6 +424,7 @@ internal fun AppLockGate(
             shakeTick++
             entered = ""
             retryAfter = pinRetryAfterMillis()
+            failedAttempts = pinFailedAttempts()
         }
     }
 
@@ -505,7 +520,25 @@ internal fun AppLockGate(
                                 }
                             }
                         }
-                        if (retryAfter > 0L) {
+                        AnimatedVisibility(
+                            visible = retryAfter <= 0L && failedAttempts >= AppLock.PIN_WARN_ATTEMPTS,
+                            enter = fadeIn() + expandVertically(expandFrom = Alignment.Top),
+                            exit = fadeOut() + shrinkVertically(shrinkTowards = Alignment.Top),
+                        ) {
+                            Text(
+                                text = tr(
+                                    "app_lock.pin_attempts_left",
+                                    AppLock.remainingFreeAttempts(failedAttempts),
+                                ),
+                                style = MiuixTheme.textStyles.footnote1,
+                                color = MiuixTheme.colorScheme.onSurfaceVariantSummary,
+                            )
+                        }
+                        AnimatedVisibility(
+                            visible = retryAfter > 0L,
+                            enter = fadeIn() + expandVertically(expandFrom = Alignment.Top),
+                            exit = fadeOut() + shrinkVertically(shrinkTowards = Alignment.Top),
+                        ) {
                             Text(
                                 text = tr("app_lock.pin_cooldown", (retryAfter + 999L) / 1000L),
                                 style = MiuixTheme.textStyles.footnote1,

@@ -156,6 +156,7 @@ internal fun SavingsApp(
     openTabRequested: Int?, onTabOpened: () -> Unit,
     pendingNotice: String?, onNoticeShown: () -> Unit,
     appLocked: Boolean,
+    onLockNow: () -> Unit,
 ) {
     val context = LocalContext.current
     val exchangeRateRepository = remember(context) { ExchangeRateRepository(context) }
@@ -1882,6 +1883,7 @@ internal fun SavingsApp(
                     onSavePin = { pin -> mutate { store.setAppLockPin(pin) } },
                     onClearPin = { mutate { store.clearAppLockPin() } },
                     onCheckPin = { pin -> store.checkAppLockPin(pin) },
+                    onLockNow = onLockNow,
                 )
                 12 -> NavigationSettingsPage(
                     appearance = appearance,

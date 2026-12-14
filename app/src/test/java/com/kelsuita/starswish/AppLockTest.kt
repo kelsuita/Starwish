@@ -76,4 +76,20 @@ class AppLockTest {
         assertEquals(15 * 60_000L, AppLock.pinLockoutMillis(AppLock.PIN_FREE_ATTEMPTS + 5))
         assertEquals(15 * 60_000L, AppLock.pinLockoutMillis(10_000))
     }
+
+    @Test
+    fun `remainingFreeAttempts counts down to the cooldown and never goes negative`() {
+        assertEquals(AppLock.PIN_FREE_ATTEMPTS, AppLock.remainingFreeAttempts(0))
+        assertEquals(2, AppLock.remainingFreeAttempts(AppLock.PIN_WARN_ATTEMPTS))
+        assertEquals(1, AppLock.remainingFreeAttempts(AppLock.PIN_FREE_ATTEMPTS - 1))
+        assertEquals(0, AppLock.remainingFreeAttempts(AppLock.PIN_FREE_ATTEMPTS))
+        assertEquals(0, AppLock.remainingFreeAttempts(10_000))
+    }
+
+    @Test
+    fun `the warning threshold really precedes the first cooldown`() {
+        assertTrue(AppLock.PIN_WARN_ATTEMPTS < AppLock.PIN_FREE_ATTEMPTS)
+        assertEquals(0L, AppLock.pinLockoutMillis(AppLock.PIN_WARN_ATTEMPTS))
+        assertTrue(AppLock.remainingFreeAttempts(AppLock.PIN_WARN_ATTEMPTS) > 0)
+    }
 }
