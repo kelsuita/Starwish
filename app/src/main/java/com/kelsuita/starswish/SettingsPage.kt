@@ -204,7 +204,11 @@ internal fun SettingsPage(
             )
             // Only relevant once WebDAV is the read mode. The sheet is hosted at the app root, so
             // it opens right here without leaving settings.
-            if (webDavMode) {
+            AnimatedVisibility(
+                visible = webDavMode,
+                enter = fadeIn() + expandVertically(expandFrom = Alignment.Top),
+                exit = fadeOut() + shrinkVertically(shrinkTowards = Alignment.Top),
+            ) {
                 ArrowPreference(
                     title = tr("settings.webdav_read_config"),
                     summary = tr("settings.webdav_read_config_summary"),
