@@ -116,6 +116,7 @@ internal fun ColumnScope.AppLockSettingsPage(
     // the panel is still playing its exit animation.
     var pinRequiresCurrent by remember { mutableStateOf(false) }
     if (pinDialog) pinRequiresCurrent = settings.hasPin
+    var clearPinVisible by remember { mutableStateOf(false) }
 
     fun requestEnable(enabled: Boolean) {
         if (!enabled) {
@@ -232,31 +233,30 @@ internal fun ColumnScope.AppLockSettingsPage(
         }
     }
 
-    // DialogHost keeps the panel composed while Miuix plays its exit spring; removing it with a
-    // bare `if` used to cut the hide animation off and snap the sheet away.
     // Removing the PIN also switches the lock off (see SavingsStore.clearAppLockPin),
     // which is a bigger change than the row title suggests: confirm it first.
     DialogHost(clearPinVisible) { finished ->
         AppDialog(
             show = clearPinVisible,
-            onDismissRequest = { clearPinVisible = false },
             title = tr("app_lock.pin_clear_confirm_title"),
+            onDismiss = { clearPinVisible = false },
             onDismissFinished = finished,
-            actions = {
-                DialogAction(tr("common.cancel")) { clearPinVisible = false }
-                DialogAction(
-                    tr("app_lock.pin_clear"),
-                    role = GlassDialogButtonRole.Destructive,
-                ) {
-                    onClearPin()
-                    clearPinVisible = false
-                }
-            },
         ) {
             Note(tr("app_lock.pin_clear_confirm_message"))
+            Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(12.dp)) {
+                DialogAction(text = tr("common.cancel"), onClick = { clearPinVisible = false },
+                    modifier = Modifier.weight(1f))
+                DialogAction(text = tr("app_lock.pin_clear"), onClick = {
+                    onClearPin()
+                    clearPinVisible = false
+                }, modifier = Modifier.weight(1f),
+                    role = GlassDialogButtonRole.Destructive)
+            }
         }
     }
 
+    // DialogHost keeps the panel composed while Miuix plays its exit spring; removing it with a
+    // bare `if` used to cut the hide animation off and snap the sheet away.
     DialogHost(pinDialog) { finished ->
         AppPinDialog(
             show = pinDialog,
