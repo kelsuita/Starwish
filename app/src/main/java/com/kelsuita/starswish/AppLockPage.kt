@@ -34,6 +34,7 @@ import androidx.compose.foundation.text.input.OutputTransformation
 import androidx.compose.foundation.text.input.TextFieldLineLimits
 import androidx.compose.foundation.text.input.TextFieldState
 import androidx.compose.foundation.text.input.maxLengthTrim
+import androidx.compose.foundation.text.input.setTextAndPlaceCursorAtEnd
 import androidx.compose.foundation.text.input.then
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
@@ -117,10 +118,13 @@ internal fun ColumnScope.AppLockSettingsPage(
     var pinRequiresCurrent by remember { mutableStateOf(false) }
     if (pinDialog) pinRequiresCurrent = settings.hasPin
     var clearPinVisible by remember { mutableStateOf(false) }
+    // Switching the lock off is not just a toggle: it asks first, and needs the Starwish PIN again
+    // when that PIN is the only way in, so a borrowed unlocked phone cannot quietly disable it.
+    var disableVisible by remember { mutableStateOf(false) }
 
     fun requestEnable(enabled: Boolean) {
         if (!enabled) {
-            onEnabledChange(false)
+            disableVisible = true
             return
         }
         if (deviceSecure || settings.hasPin) onEnabledChange(true)
@@ -257,6 +261,20 @@ internal fun ColumnScope.AppLockSettingsPage(
         }
     }
 
+    DialogHost(disableVisible) { finished ->
+        AppLockDisableDialog(
+            show = disableVisible,
+            requirePin = settings.hasPin,
+            onDismiss = { disableVisible = false },
+            onDismissFinished = finished,
+            onVerifyPin = onCheckPin,
+            onDisable = {
+                onEnabledChange(false)
+                disableVisible = false
+            },
+        )
+    }
+
     // DialogHost keeps the panel composed while Miuix plays its exit spring; removing it with a
     // bare `if` used to cut the hide animation off and snap the sheet away.
     DialogHost(pinDialog) { finished ->
@@ -344,6 +362,10 @@ private fun AppPinDialog(
         title = tr("app_lock.pin_title"),
         onDismiss = onDismiss,
         onDismissFinished = onDismissFinished,
+        // Tight field stack above a wide gap before the buttons, so the three inputs read as one
+        // group instead of drifting towards the actions.
+        contentSpacing = 12.dp,
+        actionSpacing = 24.dp,
         actions = {
             Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(12.dp)) {
                 DialogAction(text = tr("common.cancel"), onClick = onDismiss, modifier = Modifier.weight(1f))
@@ -412,6 +434,99 @@ private fun AppPinDialog(
 
 /** `then` on an InputTransformation without importing the compose helper at every call site. */
 private fun InputTransformation.thenInput(block: () -> Unit): InputTransformation = then { block() }
+
+/**
+ * Turning the lock off asks for the Starwish PIN whenever one is set, so a phone left unlocked
+ * cannot be used to switch the protection off quietly. A device-only lock needs no extra secret:
+ * its own keyguard already guards the setting.
+ */
+@Composable
+private fun AppLockDisableDialog(
+    show: Boolean,
+    requirePin: Boolean,
+    onDismiss: () -> Unit,
+    onDismissFinished: () -> Unit,
+    onVerifyPin: (String) -> Boolean,
+    onDisable: () -> Unit,
+) {
+    val pin = remember { TextFieldState("") }
+    var error by remember { mutableStateOf("") }
+    var checking by remember { mutableStateOf(false) }
+    val scope = rememberCoroutineScope()
+    val pinFocus = remember { FocusRequester() }
+    LaunchedEffect(show) {
+        if (!show) return@LaunchedEffect
+        // Start every open empty: a cancelled attempt must not carry its digits into the next one.
+        pin.setTextAndPlaceCursorAtEnd("")
+        error = ""
+        if (!requirePin) return@LaunchedEffect
+        withFrameNanos { }
+        pinFocus.requestFocus()
+    }
+
+    fun confirm() {
+        if (checking) return
+        if (!requirePin) {
+            onDisable()
+            return
+        }
+        val value = pin.text.toString()
+        if (AppLock.normalizePin(value) == null) {
+            error = tr("app_lock.pin_invalid", AppLock.MIN_PIN_LENGTH, AppLock.MAX_PIN_LENGTH)
+            return
+        }
+        checking = true
+        scope.launch {
+            val ok = withContext(Dispatchers.Default) { onVerifyPin(value) }
+            checking = false
+            if (ok) onDisable() else {
+                error = tr("app_lock.pin_current_wrong")
+                pin.setTextAndPlaceCursorAtEnd("")
+            }
+        }
+    }
+
+    AppDialog(
+        show = show,
+        title = tr("app_lock.disable_confirm_title"),
+        onDismiss = onDismiss,
+        onDismissFinished = onDismissFinished,
+        contentSpacing = 12.dp,
+        actionSpacing = 24.dp,
+        actions = {
+            Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(12.dp)) {
+                DialogAction(text = tr("common.cancel"), onClick = onDismiss, modifier = Modifier.weight(1f))
+                DialogAction(
+                    text = tr("app_lock.disable_confirm_action"),
+                    onClick = ::confirm,
+                    modifier = Modifier.weight(1f),
+                    enabled = !checking,
+                    role = GlassDialogButtonRole.Destructive,
+                )
+            }
+        },
+    ) {
+        Note(tr("app_lock.disable_confirm_message"))
+        if (requirePin) {
+            GlassTextField(
+                state = pin,
+                modifier = Modifier.focusRequester(pinFocus),
+                inputTransformation = InputTransformation.maxLengthTrim(AppLock.MAX_PIN_LENGTH)
+                    .thenInput { error = "" },
+                label = tr("app_lock.pin_current"),
+                lineLimits = TextFieldLineLimits.SingleLine,
+                keyboardOptions = KeyboardOptions(
+                    keyboardType = KeyboardType.NumberPassword,
+                    imeAction = ImeAction.Done,
+                ),
+                onKeyboardAction = { confirm() },
+                outputTransformation = PinMask,
+                colors = dialogFieldColors(error.isNotEmpty()),
+            )
+            FieldError(error)
+        }
+    }
+}
 
 /**
  * The full-screen lock. It is drawn over the app rather than replacing it so nothing has to be
