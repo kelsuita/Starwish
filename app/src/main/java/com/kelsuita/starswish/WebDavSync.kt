@@ -158,7 +158,7 @@ internal class WebDavSync(
         webDavPlan != null || webDavPicker.isNotEmpty() || pendingWebDavPlan != null || pendingWebDavPicker != null
 
     fun beginWebDavRead(accountIds: List<String> = emptyList()) {
-        if (!store.developerModeEnabled() || !store.webDavBalanceEnabled()) return
+        if (!store.webDavBalanceEnabled()) return
         if (webDavReadBlocked()) {
             notify(tr("webdav.finish_current_read"))
             return
@@ -218,7 +218,7 @@ internal class WebDavSync(
         chooseAccounts: Boolean = true,
         vaultRequest: Long? = null,
     ) {
-        if (!store.developerModeEnabled() || !store.webDavBalanceEnabled()) return
+        if (!store.webDavBalanceEnabled()) return
         if (webDavReadBlocked()) {
             if (vaultRequest == null) notify(tr("webdav.finish_current_read"))
             return

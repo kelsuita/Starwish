@@ -117,10 +117,12 @@ internal fun SettingsPage(
     quoteTranslation: String?,
     notificationsEnabled: Boolean,
     appLockEnabled: Boolean,
+    webDavMode: Boolean,
     onRefreshQuote: () -> Unit,
     onQuoteLongClick: ((SentenceQuote) -> Unit)?,
     developerMode: Boolean,
     onLanguageChange: (Int) -> Unit,
+    onWebDavModeChange: (Boolean) -> Unit,
     onOpenQuote: () -> Unit,
     onOpenTheme: () -> Unit,
     onOpenBackup: () -> Unit,
@@ -179,6 +181,17 @@ internal fun SettingsPage(
     }
     CardSection(title = tr("settings.backup")) {
         Card(Modifier.fillMaxWidth(), cornerRadius = AppCardRadius) {
+            // Balance reading keeps its own WebDAV credentials (webdav_*), independent of the backup
+            // WebDAV (webdav_backup_*) reached through Import & export below.
+            GlassDropdownPreference(
+                onSelectedIndexChange = { index -> onWebDavModeChange(index == 1) },
+                items = listOf(tr("settings.read_mode_accessibility"), tr("settings.read_mode_webdav")),
+                selectedIndex = if (webDavMode) 1 else 0,
+                title = tr("settings.account_read_mode"),
+                summary = tr("settings.account_read_mode_summary"),
+                backdrop = modalBackdrop,
+                modifier = Modifier.fillMaxWidth(),
+            )
             ArrowPreference(title = tr("settings.import_export"), summary = tr("settings.import_export_summary"), onClick = onOpenBackup)
         }
     }
@@ -945,11 +958,9 @@ private fun NavigationPreviewCard(
 @Composable
 internal fun DeveloperOptionsPage(
     developerMode: Boolean,
-    webDavMode: Boolean,
     liquidBarBlurEnabled: Boolean,
     liquidBarBlurRadius: Int,
     onDeveloperModeChange: (Boolean) -> Unit,
-    onWebDavModeChange: (Boolean) -> Unit,
     onLiquidBarBlurRadiusChange: (Int) -> Unit,
     onLiquidBarBlurRadiusChangeFinished: () -> Unit,
 ) {
@@ -965,14 +976,6 @@ internal fun DeveloperOptionsPage(
         exit = fadeOut() + shrinkVertically(shrinkTowards = Alignment.Top),
     ) {
         Column(Modifier.fillMaxWidth(), verticalArrangement = Arrangement.spacedBy(12.dp)) {
-            CardSection(title = tr("settings.developer_accounts")) {
-                Card(Modifier.fillMaxWidth(), cornerRadius = AppCardRadius) {
-                    SwitchPreference(title = tr("settings.webdav_balance"),
-                        summary = tr("settings.webdav_balance_summary"),
-                        checked = webDavMode,
-                        onCheckedChange = onWebDavModeChange)
-                }
-            }
             CardSection(title = tr("settings.developer_interface")) {
                 LiquidBarBlurPreference(
                     enabled = liquidBarBlurEnabled,

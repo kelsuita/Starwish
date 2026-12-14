@@ -575,7 +575,7 @@ internal fun SavingsApp(
     val developerMode = remember(revision) { store.developerModeEnabled() }
     val webDavMode = remember(revision) { store.webDavBalanceEnabled() }
     val webDavConnected = remember(revision) { store.webDavConnected() }
-    val webDavActive = developerMode && webDavMode
+    val webDavActive = webDavMode
     val editingGoal = goals.firstOrNull { it.id == editingGoalId }
     val editingAccount = accounts.firstOrNull { it.id == editingAccountId }
     val candidate = remember(revision) { store.candidate() }
@@ -1675,6 +1675,7 @@ internal fun SavingsApp(
                     quoteTranslation = quoteTranslation,
                     notificationsEnabled = notificationSettings.goalMilestones || notificationSettings.monthlyReminder,
                     appLockEnabled = appLockSettings.enabled,
+                    webDavMode = webDavMode,
                     onRefreshQuote = { scope.launch { loadQuote() } },
                     onQuoteLongClick = {
                             quoteActionTarget = it
@@ -1687,6 +1688,7 @@ internal fun SavingsApp(
                             Languages.set(AppLanguage.entries[value])
                         }
                     },
+                    onWebDavModeChange = { value -> mutate { store.setWebDavBalanceEnabled(value) } },
                     onOpenQuote = { navigate(13) },
                     onOpenTheme = { navigate(4) },
                     onOpenBackup = { navigate(5) },
@@ -1950,11 +1952,9 @@ internal fun SavingsApp(
                 14 -> CreditsPage()
                 8 -> DeveloperOptionsPage(
                     developerMode = developerMode,
-                    webDavMode = webDavMode,
                     liquidBarBlurEnabled = useLiquidBar && !wideLayout && blurActive,
                     liquidBarBlurRadius = liquidBarBlurRadius,
                     onDeveloperModeChange = { value -> mutate { store.setDeveloperMode(value) } },
-                    onWebDavModeChange = { value -> mutate { store.setWebDavBalanceEnabled(value) } },
                     onLiquidBarBlurRadiusChange = { liquidBarBlurRadius = it },
                     onLiquidBarBlurRadiusChangeFinished = { store.setLiquidBarBlurRadius(liquidBarBlurRadius) },
                 )
