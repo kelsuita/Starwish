@@ -697,7 +697,7 @@ internal fun AppLockGate(
                             }
                         }
                         AnimatedVisibility(
-                            visible = retryAfter <= 0L && failedAttempts >= AppLock.PIN_WARN_ATTEMPTS,
+                            visible = AppLock.warnsAttemptsLeft(failedAttempts, retryAfter),
                             enter = fadeIn() + expandVertically(expandFrom = Alignment.Top),
                             exit = fadeOut() + shrinkVertically(shrinkTowards = Alignment.Top),
                         ) {

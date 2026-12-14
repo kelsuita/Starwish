@@ -46,6 +46,14 @@ object AppLock {
         (PIN_FREE_ATTEMPTS - failedAttempts).coerceAtLeast(0)
 
     /**
+     * Whether the lock screen should warn how many free attempts remain. Once the first cooldown
+     * has been reached the remaining free attempts are zero (and attempts are no longer "free"),
+     * so the warning is only meaningful between [PIN_WARN_ATTEMPTS] and [PIN_FREE_ATTEMPTS].
+     */
+    fun warnsAttemptsLeft(failedAttempts: Int, retryAfterMillis: Long): Boolean =
+        retryAfterMillis <= 0L && failedAttempts in PIN_WARN_ATTEMPTS until PIN_FREE_ATTEMPTS
+
+    /**
      * Cooldown after [failedAttempts] consecutive wrong PINs: none below [PIN_FREE_ATTEMPTS],
      * then 30 s doubling per further failure, capped at 15 minutes. Persisting the deadline in
      * the store keeps a rotation or a process restart from resetting the throttle.

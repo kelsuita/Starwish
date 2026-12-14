@@ -104,4 +104,15 @@ class AppLockTest {
         assertEquals(0L, AppLock.pinLockoutMillis(AppLock.PIN_WARN_ATTEMPTS))
         assertTrue(AppLock.remainingFreeAttempts(AppLock.PIN_WARN_ATTEMPTS) > 0)
     }
+
+    @Test
+    fun `attempts-left warning only shows while free attempts remain`() {
+        assertFalse(AppLock.warnsAttemptsLeft(0, 0L))
+        assertFalse(AppLock.warnsAttemptsLeft(AppLock.PIN_WARN_ATTEMPTS - 1, 0L))
+        assertTrue(AppLock.warnsAttemptsLeft(AppLock.PIN_WARN_ATTEMPTS, 0L))
+        assertTrue(AppLock.warnsAttemptsLeft(AppLock.PIN_FREE_ATTEMPTS - 1, 0L))
+        assertFalse(AppLock.warnsAttemptsLeft(AppLock.PIN_WARN_ATTEMPTS, 1_000L))
+        assertFalse(AppLock.warnsAttemptsLeft(AppLock.PIN_FREE_ATTEMPTS, 0L))
+        assertFalse(AppLock.warnsAttemptsLeft(AppLock.PIN_FREE_ATTEMPTS + 1, 0L))
+    }
 }
