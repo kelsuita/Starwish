@@ -587,8 +587,10 @@ internal fun AppLockGate(
         )
     }
 
-    LaunchedEffect(entered) {
-        if (!pinMode || settings.pinLength <= 0 || entered.length != settings.pinLength) return@LaunchedEffect
+    LaunchedEffect(entered, interactive) {
+        if (!interactive || !pinMode || settings.pinLength <= 0 || entered.length != settings.pinLength) {
+            return@LaunchedEffect
+        }
         val ok = withContext(Dispatchers.Default) { onVerifyPin(entered) }
         if (ok) {
             onUnlocked()
@@ -686,10 +688,10 @@ internal fun AppLockGate(
                                         when {
                                             key.isEmpty() -> Box(Modifier.weight(1f))
                                             key == "⌫" -> PinKey(key, Modifier.weight(1f), tr("app_lock.pin_backspace")) {
-                                                if (retryAfter <= 0L && entered.isNotEmpty()) entered = entered.dropLast(1)
+                                                if (interactive && retryAfter <= 0L && entered.isNotEmpty()) entered = entered.dropLast(1)
                                             }
                                             else -> PinKey(key, Modifier.weight(1f)) {
-                                                if (retryAfter <= 0L && entered.length < pinLength) entered += key
+                                                if (interactive && retryAfter <= 0L && entered.length < pinLength) entered += key
                                             }
                                         }
                                     }
@@ -724,13 +726,18 @@ internal fun AppLockGate(
                         if (deviceSecure) {
                             TextButton(
                                 text = tr("app_lock.use_device"),
-                                onClick = { entered = ""; pinMode = false },
+                                onClick = {
+                                    if (interactive) {
+                                        entered = ""
+                                        pinMode = false
+                                    }
+                                },
                                 modifier = Modifier.fillMaxWidth(),
                             )
                         }
                     } else {
                         Button(
-                            onClick = onUnlockDevice,
+                            onClick = { if (interactive) onUnlockDevice() },
                             modifier = Modifier.fillMaxWidth(),
                             colors = primaryButtonColors(),
                         ) {
@@ -739,7 +746,12 @@ internal fun AppLockGate(
                         if (settings.hasPin) {
                             TextButton(
                                 text = tr("app_lock.use_pin"),
-                                onClick = { entered = ""; pinMode = true },
+                                onClick = {
+                                    if (interactive) {
+                                        entered = ""
+                                        pinMode = true
+                                    }
+                                },
                                 modifier = Modifier.fillMaxWidth(),
                             )
                         }
