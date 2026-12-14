@@ -521,6 +521,18 @@ internal fun SavingsApp(
         (context.getSystemService(android.content.Context.KEYGUARD_SERVICE) as? KeyguardManager)
             ?.isDeviceSecure == true
     }
+    // The settings entry names the active unlock method and auto-lock tier instead of repeating a
+    // fixed line; without a secure keyguard the PIN is the only method that can actually pass.
+    val appLockEntrySummary = if (!appLockSettings.enabled) null else {
+        val methodKey = if (deviceSecure && appLockSettings.mode == AppLockMode.DEVICE)
+            "app_lock.method_device" else "app_lock.method_pin"
+        val autoKey = when (appLockSettings.autoLockSeconds) {
+            0 -> "app_lock.auto_short_immediately"
+            300 -> "app_lock.auto_short_five_minutes"
+            else -> "app_lock.auto_short_one_minute"
+        }
+        tr("app_lock.entry_summary", tr(methodKey), tr(autoKey))
+    }
     val statsReport = remember(accounts, goals, rates, statsPeriod, selectedTab) {
         SavingsStats.report(accounts, goals, rates, statsPeriod, System.currentTimeMillis())
     }
@@ -1676,6 +1688,7 @@ internal fun SavingsApp(
                     quoteTranslation = quoteTranslation,
                     notificationsEnabled = notificationSettings.goalMilestones || notificationSettings.monthlyReminder,
                     appLockEnabled = appLockSettings.enabled,
+                    appLockSummary = appLockEntrySummary,
                     webDavMode = webDavMode,
                     webDavConnected = webDavConnected,
                     onRefreshQuote = { scope.launch { loadQuote() } },

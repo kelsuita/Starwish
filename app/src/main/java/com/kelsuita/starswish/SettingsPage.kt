@@ -117,6 +117,7 @@ internal fun SettingsPage(
     quoteTranslation: String?,
     notificationsEnabled: Boolean,
     appLockEnabled: Boolean,
+    appLockSummary: String?,
     webDavMode: Boolean,
     webDavConnected: Boolean,
     onRefreshQuote: () -> Unit,
@@ -238,7 +239,7 @@ internal fun SettingsPage(
         Card(Modifier.fillMaxWidth(), cornerRadius = AppCardRadius) {
             ArrowPreference(
                 title = tr("app_lock.title"),
-                summary = tr("app_lock.summary"),
+                summary = appLockSummary ?: tr("app_lock.summary"),
                 endActions = {
                     Text(
                         text = if (appLockEnabled) tr("settings.quote_state_on") else tr("settings.quote_state_off"),
