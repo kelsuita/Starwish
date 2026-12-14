@@ -1,8 +1,13 @@
 package com.kelsuita.starswish
 
 import androidx.activity.compose.BackHandler
+import androidx.compose.animation.AnimatedVisibility
 import androidx.compose.animation.core.Animatable
 import androidx.compose.animation.core.keyframes
+import androidx.compose.animation.expandVertically
+import androidx.compose.animation.fadeIn
+import androidx.compose.animation.fadeOut
+import androidx.compose.animation.shrinkVertically
 import androidx.compose.foundation.background
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
@@ -114,66 +119,84 @@ internal fun ColumnScope.AppLockSettingsPage(
                 onCheckedChange = ::requestEnable,
             )
         }
-        if (!deviceSecure) {
+        AnimatedVisibility(
+            visible = !deviceSecure,
+            enter = fadeIn() + expandVertically(expandFrom = Alignment.Top),
+            exit = fadeOut() + shrinkVertically(shrinkTowards = Alignment.Top),
+        ) {
             Panel { Note(tr("app_lock.device_not_secure")) }
         }
     }
 
-    if (settings.enabled) {
-        if (settings.hasPin && deviceSecure) {
-            CardSection(title = tr("app_lock.section_method")) {
+    AnimatedVisibility(
+        visible = settings.enabled,
+        enter = fadeIn() + expandVertically(expandFrom = Alignment.Top),
+        exit = fadeOut() + shrinkVertically(shrinkTowards = Alignment.Top),
+    ) {
+        Column(Modifier.fillMaxWidth(), verticalArrangement = Arrangement.spacedBy(12.dp)) {
+            AnimatedVisibility(
+                visible = settings.hasPin && deviceSecure,
+                enter = fadeIn() + expandVertically(expandFrom = Alignment.Top),
+                exit = fadeOut() + shrinkVertically(shrinkTowards = Alignment.Top),
+            ) {
+                CardSection(title = tr("app_lock.section_method")) {
+                    Card(Modifier.fillMaxWidth(), cornerRadius = AppCardRadius) {
+                        RadioButtonPreference(
+                            title = tr("app_lock.method_device"),
+                            summary = tr("app_lock.method_device_summary"),
+                            selected = settings.mode == AppLockMode.DEVICE,
+                            onClick = { onModeChange(AppLockMode.DEVICE) },
+                        )
+                        RadioButtonPreference(
+                            title = tr("app_lock.method_pin"),
+                            summary = tr("app_lock.method_pin_summary"),
+                            selected = settings.mode == AppLockMode.PIN,
+                            onClick = { onModeChange(AppLockMode.PIN) },
+                        )
+                    }
+                }
+            }
+            CardSection(title = tr("app_lock.section_auto")) {
                 Card(Modifier.fillMaxWidth(), cornerRadius = AppCardRadius) {
-                    RadioButtonPreference(
-                        title = tr("app_lock.method_device"),
-                        summary = tr("app_lock.method_device_summary"),
-                        selected = settings.mode == AppLockMode.DEVICE,
-                        onClick = { onModeChange(AppLockMode.DEVICE) },
-                    )
-                    RadioButtonPreference(
-                        title = tr("app_lock.method_pin"),
-                        summary = tr("app_lock.method_pin_summary"),
-                        selected = settings.mode == AppLockMode.PIN,
-                        onClick = { onModeChange(AppLockMode.PIN) },
-                    )
+                    AppLock.AutoLockChoices.forEach { seconds ->
+                        RadioButtonPreference(
+                            title = tr(
+                                when (seconds) {
+                                    0 -> "app_lock.auto_immediately"
+                                    300 -> "app_lock.auto_five_minutes"
+                                    else -> "app_lock.auto_one_minute"
+                                }
+                            ),
+                            selected = settings.autoLockSeconds == seconds,
+                            onClick = { onAutoLockChange(seconds) },
+                        )
+                    }
                 }
             }
-        }
-        CardSection(title = tr("app_lock.section_auto")) {
-            Card(Modifier.fillMaxWidth(), cornerRadius = AppCardRadius) {
-                AppLock.AutoLockChoices.forEach { seconds ->
-                    RadioButtonPreference(
-                        title = tr(
-                            when (seconds) {
-                                0 -> "app_lock.auto_immediately"
-                                300 -> "app_lock.auto_five_minutes"
-                                else -> "app_lock.auto_one_minute"
-                            }
-                        ),
-                        selected = settings.autoLockSeconds == seconds,
-                        onClick = { onAutoLockChange(seconds) },
-                    )
-                }
-            }
-        }
-        CardSection(title = tr("app_lock.section_pin")) {
-            Card(Modifier.fillMaxWidth(), cornerRadius = AppCardRadius) {
-                ArrowPreference(
-                    title = if (settings.hasPin) tr("app_lock.pin_change") else tr("app_lock.pin_set"),
-                    summary = if (settings.hasPin) tr("app_lock.pin_set_summary")
-                    else tr("app_lock.pin_missing_summary"),
-                    onClick = {
-                        enablePending = false
-                        pinDialog = true
-                    },
-                )
-                if (settings.hasPin && deviceSecure) {
-                    // A device credential still opens the app after the PIN is removed, so this
-                    // row may stay enabled; without one it would leave the lock unusable.
+            CardSection(title = tr("app_lock.section_pin")) {
+                Card(Modifier.fillMaxWidth(), cornerRadius = AppCardRadius) {
                     ArrowPreference(
-                        title = tr("app_lock.pin_clear"),
-                        summary = tr("app_lock.pin_clear_summary"),
-                        onClick = onClearPin,
+                        title = if (settings.hasPin) tr("app_lock.pin_change") else tr("app_lock.pin_set"),
+                        summary = if (settings.hasPin) tr("app_lock.pin_set_summary")
+                        else tr("app_lock.pin_missing_summary"),
+                        onClick = {
+                            enablePending = false
+                            pinDialog = true
+                        },
                     )
+                    AnimatedVisibility(
+                        visible = settings.hasPin && deviceSecure,
+                        enter = fadeIn() + expandVertically(expandFrom = Alignment.Top),
+                        exit = fadeOut() + shrinkVertically(shrinkTowards = Alignment.Top),
+                    ) {
+                        // A device credential still opens the app after the PIN is removed, so this
+                        // row may stay enabled; without one it would leave the lock unusable.
+                        ArrowPreference(
+                            title = tr("app_lock.pin_clear"),
+                            summary = tr("app_lock.pin_clear_summary"),
+                            onClick = onClearPin,
+                        )
+                    }
                 }
             }
         }
