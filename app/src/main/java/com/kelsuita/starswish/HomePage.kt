@@ -293,16 +293,20 @@ internal fun QuoteCard(
                 Box(Modifier.padding(start = 4.dp)) { menu() }
             }
         }
+        // The exit keeps recomposing after loading clears; hold the last status so a successful
+        // refresh fades out 刷新中 instead of flashing the red failure line on the way out.
+        var lastStatusLoading by remember { mutableStateOf(true) }
+        if (loading || error) lastStatusLoading = loading
         AnimatedVisibility(
             visible = loading || error,
             enter = fadeIn() + expandVertically(expandFrom = Alignment.Top),
             exit = fadeOut() + shrinkVertically(shrinkTowards = Alignment.Top),
         ) {
             Text(
-                text = if (loading) tr("settings.quote_refreshing") else tr("settings.quote_failed"),
+                text = if (lastStatusLoading) tr("settings.quote_refreshing") else tr("settings.quote_failed"),
                 modifier = Modifier.fillMaxWidth().padding(top = 6.dp),
                 style = MiuixTheme.textStyles.footnote2,
-                color = if (loading) MiuixTheme.colorScheme.onSurfaceVariantSummary
+                color = if (lastStatusLoading) MiuixTheme.colorScheme.onSurfaceVariantSummary
                     else MiuixTheme.colorScheme.error,
             )
         }
