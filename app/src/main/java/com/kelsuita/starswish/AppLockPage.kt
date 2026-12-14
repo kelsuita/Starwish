@@ -222,12 +222,12 @@ internal fun ColumnScope.AppLockSettingsPage(
                         },
                     )
                     AnimatedVisibility(
-                        visible = settings.hasPin && deviceSecure,
+                        // Removing the PIN also switches the lock off, so it is safe on devices
+                        // without a keyguard too: a PIN-only user must still be able to clear it.
+                        visible = settings.hasPin,
                         enter = fadeIn() + expandVertically(expandFrom = Alignment.Top),
                         exit = fadeOut() + shrinkVertically(shrinkTowards = Alignment.Top),
                     ) {
-                        // A device credential still opens the app after the PIN is removed, so this
-                        // row may stay enabled; without one it would leave the lock unusable.
                         ArrowPreference(
                             title = tr("app_lock.pin_clear"),
                             summary = tr("app_lock.pin_clear_summary"),
