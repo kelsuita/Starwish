@@ -62,8 +62,20 @@ class AppLockTest {
         assertFalse(AppLock.shouldLock(enabled = true, autoLockSeconds = 60, backgroundedForMillis = 59_999L))
         assertTrue(AppLock.shouldLock(enabled = true, autoLockSeconds = 60, backgroundedForMillis = 60_000L))
         assertTrue(AppLock.shouldLock(enabled = true, autoLockSeconds = 300, backgroundedForMillis = 300_000L))
+        // The short tiers count in seconds, so a half-minute away must not stay unlocked.
+        assertFalse(AppLock.shouldLock(enabled = true, autoLockSeconds = 15, backgroundedForMillis = 14_999L))
+        assertTrue(AppLock.shouldLock(enabled = true, autoLockSeconds = 15, backgroundedForMillis = 15_000L))
+        assertFalse(AppLock.shouldLock(enabled = true, autoLockSeconds = 30, backgroundedForMillis = 29_999L))
+        assertTrue(AppLock.shouldLock(enabled = true, autoLockSeconds = 30, backgroundedForMillis = 30_000L))
         // A negative duration means the clock moved backwards; treat it as "was away long enough".
         assertTrue(AppLock.shouldLock(enabled = true, autoLockSeconds = 300, backgroundedForMillis = -1L))
+    }
+
+    @Test
+    fun `auto-lock choices stay ordered and offer the short tiers`() {
+        assertEquals(listOf(0, 15, 30, 60, 300), AppLock.AutoLockChoices)
+        assertTrue(AppLock.AutoLockChoices.zipWithNext().all { (low, high) -> low < high })
+        assertTrue(AppLock.AutoLockChoices.all { it in 0..3600 })
     }
 
     @Test

@@ -528,6 +528,8 @@ internal fun SavingsApp(
             "app_lock.method_device" else "app_lock.method_pin"
         val autoKey = when (appLockSettings.autoLockSeconds) {
             0 -> "app_lock.auto_short_immediately"
+            15 -> "app_lock.auto_short_fifteen_seconds"
+            30 -> "app_lock.auto_short_thirty_seconds"
             300 -> "app_lock.auto_short_five_minutes"
             else -> "app_lock.auto_short_one_minute"
         }

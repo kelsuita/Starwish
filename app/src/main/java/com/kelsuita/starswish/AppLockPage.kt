@@ -194,6 +194,8 @@ internal fun ColumnScope.AppLockSettingsPage(
                             title = tr(
                                 when (seconds) {
                                     0 -> "app_lock.auto_immediately"
+                                    15 -> "app_lock.auto_fifteen_seconds"
+                                    30 -> "app_lock.auto_thirty_seconds"
                                     300 -> "app_lock.auto_five_minutes"
                                     else -> "app_lock.auto_one_minute"
                                 }

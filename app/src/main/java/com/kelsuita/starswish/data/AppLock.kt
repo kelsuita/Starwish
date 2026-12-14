@@ -32,8 +32,8 @@ object AppLock {
     const val MAX_PIN_LENGTH = 6
     const val DEFAULT_AUTO_LOCK_SECONDS = 60
 
-    /** Auto-lock choices offered in settings: immediately, one minute, five minutes. */
-    val AutoLockChoices = listOf(0, 60, 300)
+    /** Auto-lock choices offered in settings: immediately, 15 s, 30 s, one minute, five minutes. */
+    val AutoLockChoices = listOf(0, 15, 30, 60, 300)
 
     /** Wrong PIN attempts allowed before the first cooldown kicks in. */
     const val PIN_FREE_ATTEMPTS = 5
