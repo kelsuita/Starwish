@@ -357,6 +357,13 @@ class SavingsStore(context: Context) {
         ok
     }
 
+    /**
+     * Checks the stored PIN for the change flow without touching the failure counter or cooldown:
+     * the caller is already past the lock, so a typo here must not throttle the lock screen itself.
+     */
+    fun checkAppLockPin(pin: String): Boolean =
+        AppLock.verifyPin(pin, prefs.getString("app_lock_pin", "").orEmpty())
+
     /** Milliseconds left before the next PIN attempt is accepted; 0 when attempts are free. */
     fun appLockPinRetryAfterMillis(): Long =
         (prefs.getLong("app_lock_pin_locked_until", 0L) - System.currentTimeMillis()).coerceAtLeast(0L)

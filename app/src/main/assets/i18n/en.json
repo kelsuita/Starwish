@@ -718,6 +718,8 @@
   "app_lock.pin_clear_summary": "The device lock screen can still open the app",
   "app_lock.device_not_secure": "This device has no lock screen. Set a Starwish PIN instead.",
   "app_lock.pin_title": "Starwish PIN",
+  "app_lock.pin_current": "Current PIN",
+  "app_lock.pin_current_wrong": "The current PIN is incorrect",
   "app_lock.pin_new": "New PIN",
   "app_lock.pin_confirm": "Confirm PIN",
   "app_lock.pin_invalid": "Use %1$d–%2$d digits",

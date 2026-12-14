@@ -718,6 +718,8 @@
   "app_lock.pin_clear_summary": "端末のロック画面では引き続き開けます",
   "app_lock.device_not_secure": "端末にロック画面がありません。星願 PIN を設定してください。",
   "app_lock.pin_title": "星願 PIN",
+  "app_lock.pin_current": "現在の PIN",
+  "app_lock.pin_current_wrong": "現在の PIN が正しくありません",
   "app_lock.pin_new": "新しい PIN",
   "app_lock.pin_confirm": "PIN を確認",
   "app_lock.pin_invalid": "%1$d〜%2$d 桁の数字を入力してください",

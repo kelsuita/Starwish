@@ -718,6 +718,8 @@
   "app_lock.pin_clear_summary": "仍可用系統鎖屏解鎖應用",
   "app_lock.device_not_secure": "本機沒有設定鎖屏，請改用星願 PIN。",
   "app_lock.pin_title": "星願 PIN",
+  "app_lock.pin_current": "目前 PIN",
+  "app_lock.pin_current_wrong": "目前 PIN 不正確",
   "app_lock.pin_new": "新 PIN",
   "app_lock.pin_confirm": "確認 PIN",
   "app_lock.pin_invalid": "請輸入 %1$d–%2$d 位數字",

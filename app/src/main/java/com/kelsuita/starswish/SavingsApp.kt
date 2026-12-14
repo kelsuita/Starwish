@@ -1881,6 +1881,7 @@ internal fun SavingsApp(
                     onAutoLockChange = { seconds -> mutate { store.setAppLockAutoLockSeconds(seconds) } },
                     onSavePin = { pin -> mutate { store.setAppLockPin(pin) } },
                     onClearPin = { mutate { store.clearAppLockPin() } },
+                    onCheckPin = { pin -> store.checkAppLockPin(pin) },
                 )
                 12 -> NavigationSettingsPage(
                     appearance = appearance,

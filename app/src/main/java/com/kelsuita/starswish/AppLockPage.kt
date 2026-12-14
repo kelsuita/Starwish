@@ -40,6 +40,7 @@ import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
+import androidx.compose.runtime.rememberCoroutineScope
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
@@ -68,6 +69,7 @@ import com.kelsuita.starswish.ui.statusChipBackground
 import com.kelsuita.starswish.ui.statusChipContent
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.delay
+import kotlinx.coroutines.launch
 import kotlinx.coroutines.withContext
 import top.yukonga.miuix.kmp.basic.Button
 import top.yukonga.miuix.kmp.basic.Card
@@ -96,11 +98,16 @@ internal fun ColumnScope.AppLockSettingsPage(
     onAutoLockChange: (Int) -> Unit,
     onSavePin: (String) -> Unit,
     onClearPin: () -> Unit,
+    onCheckPin: (String) -> Boolean,
 ) {
     var pinDialog by remember { mutableStateOf(false) }
     // Lifting the switch turns the lock on only after a PIN exists, so the app can never end up
     // locked with no way in.
     var enablePending by remember { mutableStateOf(false) }
+    // Fixed while the dialog is open: saving a first PIN must not grow a current-PIN field while
+    // the panel is still playing its exit animation.
+    var pinRequiresCurrent by remember { mutableStateOf(false) }
+    if (pinDialog) pinRequiresCurrent = settings.hasPin
 
     fun requestEnable(enabled: Boolean) {
         if (!enabled) {
@@ -211,11 +218,13 @@ internal fun ColumnScope.AppLockSettingsPage(
     DialogHost(pinDialog) { finished ->
         AppPinDialog(
             show = pinDialog,
+            requireCurrent = pinRequiresCurrent,
             onDismiss = {
                 pinDialog = false
                 enablePending = false
             },
             onDismissFinished = finished,
+            onVerifyCurrent = onCheckPin,
             onSave = { pin ->
                 onSavePin(pin)
                 pinDialog = false
@@ -234,28 +243,47 @@ private val PinMask = OutputTransformation {
 }
 
 /**
- * Two password fields rather than a step-by-step keypad: the digits stay masked, the confirm step
+ * Password fields rather than a step-by-step keypad: the digits stay masked, the confirm step
  * cannot get out of sync with the first one, and the same dialog serves setting and changing.
+ * Changing an existing PIN also asks for the current one, so an unlocked phone cannot be used to
+ * take the lock over.
  */
 @Composable
 private fun AppPinDialog(
     show: Boolean,
+    requireCurrent: Boolean,
     onDismiss: () -> Unit,
     onDismissFinished: () -> Unit,
+    onVerifyCurrent: (String) -> Boolean,
     onSave: (String) -> Unit,
 ) {
+    val current = remember { TextFieldState("") }
     val first = remember { TextFieldState("") }
     val second = remember { TextFieldState("") }
     var error by remember { mutableStateOf("") }
+    var checking by remember { mutableStateOf(false) }
+    val scope = rememberCoroutineScope()
 
     fun submit() {
+        if (checking) return
         val pin = AppLock.normalizePin(first.text.toString())
         error = when {
             pin == null -> tr("app_lock.pin_invalid", AppLock.MIN_PIN_LENGTH, AppLock.MAX_PIN_LENGTH)
             second.text.toString() != pin -> tr("app_lock.pin_mismatch")
             else -> ""
         }
-        if (error.isEmpty() && pin != null) onSave(pin)
+        if (error.isNotEmpty() || pin == null) return
+        if (!requireCurrent) {
+            onSave(pin)
+            return
+        }
+        // The digest is deliberately slow; keep it off the main thread like the lock screen does.
+        checking = true
+        scope.launch {
+            val ok = withContext(Dispatchers.Default) { onVerifyCurrent(current.text.toString()) }
+            checking = false
+            if (ok) onSave(pin) else error = tr("app_lock.pin_current_wrong")
+        }
     }
 
     AppDialog(
@@ -266,10 +294,27 @@ private fun AppPinDialog(
         actions = {
             Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(12.dp)) {
                 DialogAction(text = tr("common.cancel"), onClick = onDismiss, modifier = Modifier.weight(1f))
-                DialogAction(text = tr("common.save"), onClick = ::submit, modifier = Modifier.weight(1f))
+                DialogAction(
+                    text = tr("common.save"),
+                    onClick = ::submit,
+                    modifier = Modifier.weight(1f),
+                    enabled = !checking,
+                )
             }
         },
     ) {
+        if (requireCurrent) {
+            GlassTextField(
+                state = current,
+                inputTransformation = InputTransformation.maxLengthTrim(AppLock.MAX_PIN_LENGTH)
+                    .thenInput { error = "" },
+                label = tr("app_lock.pin_current"),
+                lineLimits = TextFieldLineLimits.SingleLine,
+                keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.NumberPassword),
+                outputTransformation = PinMask,
+                colors = dialogFieldColors(error.isNotEmpty()),
+            )
+        }
         GlassTextField(
             state = first,
             inputTransformation = InputTransformation.maxLengthTrim(AppLock.MAX_PIN_LENGTH)
