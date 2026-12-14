@@ -1,11 +1,23 @@
 package com.kelsuita.starswish
 
+import androidx.compose.animation.AnimatedContent
+import androidx.compose.animation.AnimatedVisibility
+import androidx.compose.animation.EnterExitState
+import androidx.compose.animation.animateContentSize
+import androidx.compose.animation.core.animateFloat
+import androidx.compose.animation.core.tween
+import androidx.compose.animation.expandVertically
+import androidx.compose.animation.fadeIn
+import androidx.compose.animation.fadeOut
+import androidx.compose.animation.shrinkVertically
+import androidx.compose.animation.togetherWith
 import androidx.compose.foundation.layout.*
 import androidx.compose.foundation.lazy.grid.LazyGridScope
 import androidx.compose.foundation.lazy.grid.items
 import androidx.compose.runtime.*
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.draw.blur
 import androidx.compose.ui.text.AnnotatedString
 import androidx.compose.ui.text.ParagraphStyle
 import androidx.compose.ui.text.font.FontStyle
@@ -187,23 +199,13 @@ internal fun QuoteCard(
     onLongClick: (() -> Unit)? = null,
     menu: (@Composable () -> Unit)? = null,
 ) {
-    val shown = quote ?: tr("settings.quote_loading")
-    val translationLine = translation?.trim()?.takeIf { it.isNotEmpty() && it != quote?.trim() }
-    val composed = when {
-        quote == null -> null
-        translationLine == null -> quote
-        else -> quote.trimEnd() + "\n" + translationLine
-    }
-    val bodyText = if (style.indentFirstLine && composed != null) {
-        indentedQuote(composed)
-    } else AnnotatedString(composed ?: shown)
     val bodyStyle = MiuixTheme.textStyles.body2.copy(
         fontSize = style.fontSizeSp.sp,
         letterSpacing = style.letterSpacingSp.sp,
         lineHeight = (style.fontSizeSp * style.lineHeightScale).sp,
     )
     Card(
-        Modifier.fillMaxWidth(),
+        Modifier.fillMaxWidth().animateContentSize(),
         cornerRadius = AppCardRadius,
         insideMargin = PaddingValues(horizontal = 16.dp, vertical = 14.dp),
         pressFeedbackType = PressFeedbackType.Sink,
@@ -213,15 +215,63 @@ internal fun QuoteCard(
     ) {
         // The menu shares the first line with the sentence instead of taking a row of its own.
         // A separate row left a blank strip above every saved sentence and pushed the text down.
+        // A refresh blurs the old sentence out and the new one in; the key carries only content,
+        // so style edits (size, bold, indent) still apply live without triggering the transition.
         val quoteText: @Composable (Modifier) -> Unit = { modifier ->
-            Text(
-                text = bodyText,
+            AnimatedContent(
+                targetState = listOf(quote, author, source, translation),
+                transitionSpec = { fadeIn(tween(260)) togetherWith fadeOut(tween(260)) using null },
                 modifier = modifier,
-                style = bodyStyle,
-                color = MiuixTheme.colorScheme.onSurfaceContainer,
-                fontFamily = LocalQuoteFont.current,
-                fontWeight = if (bold) FontWeight.Bold else null,
-            )
+                label = "quote-refresh",
+            ) { state ->
+                val (stateQuote, stateAuthor, stateSource, stateTranslation) = state
+                // The entering copy starts blurred and sharpens; the leaving one blurs away.
+                // Below Android 12 Modifier.blur is a no-op, so the fade carries the swap alone.
+                val blur by transition.animateFloat(
+                    transitionSpec = { tween(260) },
+                    label = "quote-blur",
+                ) { if (it == EnterExitState.Visible) 0f else 16f }
+                val translationLine = stateTranslation?.trim()
+                    ?.takeIf { it.isNotEmpty() && it != stateQuote?.trim() }
+                val composed = when {
+                    stateQuote == null -> null
+                    translationLine == null -> stateQuote
+                    else -> stateQuote.trimEnd() + "\n" + translationLine
+                }
+                val bodyText = if (style.indentFirstLine && composed != null) {
+                    indentedQuote(composed)
+                } else AnnotatedString(composed ?: tr("settings.quote_loading"))
+                Column(if (blur > 0.05f) Modifier.blur(blur.dp) else Modifier) {
+                    Text(
+                        text = bodyText,
+                        style = bodyStyle,
+                        color = MiuixTheme.colorScheme.onSurfaceContainer,
+                        fontFamily = LocalQuoteFont.current,
+                        fontWeight = if (bold) FontWeight.Bold else null,
+                    )
+                    val attribution = quoteAttribution(
+                        author = stateAuthor,
+                        source = stateSource,
+                        showAuthor = style.showAuthor,
+                        showSource = style.showSource,
+                        chinese = Languages.current.isChinese,
+                    )
+                    if (stateQuote != null && attribution != null) {
+                        Text(
+                            text = attribution,
+                            modifier = Modifier.fillMaxWidth().padding(top = 8.dp),
+                            style = bodyStyle.copy(
+                                fontSize = style.attributionFontSizeSp.sp,
+                                letterSpacing = 0.4.sp,
+                                fontStyle = if (style.italicAttribution) FontStyle.Italic else FontStyle.Normal,
+                            ),
+                            color = MiuixTheme.colorScheme.onSurfaceVariantSummary,
+                            fontFamily = LocalQuoteFont.current,
+                            textAlign = TextAlign.End,
+                        )
+                    }
+                }
+            }
         }
         if (menu == null) {
             quoteText(Modifier.fillMaxWidth())
@@ -231,28 +281,11 @@ internal fun QuoteCard(
                 Box(Modifier.padding(start = 4.dp)) { menu() }
             }
         }
-        val attribution = quoteAttribution(
-            author = author,
-            source = source,
-            showAuthor = style.showAuthor,
-            showSource = style.showSource,
-            chinese = Languages.current.isChinese,
-        )
-        if (quote != null && attribution != null) {
-            Text(
-                text = attribution,
-                modifier = Modifier.fillMaxWidth().padding(top = 8.dp),
-                style = bodyStyle.copy(
-                    fontSize = style.attributionFontSizeSp.sp,
-                    letterSpacing = 0.4.sp,
-                    fontStyle = if (style.italicAttribution) FontStyle.Italic else FontStyle.Normal,
-                ),
-                color = MiuixTheme.colorScheme.onSurfaceVariantSummary,
-                fontFamily = LocalQuoteFont.current,
-                textAlign = TextAlign.End,
-            )
-        }
-        if (loading || error) {
+        AnimatedVisibility(
+            visible = loading || error,
+            enter = fadeIn() + expandVertically(expandFrom = Alignment.Top),
+            exit = fadeOut() + shrinkVertically(shrinkTowards = Alignment.Top),
+        ) {
             Text(
                 text = if (loading) tr("settings.quote_refreshing") else tr("settings.quote_failed"),
                 modifier = Modifier.fillMaxWidth().padding(top = 6.dp),
