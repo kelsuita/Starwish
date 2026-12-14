@@ -791,6 +791,22 @@ class SavingsStore(context: Context) {
             invalidateAccounts()
         }
     }
+    /**
+     * One-time correction for the read-mode selector leaving developer options.
+     *
+     * WebDAV reading used to need developer mode as well, so a stored `true` next to a disabled
+     * developer mode never read anything. Freeze the choice that was actually in effect so those
+     * installs stay on accessibility, while installs really reading over WebDAV keep doing so.
+     * Runs once: a later WebDAV choice made without developer mode must survive.
+     */
+    fun migrateBalanceReadMode(): Unit = synchronized(StoreLock) {
+        if (prefs.getBoolean("balance_read_mode_migrated", false)) return
+        val stored = webDavBalanceEnabled()
+        val effective = migratedWebDavBalance(developerModeEnabled(), stored)
+        val editor = prefs.edit().putBoolean("balance_read_mode_migrated", true)
+        if (effective != stored) editor.putBoolean("webdav_balance_enabled", effective)
+        editor.apply()
+    }
     internal fun sortSettings(list: SortList): SortSettings {
         val settings = readSortSettings(list)
         // Older builds stored the vault-only achievement criterion as the home criterion.
@@ -1058,3 +1074,10 @@ class SavingsStore(context: Context) {
             .distinctBy { it.accountId }
     }
 }
+
+/**
+ * The read-mode choice that was really in effect before the selector left developer options: the
+ * old runtime gate. Kept as a pure function so the upgrade rule stays testable without a Context.
+ */
+internal fun migratedWebDavBalance(developerMode: Boolean, webDavBalance: Boolean): Boolean =
+    developerMode && webDavBalance

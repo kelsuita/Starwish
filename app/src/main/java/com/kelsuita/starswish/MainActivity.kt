@@ -214,6 +214,9 @@ class MainActivity : ComponentActivity() {
         store.migrateGoalLinks()
         // Give legacy accounts their first balance sample before the statistics page can read them.
         store.migrateAccountHistory()
+        // The read-mode selector is no longer behind developer options; settle a stored WebDAV choice
+        // that developer mode was suppressing before any screen reads it.
+        store.migrateBalanceReadMode()
         if (savedInstanceState != null) {
             appLocked = savedInstanceState.getBoolean(STATE_APP_LOCKED, false)
             pausedAt = savedInstanceState.getLong(STATE_PAUSED_AT, 0L)
