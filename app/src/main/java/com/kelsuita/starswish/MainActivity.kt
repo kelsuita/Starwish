@@ -124,7 +124,10 @@ class MainActivity : ComponentActivity() {
     }
     override fun onPause() {
         AppForeground.resumed = false
-        pausedAt = System.currentTimeMillis()
+        // A configuration change (rotation, ui mode, font scale) recreates the activity without
+        // leaving the app. Recording a pause there would make an "immediately" auto-lock fire on
+        // the restored instance; a real backgrounding still stamps pausedAt for refreshAppLock.
+        if (!isChangingConfigurations) pausedAt = System.currentTimeMillis()
         super.onPause()
     }
     override fun onSaveInstanceState(outState: Bundle) {
