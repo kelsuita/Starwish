@@ -118,7 +118,11 @@ internal fun LazyGridScope.homePageItems(
             }
         }
     }
-    if (captureStatusShown) fullWidthItem { captureStatus() }
+    if (captureStatusShown) {
+        fullWidthItem(key = "home_capture_status") {
+            StandaloneCardItem { captureStatus() }
+        }
+    }
     val goalHeader: @Composable () -> Unit = {
         Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceBetween,
             verticalAlignment = Alignment.CenterVertically) {
@@ -155,7 +159,11 @@ internal fun LazyGridScope.homePageItems(
         // top of the title's own 8dp bottom inset and read as a hole above the filter row.
         Column(Modifier.tightenSectionGap()) {
             goalHeader()
-            if (allTags.isNotEmpty()) {
+            AnimatedVisibility(
+                visible = allTags.isNotEmpty(),
+                enter = fadeIn() + expandVertically(expandFrom = Alignment.Top),
+                exit = fadeOut() + shrinkVertically(shrinkTowards = Alignment.Top),
+            ) {
                 // 8dp bottom inset so the net chip-to-card gap matches the title-to-card rhythm:
                 // 12dp grid spacing − 12dp tightenSectionGap + 8dp = 8dp.
                 TagFilterRow(

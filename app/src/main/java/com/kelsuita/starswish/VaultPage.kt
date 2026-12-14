@@ -33,8 +33,11 @@ internal fun LazyGridScope.vaultPageItems(
     // drawn by the top bar); the body then stays blank.
     if (vaultGoals.isNotEmpty()) {
         if (allTags.isNotEmpty()) {
+            // The row owns its lazy item; animateItem fades it and settles the cards below.
             fullWidthItem(key = "vault_tags_filter") {
-                TagFilterRow(tags = allTags, selected = selectedTag, onSelect = onSelectTag)
+                Box(Modifier.fillMaxWidth().animateItem()) {
+                    TagFilterRow(tags = allTags, selected = selectedTag, onSelect = onSelectTag)
+                }
             }
         }
         if (shownGoals.isEmpty()) {

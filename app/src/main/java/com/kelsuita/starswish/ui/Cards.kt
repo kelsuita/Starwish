@@ -805,10 +805,15 @@ internal fun MetricTile(
 
 /** Small status pill. Miuix has no chip component, so keep it on the theme container roles. */
 @Composable fun StatusPill(text: String) {
-    Box(Modifier.squircleSurface(color = statusChipBackground(), cornerRadius = 8.dp)
+    // Connection and period switches rewrite the label; crossfade it and glide the pill width
+    // instead of snapping both in one frame.
+    Box(Modifier.animateContentSize()
+        .squircleSurface(color = statusChipBackground(), cornerRadius = 8.dp)
         .padding(horizontal = 10.dp, vertical = 6.dp)) {
-        Text(text, style = MiuixTheme.textStyles.footnote2,
-            color = statusChipContent(), fontWeight = FontWeight.Medium)
+        Crossfade(targetState = text, animationSpec = tween(260), label = "status-pill") { label ->
+            Text(label, style = MiuixTheme.textStyles.footnote2,
+                color = statusChipContent(), fontWeight = FontWeight.Medium)
+        }
     }
 }
 

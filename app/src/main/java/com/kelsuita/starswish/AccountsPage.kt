@@ -1,5 +1,10 @@
 package com.kelsuita.starswish
 
+import androidx.compose.animation.AnimatedVisibility
+import androidx.compose.animation.expandVertically
+import androidx.compose.animation.fadeIn
+import androidx.compose.animation.fadeOut
+import androidx.compose.animation.shrinkVertically
 import androidx.compose.foundation.layout.*
 import androidx.compose.foundation.lazy.grid.LazyGridScope
 import androidx.compose.foundation.lazy.grid.items
@@ -99,7 +104,11 @@ internal fun LazyGridScope.accountPageItems(
             }
         }
     }
-    if (captureStatusShown) fullWidthItem { captureStatus() }
+    if (captureStatusShown) {
+        fullWidthItem(key = "accounts_capture_status") {
+            StandaloneCardItem { captureStatus() }
+        }
+    }
     fullWidthItem(key = "accounts_xiaoxing") {
         StandaloneCardItem {
             Panel(topPadding = 12.dp) {
@@ -160,7 +169,11 @@ internal fun LazyGridScope.accountPageItems(
         // net chip-to-card gap at 8dp once the grid's 12dp spacing meets tightenSectionGap's -12dp.
         Column(Modifier.tightenSectionGap()) {
             accountHeader()
-            if (allTags.isNotEmpty()) {
+            AnimatedVisibility(
+                visible = allTags.isNotEmpty(),
+                enter = fadeIn() + expandVertically(expandFrom = Alignment.Top),
+                exit = fadeOut() + shrinkVertically(shrinkTowards = Alignment.Top),
+            ) {
                 TagFilterRow(tags = allTags, selected = selectedTag, onSelect = onSelectTag,
                     modifier = Modifier.padding(bottom = 8.dp))
             }
