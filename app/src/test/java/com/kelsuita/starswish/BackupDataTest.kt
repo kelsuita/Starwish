@@ -75,8 +75,10 @@ class BackupDataTest {
             notifyGoalMilestones = true,
             notifyMonthlyReminder = true,
             notifyMonthlyDay = 31,
+            notifyAppUpdates = true,
         )
         assertEquals(original, BackupData.fromJson(original.toJson()))
+        assertNull(BackupData.fromJson(backup().toJson()).notifyAppUpdates)
     }
 
     @Test fun legacyBackupWithoutNotificationSettingsLeavesThemNull() {

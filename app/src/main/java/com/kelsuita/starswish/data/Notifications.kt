@@ -22,6 +22,7 @@ data class NotificationSettings(
     val goalMilestones: Boolean = false,
     val monthlyReminder: Boolean = false,
     val monthlyDay: Int = 1,
+    val updateNotifications: Boolean = false,
 ) {
     init {
         require(monthlyDay in 1..31)

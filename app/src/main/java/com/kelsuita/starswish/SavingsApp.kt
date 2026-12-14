@@ -652,14 +652,18 @@ internal fun SavingsApp(
             else -> {}
         }
     }
-    // Check for a new release once per process launch, and surface the dialog from any page.
+    // Check for a new release every time the app enters the foreground, and surface the dialog
+    // from any page. The dialog is auto-opened once per release per process; a replaced release
+    // gets a new key from its versionCode/commit and opens again.
     val updateState by AppUpdates.state.collectAsState()
     val updateDownload by AppUpdates.download.collectAsState()
     val pendingUpdateDialog by AppUpdates.dialogRelease.collectAsState()
     var updateDialogTarget by remember { mutableStateOf<AppUpdates.ReleaseInfo?>(null) }
     var updateDialogVisible by remember { mutableStateOf(false) }
-    LaunchedEffect(versionName) {
-        AppUpdates.checkOnStartup(context, versionName)
+    LaunchedEffect(versionName, lifecycle) {
+        lifecycle.repeatOnLifecycle(androidx.lifecycle.Lifecycle.State.RESUMED) {
+            AppUpdates.checkOnOpen(context, versionName, BuildConfig.VERSION_CODE.toLong())
+        }
     }
     LaunchedEffect(pendingUpdateDialog) {
         if (pendingUpdateDialog != null) {
@@ -1951,6 +1955,7 @@ internal fun SavingsApp(
                         } else {
                             AppUpdates.checkManually(
                                 currentVersionName = versionName,
+                                currentVersionCode = BuildConfig.VERSION_CODE.toLong(),
                                 onUpToDate = { notifyShort(tr("about.update_latest")) },
                                 onFailed = { notifyShort(tr("about.update_failed")) },
                             )

@@ -40,6 +40,7 @@ import com.kelsuita.starswish.data.AppLockSettings
 import com.kelsuita.starswish.data.AppUpdates
 import com.kelsuita.starswish.data.GoalMilestones
 import com.kelsuita.starswish.data.NotificationReminders
+import com.kelsuita.starswish.data.UpdateNotifications
 import com.kelsuita.starswish.data.tr
 import com.kelsuita.starswish.data.FontDownloads
 import com.kelsuita.starswish.data.Languages
@@ -214,6 +215,7 @@ class MainActivity : ComponentActivity() {
         // The language lives outside the appearance snapshot: every screen reads it through
         // Languages.tr while composing, so updating it here repaints without a restart.
         Languages.set(AppLanguage.entries[store.language()])
+        UpdateNotifications.ensureChannel(this)
         if (savedInstanceState == null) handleUpdateIntent(intent)
         // Upgrade goal links before the banner or cards read the stored wishes. This stays on the
         // main thread on purpose: the UI must not read goals before the migration finishes, and

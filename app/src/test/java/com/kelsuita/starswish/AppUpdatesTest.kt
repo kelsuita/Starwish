@@ -114,6 +114,104 @@ class AppUpdatesTest {
         assertEquals("starwish-v2.7.1_x_y.apk", AppUpdates.updateFileName(apk.copy(tagName = "v2.7.1/x y")))
     }
 
+    private val releaseWithManifest = """
+        {
+          "tag_name": "v2.7.7.5",
+          "name": "Sunday_hotfix 2.7.7.5",
+          "body": "notes",
+          "draft": false,
+          "prerelease": false,
+          "assets": [
+            {"name": "update.json", "browser_download_url": "https://github.com/kelsuita/Starwish/releases/download/v2.7.7.5/update.json"},
+            {"name": "app-arm64-v8a-release.apk", "browser_download_url": "https://github.com/kelsuita/Starwish/releases/download/v2.7.7.5/app-arm64-v8a-release.apk"},
+            {"name": "app-universal-release.apk", "browser_download_url": "https://github.com/kelsuita/Starwish/releases/download/v2.7.7.5/app-universal-release.apk"}
+          ]
+        }
+    """.trimIndent()
+
+    private val manifestJson = """
+        {
+          "format": "starswish-update",
+          "version": 1,
+          "versionCode": 43,
+          "versionName": "Sunday_hotfix 2.7.7.5",
+          "tagName": "v2.7.7.5",
+          "buildCommit": "abc1234",
+          "apks": [
+            {"name": "app-arm64-v8a-release.apk", "abi": "arm64-v8a", "size": 12345, "sha256": "0123456789abcdef0123456789abcdef0123456789abcdef0123456789abcdef"},
+            {"name": "app-universal-release.apk", "abi": "universal", "size": 23456, "sha256": "sha256:fedcba9876543210fedcba9876543210fedcba9876543210fedcba9876543210"}
+          ]
+        }
+    """.trimIndent()
+
+    @Test fun findsTheUpdateManifestAssetInReleaseAssets() {
+        assertEquals(
+            "https://github.com/kelsuita/Starwish/releases/download/v2.7.7.5/update.json",
+            AppUpdates.releaseManifestUrl(releaseWithManifest),
+        )
+        assertNull(AppUpdates.releaseManifestUrl("""{"tag_name":"v2.7.7.5","assets":[]}"""))
+    }
+
+    @Test fun manifestVersionCodeDetectsReplacedReleaseWithTheSameName() {
+        val parsed = AppUpdates.parseReleaseJson(
+            releaseWithManifest,
+            supportedAbis = listOf("arm64-v8a"),
+            fallbackPageBaseUrl = AppUpdates.GitHubReleasesBaseUrl,
+            manifestJson = manifestJson,
+        )
+        assertNotNull(parsed)
+        assertEquals(43L, parsed!!.versionCode)
+        assertEquals("abc1234", parsed.buildCommit)
+        assertEquals("Sunday_hotfix 2.7.7.5", parsed.versionName)
+        assertEquals(
+            "https://github.com/kelsuita/Starwish/releases/download/v2.7.7.5/app-arm64-v8a-release.apk",
+            parsed.downloadUrl,
+        )
+        assertEquals(12345L, parsed.downloadSize)
+        assertEquals("0123456789abcdef0123456789abcdef0123456789abcdef0123456789abcdef", parsed.downloadSha256)
+
+        // Same tag/name: the bumped versionCode still reports an update.
+        assertTrue(AppUpdates.isUpdateAvailable("Sunday_hotfix 2.7.7.5", 42L, parsed))
+        assertFalse(AppUpdates.isUpdateAvailable("Sunday_hotfix 2.7.7.5", 43L, parsed))
+        assertFalse(AppUpdates.isUpdateAvailable("Sunday_hotfix 2.7.7.5", 44L, parsed))
+        // A different release key when only the versionCode changes.
+        assertFalse(
+            AppUpdates.releaseKey(parsed) ==
+                AppUpdates.releaseKey(parsed.copy(versionCode = 42L)),
+        )
+    }
+
+    @Test fun manifestPicksUniversalForAnUnmatchedAbiAndNormalizesGithubDigest() {
+        val parsed = AppUpdates.parseReleaseJson(
+            releaseWithManifest,
+            supportedAbis = listOf("riscv64"),
+            fallbackPageBaseUrl = AppUpdates.GitHubReleasesBaseUrl,
+            manifestJson = manifestJson,
+        )
+        assertNotNull(parsed)
+        assertEquals(
+            "https://github.com/kelsuita/Starwish/releases/download/v2.7.7.5/app-universal-release.apk",
+            parsed!!.downloadUrl,
+        )
+        assertEquals("fedcba9876543210fedcba9876543210fedcba9876543210fedcba9876543210", parsed.downloadSha256)
+    }
+
+    @Test fun invalidOrMissingManifestFallsBackToSemanticVersionAndApkSelection() {
+        assertNull(AppUpdates.parseUpdateManifest("""{"versionCode":0}"""))
+        assertNull(AppUpdates.parseUpdateManifest("not json"))
+        val release = AppUpdates.parseReleaseJson(
+            releaseWithManifest,
+            supportedAbis = listOf("arm64-v8a"),
+            fallbackPageBaseUrl = AppUpdates.GitHubReleasesBaseUrl,
+            manifestJson = """{"versionCode":0}""",
+        )
+        assertNotNull(release)
+        assertNull(release!!.versionCode)
+        assertNull(release.downloadSha256)
+        assertFalse(AppUpdates.isUpdateAvailable("Sunday_hotfix 2.7.7.5", 42L, release))
+        assertTrue(AppUpdates.isUpdateAvailable("Sunday_hotfix 2.7.7.5", 42L, release.copy(tagName = "v2.7.7.6")))
+    }
+
     @Test fun extractsChineseAndEnglishSectionsWithoutCommitsFooter() {
         val bilingualBody = """
             ## Rappa 2.6.6 · English

@@ -385,6 +385,7 @@ class SavingsStore(context: Context) {
         goalMilestones = prefs.getBoolean("notify_goal_milestones", false),
         monthlyReminder = prefs.getBoolean("notify_monthly_reminder", false),
         monthlyDay = prefs.getInt("notify_monthly_day", 1).coerceIn(1, 31),
+        updateNotifications = prefs.getBoolean("notify_app_updates", false),
     )
 
     fun saveNotificationSettings(value: NotificationSettings) {
@@ -393,6 +394,7 @@ class SavingsStore(context: Context) {
             .putBoolean("notify_goal_milestones", value.goalMilestones)
             .putBoolean("notify_monthly_reminder", value.monthlyReminder)
             .putInt("notify_monthly_day", value.monthlyDay)
+            .putBoolean("notify_app_updates", value.updateNotifications)
             .apply()
     }
 
@@ -551,7 +553,8 @@ class SavingsStore(context: Context) {
             webDavBalanceEnabled = webDavBalanceEnabled(), liquidBarBlurRadius = liquidBarBlurRadius(),
             favorites = favoriteQuotes(), notifyGoalMilestones = notifications.goalMilestones,
             notifyMonthlyReminder = notifications.monthlyReminder,
-            notifyMonthlyDay = notifications.monthlyDay).validate()
+            notifyMonthlyDay = notifications.monthlyDay,
+            notifyAppUpdates = notifications.updateNotifications).validate()
     }
 
     fun importBackup(backup: BackupData) = synchronized(StoreLock) {
@@ -605,6 +608,7 @@ class SavingsStore(context: Context) {
         backup.notifyGoalMilestones?.let { editor.putBoolean("notify_goal_milestones", it) }
         backup.notifyMonthlyReminder?.let { editor.putBoolean("notify_monthly_reminder", it) }
         backup.notifyMonthlyDay?.let { editor.putInt("notify_monthly_day", it) }
+        backup.notifyAppUpdates?.let { editor.putBoolean("notify_app_updates", it) }
         backup.favorites?.let { saved ->
             editor.putString("favorites", favoriteQuotesJson(saved.sortedByDescending { it.savedAt }).toString())
         }

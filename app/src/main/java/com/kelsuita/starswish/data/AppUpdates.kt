@@ -8,13 +8,16 @@ import android.content.pm.PackageManager
 import android.content.pm.Signature
 import android.net.Uri
 import android.os.Build
+import android.os.SystemClock
 import android.provider.Settings
 import androidx.core.content.FileProvider
 import androidx.core.content.pm.PackageInfoCompat
+import com.kelsuita.starswish.BuildConfig
 import java.io.File
 import java.io.IOException
 import java.net.HttpURLConnection
 import java.net.URL
+import java.security.MessageDigest
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.SupervisorJob
@@ -30,6 +33,7 @@ import kotlinx.serialization.json.JsonObject
 import kotlinx.serialization.json.JsonPrimitive
 import kotlinx.serialization.json.booleanOrNull
 import kotlinx.serialization.json.jsonObject
+import kotlinx.serialization.json.longOrNull
 
 /**
  * Checks Gitee and GitHub Releases for a newer Starwish version, parses the bilingual release
@@ -49,11 +53,34 @@ object AppUpdates {
         val versionName: String,
         val body: String,
         val downloadUrl: String,
+        /** Monotonic build number from `update.json`; null on releases that predate the manifest. */
+        val versionCode: Long? = null,
+        /** Short git commit of the release build, for display and diagnostics. */
+        val buildCommit: String? = null,
+        /** Expected APK hash from `update.json`, verified right after download. */
+        val downloadSha256: String? = null,
+        /** Expected APK size in bytes from `update.json`; null when the manifest omits it. */
+        val downloadSize: Long? = null,
     ) {
         /** False when the release has no APK asset and [downloadUrl] is only the release page. */
         val canDownloadInApp: Boolean
             get() = downloadUrl.substringBefore('?').endsWith(".apk", ignoreCase = true)
     }
+
+    internal data class ManifestApk(
+        val name: String,
+        val abi: String? = null,
+        val size: Long? = null,
+        val sha256: String? = null,
+    )
+
+    internal data class UpdateManifest(
+        val versionCode: Long,
+        val versionName: String? = null,
+        val tagName: String? = null,
+        val buildCommit: String? = null,
+        val apks: List<ManifestApk> = emptyList(),
+    )
 
     data class ReleaseChangelog(
         val headline: String?,
@@ -111,39 +138,52 @@ object AppUpdates {
     private const val UpdatesDirName = "updates"
     private const val ApkMimeType = "application/vnd.android.package-archive"
     private const val MinApkBytes = 100L * 1024
+    internal const val UpdateManifestAssetName = "update.json"
+    // Absorbs a configuration-change resume right after a check; one app open still gets one
+    // network request.
+    private const val AutoCheckDebounceMs = 2_000L
 
     private val _download = MutableStateFlow<Download>(Download.Idle)
     val download: StateFlow<Download> = _download.asStateFlow()
 
     private var latestRelease: ReleaseInfo? = null
     private var autoInstallPending = false
+    private var lastAutoPresentedKey: String? = null
+    private var openDialogAfterCheck = false
+    private var lastAutoCheckElapsed = 0L
 
     /** The release the running or finished download belongs to. */
     internal var downloadingRelease: ReleaseInfo? = null
         private set
 
-    private var startupChecked = false
-
     /**
-     * Runs once per process start so opening the app automatically surfaces a new release without
-     * re-popping a dismissed dialog across screen rotations or tab switches.
+     * Runs every time the app enters the foreground: the user checks again on each open, without a
+     * background schedule. Once per process the update dialog is auto-surfaced for a given release,
+     * so dismissing it does not re-pop it on every resume; a replaced release gets a new key.
      */
-    fun checkOnStartup(context: Context, currentVersionName: String) {
-        if (startupChecked) return
-        startupChecked = true
+    fun checkOnOpen(
+        context: Context,
+        currentVersionName: String,
+        currentVersionCode: Long = BuildConfig.VERSION_CODE.toLong(),
+    ) {
+        val now = SystemClock.elapsedRealtime()
+        if (_state.value is State.Checking) return
+        if (lastAutoCheckElapsed != 0L && now - lastAutoCheckElapsed < AutoCheckDebounceMs) return
+        lastAutoCheckElapsed = now
         val app = context.applicationContext
         scope.launch(Dispatchers.IO) { cleanupStale(app) }
-        runCheck(currentVersionName, onUpToDate = null, onFailed = null)
+        runCheck(app, currentVersionName, currentVersionCode, automatic = true, onUpToDate = null, onFailed = null)
     }
 
     /** Triggered from the About page's 检查更新 card; reports up-to-date and failure feedback. */
     fun checkManually(
         currentVersionName: String,
+        currentVersionCode: Long = BuildConfig.VERSION_CODE.toLong(),
         onUpToDate: () -> Unit,
         onFailed: () -> Unit,
     ) {
-        startupChecked = true
-        runCheck(currentVersionName, onUpToDate = onUpToDate, onFailed = onFailed)
+        runCheck(null, currentVersionName, currentVersionCode, automatic = false,
+            onUpToDate = onUpToDate, onFailed = onFailed)
     }
 
     fun dismissDialog() {
@@ -156,11 +196,20 @@ object AppUpdates {
      */
     fun reopenDialog() {
         val release = if (_download.value is Download.Idle) latestRelease else downloadingRelease ?: latestRelease
-        if (release != null) _dialogRelease.value = release
+        if (release != null) {
+            _dialogRelease.value = release
+        } else {
+            // A notification can outlive the process; let the next successful check open it.
+            openDialogAfterCheck = true
+        }
     }
+
+    internal fun releaseKey(release: ReleaseInfo): String =
+        "${release.tagName}|${release.versionCode ?: 0L}|${release.buildCommit.orEmpty()}"
 
     fun startDownload(context: Context, release: ReleaseInfo) {
         if (_download.value is Download.Running) return
+        UpdateNotifications.cancel(context)
         downloadingRelease = release
         _download.value = Download.Running(0f)
         context.startForegroundService(Intent(context, UpdateDownloadService::class.java))
@@ -281,6 +330,7 @@ object AppUpdates {
             dir.listFiles()?.forEach { it.delete() }
             val target = File(dir, updateFileName(release))
             val temp = File(dir, target.name + ".part")
+            val digest = MessageDigest.getInstance("SHA-256")
             var connection: HttpURLConnection? = null
             try {
                 connection = (URL(release.downloadUrl).openConnection() as HttpURLConnection).apply {
@@ -301,6 +351,7 @@ object AppUpdates {
                             val read = input.read(buffer)
                             if (read < 0) break
                             output.write(buffer, 0, read)
+                            digest.update(buffer, 0, read)
                             written += read
                             if (total > 0) {
                                 val fraction = (written.toFloat() / total).coerceIn(0f, 1f)
@@ -313,7 +364,14 @@ object AppUpdates {
                         }
                         if (total > 0 && written != total) throw IOException("truncated apk")
                         if (written < MinApkBytes) throw IOException("apk too small")
+                        if (release.downloadSize != null && release.downloadSize > 0 && written != release.downloadSize) {
+                            throw IOException("apk size mismatch")
+                        }
                     }
+                }
+                release.downloadSha256?.let { expected ->
+                    val actual = digest.digest().joinToString("") { "%02x".format(it) }
+                    if (!actual.equals(expected, ignoreCase = true)) throw IOException("apk sha256 mismatch")
                 }
                 val info = context.packageManager.getPackageArchiveInfo(temp.path, signingFlags())
                 if (info == null || info.packageName != context.packageName) {
@@ -337,7 +395,10 @@ object AppUpdates {
     }
 
     private fun runCheck(
+        context: Context?,
         currentVersionName: String,
+        currentVersionCode: Long,
+        automatic: Boolean,
         onUpToDate: (() -> Unit)?,
         onFailed: (() -> Unit)?,
     ) {
@@ -352,13 +413,27 @@ object AppUpdates {
                     _state.value = State.Failed
                     onFailed?.invoke()
                 }
-                isNewerVersion(currentVersionName, release.tagName, release.versionName) -> {
+                isUpdateAvailable(currentVersionName, currentVersionCode, release) -> {
                     latestRelease = release
                     _state.value = State.Available(release)
-                    _dialogRelease.value = release
+                    val key = releaseKey(release)
+                    if (!automatic || key != lastAutoPresentedKey || openDialogAfterCheck) {
+                        _dialogRelease.value = release
+                        lastAutoPresentedKey = key
+                        openDialogAfterCheck = false
+                    }
+                    if (automatic && context != null &&
+                        SavingsStore(context).notificationSettings().updateNotifications
+                    ) {
+                        UpdateNotifications.showAvailable(context, release)
+                    }
                 }
                 else -> {
+                    latestRelease = null
                     _state.value = State.UpToDate(currentVersionName)
+                    lastAutoPresentedKey = null
+                    openDialogAfterCheck = false
+                    if (automatic && context != null) UpdateNotifications.cancel(context)
                     onUpToDate?.invoke()
                 }
             }
@@ -384,8 +459,10 @@ object AppUpdates {
     ): ReleaseInfo? {
         for ((apiUrl, pageBase) in releaseSources(language)) {
             val body = fetchJsonText(apiUrl) ?: continue
-            val parsed = parseReleaseJson(body, supportedAbis, pageBase)
-            if (parsed != null) return parsed
+            val manifestUrl = releaseManifestUrl(body)
+            val manifestJson = manifestUrl?.let { fetchJsonText(it) }
+            val parsed = parseReleaseJson(body, supportedAbis, pageBase, manifestJson) ?: continue
+            return parsed
         }
         return null
     }
@@ -423,6 +500,7 @@ object AppUpdates {
         jsonText: String,
         supportedAbis: List<String>,
         fallbackPageBaseUrl: String,
+        manifestJson: String? = null,
     ): ReleaseInfo? = runCatching {
         val root = Json.parseToJsonElement(jsonText).jsonObject
         if (root.bool("draft") == true || root.bool("prerelease") == true) return null
@@ -432,20 +510,89 @@ object AppUpdates {
         val body = root.string("body").orEmpty()
         val htmlUrl = root.string("html_url")?.trim()?.takeIf { it.isNotEmpty() }
             ?: "$fallbackPageBaseUrl/tag/$tagName"
-        val assets = (root["assets"] as? JsonArray)?.mapNotNull { element ->
+        val assets = parseReleaseAssets(root)
+        val manifest = manifestJson?.let(::parseUpdateManifest)
+        val manifestApk = manifest?.apks?.let { selectManifestApk(it, supportedAbis) }
+        val matched = manifestApk?.let { apk ->
+            assets.firstOrNull { it.name.equals(apk.name, ignoreCase = true) }?.let { apk to it }
+        }
+        val downloadUrl = matched?.second?.downloadUrl ?: selectApkUrl(assets, supportedAbis, htmlUrl)
+        ReleaseInfo(
+            tagName = tagName,
+            versionName = manifest?.versionName ?: versionName,
+            body = body,
+            downloadUrl = downloadUrl,
+            versionCode = manifest?.versionCode,
+            buildCommit = manifest?.buildCommit,
+            downloadSha256 = matched?.first?.sha256,
+            downloadSize = matched?.first?.size,
+        )
+    }.getOrNull()
+
+    private fun parseReleaseAssets(root: JsonObject): List<ReleaseAsset> =
+        (root["assets"] as? JsonArray)?.mapNotNull { element ->
             val obj = element as? JsonObject ?: return@mapNotNull null
             val name = obj.string("name")?.trim().orEmpty()
             val url = obj.string("browser_download_url")?.trim().orEmpty()
             if (name.isEmpty() || url.isEmpty()) null else ReleaseAsset(name, url)
         }.orEmpty()
-        val downloadUrl = selectApkUrl(assets, supportedAbis, htmlUrl)
-        ReleaseInfo(
-            tagName = tagName,
-            versionName = versionName,
-            body = body,
-            downloadUrl = downloadUrl,
+
+    /** Finds the `update.json` release asset URL in a GitHub/Gitee release payload. */
+    internal fun releaseManifestUrl(jsonText: String): String? = runCatching {
+        val root = Json.parseToJsonElement(jsonText).jsonObject
+        parseReleaseAssets(root)
+            .firstOrNull { it.name.equals(UpdateManifestAssetName, ignoreCase = true) }
+            ?.downloadUrl
+    }.getOrNull()
+
+    /** Parses the small release manifest uploaded alongside the APKs. */
+    internal fun parseUpdateManifest(jsonText: String): UpdateManifest? = runCatching {
+        val root = Json.parseToJsonElement(jsonText).jsonObject
+        val versionCode = (root["versionCode"] as? JsonPrimitive)?.longOrNull
+            ?.takeIf { it > 0 } ?: return@runCatching null
+        val apks = (root["apks"] as? JsonArray)?.mapNotNull { element ->
+            val obj = element as? JsonObject ?: return@mapNotNull null
+            val name = obj.string("name")?.trim().orEmpty()
+            if (name.isEmpty()) return@mapNotNull null
+            ManifestApk(
+                name = name,
+                abi = obj.string("abi")?.trim()?.takeIf { it.isNotEmpty() },
+                size = (obj["size"] as? JsonPrimitive)?.longOrNull?.takeIf { it > 0 },
+                sha256 = normalizeSha256(obj.string("sha256")),
+            )
+        }.orEmpty()
+        UpdateManifest(
+            versionCode = versionCode,
+            versionName = root.string("versionName")?.trim()?.takeIf { it.isNotEmpty() },
+            tagName = root.string("tagName")?.trim()?.takeIf { it.isNotEmpty() },
+            buildCommit = root.string("buildCommit")?.trim()?.takeIf { it.isNotEmpty() },
+            apks = apks,
         )
     }.getOrNull()
+
+    private fun normalizeSha256(raw: String?): String? {
+        val value = raw?.trim()?.lowercase()?.removePrefix("sha256:") ?: return null
+        return value.takeIf { candidate ->
+            candidate.length == 64 && candidate.all { it in '0'..'9' || it in 'a'..'f' }
+        }
+    }
+
+    /** Picks the manifest APK for this device, mirroring [selectApkUrl]'s ABI priority. */
+    internal fun selectManifestApk(apks: List<ManifestApk>, supportedAbis: List<String>): ManifestApk? {
+        if (apks.isEmpty()) return null
+        for (abi in supportedAbis) {
+            val token = "-${abi.lowercase()}-"
+            apks.firstOrNull {
+                it.abi?.equals(abi, ignoreCase = true) == true ||
+                    it.name.lowercase().contains(token)
+            }?.let { return it }
+        }
+        apks.firstOrNull {
+            it.abi?.equals("universal", ignoreCase = true) == true ||
+                it.name.contains("universal", ignoreCase = true)
+        }?.let { return it }
+        return apks.first()
+    }
 
     /**
      * Picks the signed APK matching the highest-priority device ABI (checking `-$abi-` so `x86`
@@ -490,6 +637,24 @@ object AppUpdates {
             if (r != c) return r > c
         }
         return false
+    }
+
+    /**
+     * A manifest's monotonic versionCode is authoritative when present, so replacing a release with
+     * a new build that bumps only versionCode still counts as an update. Older releases without
+     * `update.json` fall back to comparing the semantic version in the tag/name.
+     */
+    internal fun isUpdateAvailable(
+        currentVersionName: String,
+        currentVersionCode: Long,
+        release: ReleaseInfo,
+    ): Boolean {
+        val remoteCode = release.versionCode
+        if (remoteCode != null) {
+            if (remoteCode > currentVersionCode) return true
+            if (remoteCode < currentVersionCode) return false
+        }
+        return isNewerVersion(currentVersionName, release.tagName, release.versionName)
     }
 
     /**

@@ -52,6 +52,7 @@ data class BackupData(
     val notifyGoalMilestones: Boolean? = null,
     val notifyMonthlyReminder: Boolean? = null,
     val notifyMonthlyDay: Int? = null,
+    val notifyAppUpdates: Boolean? = null,
 ) {
     fun validate(): BackupData {
         require(format == "starswish-backup" && version in 1..2) { tr("backup.error_unsupported") }

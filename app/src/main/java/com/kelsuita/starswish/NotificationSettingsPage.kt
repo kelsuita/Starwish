@@ -41,6 +41,7 @@ import top.yukonga.miuix.kmp.theme.MiuixTheme
 
 private const val PERMISSION_GOALS = 1
 private const val PERMISSION_MONTHLY = 2
+private const val PERMISSION_UPDATES = 3
 
 /**
  * Optional reminders, kept off until the user asks for one. Turning a switch on without the
@@ -73,6 +74,7 @@ internal fun ColumnScope.NotificationSettingsPage(
         var next = settings
         if (PERMISSION_GOALS in targets) next = next.copy(goalMilestones = true)
         if (PERMISSION_MONTHLY in targets) next = next.copy(monthlyReminder = true)
+        if (PERMISSION_UPDATES in targets) next = next.copy(updateNotifications = true)
         if (next != settings) onSettingsChange(next)
     }
 
@@ -125,6 +127,14 @@ internal fun ColumnScope.NotificationSettingsPage(
                 onClick = {
                     dayDraft = settings.monthlyDay.coerceIn(1, 31)
                     daySheetVisible = true
+                },
+            )
+            SwitchPreference(
+                title = tr("notify.update_title"),
+                summary = tr("notify.update_summary"),
+                checked = settings.updateNotifications,
+                onCheckedChange = { checked ->
+                    commit(settings.copy(updateNotifications = checked), checked, PERMISSION_UPDATES)
                 },
             )
         }
