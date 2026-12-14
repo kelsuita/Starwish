@@ -271,6 +271,8 @@
   "nav.expand": "展開導覽列",
   "nav.home": "首頁",
   "settings.account_read_mode": "帳戶讀取方式",
+  "settings.account_read_mode_connected": "已連接 · 可讀取小星記帳餘額",
+  "settings.account_read_mode_not_connected": "未連接 · 請設定伺服器",
   "settings.account_read_mode_summary": "選擇讀取小星記帳餘額的方式",
   "settings.app": "應用程式",
   "settings.appearance": "外觀",

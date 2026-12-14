@@ -271,6 +271,8 @@
   "nav.expand": "ナビゲーションレールを展開",
   "nav.home": "ホーム",
   "settings.account_read_mode": "アカウント読み取り方式",
+  "settings.account_read_mode_connected": "接続済み · 小星記帳の残高を読み取れます",
+  "settings.account_read_mode_not_connected": "未接続 · サーバーを設定してください",
   "settings.account_read_mode_summary": "小星記帳の残高を読み取る方法を選択",
   "settings.app": "アプリ",
   "settings.appearance": "外観",

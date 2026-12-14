@@ -118,6 +118,7 @@ internal fun SettingsPage(
     notificationsEnabled: Boolean,
     appLockEnabled: Boolean,
     webDavMode: Boolean,
+    webDavConnected: Boolean,
     onRefreshQuote: () -> Unit,
     onQuoteLongClick: ((SentenceQuote) -> Unit)?,
     developerMode: Boolean,
@@ -188,7 +189,11 @@ internal fun SettingsPage(
                 items = listOf(tr("settings.read_mode_accessibility"), tr("settings.read_mode_webdav")),
                 selectedIndex = if (webDavMode) 1 else 0,
                 title = tr("settings.account_read_mode"),
-                summary = tr("settings.account_read_mode_summary"),
+                summary = when {
+                    !webDavMode -> tr("settings.account_read_mode_summary")
+                    webDavConnected -> tr("settings.account_read_mode_connected")
+                    else -> tr("settings.account_read_mode_not_connected")
+                },
                 backdrop = modalBackdrop,
                 modifier = Modifier.fillMaxWidth(),
             )

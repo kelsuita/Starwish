@@ -1676,6 +1676,7 @@ internal fun SavingsApp(
                     notificationsEnabled = notificationSettings.goalMilestones || notificationSettings.monthlyReminder,
                     appLockEnabled = appLockSettings.enabled,
                     webDavMode = webDavMode,
+                    webDavConnected = webDavConnected,
                     onRefreshQuote = { scope.launch { loadQuote() } },
                     onQuoteLongClick = {
                             quoteActionTarget = it

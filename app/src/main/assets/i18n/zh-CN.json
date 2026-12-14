@@ -271,6 +271,8 @@
   "nav.expand": "展开导航栏",
   "nav.home": "首页",
   "settings.account_read_mode": "账户读取方式",
+  "settings.account_read_mode_connected": "已连接 · 可读取小星记账余额",
+  "settings.account_read_mode_not_connected": "未连接 · 请配置服务器",
   "settings.account_read_mode_summary": "选择读取小星记账余额的方式",
   "settings.app": "应用",
   "settings.appearance": "外观",

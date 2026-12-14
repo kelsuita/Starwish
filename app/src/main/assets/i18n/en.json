@@ -271,6 +271,8 @@
   "nav.expand": "Expand navigation rail",
   "nav.home": "Home",
   "settings.account_read_mode": "Account read mode",
+  "settings.account_read_mode_connected": "Connected · ready to read Xiaoxing Ledger balances",
+  "settings.account_read_mode_not_connected": "Not connected · set up the server",
   "settings.account_read_mode_summary": "Choose how to read Xiaoxing Ledger balances",
   "settings.app": "App",
   "settings.appearance": "Appearance",
