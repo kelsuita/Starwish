@@ -692,14 +692,17 @@ internal fun FontPreference(
         }
     }
 
-    if (importError != null) {
-        DialogHost(true) { finished ->
-            AppDialog(show = true, title = tr("theme.font"), onDismiss = { importError = null },
-                onDismissFinished = finished) {
-                Text(importError.orEmpty(), style = MiuixTheme.textStyles.body2,
-                    color = MiuixTheme.colorScheme.onSurfaceContainerVariant)
-                DialogAction(text = tr("common.confirm"), onClick = { importError = null })
-            }
+    // The outer `if` used to drop the host the moment the error cleared, so the panel snapped away
+    // instead of playing its exit animation. Keep the host composed and hold the last message so
+    // the closing panel never renders empty.
+    var lastImportError by remember { mutableStateOf<String?>(null) }
+    if (importError != null) lastImportError = importError
+    DialogHost(importError != null) { finished ->
+        AppDialog(show = importError != null, title = tr("theme.font"), onDismiss = { importError = null },
+            onDismissFinished = finished) {
+            Text(lastImportError.orEmpty(), style = MiuixTheme.textStyles.body2,
+                color = MiuixTheme.colorScheme.onSurfaceContainerVariant)
+            DialogAction(text = tr("common.confirm"), onClick = { importError = null })
         }
     }
 
