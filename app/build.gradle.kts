@@ -138,8 +138,8 @@ android {
         applicationId = "com.kelsuita.starswish"
         minSdk = 26
         targetSdk = 37
-        versionCode = 41
-        versionName = "Sunday 2.7.7"
+        versionCode = 42
+        versionName = "Sunday_hotfix 2.7.7.5"
         testInstrumentationRunner = "androidx.test.runner.AndroidJUnitRunner"
         buildConfigField("String", "BUILD_CHANNEL", "\"$buildChannel\"")
         buildConfigField("String", "BUILD_COMMIT", "\"$buildCommit\"")
