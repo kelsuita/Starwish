@@ -42,12 +42,18 @@ import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.rememberCoroutineScope
 import androidx.compose.runtime.setValue
+import androidx.compose.runtime.withFrameNanos
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
+import androidx.compose.ui.focus.FocusRequester
+import androidx.compose.ui.focus.focusRequester
 import androidx.compose.ui.hapticfeedback.HapticFeedbackType
 import androidx.compose.ui.platform.LocalHapticFeedback
+import androidx.compose.ui.semantics.contentDescription
+import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.text.font.FontWeight
+import androidx.compose.ui.text.input.ImeAction
 import androidx.compose.ui.text.input.KeyboardType
 import androidx.compose.ui.unit.dp
 import com.kelsuita.starswish.data.AppLock
@@ -76,6 +82,7 @@ import top.yukonga.miuix.kmp.basic.Card
 import top.yukonga.miuix.kmp.basic.CardDefaults
 import top.yukonga.miuix.kmp.basic.Text
 import top.yukonga.miuix.kmp.basic.TextButton
+import top.yukonga.miuix.kmp.glass.GlassDialogButtonRole
 import top.yukonga.miuix.kmp.glass.GlassTextField
 import top.yukonga.miuix.kmp.preference.ArrowPreference
 import top.yukonga.miuix.kmp.preference.RadioButtonPreference
@@ -275,6 +282,15 @@ private fun AppPinDialog(
     var error by remember { mutableStateOf("") }
     var checking by remember { mutableStateOf(false) }
     val scope = rememberCoroutineScope()
+    val currentFocus = remember { FocusRequester() }
+    val firstFocus = remember { FocusRequester() }
+    val secondFocus = remember { FocusRequester() }
+    LaunchedEffect(Unit) {
+        // The dialog is a popup window; wait a frame for it to attach before requesting focus so
+        // the numeric IME comes up on its own, on the first field the user has to fill.
+        withFrameNanos { }
+        if (requireCurrent) currentFocus.requestFocus() else firstFocus.requestFocus()
+    }
 
     fun submit() {
         if (checking) return
@@ -311,6 +327,7 @@ private fun AppPinDialog(
                     onClick = ::submit,
                     modifier = Modifier.weight(1f),
                     enabled = !checking,
+                    role = GlassDialogButtonRole.Primary,
                 )
             }
         },
@@ -318,32 +335,48 @@ private fun AppPinDialog(
         if (requireCurrent) {
             GlassTextField(
                 state = current,
+                modifier = Modifier.focusRequester(currentFocus),
                 inputTransformation = InputTransformation.maxLengthTrim(AppLock.MAX_PIN_LENGTH)
                     .thenInput { error = "" },
                 label = tr("app_lock.pin_current"),
                 lineLimits = TextFieldLineLimits.SingleLine,
-                keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.NumberPassword),
+                keyboardOptions = KeyboardOptions(
+                    keyboardType = KeyboardType.NumberPassword,
+                    imeAction = ImeAction.Next,
+                ),
+                onKeyboardAction = { firstFocus.requestFocus() },
                 outputTransformation = PinMask,
                 colors = dialogFieldColors(error.isNotEmpty()),
             )
         }
         GlassTextField(
             state = first,
+            modifier = Modifier.focusRequester(firstFocus),
             inputTransformation = InputTransformation.maxLengthTrim(AppLock.MAX_PIN_LENGTH)
                 .thenInput { error = "" },
             label = tr("app_lock.pin_new"),
             lineLimits = TextFieldLineLimits.SingleLine,
-            keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.NumberPassword),
+            keyboardOptions = KeyboardOptions(
+                keyboardType = KeyboardType.NumberPassword,
+                imeAction = ImeAction.Next,
+            ),
+            onKeyboardAction = { secondFocus.requestFocus() },
             outputTransformation = PinMask,
             colors = dialogFieldColors(error.isNotEmpty()),
         )
         GlassTextField(
             state = second,
+            modifier = Modifier.focusRequester(secondFocus),
             inputTransformation = InputTransformation.maxLengthTrim(AppLock.MAX_PIN_LENGTH)
                 .thenInput { error = "" },
             label = tr("app_lock.pin_confirm"),
             lineLimits = TextFieldLineLimits.SingleLine,
-            keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.NumberPassword),
+            keyboardOptions = KeyboardOptions(
+                keyboardType = KeyboardType.NumberPassword,
+                imeAction = ImeAction.Done,
+            ),
+            // Done saves just like the button; the IME stays open so a rejected PIN can be fixed.
+            onKeyboardAction = { submit() },
             outputTransformation = PinMask,
             colors = dialogFieldColors(error.isNotEmpty()),
         )
@@ -476,8 +509,11 @@ internal fun AppLockGate(
                     verticalArrangement = Arrangement.spacedBy(22.dp),
                 ) {
                     if (pin) {
+                        val progressLabel = tr("app_lock.pin_progress", entered.length, pinLength)
                         Row(
-                            modifier = Modifier.offset(x = shake.value.dp),
+                            modifier = Modifier
+                                .offset(x = shake.value.dp)
+                                .semantics { contentDescription = progressLabel },
                             horizontalArrangement = Arrangement.spacedBy(14.dp),
                         ) {
                             repeat(pinLength) { index ->
@@ -509,7 +545,7 @@ internal fun AppLockGate(
                                     row.forEach { key ->
                                         when {
                                             key.isEmpty() -> Box(Modifier.weight(1f))
-                                            key == "⌫" -> PinKey(key, Modifier.weight(1f)) {
+                                            key == "⌫" -> PinKey(key, Modifier.weight(1f), tr("app_lock.pin_backspace")) {
                                                 if (retryAfter <= 0L && entered.isNotEmpty()) entered = entered.dropLast(1)
                                             }
                                             else -> PinKey(key, Modifier.weight(1f)) {
@@ -575,10 +611,16 @@ internal fun AppLockGate(
 }
 
 @Composable
-private fun RowScope.PinKey(label: String, modifier: Modifier, onClick: () -> Unit) {
+private fun RowScope.PinKey(
+    label: String,
+    modifier: Modifier,
+    description: String? = null,
+    onClick: () -> Unit,
+) {
     Card(
         onClick = onClick,
-        modifier = modifier,
+        modifier = if (description == null) modifier
+        else modifier.semantics { contentDescription = description },
         cornerRadius = 18.dp,
         insideMargin = PaddingValues(vertical = 16.dp),
         colors = CardDefaults.defaultColors(color = MiuixTheme.colorScheme.surfaceContainerHigh),

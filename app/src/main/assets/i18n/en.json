@@ -733,6 +733,8 @@
   "app_lock.use_device": "Use the device lock screen",
   "app_lock.use_pin": "Use Starwish PIN",
   "app_lock.pin_cooldown": "Too many attempts. Try again in %1$d s",
+  "app_lock.pin_backspace": "Backspace",
+  "app_lock.pin_progress": "%1$d of %2$d digits entered",
   "app_lock.pin_attempts_left": "%1$d attempts left before a temporary lock",
   "app_lock.disabled_no_credential": "App lock turned off: no PIN is set and the device lock screen was removed",
   "common.edit_note": "Edit note",

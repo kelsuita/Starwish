@@ -733,6 +733,8 @@
   "app_lock.use_device": "端末のロック画面を使う",
   "app_lock.use_pin": "星願 PIN を使う",
   "app_lock.pin_cooldown": "試行回数が多すぎます。%1$d 秒後にもう一度お試しください",
+  "app_lock.pin_backspace": "削除",
+  "app_lock.pin_progress": "%2$d 桁中 %1$d 桁を入力済み",
   "app_lock.pin_attempts_left": "あと %1$d 回試行できます。その後は一時的にロックされます",
   "app_lock.disabled_no_credential": "アプリロックをオフにしました：PIN が未設定で、端末のロック画面も削除されています",
   "common.edit_note": "メモを編集",

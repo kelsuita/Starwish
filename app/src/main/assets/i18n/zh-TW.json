@@ -733,6 +733,8 @@
   "app_lock.use_device": "使用系統鎖屏解鎖",
   "app_lock.use_pin": "使用星願 PIN 解鎖",
   "app_lock.pin_cooldown": "嘗試次數過多，請 %1$d 秒後再試",
+  "app_lock.pin_backspace": "退格",
+  "app_lock.pin_progress": "已輸入 %1$d 位，共 %2$d 位",
   "app_lock.pin_attempts_left": "還可嘗試 %1$d 次，之後將暫時鎖定",
   "app_lock.disabled_no_credential": "應用程式鎖已關閉：未設定 PIN，且系統鎖定畫面已被移除",
   "common.edit_note": "編輯備註",
