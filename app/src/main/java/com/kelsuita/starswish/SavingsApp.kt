@@ -1690,6 +1690,7 @@ internal fun SavingsApp(
                         }
                     },
                     onWebDavModeChange = { value -> mutate { store.setWebDavBalanceEnabled(value) } },
+                    onConfigureWebDav = { webDav.beginWebDavRead() },
                     onOpenQuote = { navigate(13) },
                     onOpenTheme = { navigate(4) },
                     onOpenBackup = { navigate(5) },

@@ -408,6 +408,8 @@
   "settings.read_mode_accessibility": "アクセシビリティ",
   "settings.read_mode_webdav": "WebDAV",
   "settings.title": "設定",
+  "settings.webdav_read_config": "読み取り用 WebDAV の設定",
+  "settings.webdav_read_config_summary": "サーバーのアドレスとログイン情報。残高の読み取りのみに使用します",
   "sort.accounts_title": "口座の並べ替え",
   "sort.balance": "残高で並べ替え",
   "sort.custom": "カスタム順",

@@ -408,6 +408,8 @@
   "settings.read_mode_accessibility": "Accessibility",
   "settings.read_mode_webdav": "WebDAV",
   "settings.title": "Settings",
+  "settings.webdav_read_config": "Configure WebDAV for reading balances",
+  "settings.webdav_read_config_summary": "Server address and sign-in details, used only for reading balances",
   "sort.accounts_title": "Reorder accounts",
   "sort.balance": "Sort by balance",
   "sort.custom": "Custom order",

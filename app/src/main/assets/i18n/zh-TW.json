@@ -408,6 +408,8 @@
   "settings.read_mode_accessibility": "無障礙",
   "settings.read_mode_webdav": "WebDAV",
   "settings.title": "設定",
+  "settings.webdav_read_config": "設定讀取用的 WebDAV",
+  "settings.webdav_read_config_summary": "伺服器位址與登入資訊，僅用於讀取餘額",
   "sort.accounts_title": "帳戶排序",
   "sort.balance": "餘額排序",
   "sort.custom": "自訂順序",

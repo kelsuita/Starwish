@@ -124,6 +124,7 @@ internal fun SettingsPage(
     developerMode: Boolean,
     onLanguageChange: (Int) -> Unit,
     onWebDavModeChange: (Boolean) -> Unit,
+    onConfigureWebDav: () -> Unit,
     onOpenQuote: () -> Unit,
     onOpenTheme: () -> Unit,
     onOpenBackup: () -> Unit,
@@ -197,6 +198,15 @@ internal fun SettingsPage(
                 backdrop = modalBackdrop,
                 modifier = Modifier.fillMaxWidth(),
             )
+            // Only relevant once WebDAV is the read mode. The sheet is hosted at the app root, so
+            // it opens right here without leaving settings.
+            if (webDavMode) {
+                ArrowPreference(
+                    title = tr("settings.webdav_read_config"),
+                    summary = tr("settings.webdav_read_config_summary"),
+                    onClick = onConfigureWebDav,
+                )
+            }
             ArrowPreference(title = tr("settings.import_export"), summary = tr("settings.import_export_summary"), onClick = onOpenBackup)
         }
     }
