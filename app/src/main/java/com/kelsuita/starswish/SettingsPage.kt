@@ -134,7 +134,11 @@ internal fun SettingsPage(
     onOpenAppLock: () -> Unit,
 ) {
     val modalBackdrop = LocalModalBackdrop.current
-    if (quoteEnabled && quotePlacement.showOnSettingsTop) {
+    AnimatedVisibility(
+        visible = quoteEnabled && quotePlacement.showOnSettingsTop,
+        enter = fadeIn() + expandVertically(expandFrom = Alignment.Top),
+        exit = fadeOut() + shrinkVertically(shrinkTowards = Alignment.Top),
+    ) {
         QuoteCard(
             quote = quoteText,
             loading = quoteLoading,

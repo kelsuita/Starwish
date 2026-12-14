@@ -105,13 +105,17 @@ internal fun LazyGridScope.homePageItems(
         }
     }
     if (quoteShown) {
+        // fullWidthItem carries no item animation of its own; the wrapper fades the card in and
+        // out and lets the list below settle, the same motion the wish cards use.
         fullWidthItem(key = "home_quote") {
-            QuoteCard(quoteText, quoteLoading, quoteError, onRefreshQuote, interactive = quoteTapToRefresh,
-                bold = boldQuote, style = quoteStyle, author = quoteAuthor, source = quoteSource,
-                translation = quoteTranslation,
-                onLongClick = if (quoteText != null && !quoteLoading && !quoteError && onQuoteLongClick != null) {
-                    { onQuoteLongClick(SentenceQuote(quoteText, quoteAuthor, quoteSource, quoteTranslation)) }
-                } else null)
+            StandaloneCardItem {
+                QuoteCard(quoteText, quoteLoading, quoteError, onRefreshQuote, interactive = quoteTapToRefresh,
+                    bold = boldQuote, style = quoteStyle, author = quoteAuthor, source = quoteSource,
+                    translation = quoteTranslation,
+                    onLongClick = if (quoteText != null && !quoteLoading && !quoteError && onQuoteLongClick != null) {
+                        { onQuoteLongClick(SentenceQuote(quoteText, quoteAuthor, quoteSource, quoteTranslation)) }
+                    } else null)
+            }
         }
     }
     if (captureStatusShown) fullWidthItem { captureStatus() }
