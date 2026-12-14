@@ -159,6 +159,10 @@ internal fun LazyGridScope.homePageItems(
         // top of the title's own 8dp bottom inset and read as a hole above the filter row.
         Column(Modifier.tightenSectionGap()) {
             goalHeader()
+            // TagFilterRow draws nothing for an empty list; hold the last chips so the exit
+            // shrinks the real row instead of collapsing in one frame.
+            var lastFilterTags by remember { mutableStateOf(allTags) }
+            if (allTags.isNotEmpty()) lastFilterTags = allTags
             AnimatedVisibility(
                 visible = allTags.isNotEmpty(),
                 enter = fadeIn() + expandVertically(expandFrom = Alignment.Top),
@@ -167,7 +171,7 @@ internal fun LazyGridScope.homePageItems(
                 // 8dp bottom inset so the net chip-to-card gap matches the title-to-card rhythm:
                 // 12dp grid spacing − 12dp tightenSectionGap + 8dp = 8dp.
                 TagFilterRow(
-                    tags = allTags, selected = selectedTag, onSelect = onSelectTag,
+                    tags = lastFilterTags, selected = selectedTag, onSelect = onSelectTag,
                     modifier = Modifier.padding(bottom = 8.dp),
                 )
             }

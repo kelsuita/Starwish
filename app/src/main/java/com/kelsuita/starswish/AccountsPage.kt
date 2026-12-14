@@ -169,12 +169,16 @@ internal fun LazyGridScope.accountPageItems(
         // net chip-to-card gap at 8dp once the grid's 12dp spacing meets tightenSectionGap's -12dp.
         Column(Modifier.tightenSectionGap()) {
             accountHeader()
+            // TagFilterRow draws nothing for an empty list; hold the last chips so the exit
+            // shrinks the real row instead of collapsing in one frame.
+            var lastFilterTags by remember { mutableStateOf(allTags) }
+            if (allTags.isNotEmpty()) lastFilterTags = allTags
             AnimatedVisibility(
                 visible = allTags.isNotEmpty(),
                 enter = fadeIn() + expandVertically(expandFrom = Alignment.Top),
                 exit = fadeOut() + shrinkVertically(shrinkTowards = Alignment.Top),
             ) {
-                TagFilterRow(tags = allTags, selected = selectedTag, onSelect = onSelectTag,
+                TagFilterRow(tags = lastFilterTags, selected = selectedTag, onSelect = onSelectTag,
                     modifier = Modifier.padding(bottom = 8.dp))
             }
         }
