@@ -48,6 +48,7 @@ import com.kelsuita.starswish.ui.AppCardRadius
 import com.kelsuita.starswish.ui.AppDialog
 import com.kelsuita.starswish.ui.CardSection
 import com.kelsuita.starswish.ui.DialogAction
+import com.kelsuita.starswish.ui.DialogHost
 import com.kelsuita.starswish.ui.FieldError
 import com.kelsuita.starswish.ui.Note
 import com.kelsuita.starswish.ui.Panel
@@ -178,12 +179,16 @@ internal fun ColumnScope.AppLockSettingsPage(
         }
     }
 
-    if (pinDialog) {
+    // DialogHost keeps the panel composed while Miuix plays its exit spring; removing it with a
+    // bare `if` used to cut the hide animation off and snap the sheet away.
+    DialogHost(pinDialog) { finished ->
         AppPinDialog(
+            show = pinDialog,
             onDismiss = {
                 pinDialog = false
                 enablePending = false
             },
+            onDismissFinished = finished,
             onSave = { pin ->
                 onSavePin(pin)
                 pinDialog = false
@@ -206,7 +211,12 @@ private val PinMask = OutputTransformation {
  * cannot get out of sync with the first one, and the same dialog serves setting and changing.
  */
 @Composable
-private fun AppPinDialog(onDismiss: () -> Unit, onSave: (String) -> Unit) {
+private fun AppPinDialog(
+    show: Boolean,
+    onDismiss: () -> Unit,
+    onDismissFinished: () -> Unit,
+    onSave: (String) -> Unit,
+) {
     val first = remember { TextFieldState("") }
     val second = remember { TextFieldState("") }
     var error by remember { mutableStateOf("") }
@@ -222,10 +232,10 @@ private fun AppPinDialog(onDismiss: () -> Unit, onSave: (String) -> Unit) {
     }
 
     AppDialog(
-        show = true,
+        show = show,
         title = tr("app_lock.pin_title"),
         onDismiss = onDismiss,
-        onDismissFinished = {},
+        onDismissFinished = onDismissFinished,
         actions = {
             Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(12.dp)) {
                 DialogAction(text = tr("common.cancel"), onClick = onDismiss, modifier = Modifier.weight(1f))
