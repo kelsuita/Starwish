@@ -79,7 +79,7 @@ internal class WebDavBackupService(private val store: SavingsStore) {
 
     /** Automatic backup: uses the encryption password from the WebDAV settings when set. */
     suspend fun backupAutomatic(now: Long = System.currentTimeMillis()): WebDavBackup =
-        backup(now = now, password = storedSecretOrNull(), options = store.backupOptions())
+        backup(now = now, password = automaticSecret(), options = store.backupOptions())
 
     suspend fun list(): List<WebDavBackup> = withContext(Dispatchers.IO) {
         requireConfigured()
@@ -169,6 +169,14 @@ internal class WebDavBackupService(private val store: SavingsStore) {
     private suspend fun client(): WebDavClient = withContext(Dispatchers.IO) {
         val password = WebDavSettings.decryptPassword(store.encryptedWebDavBackupPassword())
         WebDavClient(store.webDavBackupUrl(), store.webDavBackupAccount(), password)
+    }
+
+    private fun automaticSecret(): String? {
+        val encrypted = store.encryptedWebDavBackupSecret()
+        if (encrypted.isBlank()) return null
+        return runCatching { WebDavSettings.decryptPassword(encrypted) }
+            .getOrNull()?.takeIf { it.isNotEmpty() }
+            ?: throw SyncError("backup.webdav_secret_missing")
     }
 
     private fun storedSecretOrNull(): String? {
