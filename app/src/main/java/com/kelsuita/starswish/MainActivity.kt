@@ -1,7 +1,6 @@
 package com.kelsuita.starswish
 
 import com.kelsuita.starswish.data.withMonet
-
 import android.annotation.SuppressLint
 import android.app.KeyguardManager
 import android.content.BroadcastReceiver
@@ -60,6 +59,8 @@ import com.kelsuita.starswish.ui.LocalCmfPalette
 import com.kelsuita.starswish.ui.LocalQuoteFont
 import com.kelsuita.starswish.ui.LocalStockPalette
 import com.kelsuita.starswish.ui.withFontFamily
+import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.withContext
 import org.json.JSONObject
 import top.yukonga.miuix.kmp.theme.ColorSchemeMode
 import top.yukonga.miuix.kmp.theme.LocalContentColor
@@ -106,6 +107,7 @@ class MainActivity : ComponentActivity() {
             val settings = store.appLockSettings()
             if (!settings.enabled || !settings.lockOnScreenOff) return
             store.clearAppLockPersistedUnlock()
+            lockSettings = settings
             appLocked = true
             pausedAt = 0L
         }
@@ -180,8 +182,12 @@ class MainActivity : ComponentActivity() {
                 // unlocked state and neither the reboot switch nor the timeout has expired.
                 val persisted = settings.persistUnlocked && store.appLockPersistedUnlock()
                 val nowElapsed = android.os.SystemClock.elapsedRealtime()
-                val rebooted = persisted && settings.lockAfterReboot &&
-                    store.appLockPersistElapsedAt() > nowElapsed
+                val rebooted = persisted && settings.lockAfterReboot && AppLock.rebootedSinceUnlock(
+                    storedBootCount = store.appLockPersistBootCount(),
+                    currentBootCount = currentBootCount(),
+                    storedElapsedMs = store.appLockPersistElapsedAt(),
+                    currentElapsedMs = nowElapsed,
+                )
                 val backgroundAt = store.appLockBackgroundAt()
                 val awayTooLong = persisted && backgroundAt > 0L && AppLock.shouldLock(
                     enabled = true,
@@ -324,7 +330,9 @@ class MainActivity : ComponentActivity() {
             // screenshots off. Screenshot protection is independent of whether the App lock is
             // enabled. With screenshots allowed, only the recents thumbnail is hidden while the
             // lock is enabled (API 33+), so sharing a screenshot of a wish keeps working.
-            val captureSettings = remember(revision) { store.appLockSettings() }
+            val captureSettings = remember(revision, appLocked) {
+                store.appLockSettings().also { lockSettings = it }
+            }
             SideEffect {
                 val blockCapture = appLocked || !captureSettings.allowScreenshots
                 if (blockCapture) {
@@ -387,6 +395,7 @@ class MainActivity : ComponentActivity() {
                         pendingNotice, { pendingNotice = null }, appLocked, {
                             val s = SavingsStore(this@MainActivity)
                             s.clearAppLockPersistedUnlock()
+                            lockSettings = s.appLockSettings()
                             pausedAt = 0L
                             appLocked = true
                         })
@@ -398,35 +407,48 @@ class MainActivity : ComponentActivity() {
                         exit = fadeOut(tween(260)),
                     ) {
                         AppLockGate(
-                            settings = lockSettings,
+                            settings = captureSettings,
                             deviceSecure = deviceSecure,
                             interactive = appLocked,
                             onVerifyPin = { pin -> store.verifyAppLockPin(pin) },
                             pinRetryAfterMillis = { store.appLockPinRetryAfterMillis() },
                             pinFailedAttempts = { store.appLockPinFailedAttempts() },
                             biometricAllowed = {
-                                lockSettings.biometricEnabled &&
+                                captureSettings.biometricEnabled &&
                                     !AppLock.biometricExpired(
-                                        store.appLockBiometricLastAt(),
+                                        store.appLockPinLastUnlockAt(),
                                         System.currentTimeMillis(),
-                                        lockSettings.biometricTimeoutSeconds,
+                                        captureSettings.biometricTimeoutSeconds,
                                     )
                             },
-                            onUnlocked = { usedBiometric ->
-                                if (usedBiometric) {
-                                    store.markAppLockBiometricUnlocked()
-                                } else {
-                                    store.clearAppLockBiometricUnlock()
-                                }
-                                store.markAppLockUnlocked()
+                            onUnlocked = { _ ->
+                                // PIN verification already stamped app_lock_pin_last_at in
+                                // verifyAppLockPin; biometric unlocks must not push that anchor forward.
+                                store.markAppLockUnlocked(currentBootCount())
                                 appLocked = false
                                 pausedAt = 0L
+                                revision++
                             },
                             onResetPin = { pin ->
-                                store.setAppLockPin(pin)
-                                store.markAppLockUnlocked()
-                                appLocked = false
-                                pausedAt = 0L
+                                val bootCount = currentBootCount()
+                                val saved = withContext(Dispatchers.Default) {
+                                    val digest = store.computeAppLockPinDigest(pin)
+                                    withContext(Dispatchers.IO) {
+                                        store.saveAppLockPinDigest(
+                                            digest = digest,
+                                            length = pin.length,
+                                            enableLock = true,
+                                            bootCount = bootCount,
+                                        )
+                                    }
+                                }
+                                if (saved) {
+                                    lockSettings = store.appLockSettings()
+                                    appLocked = false
+                                    pausedAt = 0L
+                                    revision++
+                                }
+                                saved
                             },
                             onExit = { finish() },
                         )
@@ -436,6 +458,9 @@ class MainActivity : ComponentActivity() {
             }
         }
     }
+    private fun currentBootCount(): Int =
+        runCatching { Settings.Global.getInt(contentResolver, Settings.Global.BOOT_COUNT, -1) }.getOrDefault(-1)
+
     private fun isReaderEnabled(): Boolean {
         val enabled = Settings.Secure.getString(contentResolver, Settings.Secure.ENABLED_ACCESSIBILITY_SERVICES).orEmpty()
         val component = ComponentName(this, XiaoxingAccessibilityService::class.java)

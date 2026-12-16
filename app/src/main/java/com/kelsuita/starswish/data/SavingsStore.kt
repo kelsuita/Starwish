@@ -439,16 +439,37 @@ class SavingsStore(context: Context) {
         )
     }
 
-    fun setAppLockEnabled(enabled: Boolean) {
+    fun setAppLockEnabled(
+        enabled: Boolean,
+        bootCount: Int = -1,
+        markPinVerified: Boolean = false,
+    ): Boolean = synchronized(StoreLock) {
+        if (enabled && prefs.getString("app_lock_pin", "").isNullOrBlank()) return@synchronized false
         val editor = prefs.edit().putBoolean("app_lock_enabled", enabled)
-        if (!enabled) {
-            editor.remove("app_lock_unlocked_persist")
-                .remove("app_lock_persist_elapsed")
-                .remove("app_lock_background_at")
+        if (markPinVerified) {
+            editor.putLong("app_lock_pin_last_at", System.currentTimeMillis())
+        }
+        if (enabled) {
+            editor.remove("app_lock_background_at")
                 // The old device-credential method is gone; drop the obsolete choice.
                 .remove("app_lock_mode")
+            if (prefs.getBoolean("app_lock_persist", false)) {
+                editor.putBoolean("app_lock_unlocked_persist", true)
+                    .putLong("app_lock_persist_elapsed", SystemClock.elapsedRealtime())
+                    .putInt("app_lock_persist_boot_count", bootCount)
+            } else {
+                editor.remove("app_lock_unlocked_persist")
+                    .remove("app_lock_persist_elapsed")
+                    .remove("app_lock_persist_boot_count")
+            }
+        } else {
+            editor.remove("app_lock_unlocked_persist")
+                .remove("app_lock_persist_elapsed")
+                .remove("app_lock_persist_boot_count")
+                .remove("app_lock_background_at")
+                .remove("app_lock_mode")
         }
-        editor.apply()
+        editor.commit()
     }
 
     fun setAppLockAutoLockSeconds(seconds: Int) {
@@ -466,7 +487,9 @@ class SavingsStore(context: Context) {
     fun setAppLockPersistUnlocked(persist: Boolean) {
         val editor = prefs.edit().putBoolean("app_lock_persist", persist)
         if (!persist) {
-            editor.remove("app_lock_unlocked_persist").remove("app_lock_persist_elapsed")
+            editor.remove("app_lock_unlocked_persist")
+                .remove("app_lock_persist_elapsed")
+                .remove("app_lock_persist_boot_count")
         }
         editor.apply()
     }
@@ -502,6 +525,9 @@ class SavingsStore(context: Context) {
     /** Elapsed-realtime stamp from the last persisted unlock; a smaller clock means a reboot. */
     fun appLockPersistElapsedAt(): Long = prefs.getLong("app_lock_persist_elapsed", 0L)
 
+    /** Recorded `Settings.Global.BOOT_COUNT` from the last persisted unlock, or -1 if unknown. */
+    fun appLockPersistBootCount(): Int = prefs.getInt("app_lock_persist_boot_count", -1)
+
     /** Wall-clock time the app was last sent to the background while unlocked. */
     fun appLockBackgroundAt(): Long = prefs.getLong("app_lock_background_at", 0L)
 
@@ -509,13 +535,16 @@ class SavingsStore(context: Context) {
      * Records a successful unlock. Only when `persistUnlocked` is on does the unlocked state
      * survive process death; otherwise the flag is cleared so the next cold start locks again.
      */
-    fun markAppLockUnlocked() {
+    fun markAppLockUnlocked(bootCount: Int = -1) {
         val editor = prefs.edit().remove("app_lock_background_at")
         if (prefs.getBoolean("app_lock_persist", false)) {
             editor.putBoolean("app_lock_unlocked_persist", true)
                 .putLong("app_lock_persist_elapsed", SystemClock.elapsedRealtime())
+                .putInt("app_lock_persist_boot_count", bootCount)
         } else {
-            editor.remove("app_lock_unlocked_persist").remove("app_lock_persist_elapsed")
+            editor.remove("app_lock_unlocked_persist")
+                .remove("app_lock_persist_elapsed")
+                .remove("app_lock_persist_boot_count")
         }
         editor.apply()
     }
@@ -528,35 +557,69 @@ class SavingsStore(context: Context) {
         prefs.edit()
             .remove("app_lock_unlocked_persist")
             .remove("app_lock_persist_elapsed")
+            .remove("app_lock_persist_boot_count")
             .remove("app_lock_background_at")
             .apply()
     }
 
-    /** Last successful biometric unlock, used by the "require PIN after" timeout. */
-    fun appLockBiometricLastAt(): Long = prefs.getLong("app_lock_biometric_last", 0L)
+    /** Last time the user entered the PIN successfully, used by the biometric timeout. */
+    fun appLockPinLastUnlockAt(): Long = prefs.getLong("app_lock_pin_last_at", 0L)
 
-    fun markAppLockBiometricUnlocked(at: Long = System.currentTimeMillis()) {
-        prefs.edit().putLong("app_lock_biometric_last", at).apply()
+    fun markAppLockPinUnlocked(at: Long = System.currentTimeMillis()) {
+        prefs.edit().putLong("app_lock_pin_last_at", at).apply()
     }
 
-    /** A PIN unlock resets the biometric timeout so biometrics is available again. */
-    fun clearAppLockBiometricUnlock() {
-        prefs.edit().remove("app_lock_biometric_last").apply()
+    /**
+     * Computes a PBKDF2-HMAC-SHA256 digest for [pin] on the caller's thread so dialogs can keep
+     * the 120,000-iteration derivation off the main thread before calling [saveAppLockPinDigest].
+     */
+    fun computeAppLockPinDigest(pin: String): String {
+        require(AppLock.normalizeNewPin(pin) != null)
+        return AppLock.hashPin(pin, pepper = PinPepper.get())
+    }
+
+    /**
+     * Atomically commits a precomputed PIN digest and optionally enables the lock in one
+     * synchronous preference commit.
+     */
+    fun saveAppLockPinDigest(
+        digest: String,
+        length: Int,
+        enableLock: Boolean = false,
+        bootCount: Int = -1,
+        now: Long = System.currentTimeMillis(),
+    ): Boolean = synchronized(StoreLock) {
+        require(digest.isNotBlank() && length == AppLock.NEW_PIN_LENGTH)
+        val editor = prefs.edit()
+            .putString("app_lock_pin", digest)
+            .putInt("app_lock_pin_length", length)
+            .putLong("app_lock_pin_last_at", now)
+            .remove("app_lock_pin_fails")
+            .remove("app_lock_pin_locked_until")
+            .remove("app_lock_biometric_last")
+        if (enableLock) {
+            editor.putBoolean("app_lock_enabled", true)
+                .remove("app_lock_background_at")
+                .remove("app_lock_mode")
+            if (prefs.getBoolean("app_lock_persist", false)) {
+                editor.putBoolean("app_lock_unlocked_persist", true)
+                    .putLong("app_lock_persist_elapsed", SystemClock.elapsedRealtime())
+                    .putInt("app_lock_persist_boot_count", bootCount)
+            } else {
+                editor.remove("app_lock_unlocked_persist")
+                    .remove("app_lock_persist_elapsed")
+                    .remove("app_lock_persist_boot_count")
+            }
+        }
+        editor.commit()
     }
 
     /**
      * Stores a digest for [pin]; the caller must validate it with [AppLock.normalizeNewPin] first.
      * New PINs are peppered with the device-bound Keystore secret when one is available.
      */
-    fun setAppLockPin(pin: String) {
-        require(AppLock.normalizeNewPin(pin) != null)
-        prefs.edit()
-            .putString("app_lock_pin", AppLock.hashPin(pin, pepper = PinPepper.get()))
-            .putInt("app_lock_pin_length", pin.length)
-            .remove("app_lock_pin_fails").remove("app_lock_pin_locked_until")
-            .remove("app_lock_biometric_last")
-            .apply()
-    }
+    fun setAppLockPin(pin: String): Boolean =
+        saveAppLockPinDigest(computeAppLockPinDigest(pin), pin.length)
 
     /**
      * Verifies [pin] against the stored digest, upgrading a legacy unpeppered digest to the
@@ -582,6 +645,7 @@ class SavingsStore(context: Context) {
         val ok = verifyStoredPin(pin)
         if (ok) {
             prefs.edit().remove("app_lock_pin_fails").remove("app_lock_pin_locked_until")
+                .putLong("app_lock_pin_last_at", now)
                 .remove("app_lock_biometric_last").apply()
         } else {
             val fails = prefs.getInt("app_lock_pin_fails", 0) + 1
@@ -610,13 +674,14 @@ class SavingsStore(context: Context) {
      * Forgetting the PIN also switches the lock off: a lock without a PIN would only produce a
      * lock screen nobody can pass.
      */
-    fun clearAppLockPin() {
+    fun clearAppLockPin(): Boolean = synchronized(StoreLock) {
         prefs.edit().remove("app_lock_pin").remove("app_lock_pin_length")
             .remove("app_lock_pin_fails").remove("app_lock_pin_locked_until")
-            .remove("app_lock_biometric_last")
+            .remove("app_lock_pin_last_at").remove("app_lock_biometric_last")
             .remove("app_lock_unlocked_persist").remove("app_lock_persist_elapsed")
+            .remove("app_lock_persist_boot_count")
             .remove("app_lock_background_at").remove("app_lock_mode")
-            .putBoolean("app_lock_enabled", false).apply()
+            .putBoolean("app_lock_enabled", false).commit()
     }
 
     /** Raw stored PIN digest; only ever written to an encrypted-by-choice backup archive. */

@@ -129,15 +129,33 @@ object AppLock {
         if (value in BiometricTimeoutChoices) value else DEFAULT_BIOMETRIC_TIMEOUT_SECONDS
 
     /**
-     * Whether the last biometric unlock is too old and the PIN must be entered again.
-     * A negative timeout means never; 0 requires the PIN after every biometric unlock; a missing
-     * timestamp (PIN was used last, or never unlocked) allows biometrics again.
+     * Whether too much time has passed since the last PIN verification and the PIN must be entered
+     * again before biometrics can unlock.
+     *
+     * A negative timeout means never; 0 requires the PIN every time; a missing or future timestamp
+     * requires the PIN once so the timeout always has an anchor.
      */
-    fun biometricExpired(lastBiometricUnlockAt: Long, now: Long, timeoutSeconds: Long): Boolean {
+    fun biometricExpired(lastPinUnlockAt: Long, now: Long, timeoutSeconds: Long): Boolean {
         if (timeoutSeconds < 0L) return false
         if (timeoutSeconds == 0L) return true
-        if (lastBiometricUnlockAt <= 0L) return false
-        return now - lastBiometricUnlockAt >= timeoutSeconds * 1_000L
+        if (lastPinUnlockAt <= 0L || now < lastPinUnlockAt) return true
+        return now - lastPinUnlockAt >= timeoutSeconds * 1_000L
+    }
+
+    /**
+     * Whether the device rebooted since the last persisted unlock, comparing both `BOOT_COUNT`
+     * and `elapsedRealtime` so a device running longer after reboot than before still locks.
+     */
+    fun rebootedSinceUnlock(
+        storedBootCount: Int,
+        currentBootCount: Int,
+        storedElapsedMs: Long,
+        currentElapsedMs: Long,
+    ): Boolean {
+        if (storedBootCount < 0 || currentBootCount < 0 || storedBootCount != currentBootCount) {
+            return true
+        }
+        return storedElapsedMs <= 0L || currentElapsedMs < storedElapsedMs
     }
 
     private const val VERSION_LEGACY = "v1"
@@ -147,18 +165,20 @@ object AppLock {
     private const val KEY_BITS = 256
     private const val HMAC = "HmacSHA256"
 
+    fun isAsciiDigit(ch: Char): Boolean = ch in '0'..'9'
+
     /**
-     * Returns the digits of a valid PIN, or null when the input is not 4–6 digits. Non-digits are
-     * rejected rather than stripped so a pasted number with spaces cannot silently change.
+     * Returns the digits of a valid PIN, or null when the input is not 4–6 ASCII digits. Non-digits
+     * are rejected rather than stripped so a pasted number with spaces cannot silently change.
      * Used for verifying an existing PIN: builds before the six-digit rule stored four and five
      * digit PINs, and those must keep working.
      */
     fun normalizePin(pin: String): String? =
-        pin.takeIf { it.length in MIN_PIN_LENGTH..MAX_PIN_LENGTH && it.all(Char::isDigit) }
+        pin.takeIf { it.length in MIN_PIN_LENGTH..MAX_PIN_LENGTH && it.all(::isAsciiDigit) }
 
-    /** Returns the digits of a PIN being set; a new PIN must be exactly [NEW_PIN_LENGTH] digits. */
+    /** Returns the digits of a PIN being set; a new PIN must be exactly [NEW_PIN_LENGTH] ASCII digits. */
     fun normalizeNewPin(pin: String): String? =
-        pin.takeIf { it.length == NEW_PIN_LENGTH && it.all(Char::isDigit) }
+        pin.takeIf { it.length == NEW_PIN_LENGTH && it.all(::isAsciiDigit) }
 
     /**
      * `v1$iterations$salt$hash`, or `v2$iterations$salt$pepperedHash` when a device-bound

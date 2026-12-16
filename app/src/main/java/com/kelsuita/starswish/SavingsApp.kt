@@ -2078,33 +2078,76 @@ internal fun SavingsApp(
                         )
                     }
                 }
-                21 -> AppLockSettingsPage(
-                    settings = appLockSettings,
-                    biometricAvailable = com.kelsuita.starswish.data.Biometrics.isAvailable(context),
-                    onEnabledChange = { enabled -> mutate { store.setAppLockEnabled(enabled) } },
-                    onAutoLockChange = { seconds -> mutate { store.setAppLockAutoLockSeconds(seconds) } },
-                    onLockOnScreenOffChange = { lock -> mutate { store.setAppLockLockOnScreenOff(lock) } },
-                    onPersistUnlockedChange = { persist ->
-                        mutate {
-                            store.setAppLockPersistUnlocked(persist)
-                            if (persist && appLockSettings.enabled) store.markAppLockUnlocked()
-                        }
-                    },
-                    onLockAfterRebootChange = { lock -> mutate { store.setAppLockLockAfterReboot(lock) } },
-                    onBiometricEnabledChange = { enabled -> mutate { store.setAppLockBiometricEnabled(enabled) } },
-                    onBiometricRequireConfirmationChange = { require ->
-                        mutate { store.setAppLockBiometricRequireConfirmation(require) }
-                    },
-                    onBiometricTimeoutChange = { seconds -> mutate { store.setAppLockBiometricTimeoutSeconds(seconds) } },
-                    onAutoUnlockBiometricChange = { enabled ->
-                        mutate { store.setAppLockAutoUnlockBiometric(enabled) }
-                    },
-                    onSavePin = { pin -> mutate { store.setAppLockPin(pin) } },
-                    onClearPin = { mutate { store.clearAppLockPin() } },
-                    onCheckPin = { pin -> store.checkAppLockPin(pin) },
-                    onLockNow = onLockNow,
-                    onOpenBackup = { navigate(5) },
-                )
+                21 -> {
+                    val bootCount = {
+                        runCatching {
+                            android.provider.Settings.Global.getInt(
+                                context.contentResolver,
+                                android.provider.Settings.Global.BOOT_COUNT,
+                                -1,
+                            )
+                        }.getOrDefault(-1)
+                    }
+                    AppLockSettingsPage(
+                        settings = appLockSettings,
+                        biometricAvailable = com.kelsuita.starswish.data.Biometrics.isAvailable(context),
+                        onEnabledChange = { enabled, pinVerified ->
+                            mutate {
+                                check(
+                                    store.setAppLockEnabled(
+                                        enabled = enabled,
+                                        bootCount = bootCount(),
+                                        markPinVerified = pinVerified,
+                                    ),
+                                ) { tr("app_lock.save_failed") }
+                            }
+                        },
+                        onAutoLockChange = { seconds -> mutate { store.setAppLockAutoLockSeconds(seconds) } },
+                        onLockOnScreenOffChange = { lock -> mutate { store.setAppLockLockOnScreenOff(lock) } },
+                        onPersistUnlockedChange = { persist ->
+                            mutate {
+                                store.setAppLockPersistUnlocked(persist)
+                                if (persist && store.appLockSettings().enabled) store.markAppLockUnlocked(bootCount())
+                            }
+                        },
+                        onLockAfterRebootChange = { lock -> mutate { store.setAppLockLockAfterReboot(lock) } },
+                        onBiometricEnabledChange = { enabled -> mutate { store.setAppLockBiometricEnabled(enabled) } },
+                        onBiometricRequireConfirmationChange = { require ->
+                            mutate { store.setAppLockBiometricRequireConfirmation(require) }
+                        },
+                        onBiometricTimeoutChange = { seconds -> mutate { store.setAppLockBiometricTimeoutSeconds(seconds) } },
+                        onAutoUnlockBiometricChange = { enabled ->
+                            mutate { store.setAppLockAutoUnlockBiometric(enabled) }
+                        },
+                        onSavePin = { pin, enableLock ->
+                            val currentBootCount = bootCount()
+                            val saved = runCatching {
+                                withContext(Dispatchers.Default) {
+                                    val digest = store.computeAppLockPinDigest(pin)
+                                    withContext(Dispatchers.IO) {
+                                        store.saveAppLockPinDigest(
+                                            digest = digest,
+                                            length = pin.length,
+                                            enableLock = enableLock,
+                                            bootCount = currentBootCount,
+                                        )
+                                    }
+                                }
+                            }.getOrElse { error ->
+                                if (error is CancellationException) throw error
+                                false
+                            }
+                            if (saved) refresh()
+                            saved
+                        },
+                        onClearPin = {
+                            mutate { check(store.clearAppLockPin()) { tr("app_lock.save_failed") } }
+                        },
+                        onCheckPin = { pin -> store.checkAppLockPin(pin) },
+                        onLockNow = onLockNow,
+                        onOpenBackup = { navigate(5) },
+                    )
+                }
                 12 -> NavigationSettingsPage(
                     appearance = appearance,
                     navItems = navItems,

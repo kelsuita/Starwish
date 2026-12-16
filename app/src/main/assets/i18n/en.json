@@ -900,5 +900,7 @@
   "backup.quick_sync_conflict_summary": "The latest cloud backup was created at %s and is newer than the local data.",
   "backup.quick_sync_conflict_detail": "Restoring replaces all accounts, goals and settings with the cloud backup (you can export local data first). Discarding uploads the local data to overwrite the cloud backup.",
   "backup.quick_sync_discarded": "Local data uploaded to overwrite the cloud backup",
-  "theme.custom_seed_only": "Derive the Miuix palette from a chosen key color (wallpaper extraction requires Android 12+)"
+  "theme.custom_seed_only": "Derive the Miuix palette from a chosen key color (wallpaper extraction requires Android 12+)",
+  "app_lock.enable_confirm_message": "Enter your current Starwish PIN to turn app lock back on.",
+  "app_lock.save_failed": "Could not save app lock settings. Try again."
 }

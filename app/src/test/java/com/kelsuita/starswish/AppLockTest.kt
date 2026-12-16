@@ -19,7 +19,7 @@ class AppLockTest {
     }
 
     @Test
-    fun `normalizePin accepts only four to six digits`() {
+    fun `normalizePin and normalizeNewPin accept only ascii digits`() {
         assertEquals("1234", AppLock.normalizePin("1234"))
         assertEquals("123456", AppLock.normalizePin("123456"))
         assertNull(AppLock.normalizePin("123"))
@@ -27,6 +27,11 @@ class AppLockTest {
         assertNull(AppLock.normalizePin("12a4"))
         assertNull(AppLock.normalizePin(" 1234"))
         assertNull(AppLock.normalizePin(""))
+        assertNull(AppLock.normalizePin("１２３４"))
+        assertNull(AppLock.normalizePin("１２３４５６"))
+        assertNull(AppLock.normalizePin("١٢٣٤٥٦"))
+        assertNull(AppLock.normalizeNewPin("１２３４５６"))
+        assertNull(AppLock.normalizeNewPin("١٢٣٤٥٦"))
     }
 
     @Test
@@ -96,13 +101,25 @@ class AppLockTest {
     }
 
     @Test
-    fun `biometric timeout follows keyguard tiers and hides expired shortcuts`() {
+    fun `biometric timeout tracks elapsed time from last pin unlock`() {
         assertEquals(AppLock.DEFAULT_BIOMETRIC_TIMEOUT_SECONDS, AppLock.normalizeBiometricTimeoutSeconds(12345))
-        assertFalse(AppLock.biometricExpired(0L, 10_000_000L, AppLock.DEFAULT_BIOMETRIC_TIMEOUT_SECONDS))
+        assertTrue(AppLock.biometricExpired(0L, 10_000_000L, AppLock.DEFAULT_BIOMETRIC_TIMEOUT_SECONDS))
+        assertTrue(AppLock.biometricExpired(5_000L, 4_000L, AppLock.DEFAULT_BIOMETRIC_TIMEOUT_SECONDS))
+        assertFalse(AppLock.biometricExpired(0L, 2_000L, AppLock.BIOMETRIC_NEVER))
         assertFalse(AppLock.biometricExpired(1_000L, 2_000L, AppLock.BIOMETRIC_NEVER))
         assertTrue(AppLock.biometricExpired(1_000L, 2_000L, 0L))
-        assertFalse(AppLock.biometricExpired(1_000L, 2_000L, 8L * 3600))
+        assertFalse(AppLock.biometricExpired(1_000L, 1_000L + 8L * 3600 * 1000L - 1L, 8L * 3600))
         assertTrue(AppLock.biometricExpired(1_000L, 1_000L + 8L * 3600 * 1000L, 8L * 3600))
+    }
+
+    @Test
+    fun `reboot detection catches different boot counts even with higher uptime`() {
+        assertFalse(AppLock.rebootedSinceUnlock(storedBootCount = 3, currentBootCount = 3, storedElapsedMs = 10_000L, currentElapsedMs = 20_000L))
+        assertTrue(AppLock.rebootedSinceUnlock(storedBootCount = 3, currentBootCount = 4, storedElapsedMs = 10_000L, currentElapsedMs = 20_000L))
+        assertTrue(AppLock.rebootedSinceUnlock(storedBootCount = -1, currentBootCount = 4, storedElapsedMs = 10_000L, currentElapsedMs = 20_000L))
+        assertTrue(AppLock.rebootedSinceUnlock(storedBootCount = 4, currentBootCount = -1, storedElapsedMs = 10_000L, currentElapsedMs = 20_000L))
+        assertTrue(AppLock.rebootedSinceUnlock(storedBootCount = 3, currentBootCount = 3, storedElapsedMs = 20_000L, currentElapsedMs = 10_000L))
+        assertTrue(AppLock.rebootedSinceUnlock(storedBootCount = 3, currentBootCount = 3, storedElapsedMs = 0L, currentElapsedMs = 10_000L))
     }
 
     @Test

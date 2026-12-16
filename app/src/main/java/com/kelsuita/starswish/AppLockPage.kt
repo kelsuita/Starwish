@@ -83,6 +83,7 @@ import com.kelsuita.starswish.ui.primaryButtonColors
 import com.kelsuita.starswish.ui.statusChipBackground
 import com.kelsuita.starswish.ui.statusChipContent
 import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.Job
 import kotlinx.coroutines.delay
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.withContext
@@ -114,7 +115,7 @@ import top.yukonga.miuix.kmp.theme.MiuixTheme
 internal fun ColumnScope.AppLockSettingsPage(
     settings: AppLockSettings,
     biometricAvailable: Boolean,
-    onEnabledChange: (Boolean) -> Unit,
+    onEnabledChange: (enabled: Boolean, pinVerified: Boolean) -> Boolean,
     onAutoLockChange: (Int) -> Unit,
     onLockOnScreenOffChange: (Boolean) -> Unit,
     onPersistUnlockedChange: (Boolean) -> Unit,
@@ -123,8 +124,8 @@ internal fun ColumnScope.AppLockSettingsPage(
     onBiometricRequireConfirmationChange: (Boolean) -> Unit,
     onBiometricTimeoutChange: (Long) -> Unit,
     onAutoUnlockBiometricChange: (Boolean) -> Unit,
-    onSavePin: (String) -> Unit,
-    onClearPin: () -> Unit,
+    onSavePin: suspend (pin: String, enableLock: Boolean) -> Boolean,
+    onClearPin: () -> Boolean,
     onCheckPin: (String) -> Boolean,
     onLockNow: () -> Unit,
     onOpenBackup: () -> Unit,
@@ -139,18 +140,21 @@ internal fun ColumnScope.AppLockSettingsPage(
     if (pinDialog) pinRequiresCurrent = settings.hasPin
     var clearPinVisible by remember { mutableStateOf(false) }
     var disableVisible by remember { mutableStateOf(false) }
+    var enableVisible by remember { mutableStateOf(false) }
     var autoLockVisible by remember { mutableStateOf(false) }
     var biometricTimeoutVisible by remember { mutableStateOf(false) }
     var autoUnlockVisible by remember { mutableStateOf(false) }
     val backdrop = LocalModalBackdrop.current
+    val latestSettings by rememberUpdatedState(settings)
 
     fun requestEnable(enabled: Boolean) {
         if (!enabled) {
             disableVisible = true
             return
         }
-        if (settings.hasPin) onEnabledChange(true)
-        else {
+        if (latestSettings.hasPin) {
+            enableVisible = true
+        } else {
             enablePending = true
             pinDialog = true
         }
@@ -428,8 +432,24 @@ internal fun ColumnScope.AppLockSettingsPage(
             onDismissFinished = finished,
             onVerifyPin = onCheckPin,
             onConfirm = {
-                onClearPin()
-                clearPinVisible = false
+                onClearPin().also { if (it) clearPinVisible = false }
+            },
+        )
+    }
+
+    DialogHost(enableVisible) { finished ->
+        AppLockConfirmDialog(
+            show = enableVisible,
+            title = tr("app_lock.title"),
+            message = tr("app_lock.enable_confirm_message"),
+            actionText = tr("common.confirm"),
+            requirePin = settings.hasPin,
+            role = GlassDialogButtonRole.Primary,
+            onDismiss = { enableVisible = false },
+            onDismissFinished = finished,
+            onVerifyPin = onCheckPin,
+            onConfirm = {
+                onEnabledChange(true, true).also { if (it) enableVisible = false }
             },
         )
     }
@@ -445,8 +465,7 @@ internal fun ColumnScope.AppLockSettingsPage(
             onDismissFinished = finished,
             onVerifyPin = onCheckPin,
             onConfirm = {
-                onEnabledChange(false)
-                disableVisible = false
+                onEnabledChange(false, false).also { if (it) disableVisible = false }
             },
         )
     }
@@ -462,12 +481,12 @@ internal fun ColumnScope.AppLockSettingsPage(
             onDismissFinished = finished,
             onVerifyCurrent = onCheckPin,
             onSave = { pin ->
-                onSavePin(pin)
-                pinDialog = false
-                if (enablePending) {
+                val saved = onSavePin(pin, enablePending)
+                if (saved) {
+                    pinDialog = false
                     enablePending = false
-                    onEnabledChange(true)
                 }
+                saved
             },
         )
     }
@@ -530,19 +549,25 @@ private fun AppPinDialog(
     onDismiss: () -> Unit,
     onDismissFinished: () -> Unit,
     onVerifyCurrent: (String) -> Boolean,
-    onSave: (String) -> Unit,
+    onSave: suspend (String) -> Boolean,
 ) {
     val current = remember { TextFieldState("") }
     val first = remember { TextFieldState("") }
     val second = remember { TextFieldState("") }
     var error by remember { mutableStateOf("") }
     var checking by remember { mutableStateOf(false) }
+    var activeJob by remember { mutableStateOf<Job?>(null) }
     val scope = rememberCoroutineScope()
     val currentFocus = remember { FocusRequester() }
     val firstFocus = remember { FocusRequester() }
     val secondFocus = remember { FocusRequester() }
     LaunchedEffect(show) {
-        if (!show) return@LaunchedEffect
+        if (!show) {
+            activeJob?.cancel()
+            activeJob = null
+            checking = false
+            return@LaunchedEffect
+        }
         current.setTextAndPlaceCursorAtEnd("")
         first.setTextAndPlaceCursorAtEnd("")
         second.setTextAndPlaceCursorAtEnd("")
@@ -563,23 +588,32 @@ private fun AppPinDialog(
             else -> ""
         }
         if (error.isNotEmpty() || pin == null) return
-        if (!requireCurrent) {
-            onSave(pin)
-            return
-        }
-        // The digest is deliberately slow; keep it off the main thread like the lock screen does.
+        // Verification and PBKDF2 hashing are deliberately slow; keep both off the main thread.
         checking = true
-        scope.launch {
-            val ok = withContext(Dispatchers.Default) { onVerifyCurrent(current.text.toString()) }
-            checking = false
-            if (ok) onSave(pin) else error = tr("app_lock.pin_current_wrong")
+        activeJob = scope.launch {
+            try {
+                if (requireCurrent) {
+                    val ok = withContext(Dispatchers.Default) { onVerifyCurrent(current.text.toString()) }
+                    if (!show) return@launch
+                    if (!ok) {
+                        error = tr("app_lock.pin_current_wrong")
+                        return@launch
+                    }
+                }
+                val saved = onSave(pin)
+                if (!show) return@launch
+                if (!saved) error = tr("app_lock.save_failed")
+            } finally {
+                checking = false
+                activeJob = null
+            }
         }
     }
 
     AppDialog(
         show = show,
         title = tr("app_lock.pin_title"),
-        onDismiss = onDismiss,
+        onDismiss = { if (!checking) onDismiss() },
         onDismissFinished = onDismissFinished,
         // Tight field stack above a wide gap before the buttons, so the three inputs read as one
         // group instead of drifting towards the actions.
@@ -587,7 +621,12 @@ private fun AppPinDialog(
         actionSpacing = 24.dp,
         actions = {
             Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(12.dp)) {
-                DialogAction(text = tr("common.cancel"), onClick = onDismiss, modifier = Modifier.weight(1f))
+                DialogAction(
+                    text = tr("common.cancel"),
+                    onClick = onDismiss,
+                    modifier = Modifier.weight(1f),
+                    enabled = !checking,
+                )
                 DialogAction(
                     text = tr("common.save"),
                     onClick = ::submit,
@@ -602,8 +641,7 @@ private fun AppPinDialog(
             GlassTextField(
                 state = current,
                 modifier = Modifier.focusRequester(currentFocus),
-                inputTransformation = InputTransformation.maxLengthTrim(AppLock.MAX_PIN_LENGTH)
-                    .thenInput { error = "" },
+                inputTransformation = pinInputTransformation { error = "" },
                 label = tr("app_lock.pin_current"),
                 lineLimits = TextFieldLineLimits.SingleLine,
                 keyboardOptions = KeyboardOptions(
@@ -618,8 +656,7 @@ private fun AppPinDialog(
         GlassTextField(
             state = first,
             modifier = Modifier.focusRequester(firstFocus),
-            inputTransformation = InputTransformation.maxLengthTrim(AppLock.MAX_PIN_LENGTH)
-                .thenInput { error = "" },
+            inputTransformation = pinInputTransformation { error = "" },
             label = tr("app_lock.pin_new"),
             lineLimits = TextFieldLineLimits.SingleLine,
             keyboardOptions = KeyboardOptions(
@@ -633,8 +670,7 @@ private fun AppPinDialog(
         GlassTextField(
             state = second,
             modifier = Modifier.focusRequester(secondFocus),
-            inputTransformation = InputTransformation.maxLengthTrim(AppLock.MAX_PIN_LENGTH)
-                .thenInput { error = "" },
+            inputTransformation = pinInputTransformation { error = "" },
             label = tr("app_lock.pin_confirm"),
             lineLimits = TextFieldLineLimits.SingleLine,
             keyboardOptions = KeyboardOptions(
@@ -651,13 +687,21 @@ private fun AppPinDialog(
     }
 }
 
+/** Rejects non-ASCII digits (such as full-width IME characters) so every entered digit works on the lock keypad. */
+private fun pinInputTransformation(onChanged: () -> Unit): InputTransformation =
+    InputTransformation.maxLengthTrim(AppLock.MAX_PIN_LENGTH)
+        .then {
+            if (!asCharSequence().all(AppLock::isAsciiDigit)) revertAllChanges()
+        }
+        .thenInput(onChanged)
+
 /** `then` on an InputTransformation without importing the compose helper at every call site. */
 private fun InputTransformation.thenInput(block: () -> Unit): InputTransformation = then { block() }
 
 /**
- * Confirms a change that can leave the app unprotected (turning the lock off, removing the PIN).
- * A Starwish PIN must be typed again, so an unlocked phone left on a table cannot be used to strip
- * the protection quietly.
+ * Confirms a change that alters lock protection (turning the lock on/off, removing the PIN).
+ * A Starwish PIN must be typed again, so an unlocked phone left on a table cannot be used to
+ * quietly change the protection.
  */
 @Composable
 private fun AppLockConfirmDialog(
@@ -666,21 +710,29 @@ private fun AppLockConfirmDialog(
     message: String,
     actionText: String,
     requirePin: Boolean,
+    role: GlassDialogButtonRole = GlassDialogButtonRole.Destructive,
     onDismiss: () -> Unit,
     onDismissFinished: () -> Unit,
     onVerifyPin: (String) -> Boolean,
-    onConfirm: () -> Unit,
+    onConfirm: () -> Boolean,
 ) {
     val pin = remember { TextFieldState("") }
     var error by remember { mutableStateOf("") }
     var checking by remember { mutableStateOf(false) }
+    var activeJob by remember { mutableStateOf<Job?>(null) }
     val scope = rememberCoroutineScope()
     val pinFocus = remember { FocusRequester() }
     LaunchedEffect(show) {
-        if (!show) return@LaunchedEffect
+        if (!show) {
+            activeJob?.cancel()
+            activeJob = null
+            checking = false
+            return@LaunchedEffect
+        }
         // Start every open empty: a cancelled attempt must not carry its digits into the next one.
         pin.setTextAndPlaceCursorAtEnd("")
         error = ""
+        checking = false
         if (!requirePin) return@LaunchedEffect
         withFrameNanos { }
         pinFocus.requestFocus()
@@ -689,7 +741,7 @@ private fun AppLockConfirmDialog(
     fun confirm() {
         if (checking) return
         if (!requirePin) {
-            onConfirm()
+            if (!onConfirm()) error = tr("app_lock.save_failed")
             return
         }
         val value = pin.text.toString()
@@ -698,12 +750,19 @@ private fun AppLockConfirmDialog(
             return
         }
         checking = true
-        scope.launch {
-            val ok = withContext(Dispatchers.Default) { onVerifyPin(value) }
-            checking = false
-            if (ok) onConfirm() else {
-                error = tr("app_lock.pin_current_wrong")
-                pin.setTextAndPlaceCursorAtEnd("")
+        activeJob = scope.launch {
+            try {
+                val ok = withContext(Dispatchers.Default) { onVerifyPin(value) }
+                if (!show) return@launch
+                if (ok) {
+                    if (!onConfirm()) error = tr("app_lock.save_failed")
+                } else {
+                    error = tr("app_lock.pin_current_wrong")
+                    pin.setTextAndPlaceCursorAtEnd("")
+                }
+            } finally {
+                checking = false
+                activeJob = null
             }
         }
     }
@@ -711,19 +770,24 @@ private fun AppLockConfirmDialog(
     AppDialog(
         show = show,
         title = title,
-        onDismiss = onDismiss,
+        onDismiss = { if (!checking) onDismiss() },
         onDismissFinished = onDismissFinished,
         contentSpacing = 12.dp,
         actionSpacing = 24.dp,
         actions = {
             Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(12.dp)) {
-                DialogAction(text = tr("common.cancel"), onClick = onDismiss, modifier = Modifier.weight(1f))
+                DialogAction(
+                    text = tr("common.cancel"),
+                    onClick = onDismiss,
+                    modifier = Modifier.weight(1f),
+                    enabled = !checking,
+                )
                 DialogAction(
                     text = actionText,
                     onClick = ::confirm,
                     modifier = Modifier.weight(1f),
                     enabled = !checking,
-                    role = GlassDialogButtonRole.Destructive,
+                    role = role,
                 )
             }
         },
@@ -733,8 +797,7 @@ private fun AppLockConfirmDialog(
             GlassTextField(
                 state = pin,
                 modifier = Modifier.focusRequester(pinFocus),
-                inputTransformation = InputTransformation.maxLengthTrim(AppLock.MAX_PIN_LENGTH)
-                    .thenInput { error = "" },
+                inputTransformation = pinInputTransformation { error = "" },
                 label = tr("app_lock.pin_current"),
                 lineLimits = TextFieldLineLimits.SingleLine,
                 keyboardOptions = KeyboardOptions(
@@ -767,7 +830,7 @@ internal fun AppLockGate(
     pinFailedAttempts: () -> Int,
     biometricAllowed: () -> Boolean,
     onUnlocked: (usedBiometric: Boolean) -> Unit,
-    onResetPin: (String) -> Unit,
+    onResetPin: suspend (String) -> Boolean,
     onExit: () -> Unit,
     /** False while the gate is fading out after a successful unlock. */
     interactive: Boolean = true,
@@ -1076,8 +1139,7 @@ internal fun AppLockGate(
             onDismissFinished = finished,
             onVerifyCurrent = { true },
             onSave = { pin ->
-                onResetPin(pin)
-                resetPinVisible = false
+                onResetPin(pin).also { if (it) resetPinVisible = false }
             },
         )
     }
