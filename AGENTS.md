@@ -21,6 +21,7 @@
 ## 3. 不可违反的约束
 
 - 未经确认不得 `reset --hard`、`clean -fd`、rebase 或丢弃未提交/未跟踪文件。工作区可能带有本机环境文件（`gradle.properties` 的本地增量、未跟踪的 `gradle/gradle-daemon-jvm.properties`）以及未跟踪的 `docs/` 草稿，不要当垃圾清理。
+- **本机 `gradle.properties` 的增量（如 `android.sync.suppressAgpWarnings=…`）保持本地、不提交**；`gradle/gradle-daemon-jvm.properties` 同理，是否入库由 owner 决定，默认不动。
 - 不重写已发布历史，不 force-push 公共分支。唯一例外：owner 明确要求替换同一个 release 时移动该 release 的 tag，且两个远端一起改。
 - 签名：`local.properties`、`keystore.properties`、`starswish-release.keystore` 被 gitignore 排除，不在 git 中。不要重新生成或替换签名 key；缺签名配置时产出的 unsigned APK 不能发布；缺失先问用户。发布包必须用同一把 key 签名，否则老用户无法覆盖升级。
   - Release 证书 SHA-256 指纹：`F3:18:14:49:65:BE:F2:89:B7:A2:57:43:82:63:EC:7A:4B:9D:CE:C9:A8:37:D2:BE:A3:04:FF:A5:7A:6F:7A:63`
@@ -46,6 +47,7 @@
 3. **先提交版本改动，再构建 release**（`.\gradlew.bat :app:testDebugUnitTest :app:assembleRelease --offline`）。`BuildConfig.BUILD_COMMIT` 取 `git rev-parse --short HEAD`，先构建后提交会让包内提交号落后一提交。
 4. 校验 `app/build/generated/source/buildConfig/release/com/kelsuita/starswish/BuildConfig.java` 中的 `BUILD_COMMIT` 等于当前 HEAD。
 5. 打 annotated tag 并推送分支和 tag 到两个远端。替换同一 release 时在最终提交上 `git tag -fa <tag> -m "<versionName>" <HEAD>`，两个远端都 `git push -f` 该 tag。
+   **移 tag 后必须 `git ls-remote origin <tag>` 和 `git ls-remote gitee <tag>` 核对两边 `^{}` 指向同一个提交**。曾经出现 GitHub 仍指旧提交、Gitee 已指新提交的情况，结果两边 Release 装出不同代码。
 6. **tag 指向最终提交之后**再生成更新清单，`update.json` 随 Release 一起上传（GitHub 与 Gitee 都要传）：
 
    ```powershell
@@ -54,8 +56,10 @@
 
    脚本默认用 tag 指向的 commit 填 `buildCommit`，需要覆盖时传 `-Commit`。`update.json` 字段：`format=starswish-update`、`version=1`、`versionCode`、`versionName`、`tagName`、`buildCommit`、`apks[]`（name / abi / size / sha256）。
 7. 创建/编辑 Release：标题与 `versionName` 相同；body 用中英双语总结并附 `Commits since <上一版本>` 分组列表；上传五个 APK **和 `update.json`**。
-   - 替换时：`gh release edit <tag> --notes-file <文件>`（`gh` 没有 `--body-file`），再 `gh release upload <tag> <五个 APK> app\build\outputs\update.json --clobber`。
+   - 替换时：`gh release edit <tag> --notes-file <文件>`（`gh` 没有 `--body-file`，只有 `--notes-file`），再 `gh release upload <tag> <五个 APK> app\build\outputs\update.json --clobber`。
+   - `gh` 的怪癖：`gh release view --json` 的提交字段是 `name` 而不是 `title`；`gh release upload` 成功时**静默无输出**，必须用资产 `size` / 摘要复核是否真的换了包。
    - Gitee 的 tag、Release 标题/说明、附件必须与 GitHub 逐字一致。Gitee latest API 不返回附件大小；列/删/传附件走 `/repos/{owner}/{repo}/releases/{id}/attach_files` API，token 可用 `git credential fill`（host=gitee.com）获取。同步后回下载 `update.json` 校验 SHA-256。
+   - **中文用户走 Gitee 检查更新**（`AppUpdates` 简体中文先查 Gitee），只替换 GitHub 附件等于对中文用户没发新版：两个远端的 APK 与 `update.json` 必须一起换。
 8. 真机安装前核对本地 APK 与包内 `BUILD_COMMIT`、哈希一致，再 `adb install --no-streaming -r` 覆盖（绝对不跑 smoke-test / `pm clear`）。
 
 网络提醒：GitHub 推送和 `gh` 需要本机代理；git 的 proxy 配置对 `gh` 不生效，调用 `gh` 前先设置 `$env:HTTPS_PROXY` / `$env:HTTP_PROXY`（地址见本机 git config），git push 卡住时可显式加 `-c http.proxy=... -c https.proxy=...`。Gitee 一般直连。
@@ -99,11 +103,14 @@
 - 删除心愿或整体导入后必须清理已不存在心愿的里程碑记录（`GoalMilestones.forget` / `retain`）。
 - 备份导入会校验版本、金额范围、账户关联，然后整体替换数据。
 - WebDAV 云端备份：远端目录 `Starswish/`，后缀 `.swenc`（magic `STARWISH-WEBDAV-BACKUP-1` + PBKDF2-SHA256 210000 + AES-GCM），最多保留 30 份；配置键 `webdav_backup_*` 不进 JSON 备份；自动备份 WorkManager 每天一次 + `MainActivity.onResume` 补跑；读取余额用的 WebDAV 与备份用 WebDAV 相互独立。
+- **WebDAV 同源判断必须比较有效端口**：服务器会返回带显式默认端口的绝对 href（如 `https://host:443/…`），而配置的 base 可能是 `https://host/dav/`（`URL.port == -1`）。直接比 `URL.port` 会把两者误判为不同源并报 `webdav.error_host`；要用 `effectivePort(url) = url.port.takeIf { it != -1 } ?: url.defaultPort`（见 `WebDavClient.kt`）。
+- **小星备份数据库条目名不能只认写死的值**：`WebDavClient.kt` 目前固定 `DATABASE_ENTRY_NAME = "v4.0.8_db2"`，小星升级改名后整体读取失败并报 `webdav.error_version`。改动这段逻辑时按条目名后缀/模式匹配，或至少加旧名回退，别继续把版本号写死。
 
 ## 7. 环境与调试提醒
 
 - 工作目录路径含中文，`android.overridePathCheck=true` 就是为此，不要改路径。首次构建需要网络（下载 Gradle / JVM / 依赖），缓存热了之后才可用 `--offline`。
 - PowerShell 5.1 读 UTF-8 无 BOM 的中文文件用 `Get-Content -Encoding UTF8`，否则可能乱码。
+- **不要把中文文本当命令行参数传给 CLI**：PowerShell 5.1 会按 ANSI 编码传参，`gh release edit --notes`、python `-c`、curl `-d` 里的中文都可能变成乱码。正确做法是把内容写进 UTF-8 文件（`io.open(path, 'w', encoding='utf-8', newline='\n')`），再让命令读文件（`--notes-file`、`--body-file` 等）；也不要用 `>` 或 `Out-File -Encoding utf8` 中转。
 - 模拟器：`tools\start-test-emulator.ps1`（AVD `StarSavingsTest`，日志在 `%LOCALAPPDATA%\Temp\opencode\star-savings-emulator\`），装 `app-x86_64-release.apk`；真机（序列号用 `adb devices` 查）装 `app-arm64-v8a-release.apk`，先 `am force-stop` 再原地覆盖。
 - 截图：全黑通常是屏幕休眠，先 `input keyevent KEYCODE_WAKEUP`、`svc power stayon true`；用 `adb shell screencap -p /sdcard/x.png` 再 `adb pull`，**不要**在 PowerShell 5.1 里 `adb exec-out screencap -p > x.png`（`>` 会写成 UTF-16 损坏 PNG）。要给用户看就复制进工作区 `.temp/evidence/`（`.temp/` 已加入 `.git/info/exclude`）；核对整页可调 `wm density`。
 - 点按命中率低时：用 `uiautomator dump` 拿节点 bounds，按坐标 `input tap`；`dump` 偶发 null root，重试即可。
