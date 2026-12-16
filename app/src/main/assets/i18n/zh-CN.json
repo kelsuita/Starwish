@@ -816,5 +816,10 @@
   "app_lock.forgot_pin_title": "验证系统锁屏",
   "app_lock.forgot_pin_summary": "验证系统锁屏后重设 PIN",
   "app_lock.forgot_no_device_lock": "此设备未设置安全锁屏，无法验证后重设 PIN。",
-  "app_lock.disabled_no_pin": "应用锁已关闭：尚未设置 PIN"
+  "app_lock.disabled_no_pin": "应用锁已关闭：尚未设置 PIN",
+  "theme.color_yellow": "黄色",
+  "theme.color_pink": "粉色",
+  "theme.color_teal": "青色",
+  "theme.key_color": "关键色",
+  "theme.monet_switch_summary": "按壁纸或指定的关键色推导 Miuix 调色板"
 }

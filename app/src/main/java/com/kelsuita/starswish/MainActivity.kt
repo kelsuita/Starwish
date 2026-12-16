@@ -42,6 +42,8 @@ import com.kelsuita.starswish.data.AppLock
 import com.kelsuita.starswish.data.AppLockSettings
 import com.kelsuita.starswish.data.AppUpdates
 import com.kelsuita.starswish.data.GoalMilestones
+import com.kelsuita.starswish.data.KEY_COLOR_COUNT
+import com.kelsuita.starswish.data.KEY_COLOR_VALUES
 import com.kelsuita.starswish.data.NotificationReminders
 import com.kelsuita.starswish.data.UpdateNotifications
 import com.kelsuita.starswish.data.tr
@@ -63,10 +65,6 @@ import top.yukonga.miuix.kmp.theme.MiuixTheme
 import top.yukonga.miuix.kmp.theme.ThemeColorSpec
 import top.yukonga.miuix.kmp.theme.ThemeController
 import top.yukonga.miuix.kmp.theme.ThemePaletteStyle
-
-private val Blue = Color(0xFF3975F6)
-private val AccentColors = listOf(Blue, Color(0xFF2EAA8C), Color(0xFFB6573B), Color(0xFF8068C8))
-
 
 // Miuix only applies the palette style and colour spec when Monet is given a key colour; without
 // one it returns the platform palette as-is. Read the wallpaper seed the platform palette is built
@@ -292,21 +290,22 @@ class MainActivity : ComponentActivity() {
                 2 -> true
                 else -> isSystemInDarkTheme()
             }
-            // Fixed accents derive their palette from the chosen seed. Monet derives it from the
-            // wallpaper seed so the palette style and colour spec selections apply there as well;
-            // without a seed Miuix would hand back the platform palette and ignore both settings.
+            // Demo-style accent: the Monet switch selects dynamic colours; with Default key colour
+            // the platform wallpaper drives the palette, otherwise the chosen Key Color seeds it.
             val monetSeed = remember(resumeTick) { monetSeedColor(this@MainActivity) }
-            val seed = if (appearance.accentIndex == 1) monetSeed else AccentColors.getOrNull(appearance.accentIndex - 2)
+            val keyColor = if (appearance.monetEnabled && appearance.keyColorIndex in 1..KEY_COLOR_COUNT) {
+                Color(KEY_COLOR_VALUES[appearance.keyColorIndex - 1])
+            } else null
             val paletteStyle = ThemePaletteStyle.entries[appearance.paletteStyle]
             val colorSpec = ThemeColorSpec.entries[appearance.colorSpec]
-            val controller = remember(seed, dark, paletteStyle, colorSpec, appearance.accentIndex) {
+            val controller = remember(keyColor, dark, paletteStyle, colorSpec, appearance.monetEnabled, appearance.keyColorIndex) {
                 ThemeController(
-                    colorSchemeMode = when (appearance.accentIndex) {
-                        0 -> if (dark) ColorSchemeMode.Dark else ColorSchemeMode.Light
-                        1 -> ColorSchemeMode.MonetSystem
-                        else -> if (dark) ColorSchemeMode.MonetDark else ColorSchemeMode.MonetLight
+                    colorSchemeMode = when {
+                        !appearance.monetEnabled -> if (dark) ColorSchemeMode.Dark else ColorSchemeMode.Light
+                        keyColor != null -> if (dark) ColorSchemeMode.MonetDark else ColorSchemeMode.MonetLight
+                        else -> ColorSchemeMode.MonetSystem
                     },
-                    keyColor = seed,
+                    keyColor = keyColor,
                     paletteStyle = paletteStyle,
                     colorSpec = colorSpec,
                     isDark = dark,
@@ -356,10 +355,10 @@ class MainActivity : ComponentActivity() {
                 CompositionLocalProvider(
                     LocalDensity provides uiDensity,
                     LocalContentColor provides MiuixTheme.colorScheme.onBackground,
-                    LocalStockPalette provides (appearance.accentIndex == 0),
+                    LocalStockPalette provides !appearance.monetEnabled,
                     // The palette style is ignored by the stock scheme and by Monet when no seed
                     // is available; in those cases the CMF chip colours must not leak in either.
-                    LocalCmfPalette provides (seed != null && paletteStyle == ThemePaletteStyle.Cmf),
+                    LocalCmfPalette provides (keyColor != null && paletteStyle == ThemePaletteStyle.Cmf),
                     LocalBannerFont provides bannerFont,
                     LocalQuoteFont provides quoteFont,
                     LocalBaseTextStyles provides baseStyles,

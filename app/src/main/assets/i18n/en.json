@@ -816,5 +816,10 @@
   "app_lock.forgot_pin_title": "Verify device lock",
   "app_lock.forgot_pin_summary": "Verify your device lock to set a new PIN",
   "app_lock.forgot_no_device_lock": "This device has no secure lock screen, so the PIN cannot be reset.",
-  "app_lock.disabled_no_pin": "App lock turned off: no PIN is set"
+  "app_lock.disabled_no_pin": "App lock turned off: no PIN is set",
+  "theme.color_yellow": "Yellow",
+  "theme.color_pink": "Pink",
+  "theme.color_teal": "Teal",
+  "theme.key_color": "Key color",
+  "theme.monet_switch_summary": "Derive the Miuix palette from the wallpaper or a chosen key color"
 }

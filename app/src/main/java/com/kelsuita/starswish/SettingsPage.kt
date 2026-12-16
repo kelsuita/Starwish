@@ -48,6 +48,8 @@ import androidx.compose.ui.unit.dp
 import com.kelsuita.starswish.data.AppLanguage
 import com.kelsuita.starswish.data.Appearance
 import com.kelsuita.starswish.data.HitokotoSentenceTypes
+import com.kelsuita.starswish.data.KEY_COLOR_COUNT
+import com.kelsuita.starswish.data.KEY_COLOR_LABELS
 import com.kelsuita.starswish.data.Languages
 import com.kelsuita.starswish.data.QuoteInteraction
 import com.kelsuita.starswish.data.QuoteLanguage
@@ -655,50 +657,53 @@ internal fun ColumnScope.ThemeSettingsPage(
     )
     CardSection(title = tr("settings.theme")) {
         Card(Modifier.fillMaxWidth(), cornerRadius = AppCardRadius) {
-            ChoiceDropdownPreference(backdrop = modalBackdrop, title = tr("theme.accent"), summary = tr("theme.choose_accent"),
-                choices = listOf(
-                    DropdownChoice(tr("theme.palette_default")),
-                    // Wallpaper colours arrive with Android 12; older systems fall back to the stock
-                    // palette, so the option says why it is off instead of silently doing nothing.
-                    DropdownChoice(
-                        tr("theme.monet"),
-                        enabled = monetAvailable,
-                        note = if (monetAvailable) null else tr("theme.needs_android12"),
-                    ),
-                    DropdownChoice(tr("theme.color_blue")),
-                    DropdownChoice(tr("theme.color_green")),
-                    DropdownChoice(tr("theme.color_orange")),
-                    DropdownChoice(tr("theme.color_purple")),
-                ),
-                selectedIndex = appearance.accentIndex,
-                onSelectedIndexChange = { value -> onUpdateAppearance { copy(accentIndex = value) } })
+            SwitchPreference(
+                title = tr("theme.monet"),
+                summary = if (monetAvailable) tr("theme.monet_switch_summary") else tr("theme.needs_android12"),
+                checked = appearance.monetEnabled,
+                enabled = monetAvailable,
+                onCheckedChange = { value -> onUpdateAppearance { copy(monetEnabled = value) } },
+            )
             AnimatedVisibility(
-                visible = appearance.accentIndex != 0,
+                visible = appearance.monetEnabled,
                 enter = expandVertically(expandFrom = Alignment.Top) + fadeIn(),
                 exit = shrinkVertically(shrinkTowards = Alignment.Top) + fadeOut(),
             ) {
                 Column {
+                    GlassDropdownPreference(
+                        backdrop = modalBackdrop,
+                        title = tr("theme.key_color"),
+                        items = listOf(tr("theme.palette_default")) + KEY_COLOR_LABELS.map { tr(it) },
+                        selectedIndex = appearance.keyColorIndex.coerceIn(0, KEY_COLOR_COUNT),
+                        onSelectedIndexChange = { value -> onUpdateAppearance { copy(keyColorIndex = value) } },
+                    )
                     SwitchPreference(title = tr("theme.pure_black"), summary = tr("theme.pure_black_summary"),
                         checked = appearance.pureBlackBackground,
                         onCheckedChange = { value -> onUpdateAppearance { copy(pureBlackBackground = value) } })
-                    GlassDropdownPreference(backdrop = modalBackdrop, title = tr("theme.palette_style"), summary = tr("theme.monet_summary"),
-                        enabled = appearance.accentIndex >= 2 || (appearance.accentIndex == 1 && monetAvailable),
-                        items = ThemePaletteStyle.entries.map { it.name }, selectedIndex = appearance.paletteStyle,
-                        onSelectedIndexChange = { value -> onUpdateAppearance { copy(paletteStyle = value) } })
-                    val currentStyle = ThemePaletteStyle.entries.getOrNull(appearance.paletteStyle)
-                        ?: ThemePaletteStyle.TonalSpot
-                    val isCmf = currentStyle == ThemePaletteStyle.Cmf
-                    val isSpec2025Supported = currentStyle in Spec2025SupportedPaletteStyles
-                    val (colorSpecItems, colorSpecIndex, colorSpecEnabled) = when {
-                        isCmf -> Triple(listOf("Spec2026"), 0, false)
-                        !isSpec2025Supported -> Triple(listOf(ThemeColorSpec.Spec2021.name), 0, false)
-                        else -> Triple(ThemeColorSpec.entries.map { it.name }, appearance.colorSpec, true)
+                    AnimatedVisibility(
+                        visible = appearance.keyColorIndex != 0,
+                        enter = expandVertically(expandFrom = Alignment.Top) + fadeIn(),
+                        exit = shrinkVertically(shrinkTowards = Alignment.Top) + fadeOut(),
+                    ) {
+                        Column {
+                            GlassDropdownPreference(backdrop = modalBackdrop, title = tr("theme.palette_style"), summary = tr("theme.monet_summary"),
+                                items = ThemePaletteStyle.entries.map { it.name }, selectedIndex = appearance.paletteStyle,
+                                onSelectedIndexChange = { value -> onUpdateAppearance { copy(paletteStyle = value) } })
+                            val currentStyle = ThemePaletteStyle.entries.getOrNull(appearance.paletteStyle)
+                                ?: ThemePaletteStyle.TonalSpot
+                            val isCmf = currentStyle == ThemePaletteStyle.Cmf
+                            val isSpec2025Supported = currentStyle in Spec2025SupportedPaletteStyles
+                            val (colorSpecItems, colorSpecIndex, colorSpecEnabled) = when {
+                                isCmf -> Triple(listOf("Spec2026"), 0, false)
+                                !isSpec2025Supported -> Triple(listOf(ThemeColorSpec.Spec2021.name), 0, false)
+                                else -> Triple(ThemeColorSpec.entries.map { it.name }, appearance.colorSpec, true)
+                            }
+                            GlassDropdownPreference(backdrop = modalBackdrop, title = tr("theme.color_spec"), summary = tr("theme.material3_palette"),
+                                enabled = colorSpecEnabled,
+                                items = colorSpecItems, selectedIndex = colorSpecIndex,
+                                onSelectedIndexChange = { value -> onUpdateAppearance { copy(colorSpec = value) } })
+                        }
                     }
-                    GlassDropdownPreference(backdrop = modalBackdrop, title = tr("theme.color_spec"), summary = tr("theme.material3_palette"),
-                        enabled = (appearance.accentIndex >= 2 || (appearance.accentIndex == 1 && monetAvailable)) &&
-                            colorSpecEnabled,
-                        items = colorSpecItems, selectedIndex = colorSpecIndex,
-                        onSelectedIndexChange = { value -> onUpdateAppearance { copy(colorSpec = value) } })
                 }
             }
             SwitchPreference(title = tr("theme.blur"), summary = if (Build.VERSION.SDK_INT >= 33) tr("settings.blur_summary") else tr("theme.needs_android13"),

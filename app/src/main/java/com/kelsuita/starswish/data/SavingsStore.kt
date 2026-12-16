@@ -546,10 +546,20 @@ class SavingsStore(context: Context) {
             prefs.edit().putInt("font_weight", effectiveWeight).apply()
         }
         val blurEnabled = blurSupported && prefs.getBoolean("blur_enabled", true)
+        val hasAccentKeys = prefs.contains("theme_monet_enabled") || prefs.contains("theme_key_color")
+        val legacyAccent = prefs.getInt(
+            "accent_choice",
+            if (prefs.contains("accent_index")) prefs.getInt("accent_index", 0) + 2 else 0,
+        ).coerceIn(0, 5)
+        val (monetEnabled, keyColorIndex) = if (hasAccentKeys) {
+            prefs.getBoolean("theme_monet_enabled", false) to
+                prefs.getInt("theme_key_color", 0).coerceIn(0, KEY_COLOR_COUNT)
+        } else {
+            migrateLegacyAccent(legacyAccent)
+        }
         return Appearance(
             prefs.getInt("theme_mode", 0).coerceIn(0, 2),
-            prefs.getInt("accent_choice", if (prefs.contains("accent_index"))
-                prefs.getInt("accent_index", 0) + 2 else 0).coerceIn(0, 5),
+            accentIndex = 0,
             prefs.getString("featured_goal", "").orEmpty(),
             prefs.getInt("palette_style", 0).coerceIn(0, PALETTE_STYLE_MAX),
             prefs.getInt("color_spec", 1).coerceIn(0, 1),
@@ -570,10 +580,13 @@ class SavingsStore(context: Context) {
             pagerInterceptionMode = prefs.getInt("pager_interception_mode", 1).coerceIn(0, 1),
             uiScale = normalizeUiScale(prefs.getFloat("ui_scale", UI_SCALE_DEFAULT)),
             navBadgeEnabled = prefs.getBoolean("nav_badge_enabled", true),
+            monetEnabled = monetEnabled,
+            keyColorIndex = keyColorIndex,
         )
     }
     fun saveAppearance(value: Appearance) {
         require(value.themeMode in 0..2 && value.accentIndex in 0..5 &&
+            value.keyColorIndex in 0..KEY_COLOR_COUNT &&
             value.paletteStyle in 0..PALETTE_STYLE_MAX && value.colorSpec in 0..1 && value.floatingNavBarStyle in 0..2 &&
             value.pagerInterceptionMode in 0..1 && value.uiScale.isFinite() &&
             value.uiScale in UI_SCALE_MIN..UI_SCALE_MAX &&
@@ -591,7 +604,9 @@ class SavingsStore(context: Context) {
             else -> value.fontWeight
         }
         prefs.edit().putInt("theme_mode", value.themeMode)
-            .putInt("accent_choice", value.accentIndex)
+            .putInt("accent_choice", 0)
+            .putBoolean("theme_monet_enabled", value.monetEnabled)
+            .putInt("theme_key_color", value.keyColorIndex.coerceIn(0, KEY_COLOR_COUNT))
             .putString("featured_goal", value.featuredGoalId)
             .putInt("palette_style", value.paletteStyle)
             .putInt("color_spec", value.colorSpec)
@@ -682,7 +697,7 @@ class SavingsStore(context: Context) {
 
     fun importBackup(backup: BackupData) = synchronized(StoreLock) {
         backup.validate()
-        val value = backup.appearance
+        val value = backup.appearance.migratedAccent()
         val now = System.currentTimeMillis()
         val restoredAccounts = backup.accounts.mapIndexed { i, account ->
             val dated = if (account.createdAt == 0L) account.copy(createdAt = i.toLong() + 1) else account
@@ -700,7 +715,9 @@ class SavingsStore(context: Context) {
         val editor = prefs.edit()
             .putString("accounts", accountsJson(restoredAccounts).toString())
             .putString("goals", JSONArray().apply { restoredGoals.forEach { put(goalJson(it)) } }.toString())
-            .putInt("theme_mode", value.themeMode).putInt("accent_choice", value.accentIndex)
+            .putInt("theme_mode", value.themeMode).putInt("accent_choice", 0)
+            .putBoolean("theme_monet_enabled", value.monetEnabled)
+            .putInt("theme_key_color", value.keyColorIndex.coerceIn(0, KEY_COLOR_COUNT))
             .putString("featured_goal", value.featuredGoalId)
             .putInt("palette_style", value.paletteStyle)
             .putInt("color_spec", value.colorSpec).putBoolean("blur_enabled", value.blurEnabled && blurSupported)

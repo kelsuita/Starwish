@@ -1134,7 +1134,7 @@ internal fun SavingsApp(
         // The liquid bar is the exception: its pill refracts a hidden layer tinted with this colour
         // (LiquidBottomTabs), so a neutral tint is indistinguishable from the unselected icons and
         // the selection stops reading as selected. It always carries primary instead.
-        val navSelectedColor = if (appearance.accentIndex == 0 && !useLiquidBar) {
+        val navSelectedColor = if (!appearance.monetEnabled && !useLiquidBar) {
             MiuixTheme.colorScheme.onBackground
         } else accent
         Scaffold(

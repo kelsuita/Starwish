@@ -8,6 +8,50 @@ import kotlinx.serialization.Serializable
  */
 const val PALETTE_STYLE_MAX = 9
 
+/** Demo key colours: Default plus seven seeded colours (index 1..7). */
+const val KEY_COLOR_COUNT = 7
+val KEY_COLOR_VALUES = listOf(
+    0xFF3482FF,
+    0xFF36D167,
+    0xFF7C4DFF,
+    0xFFFFB21D,
+    0xFFFF5722,
+    0xFFE91E63,
+    0xFF00BCD4,
+)
+val KEY_COLOR_LABELS = listOf(
+    "theme.color_blue",
+    "theme.color_green",
+    "theme.color_purple",
+    "theme.color_yellow",
+    "theme.color_orange",
+    "theme.color_pink",
+    "theme.color_teal",
+)
+
+/**
+ * Maps the old single accent choice (0 default, 1 Monet, 2 blue, 3 green, 4 orange, 5 purple)
+ * onto the demo-style (Monet switch, key colour index) pair.
+ */
+fun migrateLegacyAccent(index: Int): Pair<Boolean, Int> = when (index) {
+    0 -> false to 0
+    1 -> true to 0
+    2 -> true to 1
+    3 -> true to 2
+    4 -> true to 5
+    5 -> true to 3
+    else -> false to 0
+}
+
+/** Converts an old backup's legacy accent field once, without touching new selections. */
+fun Appearance.migratedAccent(): Appearance {
+    if (monetEnabled || keyColorIndex != 0 || accentIndex == 0) {
+        return if (accentIndex != 0) copy(accentIndex = 0) else this
+    }
+    val (monet, key) = migrateLegacyAccent(accentIndex)
+    return copy(monetEnabled = monet, keyColorIndex = key, accentIndex = 0)
+}
+
 const val UI_SCALE_MIN = 0.8f
 const val UI_SCALE_MAX = 1.1f
 const val UI_SCALE_DEFAULT = 1f
@@ -57,6 +101,10 @@ data class Appearance(
     val uiScale: Float = UI_SCALE_DEFAULT,
     /** Show wish/account counts as badges on the navigation items. */
     val navBadgeEnabled: Boolean = true,
+    /** Demo-style Monet dynamic colour switch. */
+    val monetEnabled: Boolean = false,
+    /** 0 is Default (wallpaper), 1..7 are the demo Key Colors. */
+    val keyColorIndex: Int = 0,
 )
 
 /** The quote body is bolded on request; the setting is shared by the home and settings cards. */
