@@ -1,10 +1,14 @@
 package com.kelsuita.starswish.sync
 
+import com.kelsuita.starswish.data.BackupArchive
 import com.kelsuita.starswish.data.BackupData
+import com.kelsuita.starswish.data.BackupOptions
+import com.kelsuita.starswish.data.BackupPayload
 import com.kelsuita.starswish.data.SavingsStore
 import com.kelsuita.starswish.data.tr
 import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.sync.Mutex
 import kotlinx.coroutines.withContext
 import java.text.SimpleDateFormat
 import java.util.Date
@@ -15,51 +19,61 @@ internal object WebDavBackupRemote {
     const val FOLDER = "Starswish/"
     const val EXTENSION = ".swenc"
     const val MAX_FILES = 30
-    /** One encrypted BackupData is at most 1 MB plus the envelope and Base64-free overhead. */
-    const val MAX_BYTES = 2L * 1024 * 1024
+    /** One backup archive (JSON, account images and optional fonts) must fit in this limit. */
+    const val MAX_BYTES = BackupArchive.MAX_ARCHIVE_BYTES
 
     fun fileName(now: Long): String =
         "starswish-backup-${SimpleDateFormat("yyyyMMdd-HHmmss", Locale.ROOT).format(Date(now))}$EXTENSION"
 }
+
+/** Serializes uploads/restores across the worker, quick sync and manual actions. */
+internal val WebDavBackupLock = Mutex()
 
 /** Newest-first files that should be kept; the remainder is what the caller deletes. */
 internal fun webDavBackupFilesToDelete(backups: List<WebDavBackup>, keep: Int = WebDavBackupRemote.MAX_FILES): List<WebDavBackup> =
     backups.sortedWith(compareByDescending<WebDavBackup> { it.modified }.thenByDescending { it.name }).drop(keep)
 
 internal class WebDavBackupService(private val store: SavingsStore) {
-    suspend fun backup(now: Long = System.currentTimeMillis()): WebDavBackup = withContext(Dispatchers.IO) {
+    /**
+     * Uploads a backup archive. Manual callers pass the password typed in the export sheet (null or
+     * blank means an unencrypted ZIP); automatic callers use [backupAutomatic].
+     */
+    suspend fun backup(
+        now: Long = System.currentTimeMillis(),
+        password: String? = null,
+        options: BackupOptions = store.backupOptions(),
+    ): WebDavBackup = withContext(Dispatchers.IO) {
         requireConfigured()
         val client = client()
-        val plain = store.exportBackup().toJson().toByteArray(Charsets.UTF_8)
-        val secret = storedSecret()
-        val encrypted = try {
-            WebDavBackupCrypto.encrypt(plain, secret)
-        } finally {
-            secret.fill('\u0000')
-            plain.fill(0)
-        }
+        val archive = BackupArchive.create(store.context(), store, options, password?.takeIf { it.isNotEmpty() })
+        val size = archive.size.toLong()
         val name = WebDavBackupRemote.fileName(now)
         try {
-            client.upload(WebDavBackupRemote.FOLDER, name, encrypted)
+            client.upload(WebDavBackupRemote.FOLDER, name, archive)
             store.setWebDavBackupLastAt(now)
+            store.setQuickSyncKnownRemoteName(name)
             store.clearWebDavBackupFailure()
-        } catch (error: Exception) {
-            throw error
         } finally {
-            encrypted.fill(0)
+            archive.fill(0)
         }
         // Retention is best-effort: a server that refuses DELETE must not turn a successful
         // upload into a failed backup.
         try {
-            webDavBackupFilesToDelete(client.listBackups(WebDavBackupRemote.FOLDER, WebDavBackupRemote.EXTENSION))
-                .forEach { client.delete(it) }
+            webDavBackupFilesToDelete(
+                client.listBackups(WebDavBackupRemote.FOLDER, WebDavBackupRemote.EXTENSION),
+                store.webDavBackupKeep(),
+            ).forEach { client.delete(it) }
         } catch (error: CancellationException) {
             throw error
         } catch (_: Exception) {
             // The upload already succeeded; the next backup can retry retention.
         }
-        WebDavBackup(name, now, encrypted.size.toLong(), WebDavBackupRemote.FOLDER + name)
+        WebDavBackup(name, now, size, WebDavBackupRemote.FOLDER + name)
     }
+
+    /** Automatic backup: uses the encryption password from the WebDAV settings when set. */
+    suspend fun backupAutomatic(now: Long = System.currentTimeMillis()): WebDavBackup =
+        backup(now = now, password = storedSecretOrNull(), options = store.backupOptions())
 
     suspend fun list(): List<WebDavBackup> = withContext(Dispatchers.IO) {
         requireConfigured()
@@ -90,28 +104,59 @@ internal class WebDavBackupService(private val store: SavingsStore) {
     }
 
     /**
-     * Uses the locally stored secret for a normal restore. A backup made with an older password
-     * raises [WebDavBackupCrypto.CryptoException]; the caller then asks the user for that password.
+     * Downloads and decodes a remote backup. Current backups are ZIP archives; older `.swenc`
+     * files keep the custom encrypted JSON envelope. When [password] is null the locally stored
+     * encryption password is tried first; a missing or rejected password raises
+     * [BackupArchive.BackupPasswordRequiredException] / [BackupArchive.BackupPasswordException]
+     * so the caller can ask the user.
      */
-    suspend fun restore(backup: WebDavBackup, secretText: String? = null): BackupData = withContext(Dispatchers.IO) {
+    suspend fun restore(backup: WebDavBackup, password: String? = null): BackupPayload = withContext(Dispatchers.IO) {
         requireConfigured()
-        // If the saved secret cannot be read (for example after the Keystore key changed),
-        // ask for the password instead of failing the restore outright.
-        val secretValue = secretText ?: runCatching { decryptStoredSecret() }.getOrNull()
-        if (secretValue == null) throw WebDavBackupCrypto.CryptoException()
-        val client = client()
-        val encrypted = client.downloadBytes(backup, WebDavBackupRemote.MAX_BYTES)
-        val secret = secretValue.toCharArray()
-        val plain = try {
-            WebDavBackupCrypto.decrypt(encrypted, secret)
+        val bytes = client().downloadBytes(backup, WebDavBackupRemote.MAX_BYTES)
+        try {
+            if (BackupArchive.isLegacyWebDavEnvelope(bytes)) {
+                restoreLegacy(bytes, password)
+            } else {
+                restoreArchive(bytes, password)
+            }
         } finally {
-            secret.fill('\u0000')
-            encrypted.fill(0)
+            bytes.fill(0)
+        }
+    }
+
+    private fun restoreLegacy(bytes: ByteArray, password: String?): BackupPayload {
+        val explicit = password?.takeIf { it.isNotEmpty() }
+        val secret = explicit ?: storedSecretOrNull()
+            ?: throw BackupArchive.BackupPasswordRequiredException()
+        val chars = secret.toCharArray()
+        val plain = try {
+            WebDavBackupCrypto.decrypt(bytes, chars)
+        } catch (error: WebDavBackupCrypto.CryptoException) {
+            if (explicit == null) {
+                throw BackupArchive.BackupPasswordRequiredException().also { it.initCause(error) }
+            }
+            throw BackupArchive.BackupPasswordException().also { it.initCause(error) }
+        } finally {
+            chars.fill('\u0000')
         }
         try {
-            BackupData.fromJson(String(plain, Charsets.UTF_8))
+            return BackupPayload(BackupData.fromJson(String(plain, Charsets.UTF_8)))
         } finally {
             plain.fill(0)
+        }
+    }
+
+    private fun restoreArchive(bytes: ByteArray, password: String?): BackupPayload {
+        val explicit = password?.takeIf { it.isNotEmpty() }
+        val candidate = explicit ?: storedSecretOrNull()
+        return try {
+            BackupArchive.read(bytes, candidate)
+        } catch (error: BackupArchive.BackupPasswordRequiredException) {
+            if (explicit == null) throw error
+            throw BackupArchive.BackupPasswordException().also { it.initCause(error) }
+        } catch (error: BackupArchive.BackupPasswordException) {
+            if (explicit == null) throw BackupArchive.BackupPasswordRequiredException().also { it.initCause(error) }
+            throw error
         }
     }
 
@@ -120,12 +165,11 @@ internal class WebDavBackupService(private val store: SavingsStore) {
         WebDavClient(store.webDavBackupUrl(), store.webDavBackupAccount(), password)
     }
 
-    private fun storedSecret(): CharArray = decryptStoredSecret().toCharArray()
-
-    private fun decryptStoredSecret(): String {
+    private fun storedSecretOrNull(): String? {
         val encrypted = store.encryptedWebDavBackupSecret()
-        if (encrypted.isBlank()) throw IllegalArgumentException(tr("backup.webdav_secret_missing"))
-        return WebDavSettings.decryptPassword(encrypted)
+        if (encrypted.isBlank()) return null
+        return runCatching { WebDavSettings.decryptPassword(encrypted) }
+            .getOrNull()?.takeIf { it.isNotEmpty() }
     }
 
     private fun requireConfigured() {

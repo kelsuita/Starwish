@@ -97,6 +97,8 @@ object AppFonts {
 
     fun directory(context: Context): File = File(context.filesDir, "fonts").apply { mkdirs() }
 
+    internal const val CUSTOM_FILE_NAME = "custom-font"
+
     /**
      * Drops half-written downloads. A file is only renamed into place once the whole download
      * checked out, so a part file is always a leftover from a run that died, never something to
@@ -106,7 +108,7 @@ object AppFonts {
         directory(context).listFiles { file -> file.name.endsWith(".part") }?.forEach { it.delete() }
     }
 
-    fun customFile(context: Context): File = File(directory(context), "custom-font")
+    fun customFile(context: Context): File = File(directory(context), CUSTOM_FILE_NAME)
 
     fun serifFile(context: Context): File = File(directory(context), SERIF_FILE_NAME)
 
@@ -405,6 +407,23 @@ object AppFonts {
     private val CacheLock = Any()
 
     private fun invalidateFamilyCache() = synchronized(CacheLock) { cachedChoice = -1 }
+
+    /** Restores a font file from a backup archive into app-private storage. */
+    internal fun restore(context: Context, name: String, bytes: ByteArray) {
+        if (name != SERIF_FILE_NAME && name != CUSTOM_FILE_NAME) return
+        if (bytes.isEmpty() || bytes.size > MAX_CUSTOM_BYTES) return
+        val target = File(directory(context), name)
+        val temp = File(directory(context), "$name.part")
+        temp.delete()
+        runCatching {
+            temp.writeBytes(bytes)
+            if (!temp.renameTo(target)) {
+                target.delete()
+                if (!temp.renameTo(target)) throw IOException("cannot store font")
+            }
+        }.onFailure { temp.delete() }
+        invalidateFamilyCache()
+    }
 
     private var cachedInfoFile: File? = null
     private var cachedInfoStamp = Long.MIN_VALUE

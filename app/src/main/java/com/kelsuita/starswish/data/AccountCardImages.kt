@@ -36,6 +36,7 @@ fun isSupportedCardImageUrl(url: String): Boolean {
 object AccountCardImages {
     const val MAX_URL_LENGTH = 2048
     private const val MAX_BYTES = 8L * 1024L * 1024L
+    private const val MAX_RESTORE_BYTES = 16 * 1024 * 1024
     private const val MAX_WIDTH_PX = 1200
     private const val DIR_NAME = "card_images"
     // A desktop-ish UA and a Referer on the image request: several card sites reject the default
@@ -100,14 +101,39 @@ object AccountCardImages {
         runCatching { fileFor(context, key).delete() }
     }
 
+    /** Stable file name for [url] inside archives and the private card-image folder. */
+    internal fun fileNameFor(url: String): String {
+        val digest = MessageDigest.getInstance("SHA-256").digest(url.trim().toByteArray(Charsets.UTF_8))
+        return digest.joinToString("") { byte -> "%02x".format(byte) }
+    }
+
+    /** The cached file for [url], or null when it has not been downloaded yet. */
+    internal fun storedFile(context: Context, url: String): File? {
+        val key = url.trim()
+        if (key.isEmpty() || !isSupported(key)) return null
+        return fileFor(context, key).takeIf { it.isFile }
+    }
+
+    /** Restores a card image from a backup archive, replacing any cached copy. */
+    internal fun restore(context: Context, url: String, bytes: ByteArray) {
+        val key = url.trim()
+        if (key.isEmpty() || !isSupported(key) || bytes.isEmpty() || bytes.size > MAX_RESTORE_BYTES) return
+        val file = fileFor(context, key)
+        memory.remove(key)
+        val temp = File.createTempFile(file.name, ".tmp", file.parentFile)
+        runCatching {
+            temp.writeBytes(bytes)
+            if (!temp.renameTo(file)) {
+                file.delete()
+                if (!temp.renameTo(file)) temp.delete()
+            }
+        }.onFailure { temp.delete() }
+    }
+
     private fun dir(context: Context): File =
         File(context.filesDir, DIR_NAME).apply { if (!exists()) mkdirs() }
 
-    private fun fileFor(context: Context, url: String): File {
-        val digest = MessageDigest.getInstance("SHA-256").digest(url.toByteArray(Charsets.UTF_8))
-        val name = digest.joinToString("") { byte -> "%02x".format(byte) }
-        return File(dir(context), name)
-    }
+    private fun fileFor(context: Context, url: String): File = File(dir(context), fileNameFor(url))
 
     private suspend fun download(url: String, widthPx: Int): Bitmap? = runCatching {
         val page = fetch(url) ?: return@runCatching null

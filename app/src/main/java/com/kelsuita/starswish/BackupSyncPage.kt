@@ -1,0 +1,81 @@
+package com.kelsuita.starswish
+
+import androidx.compose.foundation.layout.Arrangement
+import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.ColumnScope
+import androidx.compose.foundation.layout.Row
+import androidx.compose.foundation.layout.fillMaxWidth
+import androidx.compose.runtime.Composable
+import androidx.compose.ui.Modifier
+import androidx.compose.ui.unit.dp
+import com.kelsuita.starswish.data.tr
+import com.kelsuita.starswish.ui.AppCardRadius
+import com.kelsuita.starswish.ui.CardSection
+import com.kelsuita.starswish.ui.LocalModalBackdrop
+import top.yukonga.miuix.kmp.basic.Card
+import top.yukonga.miuix.kmp.preference.ArrowPreference
+import top.yukonga.miuix.kmp.glass.GlassDropdownPreference
+
+@Composable
+internal fun ColumnScope.BackupSyncPage(
+    webDavMode: Boolean,
+    webDavConnected: Boolean,
+    webDavBackupConfigured: Boolean,
+    webDavBackupLastAt: Long,
+    localBackupConfigured: Boolean,
+    localBackupLastAt: Long,
+    onWebDavModeChange: (Boolean) -> Unit,
+    onConfigureWebDav: () -> Unit,
+    onOpenWebDavBackup: () -> Unit,
+    onOpenLocalBackup: () -> Unit,
+) {
+    val modalBackdrop = LocalModalBackdrop.current
+    CardSection(title = tr("settings.account_read_mode")) {
+        Card(Modifier.fillMaxWidth(), cornerRadius = AppCardRadius) {
+            // Balance reading keeps its own WebDAV credentials (webdav_*), independent of the
+            // backup WebDAV (webdav_backup_*) below.
+            GlassDropdownPreference(
+                onSelectedIndexChange = { index -> onWebDavModeChange(index == 1) },
+                items = listOf(tr("settings.read_mode_accessibility"), tr("settings.read_mode_webdav")),
+                selectedIndex = if (webDavMode) 1 else 0,
+                title = tr("settings.account_read_mode"),
+                summary = when {
+                    !webDavMode -> tr("settings.account_read_mode_summary")
+                    webDavConnected -> tr("settings.account_read_mode_connected")
+                    else -> tr("settings.account_read_mode_not_connected")
+                },
+                backdrop = modalBackdrop,
+                modifier = Modifier.fillMaxWidth(),
+            )
+            if (webDavMode) {
+                ArrowPreference(
+                    title = tr("settings.webdav_read_config"),
+                    summary = tr("settings.webdav_read_config_summary"),
+                    onClick = onConfigureWebDav,
+                )
+            }
+        }
+    }
+    CardSection(title = tr("settings.backup_sync")) {
+        Card(Modifier.fillMaxWidth(), cornerRadius = AppCardRadius) {
+            ArrowPreference(
+                title = tr("backup.webdav_title"),
+                summary = when {
+                    !webDavBackupConfigured -> tr("backup.sync_webdav_summary_not_configured")
+                    webDavBackupLastAt > 0 -> tr("backup.sync_webdav_summary_last", formatWebDavBackupTime(webDavBackupLastAt))
+                    else -> tr("backup.sync_webdav_summary_never")
+                },
+                onClick = onOpenWebDavBackup,
+            )
+            ArrowPreference(
+                title = tr("backup.local_title"),
+                summary = when {
+                    !localBackupConfigured -> tr("backup.sync_local_summary_not_configured")
+                    localBackupLastAt > 0 -> tr("backup.sync_local_summary_last", formatWebDavBackupTime(localBackupLastAt))
+                    else -> tr("backup.sync_local_summary_never")
+                },
+                onClick = onOpenLocalBackup,
+            )
+        }
+    }
+}

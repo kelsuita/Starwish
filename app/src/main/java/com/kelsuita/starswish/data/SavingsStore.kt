@@ -25,7 +25,10 @@ class SavingsStore(context: Context) {
     companion object {
         /** Hard cap enforced by [saveAccount]; the WebDAV picker checks it before creating accounts. */
         const val MAX_ACCOUNTS = 50
-        private const val WEBDAV_BACKUP_INTERVAL_MS = 24L * 60 * 60 * 1000
+        const val DEFAULT_BACKUP_INTERVAL_HOURS = 24
+        const val MAX_BACKUP_INTERVAL_HOURS = 168
+        const val DEFAULT_BACKUP_KEEP = 30
+        const val MAX_BACKUP_KEEP = 200
         // The activity, the accessibility service and the backup worker each own a store for the
         // same file. One process-wide lock guards every read-modify-write so concurrent instances
         // cannot lose updates; the parsed lists are cached once per process.
@@ -39,6 +42,7 @@ class SavingsStore(context: Context) {
     }
     private val prefs = context.applicationContext.getSharedPreferences("savings_v1", Context.MODE_PRIVATE)
     private val appContext = context.applicationContext
+    internal fun context(): Context = appContext
     private val blurSupported: Boolean get() = Build.VERSION.SDK_INT >= Build.VERSION_CODES.TIRAMISU
 
     fun predictiveBackEnabled(): Boolean = prefs.getBoolean("predictive_back_enabled", true)
@@ -107,14 +111,47 @@ class SavingsStore(context: Context) {
     fun encryptedWebDavBackupSecret(): String = prefs.getString("webdav_backup_secret", "").orEmpty()
     fun webDavBackupConfigured(): Boolean =
         webDavBackupUrl().isNotBlank() && webDavBackupAccount().isNotBlank() &&
-            encryptedWebDavBackupPassword().isNotBlank() && encryptedWebDavBackupSecret().isNotBlank()
+            encryptedWebDavBackupPassword().isNotBlank()
     fun saveWebDavBackupSettings(url: String, account: String, encryptedPassword: String, encryptedSecret: String) {
-        prefs.edit()
+        val endpointChanged = webDavBackupUrl() != url.trim() || webDavBackupAccount() != account.trim()
+        val editor = prefs.edit()
             .putString("webdav_backup_url", url.trim())
             .putString("webdav_backup_account", account.trim())
             .putString("webdav_backup_password", encryptedPassword)
             .putString("webdav_backup_secret", encryptedSecret)
-            .apply()
+        if (endpointChanged) {
+            // A different server/account has its own backup history; never compare against the
+            // previous endpoint's last upload or filename.
+            editor.remove("quick_sync_remote_name").remove("webdav_backup_last_at")
+        }
+        editor.apply()
+    }
+    fun webDavBackupIntervalHours(): Int =
+        prefs.getInt("webdav_backup_interval_hours", DEFAULT_BACKUP_INTERVAL_HOURS)
+            .coerceIn(1, MAX_BACKUP_INTERVAL_HOURS)
+    fun setWebDavBackupIntervalHours(hours: Int) {
+        prefs.edit().putInt("webdav_backup_interval_hours", hours.coerceIn(1, MAX_BACKUP_INTERVAL_HOURS)).apply()
+    }
+    fun webDavBackupKeep(): Int =
+        prefs.getInt("webdav_backup_keep", DEFAULT_BACKUP_KEEP).coerceIn(1, MAX_BACKUP_KEEP)
+    fun setWebDavBackupKeep(count: Int) {
+        prefs.edit().putInt("webdav_backup_keep", count.coerceIn(1, MAX_BACKUP_KEEP)).apply()
+    }
+    fun webDavBackupWifiOnly(): Boolean = prefs.getBoolean("webdav_backup_wifi_only", false)
+    fun setWebDavBackupWifiOnly(wifiOnly: Boolean) {
+        prefs.edit().putBoolean("webdav_backup_wifi_only", wifiOnly).apply()
+    }
+    fun quickSyncEnabled(): Boolean = prefs.getBoolean("quick_sync_enabled", false)
+    fun setQuickSyncEnabled(enabled: Boolean) {
+        prefs.edit().putBoolean("quick_sync_enabled", enabled).apply()
+    }
+    fun quickSyncKnownRemoteName(): String = prefs.getString("quick_sync_remote_name", "").orEmpty()
+    fun setQuickSyncKnownRemoteName(name: String) {
+        prefs.edit().putString("quick_sync_remote_name", name).apply()
+    }
+    fun lastLocalChangeAt(): Long = prefs.getLong(LocalDataClock.KEY_LAST_CHANGE, 0L)
+    fun setLastLocalChangeAt(at: Long) {
+        prefs.edit().putLong(LocalDataClock.KEY_LAST_CHANGE, at.coerceAtLeast(0L)).apply()
     }
     fun webDavBackupLastAt(): Long = prefs.getLong("webdav_backup_last_at", 0L)
     fun setWebDavBackupLastAt(at: Long) {
@@ -137,7 +174,76 @@ class SavingsStore(context: Context) {
     }
     fun webDavBackupDue(now: Long = System.currentTimeMillis()): Boolean =
         webDavBackupEnabled() && webDavBackupConfigured() &&
-            (webDavBackupLastAt() <= 0L || now - webDavBackupLastAt() >= WEBDAV_BACKUP_INTERVAL_MS)
+            (webDavBackupLastAt() <= 0L || now - webDavBackupLastAt() >=
+                webDavBackupIntervalHours() * 60L * 60L * 1000L)
+
+    fun localBackupEnabled(): Boolean = prefs.getBoolean("local_backup_enabled", false)
+    fun setLocalBackupEnabled(enabled: Boolean) {
+        prefs.edit().putBoolean("local_backup_enabled", enabled).apply()
+    }
+    fun localBackupTreeUri(): String = prefs.getString("local_backup_tree_uri", "").orEmpty()
+    fun setLocalBackupTreeUri(uri: String) {
+        prefs.edit().putString("local_backup_tree_uri", uri).apply()
+    }
+    fun localBackupFolderName(): String = prefs.getString("local_backup_folder_name", "").orEmpty()
+    fun setLocalBackupFolderName(name: String) {
+        prefs.edit().putString("local_backup_folder_name", name).apply()
+    }
+    fun localBackupIntervalHours(): Int =
+        prefs.getInt("local_backup_interval_hours", DEFAULT_BACKUP_INTERVAL_HOURS)
+            .coerceIn(1, MAX_BACKUP_INTERVAL_HOURS)
+    fun setLocalBackupIntervalHours(hours: Int) {
+        prefs.edit().putInt("local_backup_interval_hours", hours.coerceIn(1, MAX_BACKUP_INTERVAL_HOURS)).apply()
+    }
+    fun localBackupKeep(): Int =
+        prefs.getInt("local_backup_keep", DEFAULT_BACKUP_KEEP).coerceIn(1, MAX_BACKUP_KEEP)
+    fun setLocalBackupKeep(count: Int) {
+        prefs.edit().putInt("local_backup_keep", count.coerceIn(1, MAX_BACKUP_KEEP)).apply()
+    }
+    fun localBackupWifiOnly(): Boolean = prefs.getBoolean("local_backup_wifi_only", false)
+    fun setLocalBackupWifiOnly(wifiOnly: Boolean) {
+        prefs.edit().putBoolean("local_backup_wifi_only", wifiOnly).apply()
+    }
+    fun localBackupLastAt(): Long = prefs.getLong("local_backup_last_at", 0L)
+    fun setLocalBackupLastAt(at: Long) {
+        prefs.edit().putLong("local_backup_last_at", at).apply()
+    }
+    fun localBackupLastFailure(): WebDavBackupFailure? {
+        val key = prefs.getString("local_backup_error_key", "").orEmpty()
+        return key.takeIf { it.isNotBlank() }?.let {
+            WebDavBackupFailure(it, prefs.getString("local_backup_error_arg", null))
+        }
+    }
+    fun setLocalBackupFailure(key: String, arg: String? = null) {
+        prefs.edit()
+            .putString("local_backup_error_key", key)
+            .apply { if (arg == null) remove("local_backup_error_arg") else putString("local_backup_error_arg", arg) }
+            .apply()
+    }
+    fun clearLocalBackupFailure() {
+        prefs.edit().remove("local_backup_error_key").remove("local_backup_error_arg").apply()
+    }
+    fun localBackupDue(now: Long = System.currentTimeMillis()): Boolean =
+        localBackupEnabled() && localBackupTreeUri().isNotBlank() &&
+            (localBackupLastAt() <= 0L || now - localBackupLastAt() >=
+                localBackupIntervalHours() * 60L * 60L * 1000L)
+
+    fun backupOptions(): BackupOptions = BackupOptions(
+        cardImages = prefs.getBoolean("backup_option_card_images", true),
+        appLock = prefs.getBoolean("backup_option_app_lock", true),
+        webDavConfig = prefs.getBoolean("backup_option_webdav", true),
+        accountReadConfig = prefs.getBoolean("backup_option_account_read", true),
+        customFonts = prefs.getBoolean("backup_option_custom_fonts", false),
+    )
+    fun saveBackupOptions(options: BackupOptions) {
+        prefs.edit()
+            .putBoolean("backup_option_card_images", options.cardImages)
+            .putBoolean("backup_option_app_lock", options.appLock)
+            .putBoolean("backup_option_webdav", options.webDavConfig)
+            .putBoolean("backup_option_account_read", options.accountReadConfig)
+            .putBoolean("backup_option_custom_fonts", options.customFonts)
+            .apply()
+    }
 
     fun hitokoto(): String? = prefs.getString("hitokoto", null)
     fun hitokotoAuthor(): String? = prefs.getString("hitokoto_author", null)
@@ -512,6 +618,42 @@ class SavingsStore(context: Context) {
             .remove("app_lock_unlocked_persist").remove("app_lock_persist_elapsed")
             .remove("app_lock_background_at").remove("app_lock_mode")
             .putBoolean("app_lock_enabled", false).apply()
+    }
+
+    /** Raw stored PIN digest; only ever written to an encrypted-by-choice backup archive. */
+    fun appLockPinHash(): String = prefs.getString("app_lock_pin", "").orEmpty()
+
+    /** Restores app lock settings and the PIN digest carried by a backup archive. */
+    fun restoreAppLockBackup(backup: AppLockBackup) {
+        val pinHash = backup.pinHash?.takeIf { it.isNotBlank() }
+        val editor = prefs.edit()
+            .putBoolean("app_lock_enabled", backup.enabled && pinHash != null)
+            .putInt("app_lock_auto_lock", AppLock.normalizeAutoLockSeconds(backup.autoLockSeconds))
+            .putBoolean("app_lock_screen_off", backup.lockOnScreenOff)
+            .putBoolean("app_lock_allow_screenshots", backup.allowScreenshots)
+            .putBoolean("app_lock_persist", backup.persistUnlocked)
+            .putBoolean("app_lock_lock_after_reboot", backup.lockAfterReboot)
+            .putBoolean("app_lock_biometric", backup.biometricEnabled)
+            .putBoolean("app_lock_biometric_confirm", backup.biometricRequireConfirmation)
+            .putLong(
+                "app_lock_biometric_timeout",
+                AppLock.normalizeBiometricTimeoutSeconds(backup.biometricTimeoutSeconds),
+            )
+            .putBoolean("app_lock_auto_biometric", backup.autoUnlockBiometric)
+            .remove("app_lock_unlocked_persist").remove("app_lock_persist_elapsed")
+            .remove("app_lock_background_at").remove("app_lock_biometric_last")
+            .remove("app_lock_pin_fails").remove("app_lock_pin_locked_until").remove("app_lock_mode")
+        if (pinHash != null) {
+            editor.putString("app_lock_pin", pinHash)
+                .putInt(
+                    "app_lock_pin_length",
+                    backup.pinLength.takeIf { it in AppLock.MIN_PIN_LENGTH..AppLock.MAX_PIN_LENGTH }
+                        ?: AppLock.NEW_PIN_LENGTH,
+                )
+        } else {
+            editor.remove("app_lock_pin").remove("app_lock_pin_length")
+        }
+        editor.apply()
     }
 
     fun notificationSettings(): NotificationSettings = NotificationSettings(

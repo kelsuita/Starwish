@@ -22,7 +22,6 @@ import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.ScrollState
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.runtime.*
-import androidx.compose.runtime.saveable.Saver
 import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
@@ -106,6 +105,12 @@ import com.kelsuita.starswish.ui.iconSettings
 import com.kelsuita.starswish.ui.iconStats
 import com.kelsuita.starswish.data.*
 import com.kelsuita.starswish.data.fetchQuote
+import com.kelsuita.starswish.sync.LocalBackupService
+import com.kelsuita.starswish.sync.QuickSync
+import com.kelsuita.starswish.sync.QuickSyncOutcome
+import com.kelsuita.starswish.sync.WebDavBackup
+import com.kelsuita.starswish.sync.WebDavBackupScheduler
+import com.kelsuita.starswish.sync.backupFailure
 import java.text.Collator
 import java.text.SimpleDateFormat
 import java.util.Date
@@ -129,13 +134,12 @@ private data class AppRoute(val page: Int) : NavKey
 private val NavIcons = listOf(iconHome, iconBankCards, iconStats, iconSettings)
 /** All transient notices share one short, consistent Snackbar duration. */
 private val NoticeDuration = SnackbarDuration.Custom(durationMillis = 2000)
-// A full backup can approach the Bundle transaction limit. Persist the pending import across
-// recreation only when it is comfortably small; otherwise the user can pick the file again.
-private const val PENDING_BACKUP_SAVE_LIMIT = 256 * 1024
-private val PendingBackupSaver = Saver<String?, String>(
-    save = { json -> json?.takeIf { it.length <= PENDING_BACKUP_SAVE_LIMIT } },
-    restore = { it },
-)
+
+/** A backup that needs a password from the user before it can be decoded. */
+private sealed interface BackupPasswordRequest {
+    class LocalFile(val bytes: ByteArray) : BackupPasswordRequest
+    class CloudBackup(val backup: WebDavBackup) : BackupPasswordRequest
+}
 
 // "Refresh on launch" only fires once per process. Activity recreation (rotation, theme reload)
 // must keep the sentence the user is already reading; process death resets this naturally.
@@ -391,9 +395,22 @@ internal fun SavingsApp(
     var restoringMissingGoal by remember { mutableStateOf<SavingGoal?>(null) }
     var restoringMissingAccounts by remember { mutableStateOf<Map<String, String>>(emptyMap()) }
     var restoringMissingVisible by remember { mutableStateOf(false) }
-    // The pending import is kept as JSON so the confirmation survives recreation.
-    var pendingBackupJson by rememberSaveable(stateSaver = PendingBackupSaver) { mutableStateOf<String?>(null) }
+    // Archives may carry card images and fonts, so the pending import lives in memory rather
+    // than in saved instance state; the confirmation still survives normal recomposition.
+    var pendingImport by remember { mutableStateOf<BackupPayload?>(null) }
     var importVisible by rememberSaveable { mutableStateOf(false) }
+    var backupBusy by remember { mutableStateOf(false) }
+    var exportOptionsVisible by remember { mutableStateOf(false) }
+    var exportPendingOptions by remember { mutableStateOf<BackupOptions?>(null) }
+    var exportPasswordVisible by remember { mutableStateOf(false) }
+    var exportPasswordError by remember { mutableStateOf("") }
+    var awaitingExport by remember { mutableStateOf<Pair<BackupOptions, String?>>(store.backupOptions() to null) }
+    var passwordRequest by remember { mutableStateOf<BackupPasswordRequest?>(null) }
+    var passwordPromptVisible by remember { mutableStateOf(false) }
+    var passwordPromptError by remember { mutableStateOf("") }
+    var quickSyncConflict by remember { mutableStateOf<WebDavBackup?>(null) }
+    var quickSyncConflictVisible by remember { mutableStateOf(false) }
+    var backupSyncTick by remember { mutableIntStateOf(0) }
     // The banner decimal count is edited in a sheet, so the draft only hits storage on confirm.
     var bannerDecimalsSheet by remember { mutableStateOf(false) }
     val bannerDecimalsDraft = remember { mutableIntStateOf(0) }
@@ -401,10 +418,8 @@ internal fun SavingsApp(
     // queue keeps 「更新余额」 on the goal card instead of sending the user to the accounts page.
     var captureQueue by rememberSaveable { mutableStateOf(emptyList<String>()) }
     var captureTotal by rememberSaveable { mutableIntStateOf(0) }
-    val pendingBackup = remember(pendingBackupJson) {
-        pendingBackupJson?.let { runCatching { BackupData.fromJson(it) }.getOrNull() }
-    }
-    // A backup too large for saved state is intentionally dropped on recreation; close the
+    val pendingBackup = pendingImport?.backup
+    // A pending import cleared away (for example after a rejected password flow) closes the
     // confirmation instead of leaving an invisible dialog blocking back navigation.
     LaunchedEffect(importVisible, pendingBackup) {
         if (importVisible && pendingBackup == null) importVisible = false
@@ -655,6 +670,37 @@ internal fun SavingsApp(
             AppUpdates.checkOnOpen(context, versionName, BuildConfig.VERSION_CODE.toLong())
         }
     }
+    // Local automatic backup and quick sync run whenever the app returns to the foreground.
+    // Quick sync waits until an app lock is passed so its conflict dialog is never shown locked.
+    LaunchedEffect(lifecycle, backupSyncTick, appLocked) {
+        lifecycle.repeatOnLifecycle(androidx.lifecycle.Lifecycle.State.RESUMED) {
+            val localBackedUp = try {
+                withContext(Dispatchers.IO) { LocalBackupService.autoBackupIfDue(context, store) }
+            } catch (error: CancellationException) {
+                throw error
+            } catch (_: Exception) {
+                false
+            }
+            if (localBackedUp) refresh()
+            if (!appLocked && store.quickSyncEnabled() && store.webDavBackupConfigured()) {
+                try {
+                    when (val outcome = QuickSync.check(context, store)) {
+                        is QuickSyncOutcome.CloudNewer -> {
+                            quickSyncConflict = outcome.backup
+                            quickSyncConflictVisible = true
+                        }
+                        is QuickSyncOutcome.AutoBackedUp -> refresh()
+                        else -> Unit
+                    }
+                } catch (error: CancellationException) {
+                    throw error
+                } catch (error: Exception) {
+                    val (key, arg) = backupFailure(error)
+                    store.setWebDavBackupFailure(key, arg)
+                }
+            }
+        }
+    }
     LaunchedEffect(pendingUpdateDialog) {
         if (pendingUpdateDialog != null) {
             updateDialogTarget = pendingUpdateDialog
@@ -872,44 +918,188 @@ internal fun SavingsApp(
         val restored = manual.filter { it in live }.distinct() + state.snapshot().order.filterNot { it in manual }
         sortWithUndo(state, list, restored, SortSettings(manualOrder = restored))
     }
-    var backupBusy by remember { mutableStateOf(false) }
-    val exportLauncher = rememberLauncherForActivityResult(ActivityResultContracts.CreateDocument("application/json")) { uri ->
+    fun reloadAfterImport(payload: BackupPayload) {
+        sortDataVersion++
+        liquidBarBlurRadius = store.liquidBarBlurRadius()
+        val importedQuote = store.savedQuote()
+        hitokoto = importedQuote?.text
+        quoteAuthor = importedQuote?.author
+        quoteSource = importedQuote?.source
+        quoteTranslation = importedQuote?.translation
+        quoteStyle = store.quoteStyle()
+        quoteInteraction = store.quoteInteraction()
+        quotePlacement = store.quotePlacement()
+        quoteServices = store.quoteServices()
+        quoteLanguage = store.quoteLanguage()
+        quoteSentenceTypes = store.quoteSentenceTypes()
+        quoteChoice = payload.backup.quoteEnabled
+        Languages.set(AppLanguage.entries[payload.backup.language])
+        notificationSettings = store.notificationSettings()
+        NotificationReminders.sync(context, notificationSettings)
+        refresh()
+    }
+
+    suspend fun importPayload(payload: BackupPayload) {
+        invalidateSortUndo()
+        goalSortQueue.flush()
+        vaultSortQueue.flush()
+        accountSortQueue.flush()
+        sortCommitLock.withLock {
+            withContext(Dispatchers.IO) { BackupArchive.applyPayload(context, store, payload) }
+            goalSortQueue.revision++
+            vaultSortQueue.revision++
+            accountSortQueue.revision++
+        }
+        WebDavBackupScheduler.ensure(context, store)
+        reloadAfterImport(payload)
+    }
+
+    suspend fun refreshAfterExternalRestore(payload: BackupPayload) {
+        invalidateSortUndo()
+        goalSortQueue.flush()
+        vaultSortQueue.flush()
+        accountSortQueue.flush()
+        sortCommitLock.withLock {
+            goalSortQueue.revision++
+            vaultSortQueue.revision++
+            accountSortQueue.revision++
+        }
+        WebDavBackupScheduler.ensure(context, store)
+        reloadAfterImport(payload)
+    }
+
+    suspend fun submitImportBytes(bytes: ByteArray, password: String?) {
+        try {
+            val payload = withContext(Dispatchers.IO) {
+                BackupArchive.read(bytes, password?.takeIf { it.isNotEmpty() })
+            }
+            pendingImport = payload
+            importVisible = true
+            passwordPromptVisible = false
+            passwordRequest = null
+            passwordPromptError = ""
+        } catch (error: CancellationException) {
+            throw error
+        } catch (_: BackupArchive.BackupPasswordRequiredException) {
+            passwordRequest = BackupPasswordRequest.LocalFile(bytes)
+            passwordPromptError = ""
+            passwordPromptVisible = true
+        } catch (_: BackupArchive.BackupPasswordException) {
+            passwordRequest = BackupPasswordRequest.LocalFile(bytes)
+            passwordPromptError = if (password == null) "" else tr("backup.password_wrong")
+            passwordPromptVisible = true
+        } catch (error: Exception) {
+            notify(tr("backup.import_failed", error.message ?: tr("backup.error_read")))
+            passwordPromptVisible = false
+            passwordRequest = null
+        }
+    }
+
+    suspend fun restoreQuickSync(backup: WebDavBackup, password: String?) {
+        try {
+            val payload = withContext(Dispatchers.IO) {
+                QuickSync.restoreCloud(context, store, backup, password?.takeIf { it.isNotEmpty() })
+            }
+            refreshAfterExternalRestore(payload)
+            quickSyncConflictVisible = false
+            quickSyncConflict = null
+            passwordPromptVisible = false
+            passwordRequest = null
+            passwordPromptError = ""
+            notify(tr("backup.imported"))
+        } catch (error: CancellationException) {
+            throw error
+        } catch (_: BackupArchive.BackupPasswordRequiredException) {
+            passwordRequest = BackupPasswordRequest.CloudBackup(backup)
+            passwordPromptError = ""
+            quickSyncConflictVisible = false
+            passwordPromptVisible = true
+        } catch (_: BackupArchive.BackupPasswordException) {
+            passwordRequest = BackupPasswordRequest.CloudBackup(backup)
+            passwordPromptError = if (password == null) "" else tr("backup.password_wrong")
+            quickSyncConflictVisible = false
+            passwordPromptVisible = true
+        } catch (error: Exception) {
+            val (key, arg) = backupFailure(error)
+            store.setWebDavBackupFailure(key, arg)
+            notify(if (arg == null) tr(key) else tr(key, arg))
+            passwordPromptVisible = false
+            passwordRequest = null
+        }
+    }
+
+    fun discardQuickSync() {
+        scope.launch {
+            backupBusy = true
+            try {
+                withContext(Dispatchers.IO) { QuickSync.overwriteCloud(store) }
+                quickSyncConflictVisible = false
+                quickSyncConflict = null
+                notify(tr("backup.quick_sync_discarded"))
+                refresh()
+            } catch (error: CancellationException) {
+                throw error
+            } catch (error: Exception) {
+                val (key, arg) = backupFailure(error)
+                store.setWebDavBackupFailure(key, arg)
+                notify(if (arg == null) tr(key) else tr(key, arg))
+            } finally {
+                backupBusy = false
+            }
+        }
+    }
+
+    val exportLauncher = rememberLauncherForActivityResult(ActivityResultContracts.CreateDocument(BackupArchive.MIME_TYPE)) { uri ->
         if (uri != null) scope.launch {
             backupBusy = true
             try {
-                val text = withContext(Dispatchers.IO) { store.exportBackup().toJson() }
-                withContext(Dispatchers.IO) {
-                    checkNotNull(context.contentResolver.openOutputStream(uri, "wt")) { tr("backup.error_write_selected") }
-                        .bufferedWriter(Charsets.UTF_8).use { it.write(text) }
+                val (options, password) = awaitingExport
+                val bytes = withContext(Dispatchers.IO) {
+                    BackupArchive.create(context, store, options, password)
+                }
+                try {
+                    withContext(Dispatchers.IO) {
+                        checkNotNull(context.contentResolver.openOutputStream(uri, "wt")) { tr("backup.error_write_selected") }
+                            .use { it.write(bytes) }
+                    }
+                } finally {
+                    bytes.fill(0)
                 }
                 notify(tr("backup.exported"))
             } catch (error: Exception) {
                 if (error is CancellationException) throw error
                 notify(tr("backup.export_failed", error.message ?: tr("backup.error_write")))
-            } finally { backupBusy = false }
+            } finally {
+                backupBusy = false
+                exportPendingOptions = null
+                awaitingExport = store.backupOptions() to null
+            }
+        } else {
+            exportPendingOptions = null
+            awaitingExport = store.backupOptions() to null
         }
     }
     val importLauncher = rememberLauncherForActivityResult(ActivityResultContracts.OpenDocument()) { uri ->
         if (uri != null) scope.launch {
             backupBusy = true
             try {
-                pendingBackupJson = withContext(Dispatchers.IO) {
-                    val bytes = checkNotNull(context.contentResolver.openInputStream(uri)) { tr("backup.error_read_selected") }
-                        .use { input ->
-                            val output = java.io.ByteArrayOutputStream()
-                            val buffer = ByteArray(8192)
-                            while (true) {
-                                val count = input.read(buffer)
-                                if (count < 0) break
-                                require(output.size() + count <= BackupData.MAX_BYTES) { tr("backup.error_over_1mb") }
-                                output.write(buffer, 0, count)
-                            }
-                            output.toByteArray()
+                val bytes = withContext(Dispatchers.IO) {
+                    val input = checkNotNull(context.contentResolver.openInputStream(uri)) { tr("backup.error_read_selected") }
+                    input.use { stream ->
+                        val output = java.io.ByteArrayOutputStream()
+                        val buffer = ByteArray(16 * 1024)
+                        var total = 0L
+                        while (true) {
+                            val count = stream.read(buffer)
+                            if (count < 0) break
+                            total += count
+                            require(total <= BackupArchive.MAX_ARCHIVE_BYTES) { tr("backup.error_too_large") }
+                            output.write(buffer, 0, count)
                         }
-                    require(bytes.size <= BackupData.MAX_BYTES) { tr("backup.error_over_1mb") }
-                    bytes.toString(Charsets.UTF_8).also { BackupData.fromJson(it) }
+                        output.toByteArray()
+                    }
                 }
-                importVisible = true
+                submitImportBytes(bytes, null)
             } catch (error: Exception) {
                 if (error is CancellationException) throw error
                 notify(tr("backup.import_failed", error.message ?: tr("backup.error_read")))
@@ -1232,7 +1422,7 @@ internal fun SavingsApp(
                         aboutGradientGone -> MiuixTheme.colorScheme.surface
                         else -> Color.Transparent
                     },
-                    title = when (displayedPage) { 0 -> tr("app.name"); 1 -> tr("account.title"); 2 -> tr("stats.title"); 3 -> tr("settings.title"); 4 -> tr("theme.title"); 5 -> tr("settings.import_export"); 19 -> tr("backup.webdav_title"); 6 -> tr("sort.goals_title"); 7 -> tr("sort.accounts_title"); 8 -> tr("settings.developer_options"); 9 -> tr("vault.title"); 10 -> tr("vault.sort_title"); 11 -> tr("theme.font"); 12 -> tr("settings.navigation"); 13 -> tr("settings.quote"); 14 -> tr("about.credits"); 15 -> tr("settings.favorite_quotes"); 17 -> tr("notify.title"); 18 -> goals.firstOrNull { it.id == detailGoalId }?.title ?: tr("goal.detail_title"); 20 -> accounts.firstOrNull { it.id == detailAccountId }?.name ?: tr("account.detail_title"); 21 -> tr("app_lock.title"); else -> tr("about.title") },
+                    title = when (displayedPage) { 0 -> tr("app.name"); 1 -> tr("account.title"); 2 -> tr("stats.title"); 3 -> tr("settings.title"); 4 -> tr("theme.title"); 5 -> tr("settings.import_export"); 19 -> tr("backup.webdav_title"); 6 -> tr("sort.goals_title"); 7 -> tr("sort.accounts_title"); 8 -> tr("settings.developer_options"); 9 -> tr("vault.title"); 10 -> tr("vault.sort_title"); 11 -> tr("theme.font"); 12 -> tr("settings.navigation"); 13 -> tr("settings.quote"); 14 -> tr("about.credits"); 15 -> tr("settings.favorite_quotes"); 17 -> tr("notify.title"); 18 -> goals.firstOrNull { it.id == detailGoalId }?.title ?: tr("goal.detail_title"); 20 -> accounts.firstOrNull { it.id == detailAccountId }?.name ?: tr("account.detail_title"); 21 -> tr("app_lock.title"); 22 -> tr("settings.backup_sync"); 23 -> tr("backup.local_title"); else -> tr("about.title") },
                     subtitle = if (displayedPage == 3) versionName else "",
                     // Miuix's AdaptiveTopAppBar collapses on narrow windows; About is the one
                     // page that always keeps its compact bar because its own hero header is large.
@@ -1427,6 +1617,7 @@ internal fun SavingsApp(
                             else if (displayedPage == 11 || displayedPage == 12) tr("common.back_to_theme")
                             else if (displayedPage == 14) tr("common.back_to_about")
                             else if (displayedPage == 15) tr("common.back_to_quote")
+                            else if (displayedPage == 19 || displayedPage == 23) tr("common.back_to_backup_sync")
                             else tr("common.back_to_settings")
                         val backContent: @Composable () -> Unit = {
                             Icon(iconBack, contentDescription = backDescription, modifier = Modifier.size(28.dp))
@@ -1688,8 +1879,6 @@ internal fun SavingsApp(
                     appLockEnabled = appLockSettings.enabled,
                     appLockSummary = appLockEntrySummary,
                     allowScreenshots = appLockSettings.allowScreenshots,
-                    webDavMode = webDavMode,
-                    webDavConnected = webDavConnected,
                     onRefreshQuote = { scope.launch { loadQuote() } },
                     onQuoteLongClick = {
                             quoteActionTarget = it
@@ -1702,11 +1891,10 @@ internal fun SavingsApp(
                             Languages.set(AppLanguage.entries[value])
                         }
                     },
-                    onWebDavModeChange = { value -> mutate { store.setWebDavBalanceEnabled(value) } },
-                    onConfigureWebDav = { webDav.beginWebDavRead() },
                     onOpenQuote = { navigate(13) },
                     onOpenTheme = { navigate(4) },
                     onOpenBackup = { navigate(5) },
+                    onOpenBackupSync = { navigate(22) },
                     onOpenNotifications = { navigate(17) },
                     onOpenAbout = { navigate(16) },
                     onOpenDeveloperOptions = { navigate(8) },
@@ -1938,21 +2126,47 @@ internal fun SavingsApp(
                 )
                 5 -> BackupPage(
                     busy = backupBusy,
-                    webDavConfigured = store.webDavBackupConfigured(),
-                    webDavLastAt = store.webDavBackupLastAt(),
                     onExport = {
-                        exportLauncher.launch("starswish-backup-${SimpleDateFormat("yyyyMMdd-HHmmss", Locale.ROOT).format(Date())}.json")
+                        if (!backupBusy) {
+                            exportPasswordError = ""
+                            exportOptionsVisible = true
+                        }
                     },
-                    onImport = { importLauncher.launch(arrayOf("application/json", "text/*", "application/octet-stream")) },
-                    onOpenWebDav = { navigate(19) },
+                    onImport = {
+                        importLauncher.launch(
+                            arrayOf(BackupArchive.MIME_TYPE, "application/json", "application/octet-stream", "text/*"),
+                        )
+                    },
                 )
                 19 -> WebDavBackupPage(
                     store = store,
-                    onRestoreBackup = { backup ->
-                        pendingBackupJson = backup.toJson()
+                    onRestoreBackup = { payload ->
+                        pendingImport = payload
                         importVisible = true
                     },
                     onNotice = ::notifyShort,
+                    onSettingsChanged = { backupSyncTick++ },
+                )
+                22 -> BackupSyncPage(
+                    webDavMode = webDavMode,
+                    webDavConnected = webDavConnected,
+                    webDavBackupConfigured = store.webDavBackupConfigured(),
+                    webDavBackupLastAt = store.webDavBackupLastAt(),
+                    localBackupConfigured = store.localBackupTreeUri().isNotBlank(),
+                    localBackupLastAt = store.localBackupLastAt(),
+                    onWebDavModeChange = { value -> mutate { store.setWebDavBalanceEnabled(value) } },
+                    onConfigureWebDav = { webDav.beginWebDavRead() },
+                    onOpenWebDavBackup = { navigate(19) },
+                    onOpenLocalBackup = { navigate(23) },
+                )
+                23 -> LocalBackupPage(
+                    store = store,
+                    onImportPayload = { payload ->
+                        pendingImport = payload
+                        importVisible = true
+                    },
+                    onNotice = ::notifyShort,
+                    onSettingsChanged = { backupSyncTick++ },
                 )
                 16 -> AboutPage(
                     versionName = versionName,
@@ -2121,50 +2335,144 @@ internal fun SavingsApp(
     }
     }
     this@menuLayer.MoreMenuHost(moreMenuState, modalBackdrop)
+    BackupOptionsSheet(
+        visible = exportOptionsVisible,
+        initial = store.backupOptions(),
+        busy = backupBusy,
+        confirmLabel = tr("common.next"),
+        onDismiss = { if (!backupBusy) exportOptionsVisible = false },
+        onConfirm = { options ->
+            store.saveBackupOptions(options)
+            exportPendingOptions = options
+            exportOptionsVisible = false
+            exportPasswordError = ""
+            exportPasswordVisible = true
+        },
+    )
+    BackupPasswordSheet(
+        visible = exportPasswordVisible,
+        title = tr("backup.export_password_title"),
+        note = tr("backup.export_password_note"),
+        confirmLabel = tr("backup.export"),
+        allowEmpty = true,
+        busy = backupBusy,
+        error = exportPasswordError,
+        onDismiss = { if (!backupBusy) exportPasswordVisible = false },
+        onConfirm = { password ->
+            val options = exportPendingOptions ?: store.backupOptions()
+            awaitingExport = options to password.takeIf { it.isNotEmpty() }
+            exportPasswordVisible = false
+            exportLauncher.launch(
+                "starswish-backup-${SimpleDateFormat("yyyyMMdd-HHmmss", Locale.ROOT).format(Date())}.zip",
+            )
+        },
+    )
+    BackupPasswordSheet(
+        visible = passwordPromptVisible,
+        title = tr("backup.webdav_decrypt_title"),
+        note = tr("backup.password_note_read"),
+        confirmLabel = tr("common.confirm"),
+        busy = backupBusy,
+        error = passwordPromptError,
+        onDismiss = {
+            if (!backupBusy) {
+                passwordPromptVisible = false
+                passwordRequest = null
+                passwordPromptError = ""
+            }
+        },
+        onConfirm = { password ->
+            val request = passwordRequest
+            if (request != null) scope.launch {
+                backupBusy = true
+                passwordPromptError = ""
+                try {
+                    when (request) {
+                        is BackupPasswordRequest.LocalFile -> submitImportBytes(request.bytes, password)
+                        is BackupPasswordRequest.CloudBackup -> restoreQuickSync(request.backup, password)
+                    }
+                } finally {
+                    backupBusy = false
+                }
+            }
+        },
+    )
+    DialogHost(quickSyncConflictVisible) { finished ->
+        val conflict = quickSyncConflict
+        if (conflict != null) {
+            AppDialog(
+                show = quickSyncConflictVisible,
+                title = tr("backup.quick_sync_conflict_title"),
+                onDismiss = { if (!backupBusy) quickSyncConflictVisible = false },
+                onDismissFinished = {
+                    if (!quickSyncConflictVisible) quickSyncConflict = null
+                    finished()
+                },
+                actionSpacing = 16.dp,
+                actions = {
+                    Column(Modifier.fillMaxWidth(), verticalArrangement = Arrangement.spacedBy(8.dp)) {
+                        Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(12.dp)) {
+                            DialogAction(
+                                text = tr("common.cancel"),
+                                onClick = { quickSyncConflictVisible = false },
+                                enabled = !backupBusy,
+                                modifier = Modifier.weight(1f),
+                            )
+                            DialogAction(
+                                text = tr("backup.quick_sync_discard"),
+                                onClick = {
+                                    quickSyncConflictVisible = false
+                                    discardQuickSync()
+                                },
+                                enabled = !backupBusy,
+                                modifier = Modifier.weight(1f),
+                            )
+                        }
+                        DialogAction(
+                            text = tr("backup.quick_sync_restore"),
+                            onClick = {
+                                scope.launch {
+                                    backupBusy = true
+                                    try {
+                                        restoreQuickSync(conflict, null)
+                                    } finally {
+                                        backupBusy = false
+                                    }
+                                }
+                            },
+                            enabled = !backupBusy,
+                            modifier = Modifier.fillMaxWidth(),
+                            role = GlassDialogButtonRole.Primary,
+                        )
+                    }
+                },
+            ) {
+                Note(tr("backup.quick_sync_conflict_summary", formatWebDavBackupTime(conflict.modified)))
+                Note(tr("backup.quick_sync_conflict_detail"))
+                if (backupBusy) Note(tr("backup.processing"))
+            }
+        }
+    }
     BackupImportDialog(
         visible = importVisible,
         backup = pendingBackup,
         busy = backupBusy,
         onDismiss = { importVisible = false },
-        onDismissFinished = { pendingBackupJson = null },
-        onConfirm = { backup ->
-            scope.launch {
-                backupBusy = true
-                try {
-                    invalidateSortUndo()
-                    goalSortQueue.flush()
-                    vaultSortQueue.flush()
-                    accountSortQueue.flush()
-                    sortCommitLock.withLock {
-                        withContext(Dispatchers.IO) { store.importBackup(backup) }
-                        goalSortQueue.revision++
-                        vaultSortQueue.revision++
-                        accountSortQueue.revision++
-                    }
-                    sortDataVersion++
-                    liquidBarBlurRadius = store.liquidBarBlurRadius()
-                    val importedQuote = store.savedQuote()
-                    hitokoto = importedQuote?.text
-                    quoteAuthor = importedQuote?.author
-                    quoteSource = importedQuote?.source
-                    quoteTranslation = importedQuote?.translation
-                    quoteStyle = store.quoteStyle()
-                    quoteInteraction = store.quoteInteraction()
-                    quotePlacement = store.quotePlacement()
-                    quoteServices = store.quoteServices()
-                    quoteLanguage = store.quoteLanguage()
-                    quoteSentenceTypes = store.quoteSentenceTypes()
-                    quoteChoice = backup.quoteEnabled
-                    Languages.set(AppLanguage.entries[backup.language])
-                    notificationSettings = store.notificationSettings()
-                    NotificationReminders.sync(context, notificationSettings)
-                    importVisible = false
-                    refresh()
-                    notify(tr("backup.imported"))
-                } catch (error: Exception) {
-                    if (error is CancellationException) throw error
-                    notify(tr("backup.import_failed", error.message ?: tr("common.save_failed")))
-                } finally { backupBusy = false }
+        onDismissFinished = { pendingImport = null },
+        onConfirm = { _ ->
+            val payload = pendingImport
+            if (payload != null) {
+                scope.launch {
+                    backupBusy = true
+                    try {
+                        importPayload(payload)
+                        importVisible = false
+                        notify(tr("backup.imported"))
+                    } catch (error: Exception) {
+                        if (error is CancellationException) throw error
+                        notify(tr("backup.import_failed", error.message ?: tr("common.save_failed")))
+                    } finally { backupBusy = false }
+                }
             }
         },
     )

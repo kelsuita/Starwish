@@ -5,6 +5,7 @@ import android.text.format.Formatter
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.ColumnScope
+import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.navigationBarsPadding
 import androidx.compose.foundation.layout.padding
@@ -12,7 +13,6 @@ import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.text.KeyboardOptions
 import androidx.compose.foundation.text.input.InputTransformation
 import androidx.compose.foundation.text.input.TextFieldLineLimits
-import androidx.compose.foundation.text.input.TextFieldState
 import androidx.compose.foundation.text.input.rememberTextFieldState
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.runtime.Composable
@@ -24,26 +24,27 @@ import androidx.compose.runtime.remember
 import androidx.compose.runtime.rememberCoroutineScope
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Modifier
-import androidx.compose.ui.draw.alpha
-import androidx.compose.ui.graphics.vector.ImageVector
 import androidx.compose.ui.platform.LocalContext
-import androidx.compose.ui.semantics.disabled
-import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.text.input.KeyboardType
 import androidx.compose.ui.unit.DpSize
 import androidx.compose.ui.unit.dp
-import com.kelsuita.starswish.data.BackupData
+import com.kelsuita.starswish.data.BackupArchive
+import com.kelsuita.starswish.data.BackupOptions
+import com.kelsuita.starswish.data.BackupPayload
 import com.kelsuita.starswish.data.Languages
 import com.kelsuita.starswish.data.SavingsStore
 import com.kelsuita.starswish.data.tr
 import com.kelsuita.starswish.sync.WebDavBackup
-import com.kelsuita.starswish.sync.WebDavBackupCrypto
+import com.kelsuita.starswish.sync.WebDavBackupLock
 import com.kelsuita.starswish.sync.WebDavBackupScheduler
 import com.kelsuita.starswish.sync.WebDavBackupService
 import com.kelsuita.starswish.sync.WebDavSettings
 import com.kelsuita.starswish.sync.backupFailure
 import com.kelsuita.starswish.ui.AppCardRadius
+import com.kelsuita.starswish.ui.AppDialog
 import com.kelsuita.starswish.ui.CardSection
+import com.kelsuita.starswish.ui.DialogAction
+import com.kelsuita.starswish.ui.DialogHost
 import com.kelsuita.starswish.ui.LocalModalBackdrop
 import com.kelsuita.starswish.ui.Note
 import com.kelsuita.starswish.ui.Panel
@@ -53,16 +54,17 @@ import com.kelsuita.starswish.ui.iconOk
 import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.launch
+import kotlinx.coroutines.sync.withLock
 import kotlinx.coroutines.withContext
 import top.yukonga.miuix.kmp.basic.Card
-import top.yukonga.miuix.kmp.basic.Icon
 import top.yukonga.miuix.kmp.basic.SmallTitle
 import top.yukonga.miuix.kmp.basic.Text
 import top.yukonga.miuix.kmp.glass.GlassBottomSheet
 import top.yukonga.miuix.kmp.glass.GlassCard
-import top.yukonga.miuix.kmp.glass.GlassIconButton
+import top.yukonga.miuix.kmp.glass.GlassDialogButtonRole
 import top.yukonga.miuix.kmp.glass.GlassTextField
 import top.yukonga.miuix.kmp.preference.ArrowPreference
+import top.yukonga.miuix.kmp.glass.GlassDropdownPreference
 import top.yukonga.miuix.kmp.preference.SwitchPreference
 import top.yukonga.miuix.kmp.theme.MiuixTheme
 import java.text.DateFormat
@@ -83,8 +85,9 @@ private fun webDavErrorText(error: Exception): String {
 @Composable
 internal fun ColumnScope.WebDavBackupPage(
     store: SavingsStore,
-    onRestoreBackup: (BackupData) -> Unit,
+    onRestoreBackup: (BackupPayload) -> Unit,
     onNotice: (String) -> Unit,
+    onSettingsChanged: () -> Unit = {},
 ) {
     val context = LocalContext.current
     val scope = rememberCoroutineScope()
@@ -107,7 +110,12 @@ internal fun ColumnScope.WebDavBackupPage(
     var passwordVisible by remember { mutableStateOf(false) }
     var passwordError by remember { mutableStateOf("") }
     var passwordTarget by remember { mutableStateOf<WebDavBackup?>(null) }
-    val passwordInput = rememberTextFieldState("")
+
+    var backupOptionsVisible by remember { mutableStateOf(false) }
+    var pendingBackupOptions by remember { mutableStateOf<BackupOptions?>(null) }
+    var backupPasswordVisible by remember { mutableStateOf(false) }
+    var backupPasswordError by remember { mutableStateOf("") }
+    var quickSyncNoticeVisible by remember { mutableStateOf(false) }
 
     fun refresh() {
         revision++
@@ -131,12 +139,20 @@ internal fun ColumnScope.WebDavBackupPage(
         return false
     }
 
-    fun backupNow() {
+    fun startBackup(options: BackupOptions, password: String?) {
         if (busy || !requireConfiguration()) return
         busy = true
         scope.launch {
             try {
-                withContext(Dispatchers.IO) { WebDavBackupService(store).backup() }
+                withContext(Dispatchers.IO) {
+                    WebDavBackupLock.withLock {
+                        WebDavBackupService(store).backup(
+                            now = System.currentTimeMillis(),
+                            password = password?.takeIf { it.isNotEmpty() },
+                            options = options,
+                        )
+                    }
+                }
                 onNotice(tr("backup.webdav_backup_done"))
             } catch (error: CancellationException) {
                 throw error
@@ -147,8 +163,14 @@ internal fun ColumnScope.WebDavBackupPage(
             } finally {
                 busy = false
                 refresh()
+                onSettingsChanged()
             }
         }
+    }
+
+    fun requestBackupNow() {
+        if (busy || !requireConfiguration()) return
+        backupOptionsVisible = true
     }
 
     fun loadRemote() {
@@ -183,21 +205,32 @@ internal fun ColumnScope.WebDavBackupPage(
         passwordError = ""
         scope.launch {
             try {
-                val data = withContext(Dispatchers.IO) { WebDavBackupService(store).restore(backup, secretText) }
+                val payload = withContext(Dispatchers.IO) {
+                    WebDavBackupLock.withLock {
+                        WebDavBackupService(store).restore(backup, secretText)
+                    }
+                }
                 remoteVisible = false
                 passwordVisible = false
-                passwordInput.edit { replace(0, length, "") }
-                onRestoreBackup(data)
+                passwordTarget = null
+                onRestoreBackup(payload)
             } catch (error: CancellationException) {
                 throw error
-            } catch (error: WebDavBackupCrypto.CryptoException) {
+            } catch (_: BackupArchive.BackupPasswordRequiredException) {
                 if (secretText == null) {
-                    // The backup was made with an older password: ask for it instead of
-                    // pretending the whole restore failed.
                     passwordTarget = backup
                     remoteVisible = false
                     passwordVisible = true
-                    passwordInput.edit { replace(0, length, "") }
+                    passwordError = ""
+                } else {
+                    passwordError = tr("backup.webdav_decrypt_failed")
+                }
+            } catch (_: BackupArchive.BackupPasswordException) {
+                if (secretText == null) {
+                    passwordTarget = backup
+                    remoteVisible = false
+                    passwordVisible = true
+                    passwordError = ""
                 } else {
                     passwordError = tr("backup.webdav_decrypt_failed")
                 }
@@ -205,6 +238,7 @@ internal fun ColumnScope.WebDavBackupPage(
                 onNotice(webDavErrorText(error))
             } finally {
                 busy = false
+                refresh()
             }
         }
     }
@@ -219,16 +253,8 @@ internal fun ColumnScope.WebDavBackupPage(
         }
         val typedPassword = passwordState.text.toString()
         val typedSecret = secretState.text.toString()
-        if (typedSecret.isNotEmpty() && typedSecret.length < WebDavBackupCrypto.MIN_SECRET_LENGTH) {
-            configError = tr("backup.webdav_invalid_secret", WebDavBackupCrypto.MIN_SECRET_LENGTH)
-            return
-        }
         if (typedPassword.isEmpty() && store.encryptedWebDavBackupPassword().isBlank()) {
             configError = tr("backup.webdav_password_required")
-            return
-        }
-        if (typedSecret.isEmpty() && store.encryptedWebDavBackupSecret().isBlank()) {
-            configError = tr("backup.webdav_secret_required")
             return
         }
         busy = true
@@ -249,7 +275,7 @@ internal fun ColumnScope.WebDavBackupPage(
                     password to secret
                 }
                 // Test first, persist only on success: a typo must not replace a working
-                // configuration or hand broken credentials to the daily backup worker.
+                // configuration or hand broken credentials to the automatic backup worker.
                 WebDavBackupService(store).testConnection(url, account, encryptedPassword)
                 withContext(Dispatchers.IO) {
                     store.saveWebDavBackupSettings(url, account, encryptedPassword, encryptedSecret)
@@ -260,6 +286,7 @@ internal fun ColumnScope.WebDavBackupPage(
                 passwordState.edit { replace(0, length, "") }
                 secretState.edit { replace(0, length, "") }
                 WebDavBackupScheduler.ensure(context, store)
+                onSettingsChanged()
                 onNotice(tr("backup.webdav_connected"))
             } catch (error: CancellationException) {
                 throw error
@@ -276,16 +303,44 @@ internal fun ColumnScope.WebDavBackupPage(
         store.setWebDavBackupEnabled(enabled)
         if (enabled) WebDavBackupScheduler.ensure(context, store) else WebDavBackupScheduler.cancel(context)
         refresh()
+        onSettingsChanged()
         onNotice(tr(if (enabled) "backup.webdav_auto_enabled" else "backup.webdav_auto_disabled"))
     }
 
-    // Read on every composition instead of caching: the daily worker may finish while this page
-    // is open, and the status card should not keep the value it saw before that.
+    fun requestQuickSync(enabled: Boolean) {
+        if (enabled) {
+            if (!requireConfiguration()) return
+            quickSyncNoticeVisible = true
+        } else {
+            store.setQuickSyncEnabled(false)
+            refresh()
+            onSettingsChanged()
+            onNotice(tr("backup.quick_sync_disabled"))
+        }
+    }
+
+    fun confirmQuickSync() {
+        store.setQuickSyncEnabled(true)
+        quickSyncNoticeVisible = false
+        refresh()
+        onSettingsChanged()
+        onNotice(tr("backup.quick_sync_enabled"))
+    }
+
+    // Read on every composition instead of caching: the worker may finish while this page is
+    // open, and the status card should not keep the value it saw before that.
     val lastAt = store.webDavBackupLastAt()
     val lastFailure = store.webDavBackupLastFailure()
     val autoEnabled = store.webDavBackupEnabled()
     val configuredNow = store.webDavBackupConfigured()
+    val intervalHours = store.webDavBackupIntervalHours()
+    val keepCount = store.webDavBackupKeep()
+    val wifiOnly = store.webDavBackupWifiOnly()
+    val quickSyncEnabled = store.quickSyncEnabled()
     val now = System.currentTimeMillis()
+    val intervalMs = intervalHours * 60L * 60L * 1000L
+    val hourOptions = (listOf(1, 3, 6, 12, 24, 72) + intervalHours).distinct().sorted()
+    val keepOptions = (listOf(10, 30, 50, 100) + keepCount).distinct().sorted()
     val failureText = lastFailure?.let { failure ->
         if (failure.arg == null) tr(failure.key) else tr(failure.key, failure.arg)
     }
@@ -302,8 +357,8 @@ internal fun ColumnScope.WebDavBackupPage(
                 )
                 Text(
                     text = if (autoEnabled) {
-                        if (lastAt > 0 && now - lastAt < 24L * 60 * 60 * 1000) {
-                            tr("backup.webdav_status_next", formatWebDavBackupTime(lastAt + 24L * 60 * 60 * 1000))
+                        if (lastAt > 0 && now - lastAt < intervalMs) {
+                            tr("backup.webdav_status_next", formatWebDavBackupTime(lastAt + intervalMs))
                         } else {
                             tr("backup.webdav_status_next_today")
                         }
@@ -330,7 +385,7 @@ internal fun ColumnScope.WebDavBackupPage(
                 title = tr("backup.webdav_backup_now"),
                 summary = tr("backup.webdav_backup_now_summary"),
                 enabled = !busy,
-                onClick = ::backupNow,
+                onClick = ::requestBackupNow,
             )
             ArrowPreference(
                 title = tr("backup.webdav_restore"),
@@ -345,10 +400,65 @@ internal fun ColumnScope.WebDavBackupPage(
         Card(Modifier.fillMaxWidth(), cornerRadius = AppCardRadius) {
             SwitchPreference(
                 title = tr("backup.webdav_auto_switch"),
-                summary = if (autoEnabled) tr("backup.webdav_auto_summary_on")
-                else tr("backup.webdav_auto_summary_off"),
+                summary = if (autoEnabled) {
+                    tr("backup.webdav_auto_summary_on_hours", tr("backup.hours_value", intervalHours))
+                } else {
+                    tr("backup.webdav_auto_summary_off")
+                },
                 checked = autoEnabled,
                 onCheckedChange = ::setAutoBackup,
+            )
+            GlassDropdownPreference(
+                backdrop = backdrop,
+                title = tr("backup.auto_interval_title"),
+                summary = tr("backup.auto_interval_summary", tr("backup.hours_value", intervalHours)),
+                items = hourOptions.map { tr("backup.hours_value", it) },
+                selectedIndex = hourOptions.indexOf(intervalHours).coerceAtLeast(0),
+                onSelectedIndexChange = { index ->
+                    hourOptions.getOrNull(index)?.let { hours ->
+                        store.setWebDavBackupIntervalHours(hours)
+                        refresh()
+                        WebDavBackupScheduler.ensure(context, store)
+                        onSettingsChanged()
+                    }
+                },
+            )
+            GlassDropdownPreference(
+                backdrop = backdrop,
+                title = tr("backup.auto_retention_title"),
+                summary = tr("backup.auto_retention_summary", keepCount),
+                items = keepOptions.map { tr("backup.retention_value", it) },
+                selectedIndex = keepOptions.indexOf(keepCount).coerceAtLeast(0),
+                onSelectedIndexChange = { index ->
+                    keepOptions.getOrNull(index)?.let { count ->
+                        store.setWebDavBackupKeep(count)
+                        refresh()
+                        onSettingsChanged()
+                    }
+                },
+            )
+            SwitchPreference(
+                title = tr("backup.auto_wifi_only"),
+                summary = tr("backup.webdav_auto_wifi_only_summary"),
+                checked = wifiOnly,
+                onCheckedChange = { value ->
+                    store.setWebDavBackupWifiOnly(value)
+                    refresh()
+                    WebDavBackupScheduler.ensure(context, store)
+                    onSettingsChanged()
+                },
+            )
+        }
+    }
+
+    CardSection(title = tr("backup.quick_sync_title")) {
+        Card(Modifier.fillMaxWidth(), cornerRadius = AppCardRadius) {
+            SwitchPreference(
+                title = tr("backup.quick_sync_switch"),
+                summary = if (quickSyncEnabled) tr("backup.quick_sync_summary_on")
+                else tr("backup.quick_sync_summary_off"),
+                checked = quickSyncEnabled,
+                onCheckedChange = ::requestQuickSync,
             )
         }
     }
@@ -367,6 +477,37 @@ internal fun ColumnScope.WebDavBackupPage(
             )
         }
     }
+
+    BackupOptionsSheet(
+        visible = backupOptionsVisible,
+        initial = store.backupOptions(),
+        busy = busy,
+        confirmLabel = tr("common.next"),
+        onDismiss = { if (!busy) backupOptionsVisible = false },
+        onConfirm = { options ->
+            store.saveBackupOptions(options)
+            pendingBackupOptions = options
+            backupOptionsVisible = false
+            backupPasswordError = ""
+            backupPasswordVisible = true
+        },
+    )
+
+    BackupPasswordSheet(
+        visible = backupPasswordVisible,
+        title = tr("backup.export_password_title"),
+        note = tr("backup.export_password_note_auto"),
+        confirmLabel = tr("backup.webdav_backup_now"),
+        allowEmpty = true,
+        busy = busy,
+        error = backupPasswordError,
+        onDismiss = { if (!busy) backupPasswordVisible = false },
+        onConfirm = { password ->
+            val options = pendingBackupOptions ?: store.backupOptions()
+            backupPasswordVisible = false
+            startBackup(options, password.takeIf { it.isNotEmpty() })
+        },
+    )
 
     GlassBottomSheet(
         backdrop = backdrop,
@@ -420,7 +561,7 @@ internal fun ColumnScope.WebDavBackupPage(
                 }
             }
             Text(
-                text = tr("backup.webdav_secret_note"),
+                text = tr("backup.webdav_secret_note_zip"),
                 modifier = Modifier.padding(horizontal = 16.dp),
                 style = MiuixTheme.textStyles.footnote1,
                 color = MiuixTheme.colorScheme.onSurfaceVariantSummary,
@@ -513,80 +654,45 @@ internal fun ColumnScope.WebDavBackupPage(
         }
     }
 
-    GlassBottomSheet(
-        backdrop = backdrop,
-        progressiveBlur = true,
-        show = passwordVisible,
+    BackupPasswordSheet(
+        visible = passwordVisible,
         title = tr("backup.webdav_decrypt_title"),
-        startAction = { BackupSheetAction(iconClose, tr("common.cancel")) { if (!busy) passwordVisible = false } },
-        endAction = {
-            BackupSheetAction(iconOk, tr("common.confirm"), enabled = !busy) {
-                val target = passwordTarget ?: return@BackupSheetAction
-                val secret = passwordInput.text.toString()
-                if (secret.isBlank()) {
-                    passwordError = tr("backup.webdav_secret_required")
-                    return@BackupSheetAction
-                }
-                restore(target, secret)
-            }
+        note = tr("backup.password_note_read"),
+        confirmLabel = tr("common.confirm"),
+        busy = busy,
+        error = passwordError,
+        onDismiss = { if (!busy) { passwordVisible = false; passwordTarget = null } },
+        onConfirm = { password ->
+            val target = passwordTarget ?: return@BackupPasswordSheet
+            restore(target, password)
         },
-        onDismissRequest = { if (!busy) passwordVisible = false },
-        insideMargin = DpSize(12.dp, 0.dp),
-    ) { innerPadding ->
-        Column(
-            Modifier.fillMaxWidth().padding(innerPadding).navigationBarsPadding().padding(bottom = 16.dp),
-            verticalArrangement = Arrangement.spacedBy(12.dp),
-        ) {
-            Text(
-                text = tr("backup.webdav_decrypt_note"),
-                modifier = Modifier.padding(horizontal = 16.dp),
-                style = MiuixTheme.textStyles.footnote1,
-                color = MiuixTheme.colorScheme.onSurfaceVariantSummary,
-            )
-            GlassCard(Modifier.fillMaxWidth()) {
-                Column(Modifier.padding(16.dp)) {
-                    GlassTextField(
-                        state = passwordInput,
-                        label = tr("backup.webdav_secret"),
-                        outputTransformation = { replace(0, length, "•".repeat(length)) },
-                        keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Password),
-                        lineLimits = TextFieldLineLimits.SingleLine,
+    )
+
+    DialogHost(quickSyncNoticeVisible) { finished ->
+        AppDialog(
+            show = quickSyncNoticeVisible,
+            title = tr("backup.quick_sync_notice_title"),
+            onDismiss = { quickSyncNoticeVisible = false },
+            onDismissFinished = { finished() },
+            actionSpacing = 24.dp,
+            actions = {
+                Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(12.dp)) {
+                    DialogAction(
+                        text = tr("common.cancel"),
+                        onClick = { quickSyncNoticeVisible = false },
+                        modifier = Modifier.weight(1f),
+                    )
+                    DialogAction(
+                        text = tr("common.confirm"),
+                        onClick = ::confirmQuickSync,
+                        modifier = Modifier.weight(1f),
+                        role = GlassDialogButtonRole.Primary,
                     )
                 }
-            }
-            if (passwordError.isNotEmpty()) {
-                Text(
-                    text = passwordError,
-                    modifier = Modifier.padding(horizontal = 16.dp),
-                    style = MiuixTheme.textStyles.footnote1,
-                    color = MiuixTheme.colorScheme.error,
-                )
-            }
-            if (busy) {
-                Text(
-                    text = tr("backup.webdav_restore_running"),
-                    modifier = Modifier.padding(horizontal = 16.dp),
-                    style = MiuixTheme.textStyles.footnote1,
-                    color = MiuixTheme.colorScheme.onSurfaceVariantSummary,
-                )
-            }
+            },
+        ) {
+            Note(tr("backup.quick_sync_notice_body"))
+            Note(tr("backup.quick_sync_notice_detail"))
         }
-    }
-}
-
-@Composable
-private fun BackupSheetAction(
-    icon: ImageVector,
-    description: String,
-    enabled: Boolean = true,
-    onClick: () -> Unit,
-) {
-    GlassIconButton(
-        onClick = { if (enabled) onClick() },
-        modifier = Modifier
-            .alpha(if (enabled) 1f else 0.38f)
-            .semantics { if (!enabled) disabled() },
-    ) {
-        Icon(icon, contentDescription = description, tint = MiuixTheme.colorScheme.onSurface)
     }
 }

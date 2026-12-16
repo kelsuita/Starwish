@@ -122,17 +122,14 @@ internal fun SettingsPage(
     appLockEnabled: Boolean,
     appLockSummary: String?,
     allowScreenshots: Boolean,
-    webDavMode: Boolean,
-    webDavConnected: Boolean,
     onRefreshQuote: () -> Unit,
     onQuoteLongClick: ((SentenceQuote) -> Unit)?,
     developerMode: Boolean,
     onLanguageChange: (Int) -> Unit,
-    onWebDavModeChange: (Boolean) -> Unit,
-    onConfigureWebDav: () -> Unit,
     onOpenQuote: () -> Unit,
     onOpenTheme: () -> Unit,
     onOpenBackup: () -> Unit,
+    onOpenBackupSync: () -> Unit,
     onOpenNotifications: () -> Unit,
     onOpenAbout: () -> Unit,
     onOpenDeveloperOptions: () -> Unit,
@@ -196,35 +193,16 @@ internal fun SettingsPage(
     }
     CardSection(title = tr("settings.backup")) {
         Card(Modifier.fillMaxWidth(), cornerRadius = AppCardRadius) {
-            // Balance reading keeps its own WebDAV credentials (webdav_*), independent of the backup
-            // WebDAV (webdav_backup_*) reached through Import & export below.
-            GlassDropdownPreference(
-                onSelectedIndexChange = { index -> onWebDavModeChange(index == 1) },
-                items = listOf(tr("settings.read_mode_accessibility"), tr("settings.read_mode_webdav")),
-                selectedIndex = if (webDavMode) 1 else 0,
-                title = tr("settings.account_read_mode"),
-                summary = when {
-                    !webDavMode -> tr("settings.account_read_mode_summary")
-                    webDavConnected -> tr("settings.account_read_mode_connected")
-                    else -> tr("settings.account_read_mode_not_connected")
-                },
-                backdrop = modalBackdrop,
-                modifier = Modifier.fillMaxWidth(),
+            ArrowPreference(
+                title = tr("settings.import_export"),
+                summary = tr("settings.import_export_summary"),
+                onClick = onOpenBackup,
             )
-            // Only relevant once WebDAV is the read mode. The sheet is hosted at the app root, so
-            // it opens right here without leaving settings.
-            AnimatedVisibility(
-                visible = webDavMode,
-                enter = fadeIn() + expandVertically(expandFrom = Alignment.Top),
-                exit = fadeOut() + shrinkVertically(shrinkTowards = Alignment.Top),
-            ) {
-                ArrowPreference(
-                    title = tr("settings.webdav_read_config"),
-                    summary = tr("settings.webdav_read_config_summary"),
-                    onClick = onConfigureWebDav,
-                )
-            }
-            ArrowPreference(title = tr("settings.import_export"), summary = tr("settings.import_export_summary"), onClick = onOpenBackup)
+            ArrowPreference(
+                title = tr("settings.backup_sync"),
+                summary = tr("settings.backup_sync_summary"),
+                onClick = onOpenBackupSync,
+            )
         }
     }
     CardSection(title = tr("settings.notifications")) {
