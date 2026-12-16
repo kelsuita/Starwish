@@ -23,49 +23,66 @@ internal sealed interface QuickSyncDecision {
     data class UseCloud(val backup: WebDavBackup) : QuickSyncDecision
 }
 
-/**
- * Compares the local data's last change against the newest cloud backup. [knownRemoteName] is
- * the remote file this device uploaded or restored last; while that file is still the newest,
- * only a newer local edit triggers an upload. Any other newest file came from another device and
- * wins unless the local data was changed after it.
- */
+internal enum class CloudConflictReason { NEWER, DIVERGED, UNKNOWN }
+
+private const val CLOCK_TOLERANCE_MS = 5_000L
+
+/** A different name alone cannot establish chronology, especially on a stale DAV listing. */
+internal fun cloudConflictReason(
+    backup: WebDavBackup,
+    remote: List<WebDavBackup>,
+    knownRemoteName: String?,
+    localChangedAt: Long,
+    lastSyncAt: Long,
+): CloudConflictReason {
+    if (backup.modified <= 0) return CloudConflictReason.UNKNOWN
+    val known = remote.firstOrNull { it.name == knownRemoteName }
+    val baseline = maxOf(localChangedAt, lastSyncAt, known?.modified ?: 0L)
+    if ((!knownRemoteName.isNullOrBlank() && (known == null || known.modified <= 0)) ||
+        baseline <= 0 || backup.modified - baseline <= CLOCK_TOLERANCE_MS ||
+        remote.any { it.name != backup.name && (it.modified <= 0 || it.modified >= backup.modified) }
+    ) return CloudConflictReason.DIVERGED
+    return CloudConflictReason.NEWER
+}
+
 internal fun decideQuickSync(
     remote: List<WebDavBackup>,
     localChangedAt: Long,
     lastBackupAt: Long,
     knownRemoteName: String?,
-    toleranceMs: Long = 5_000L,
+    toleranceMs: Long = CLOCK_TOLERANCE_MS,
 ): QuickSyncDecision {
     if (remote.isEmpty()) return QuickSyncDecision.UploadLocal
-    val latest = remote.sortedWith(
-        compareByDescending<WebDavBackup> { it.modified }.thenByDescending { it.name },
-    ).first()
-    if (!knownRemoteName.isNullOrBlank() && latest.name == knownRemoteName) {
+    val known = remote.firstOrNull { it.name == knownRemoteName }
+    val others = remote.filter { it.name != known?.name }
+    // Names only break ties for a stable prompt. A known file sorting first does not
+    // rule out a concurrent writer with a tied or unavailable Last-Modified.
+    val order = compareBy<WebDavBackup> { it.modified }.thenBy { it.name }
+    val latest = others.maxWithOrNull(order)
+    val undated = others.filter { it.modified <= 0 }.maxWithOrNull(order)
+    if (known != null) {
+        if (latest != null && (known.modified <= 0 || latest.modified >= known.modified)) {
+            return QuickSyncDecision.UseCloud(latest)
+        }
+        if (undated != null) return QuickSyncDecision.UseCloud(undated)
         return if (localChangedAt > lastBackupAt) QuickSyncDecision.UploadLocal
         else QuickSyncDecision.UpToDate
     }
-    if (latest.modified <= 0) return QuickSyncDecision.UseCloud(latest)
-    if (!knownRemoteName.isNullOrBlank()) {
-        // Another device wrote a different snapshot. Never bury it with an automatic upload.
-        return QuickSyncDecision.UseCloud(latest)
+    val candidate = requireNotNull(latest)
+    if (!knownRemoteName.isNullOrBlank()) return QuickSyncDecision.UseCloud(candidate)
+    if (candidate.modified > 0 && localChangedAt - candidate.modified > toleranceMs) {
+        return undated?.let { QuickSyncDecision.UseCloud(it) } ?: QuickSyncDecision.UploadLocal
     }
-    return if (localChangedAt > latest.modified + toleranceMs) QuickSyncDecision.UploadLocal
-    else QuickSyncDecision.UseCloud(latest)
+    return QuickSyncDecision.UseCloud(candidate)
 }
 
 internal sealed interface QuickSyncOutcome {
     data object Skipped : QuickSyncOutcome
     data object UpToDate : QuickSyncOutcome
     data object AutoBackedUp : QuickSyncOutcome
-    data class CloudNewer(val backup: WebDavBackup) : QuickSyncOutcome
+    data class CloudConflict(val backup: WebDavBackup, val reason: CloudConflictReason) : QuickSyncOutcome
 }
 
-/**
- * Xiaoxing-style quick sync: runs when the app returns to the foreground. If local data changed
- * since the last backup it uploads automatically; if the cloud has a newer backup it reports it
- * so the UI can ask whether to restore or overwrite. The user's Wi-Fi-only switch applies here
- * too.
- */
 internal object QuickSync {
     data class CloudSource(val endpoint: Pair<String, String>, val file: WebDavBackup)
     private val syncLock = Mutex()
@@ -77,9 +94,19 @@ internal object QuickSync {
     fun isDeferred(store: SavingsStore, backup: WebDavBackup) =
         deferred.contains(store.webDavBackupUrl(), store.webDavBackupAccount(), backup)
 
-    // A dismissed conflict remains unresolved, even if a later local edit changes the timestamps.
     fun pending(store: SavingsStore, remote: List<WebDavBackup>): Boolean =
-        remote.firstOrNull()?.let { isDeferred(store, it) } == true
+        remote.any { isDeferred(store, it) }
+
+    // Null pauses both automatic paths. An empty listing after a sync may be stale.
+    fun decision(store: SavingsStore, remote: List<WebDavBackup>): QuickSyncDecision? {
+        val known = store.quickSyncKnownRemoteName()
+        if (remote.isEmpty() && known.isNotBlank()) return null
+        val decision = decideQuickSync(remote, store.lastLocalChangeAt(), store.syncedChangeAt(), known)
+        val candidate = (decision as? QuickSyncDecision.UseCloud)?.backup
+            ?: remote.maxWithOrNull(compareBy<WebDavBackup> { it.modified }.thenBy { it.name })
+        if (candidate != null && candidate.name != known && isDeferred(store, candidate)) return null
+        return decision
+    }
 
     suspend fun check(context: Context, store: SavingsStore): QuickSyncOutcome = withContext(Dispatchers.IO) {
         if (!store.quickSyncEnabled() || !store.webDavBackupConfigured()) return@withContext QuickSyncOutcome.Skipped
@@ -88,20 +115,23 @@ internal object QuickSync {
             WebDavBackupLock.withLock {
                 val service = WebDavBackupService(store)
                 val remote = service.list()
-                if (pending(store, remote)) return@withContext QuickSyncOutcome.Skipped
-                val decision = decideQuickSync(
-                    remote = remote,
-                    localChangedAt = store.lastLocalChangeAt(),
-                    lastBackupAt = store.syncedChangeAt(),
-                    knownRemoteName = store.quickSyncKnownRemoteName(),
-                )
-                when (decision) {
+                if (!store.quickSyncEnabled() || (store.webDavBackupWifiOnly() && !isOnWifi(context))) {
+                    return@withContext QuickSyncOutcome.Skipped
+                }
+                when (val decision = decision(store, remote)) {
+                    null -> QuickSyncOutcome.Skipped
                     QuickSyncDecision.UpToDate -> QuickSyncOutcome.UpToDate
                     QuickSyncDecision.UploadLocal -> {
                         service.backupAutomatic()
                         QuickSyncOutcome.AutoBackedUp
                     }
-                    is QuickSyncDecision.UseCloud -> QuickSyncOutcome.CloudNewer(decision.backup)
+                    is QuickSyncDecision.UseCloud -> QuickSyncOutcome.CloudConflict(
+                        decision.backup,
+                        cloudConflictReason(
+                            decision.backup, remote, store.quickSyncKnownRemoteName(),
+                            store.lastLocalChangeAt(), store.webDavBackupLastAt(),
+                        ),
+                    )
                 }
             }
         }

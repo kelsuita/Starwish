@@ -904,5 +904,8 @@
   "backup.pin_setup_again": "请在本机重新设置应用锁 PIN。",
   "app_lock.enable_confirm_message": "请输入当前星愿 PIN 以重新开启应用锁。",
   "app_lock.save_failed": "无法保存应用锁设置，请重试。",
+  "backup.sync_different": "云盘备份与本机数据不一致",
+  "backup.sync_unknown": "无法确认云盘备份时间",
+  "backup.cloud_modified": "云盘备份时间：%s",
   "theme.custom_seed_only": "按指定的关键色推导 Miuix 调色板（提取系统壁纸取色需 Android 12 及以上）"
 }

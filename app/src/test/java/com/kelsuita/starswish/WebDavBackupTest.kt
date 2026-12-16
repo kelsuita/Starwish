@@ -1,8 +1,11 @@
 package com.kelsuita.starswish
 
+import com.kelsuita.starswish.sync.CloudConflictReason
 import com.kelsuita.starswish.sync.WebDavBackup
 import com.kelsuita.starswish.sync.WebDavBackupCrypto
 import com.kelsuita.starswish.sync.WebDavBackupRemote
+import com.kelsuita.starswish.sync.cloudConflictReason
+import com.kelsuita.starswish.sync.decideQuickSync
 import com.kelsuita.starswish.sync.webDavBackupFilesToDelete
 import org.junit.Assert.assertArrayEquals
 import org.junit.Assert.assertEquals
@@ -21,8 +24,54 @@ class WebDavBackupTest {
         for (time in listOf(0L, 200L)) {
             val file = WebDavBackup("b", time, 1, "b")
             assertEquals(com.kelsuita.starswish.sync.QuickSyncDecision.UseCloud(file),
-                com.kelsuita.starswish.sync.decideQuickSync(listOf(file), 20000, 100, "a"))
+                decideQuickSync(listOf(file), 20000, 100, "a"))
         }
+    }
+
+    @Test fun cloudConflictReasonDistinguishesNewerDivergedAndUnknown() {
+        val known = WebDavBackup("known.swenc", 1_000_000L, 1, "/known")
+        val genuinelyNewer = WebDavBackup("other.swenc", 1_120_000L, 1, "/other")
+        assertEquals(
+            CloudConflictReason.NEWER,
+            cloudConflictReason(
+                backup = genuinelyNewer,
+                remote = listOf(known, genuinelyNewer),
+                knownRemoteName = known.name,
+                localChangedAt = 1_010_000L,
+                lastSyncAt = 1_000_000L,
+            ),
+        )
+        val undated = WebDavBackup("undated.swenc", 0L, 1, "/undated")
+        assertEquals(
+            CloudConflictReason.UNKNOWN,
+            cloudConflictReason(
+                backup = undated,
+                remote = listOf(known, undated),
+                knownRemoteName = known.name,
+                localChangedAt = 1_010_000L,
+                lastSyncAt = 1_000_000L,
+            ),
+        )
+        assertEquals(
+            CloudConflictReason.DIVERGED,
+            cloudConflictReason(
+                backup = genuinelyNewer,
+                remote = listOf(genuinelyNewer),
+                knownRemoteName = known.name,
+                localChangedAt = 1_010_000L,
+                lastSyncAt = 1_000_000L,
+            ),
+        )
+        assertEquals(
+            CloudConflictReason.DIVERGED,
+            cloudConflictReason(
+                backup = genuinelyNewer,
+                remote = listOf(known, genuinelyNewer, undated),
+                knownRemoteName = known.name,
+                localChangedAt = 1_010_000L,
+                lastSyncAt = 1_000_000L,
+            ),
+        )
     }
 
     @Test fun davDateAcceptsSurroundingWhitespace() {

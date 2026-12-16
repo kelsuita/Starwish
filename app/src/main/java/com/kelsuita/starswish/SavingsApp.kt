@@ -108,6 +108,7 @@ import com.kelsuita.starswish.data.fetchQuote
 import com.kelsuita.starswish.sync.LocalBackupService
 import com.kelsuita.starswish.sync.QuickSync
 import com.kelsuita.starswish.sync.QuickSyncOutcome
+import com.kelsuita.starswish.sync.CloudConflictReason
 import com.kelsuita.starswish.sync.WebDavBackup
 import com.kelsuita.starswish.sync.WebDavBackupScheduler
 import com.kelsuita.starswish.sync.backupFailure
@@ -414,6 +415,7 @@ internal fun SavingsApp(
     var passwordPromptVisible by remember { mutableStateOf(false) }
     var passwordPromptError by remember { mutableStateOf("") }
     var quickSyncConflict by remember { mutableStateOf<WebDavBackup?>(null) }
+    var conflictReason by remember { mutableStateOf(CloudConflictReason.UNKNOWN) }
     var quickSyncConflictVisible by remember { mutableStateOf(false) }
     var backupSyncTick by remember { mutableIntStateOf(0) }
     // The banner decimal count is edited in a sheet, so the draft only hits storage on confirm.
@@ -701,9 +703,10 @@ internal fun SavingsApp(
                 store.quickSyncEnabled() && store.webDavBackupConfigured()) {
                 try {
                     when (val outcome = QuickSync.check(context, store)) {
-                        is QuickSyncOutcome.CloudNewer -> {
+                        is QuickSyncOutcome.CloudConflict -> {
                             if (backupBusy || passwordPromptVisible || importVisible || !store.quickSyncEnabled() ||
                                 QuickSync.isDeferred(store, outcome.backup)) return@repeatOnLifecycle
+                            conflictReason = outcome.reason
                             quickSyncConflict = outcome.backup
                             quickSyncConflictVisible = true
                         }
@@ -2451,7 +2454,11 @@ internal fun SavingsApp(
         if (conflict != null) {
             AppDialog(
                 show = quickSyncConflictVisible,
-                title = tr("backup.quick_sync_conflict_title"),
+                title = when (conflictReason) {
+                    CloudConflictReason.NEWER -> tr("backup.quick_sync_conflict_title")
+                    CloudConflictReason.DIVERGED -> tr("backup.sync_different")
+                    CloudConflictReason.UNKNOWN -> tr("backup.sync_unknown")
+                },
                 onDismiss = ::deferConflict,
                 onDismissFinished = {
                     if (!quickSyncConflictVisible) quickSyncConflict = null
@@ -2496,7 +2503,8 @@ internal fun SavingsApp(
                     }
                 },
             ) {
-                Note(tr("backup.quick_sync_conflict_summary", formatWebDavBackupTime(conflict.modified)))
+                Note(conflict.name)
+                if (conflict.modified > 0L) Note(tr("backup.cloud_modified", formatWebDavBackupTime(conflict.modified)))
                 Note(tr("backup.quick_sync_conflict_detail"))
                 if (backupBusy) Note(tr("backup.processing"))
             }

@@ -25,7 +25,9 @@ import com.kelsuita.starswish.data.BackupExtras
 import com.kelsuita.starswish.data.BackupOptions
 import com.kelsuita.starswish.data.AppLockBackup
 import com.kelsuita.starswish.data.WebDavCredentialsBackup
+import com.kelsuita.starswish.sync.CloudConflictReason
 import com.kelsuita.starswish.sync.WebDavBackupCrypto
+import com.kelsuita.starswish.sync.cloudConflictReason
 
 class BackupArchiveTest {
     @get:Rule val folder = TemporaryFolder()
@@ -278,6 +280,22 @@ class BackupArchiveTest {
         )
     }
 
+    @Test fun quickSyncFindsCloudConflictEvenWhenKnownFileSortsFirst() {
+        val known = WebDavBackup("z-known", 1_000_000L, 1, "/known")
+        val tied = WebDavBackup("a-other", 1_000_000L, 1, "/other")
+        assertEquals(QuickSyncDecision.UseCloud(tied), decideQuickSync(listOf(known, tied), 1_000_000L, 1_000_000L, known.name))
+        assertEquals(CloudConflictReason.DIVERGED, cloudConflictReason(tied, listOf(known, tied), known.name, 1_000_000L, 1_000_000L))
+    }
+
+    @Test fun quickSyncDoesNotCallMissingOrStaleTimesNewer() {
+        val known = WebDavBackup("known", 1_000_000L, 1, "/known")
+        val missing = WebDavBackup("missing", 0L, 1, "/missing")
+        val recent = WebDavBackup("recent", 1_000_100L, 1, "/recent")
+        assertEquals(QuickSyncDecision.UseCloud(missing), decideQuickSync(listOf(known, missing), 1_000_000L, 1_000_000L, known.name))
+        assertEquals(CloudConflictReason.UNKNOWN, cloudConflictReason(missing, listOf(known, missing), known.name, 1_000_000L, 1_000_000L))
+        assertEquals(CloudConflictReason.DIVERGED, cloudConflictReason(recent, listOf(known, recent), known.name, 1_000_000L, 1_000_000L))
+        assertEquals(CloudConflictReason.DIVERGED, cloudConflictReason(recent, listOf(recent), "known", 1_000_000L, 1_000_000L))
+    }
     @Test fun quickSyncReportsNewerCloudFromAnotherDevice() {
         val base = 1_000_000L
         val remote = listOf(
