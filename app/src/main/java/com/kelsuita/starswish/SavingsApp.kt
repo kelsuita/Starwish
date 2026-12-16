@@ -1695,6 +1695,7 @@ internal fun SavingsApp(
                     notificationsEnabled = notificationSettings.goalMilestones || notificationSettings.monthlyReminder,
                     appLockEnabled = appLockSettings.enabled,
                     appLockSummary = appLockEntrySummary,
+                    allowScreenshots = appLockSettings.allowScreenshots,
                     webDavMode = webDavMode,
                     webDavConnected = webDavConnected,
                     onRefreshQuote = { scope.launch { loadQuote() } },
@@ -1718,6 +1719,7 @@ internal fun SavingsApp(
                     onOpenAbout = { navigate(16) },
                     onOpenDeveloperOptions = { navigate(8) },
                     onOpenAppLock = { navigate(21) },
+                    onAllowScreenshotsChange = { allow -> mutate { store.setAppLockAllowScreenshots(allow) } },
                 )
                 13 -> QuoteSettingsPage(
                     quoteEnabled = quoteEnabled,
@@ -1900,7 +1902,6 @@ internal fun SavingsApp(
                     onModeChange = { mode -> mutate { store.setAppLockMode(mode) } },
                     onAutoLockChange = { seconds -> mutate { store.setAppLockAutoLockSeconds(seconds) } },
                     onLockOnScreenOffChange = { lock -> mutate { store.setAppLockLockOnScreenOff(lock) } },
-                    onAllowScreenshotsChange = { allow -> mutate { store.setAppLockAllowScreenshots(allow) } },
                     onSavePin = { pin -> mutate { store.setAppLockPin(pin) } },
                     onClearPin = { mutate { store.clearAppLockPin() } },
                     onCheckPin = { pin -> store.checkAppLockPin(pin) },

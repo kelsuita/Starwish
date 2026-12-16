@@ -114,7 +114,6 @@ internal fun ColumnScope.AppLockSettingsPage(
     onModeChange: (AppLockMode) -> Unit,
     onAutoLockChange: (Int) -> Unit,
     onLockOnScreenOffChange: (Boolean) -> Unit,
-    onAllowScreenshotsChange: (Boolean) -> Unit,
     onSavePin: (String) -> Unit,
     onClearPin: () -> Unit,
     onCheckPin: (String) -> Boolean,
@@ -174,12 +173,6 @@ internal fun ColumnScope.AppLockSettingsPage(
                         summary = tr("app_lock.screen_off_summary"),
                         checked = settings.lockOnScreenOff,
                         onCheckedChange = onLockOnScreenOffChange,
-                    )
-                    SwitchPreference(
-                        title = tr("app_lock.allow_screenshots"),
-                        summary = tr("app_lock.allow_screenshots_summary"),
-                        checked = settings.allowScreenshots,
-                        onCheckedChange = onAllowScreenshotsChange,
                     )
                 }
             }

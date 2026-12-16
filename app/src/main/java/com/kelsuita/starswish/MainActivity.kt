@@ -307,18 +307,19 @@ class MainActivity : ComponentActivity() {
                 }
             }
             // Balances stay out of captures while the gate is up, and always when the user turned
-            // screenshots off. With screenshots allowed, only the recents thumbnail is hidden
-            // (API 33+), so sharing a screenshot of a wish keeps working.
+            // screenshots off. Screenshot protection is independent of whether the App lock is
+            // enabled. With screenshots allowed, only the recents thumbnail is hidden while the
+            // lock is enabled (API 33+), so sharing a screenshot of a wish keeps working.
             val captureSettings = remember(revision) { store.appLockSettings() }
             SideEffect {
-                val blockCapture = appLocked || (captureSettings.enabled && !captureSettings.allowScreenshots)
+                val blockCapture = appLocked || !captureSettings.allowScreenshots
                 if (blockCapture) {
                     window.setFlags(WindowManager.LayoutParams.FLAG_SECURE, WindowManager.LayoutParams.FLAG_SECURE)
                 } else {
                     window.clearFlags(WindowManager.LayoutParams.FLAG_SECURE)
                 }
                 if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.TIRAMISU) {
-                    setRecentsScreenshotEnabled(!(captureSettings.enabled && captureSettings.allowScreenshots))
+                    setRecentsScreenshotEnabled(!(captureSettings.enabled || !captureSettings.allowScreenshots))
                 }
             }
             // The chosen font is loaded from storage once and cached; 全部生效 hands it to every

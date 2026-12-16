@@ -118,6 +118,7 @@ internal fun SettingsPage(
     notificationsEnabled: Boolean,
     appLockEnabled: Boolean,
     appLockSummary: String?,
+    allowScreenshots: Boolean,
     webDavMode: Boolean,
     webDavConnected: Boolean,
     onRefreshQuote: () -> Unit,
@@ -133,6 +134,7 @@ internal fun SettingsPage(
     onOpenAbout: () -> Unit,
     onOpenDeveloperOptions: () -> Unit,
     onOpenAppLock: () -> Unit,
+    onAllowScreenshotsChange: (Boolean) -> Unit,
 ) {
     val modalBackdrop = LocalModalBackdrop.current
     AnimatedVisibility(
@@ -248,6 +250,12 @@ internal fun SettingsPage(
                     )
                 },
                 onClick = onOpenAppLock,
+            )
+            SwitchPreference(
+                title = tr("app_lock.allow_screenshots"),
+                summary = tr("app_lock.allow_screenshots_summary"),
+                checked = allowScreenshots,
+                onCheckedChange = onAllowScreenshotsChange,
             )
         }
     }
