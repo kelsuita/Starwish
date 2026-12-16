@@ -23,7 +23,7 @@ internal object WebDavBackupRemote {
     const val MAX_BYTES = BackupArchive.MAX_ARCHIVE_BYTES
 
     fun fileName(now: Long): String =
-        "starswish-backup-${SimpleDateFormat("yyyyMMdd-HHmmss", Locale.ROOT).format(Date(now))}$EXTENSION"
+        "starswish-backup-${SimpleDateFormat("yyyyMMdd-HHmmss", Locale.ROOT).format(Date(now))}-${java.util.UUID.randomUUID()}$EXTENSION"
 }
 
 /** Serializes uploads/restores across the worker, quick sync and manual actions. */
@@ -32,6 +32,13 @@ internal val WebDavBackupLock = Mutex()
 /** Newest-first files that should be kept; the remainder is what the caller deletes. */
 internal fun webDavBackupFilesToDelete(backups: List<WebDavBackup>, keep: Int = WebDavBackupRemote.MAX_FILES): List<WebDavBackup> =
     backups.sortedWith(compareByDescending<WebDavBackup> { it.modified }.thenByDescending { it.name }).drop(keep)
+
+internal fun safeRetention(files: List<WebDavBackup>, keep: Int, uploaded: String): List<WebDavBackup> {
+    val managed = files.filter { it.name.matches(Regex("starswish-backup-[0-9]{8}-[0-9]{6}(-[a-f0-9-]{36})?[.]swenc")) }
+        .distinctBy { it.name }
+    if (managed.none { it.name == uploaded } || managed.any { it.modified <= 0 }) return emptyList()
+    return webDavBackupFilesToDelete(managed, keep.coerceAtLeast(1)).filterNot { it.name == uploaded }
+}
 
 internal class WebDavBackupService(private val store: SavingsStore) {
     /**
@@ -59,9 +66,9 @@ internal class WebDavBackupService(private val store: SavingsStore) {
         // Retention is best-effort: a server that refuses DELETE must not turn a successful
         // upload into a failed backup.
         try {
-            webDavBackupFilesToDelete(
+            safeRetention(
                 client.listBackups(WebDavBackupRemote.FOLDER, WebDavBackupRemote.EXTENSION),
-                store.webDavBackupKeep(),
+                store.webDavBackupKeep(), name,
             ).forEach { client.delete(it) }
         } catch (error: CancellationException) {
             throw error

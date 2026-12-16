@@ -11,6 +11,22 @@ import org.junit.Test
 import java.nio.charset.StandardCharsets
 
 class WebDavBackupTest {
+    @Test fun davDateAcceptsSurroundingWhitespace() {
+        assertEquals(1000L, com.kelsuita.starswish.sync.davModifiedTime(" Thu, 01 Jan 1970 00:00:01 GMT "))
+        assertEquals(0L, com.kelsuita.starswish.sync.davModifiedTime(null))
+    }
+
+    @Test fun retentionRequiresReliableDatesAndProtectsNewUpload() {
+        val a = WebDavBackupRemote.fileName(0)
+        val b = WebDavBackupRemote.fileName(0)
+        assertTrue(a != b)
+        val files = listOf(WebDavBackup(a, 1, 1, a), WebDavBackup(b, 2, 1, b), WebDavBackup("private.swenc", 1, 1, "x"))
+        fun prune(name: String, list: List<WebDavBackup> = files) = com.kelsuita.starswish.sync.safeRetention(list, 1, name)
+        assertEquals(listOf(files.first()), prune(b))
+        assertTrue(prune(a).isEmpty())
+        assertTrue(prune(b, files + WebDavBackup(WebDavBackupRemote.fileName(1), 0, 1, "x")).isEmpty())
+    }
+
     @Test fun encryptedBackupRoundTrips() {
         val plain = "{\"note\":\"星愿\"}".toByteArray(StandardCharsets.UTF_8)
 

@@ -22,6 +22,10 @@ import net.lingala.zip4j.ZipFile
 
 internal data class WebDavBackup(val name: String, val modified: Long, val length: Long, val href: String)
 
+internal fun davModifiedTime(value: String?): Long = runCatching {
+    ZonedDateTime.parse(value.orEmpty().trim(), DateTimeFormatter.RFC_1123_DATE_TIME).toInstant().toEpochMilli()
+}.getOrDefault(0L)
+
 internal class WebDavClient(
     private val root: String,
     private val username: String,
@@ -140,26 +144,15 @@ internal class WebDavClient(
             val propstatNodes = element.getElementsByTagNameNS(DAV_NS, "propstat")
             val propstats = (0 until propstatNodes.length)
                 .mapNotNull { propstatNodes.item(it) as? org.w3c.dom.Element }
-            val prop: org.w3c.dom.Element = if (propstats.isEmpty()) {
-                // Some servers omit propstat and put prop directly under response.
-                (element.child("prop") as? org.w3c.dom.Element) ?: return@mapNotNull null
-            } else {
-                val ok = propstats.firstOrNull { isSuccessStatus(it.child("status")?.textContent) }
-                    ?: return@mapNotNull null
-                (ok.child("prop") as? org.w3c.dom.Element) ?: return@mapNotNull null
-            }
-            val isCollection = prop.getElementsByTagNameNS(DAV_NS, "resourcetype").item(0)
-                ?.let { (it as? org.w3c.dom.Element)?.getElementsByTagNameNS(DAV_NS, "collection")?.length }
-                ?: 0
-            if (isCollection > 0) return@mapNotNull null
+            val properties = if (propstats.isEmpty()) listOfNotNull(element.child("prop"))
+            else propstats.filter { isSuccessStatus(it.child("status")?.textContent) }.mapNotNull { it.child("prop") }
+            if (properties.isEmpty()) return@mapNotNull null
+            fun property(key: String) = properties.firstNotNullOfOrNull { it.child(key) }
+            if (property("resourcetype")?.child("collection") != null) return@mapNotNull null
             val name = Uri.decode(href.substringAfterLast('/'))
             if (!name.endsWith(extension, ignoreCase = true)) return@mapNotNull null
-            val modified = prop.getElementsByTagNameNS(DAV_NS, "getlastmodified").item(0)?.textContent.orEmpty()
-            val length = prop.getElementsByTagNameNS(DAV_NS, "getcontentlength").item(0)?.textContent
-                ?.toLongOrNull() ?: 0L
-            val timestamp = runCatching {
-                ZonedDateTime.parse(modified, DateTimeFormatter.RFC_1123_DATE_TIME).toInstant().toEpochMilli()
-            }.getOrDefault(0L)
+            val length = property("getcontentlength")?.textContent?.trim()?.toLongOrNull() ?: 0L
+            val timestamp = davModifiedTime(property("getlastmodified")?.textContent)
             WebDavBackup(name, timestamp, length, href)
         }
     }
