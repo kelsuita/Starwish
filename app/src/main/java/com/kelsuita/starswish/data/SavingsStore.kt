@@ -3,6 +3,7 @@ package com.kelsuita.starswish.data
 import android.content.Context
 import android.content.SharedPreferences
 import android.os.Build
+import android.os.SystemClock
 import com.kelsuita.starswish.sync.WebDavImportPlan
 import org.json.JSONArray
 import org.json.JSONObject
@@ -303,30 +304,40 @@ class SavingsStore(context: Context) {
      */
     fun appLockSettings(): AppLockSettings {
         val pin = prefs.getString("app_lock_pin", "").orEmpty()
-        val mode = runCatching {
-            AppLockMode.valueOf(prefs.getString("app_lock_mode", AppLockMode.DEVICE.name).orEmpty())
-        }.getOrDefault(AppLockMode.DEVICE)
         return AppLockSettings(
             enabled = prefs.getBoolean("app_lock_enabled", false),
-            mode = mode,
-            autoLockSeconds = prefs.getInt("app_lock_auto_lock", AppLock.DEFAULT_AUTO_LOCK_SECONDS),
+            autoLockSeconds = AppLock.normalizeAutoLockSeconds(
+                prefs.getInt("app_lock_auto_lock", AppLock.DEFAULT_AUTO_LOCK_SECONDS),
+            ),
             lockOnScreenOff = prefs.getBoolean("app_lock_screen_off", true),
             allowScreenshots = prefs.getBoolean("app_lock_allow_screenshots", true),
+            persistUnlocked = prefs.getBoolean("app_lock_persist", false),
+            lockAfterReboot = prefs.getBoolean("app_lock_lock_after_reboot", true),
+            biometricEnabled = prefs.getBoolean("app_lock_biometric", false),
+            biometricRequireConfirmation = prefs.getBoolean("app_lock_biometric_confirm", false),
+            biometricTimeoutSeconds = AppLock.normalizeBiometricTimeoutSeconds(
+                prefs.getLong("app_lock_biometric_timeout", AppLock.DEFAULT_BIOMETRIC_TIMEOUT_SECONDS),
+            ),
+            autoUnlockBiometric = prefs.getBoolean("app_lock_auto_biometric", true),
             hasPin = pin.isNotBlank(),
             pinLength = prefs.getInt("app_lock_pin_length", 0),
         )
     }
 
     fun setAppLockEnabled(enabled: Boolean) {
-        prefs.edit().putBoolean("app_lock_enabled", enabled).apply()
-    }
-
-    fun setAppLockMode(mode: AppLockMode) {
-        prefs.edit().putString("app_lock_mode", mode.name).apply()
+        val editor = prefs.edit().putBoolean("app_lock_enabled", enabled)
+        if (!enabled) {
+            editor.remove("app_lock_unlocked_persist")
+                .remove("app_lock_persist_elapsed")
+                .remove("app_lock_background_at")
+                // The old device-credential method is gone; drop the obsolete choice.
+                .remove("app_lock_mode")
+        }
+        editor.apply()
     }
 
     fun setAppLockAutoLockSeconds(seconds: Int) {
-        prefs.edit().putInt("app_lock_auto_lock", seconds.coerceIn(0, 3_600)).apply()
+        prefs.edit().putInt("app_lock_auto_lock", AppLock.normalizeAutoLockSeconds(seconds)).apply()
     }
 
     fun setAppLockLockOnScreenOff(lock: Boolean) {
@@ -335,6 +346,87 @@ class SavingsStore(context: Context) {
 
     fun setAppLockAllowScreenshots(allow: Boolean) {
         prefs.edit().putBoolean("app_lock_allow_screenshots", allow).apply()
+    }
+
+    fun setAppLockPersistUnlocked(persist: Boolean) {
+        val editor = prefs.edit().putBoolean("app_lock_persist", persist)
+        if (!persist) {
+            editor.remove("app_lock_unlocked_persist").remove("app_lock_persist_elapsed")
+        }
+        editor.apply()
+    }
+
+    fun setAppLockLockAfterReboot(lock: Boolean) {
+        prefs.edit().putBoolean("app_lock_lock_after_reboot", lock).apply()
+    }
+
+    fun setAppLockBiometricEnabled(enabled: Boolean) {
+        val editor = prefs.edit().putBoolean("app_lock_biometric", enabled)
+        if (!enabled) editor.remove("app_lock_biometric_last")
+        editor.apply()
+    }
+
+    fun setAppLockBiometricRequireConfirmation(require: Boolean) {
+        prefs.edit().putBoolean("app_lock_biometric_confirm", require).apply()
+    }
+
+    fun setAppLockBiometricTimeoutSeconds(seconds: Long) {
+        prefs.edit().putLong(
+            "app_lock_biometric_timeout",
+            AppLock.normalizeBiometricTimeoutSeconds(seconds),
+        ).apply()
+    }
+
+    fun setAppLockAutoUnlockBiometric(enabled: Boolean) {
+        prefs.edit().putBoolean("app_lock_auto_biometric", enabled).apply()
+    }
+
+    /** True when the user chose to keep the unlocked state across process death. */
+    fun appLockPersistedUnlock(): Boolean = prefs.getBoolean("app_lock_unlocked_persist", false)
+
+    /** Elapsed-realtime stamp from the last persisted unlock; a smaller clock means a reboot. */
+    fun appLockPersistElapsedAt(): Long = prefs.getLong("app_lock_persist_elapsed", 0L)
+
+    /** Wall-clock time the app was last sent to the background while unlocked. */
+    fun appLockBackgroundAt(): Long = prefs.getLong("app_lock_background_at", 0L)
+
+    /**
+     * Records a successful unlock. Only when `persistUnlocked` is on does the unlocked state
+     * survive process death; otherwise the flag is cleared so the next cold start locks again.
+     */
+    fun markAppLockUnlocked() {
+        val editor = prefs.edit().remove("app_lock_background_at")
+        if (prefs.getBoolean("app_lock_persist", false)) {
+            editor.putBoolean("app_lock_unlocked_persist", true)
+                .putLong("app_lock_persist_elapsed", SystemClock.elapsedRealtime())
+        } else {
+            editor.remove("app_lock_unlocked_persist").remove("app_lock_persist_elapsed")
+        }
+        editor.apply()
+    }
+
+    fun setAppLockBackgroundAt(at: Long) {
+        prefs.edit().putLong("app_lock_background_at", at).apply()
+    }
+
+    fun clearAppLockPersistedUnlock() {
+        prefs.edit()
+            .remove("app_lock_unlocked_persist")
+            .remove("app_lock_persist_elapsed")
+            .remove("app_lock_background_at")
+            .apply()
+    }
+
+    /** Last successful biometric unlock, used by the "require PIN after" timeout. */
+    fun appLockBiometricLastAt(): Long = prefs.getLong("app_lock_biometric_last", 0L)
+
+    fun markAppLockBiometricUnlocked(at: Long = System.currentTimeMillis()) {
+        prefs.edit().putLong("app_lock_biometric_last", at).apply()
+    }
+
+    /** A PIN unlock resets the biometric timeout so biometrics is available again. */
+    fun clearAppLockBiometricUnlock() {
+        prefs.edit().remove("app_lock_biometric_last").apply()
     }
 
     /**
@@ -347,6 +439,7 @@ class SavingsStore(context: Context) {
             .putString("app_lock_pin", AppLock.hashPin(pin, pepper = PinPepper.get()))
             .putInt("app_lock_pin_length", pin.length)
             .remove("app_lock_pin_fails").remove("app_lock_pin_locked_until")
+            .remove("app_lock_biometric_last")
             .apply()
     }
 
@@ -373,7 +466,8 @@ class SavingsStore(context: Context) {
         if (now < prefs.getLong("app_lock_pin_locked_until", 0L)) return@synchronized false
         val ok = verifyStoredPin(pin)
         if (ok) {
-            prefs.edit().remove("app_lock_pin_fails").remove("app_lock_pin_locked_until").apply()
+            prefs.edit().remove("app_lock_pin_fails").remove("app_lock_pin_locked_until")
+                .remove("app_lock_biometric_last").apply()
         } else {
             val fails = prefs.getInt("app_lock_pin_fails", 0) + 1
             val editor = prefs.edit().putInt("app_lock_pin_fails", fails)
@@ -398,12 +492,15 @@ class SavingsStore(context: Context) {
         (prefs.getLong("app_lock_pin_locked_until", 0L) - System.currentTimeMillis()).coerceAtLeast(0L)
 
     /**
-     * Forgetting the PIN also switches the lock off: leaving it on with neither a PIN nor a usable
-     * device credential would only produce a lock screen nobody can pass.
+     * Forgetting the PIN also switches the lock off: a lock without a PIN would only produce a
+     * lock screen nobody can pass.
      */
     fun clearAppLockPin() {
         prefs.edit().remove("app_lock_pin").remove("app_lock_pin_length")
             .remove("app_lock_pin_fails").remove("app_lock_pin_locked_until")
+            .remove("app_lock_biometric_last")
+            .remove("app_lock_unlocked_persist").remove("app_lock_persist_elapsed")
+            .remove("app_lock_background_at").remove("app_lock_mode")
             .putBoolean("app_lock_enabled", false).apply()
     }
 

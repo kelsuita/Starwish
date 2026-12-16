@@ -3,7 +3,6 @@
 package com.kelsuita.starswish
 
 import android.annotation.SuppressLint
-import android.app.KeyguardManager
 import android.content.ClipData
 import android.content.ClipboardManager
 import androidx.activity.ComponentActivity
@@ -517,23 +516,14 @@ internal fun SavingsApp(
     // The settings page and the lock gate read the same snapshot; a save through [mutate]
     // refreshes the revision and re-reads it.
     val appLockSettings = remember(revision) { store.appLockSettings() }
-    val deviceSecure = remember {
-        (context.getSystemService(android.content.Context.KEYGUARD_SERVICE) as? KeyguardManager)
-            ?.isDeviceSecure == true
-    }
     // The settings entry names the active unlock method and auto-lock tier instead of repeating a
-    // fixed line; without a secure keyguard the PIN is the only method that can actually pass.
+    // fixed line.
     val appLockEntrySummary = if (!appLockSettings.enabled) null else {
-        val methodKey = if (deviceSecure && appLockSettings.mode == AppLockMode.DEVICE)
-            "app_lock.method_device" else "app_lock.method_pin"
-        val autoKey = when (appLockSettings.autoLockSeconds) {
-            0 -> "app_lock.auto_short_immediately"
-            15 -> "app_lock.auto_short_fifteen_seconds"
-            30 -> "app_lock.auto_short_thirty_seconds"
-            300 -> "app_lock.auto_short_five_minutes"
-            else -> "app_lock.auto_short_one_minute"
-        }
-        tr("app_lock.entry_summary", tr(methodKey), tr(autoKey))
+        tr(
+            "app_lock.entry_summary",
+            tr("app_lock.method_pin"),
+            autoLockShortLabel(appLockSettings.autoLockSeconds),
+        )
     }
     val statsReport = remember(accounts, goals, rates, statsPeriod, selectedTab) {
         SavingsStats.report(accounts, goals, rates, statsPeriod, System.currentTimeMillis())
@@ -1897,11 +1887,25 @@ internal fun SavingsApp(
                 }
                 21 -> AppLockSettingsPage(
                     settings = appLockSettings,
-                    deviceSecure = deviceSecure,
+                    biometricAvailable = com.kelsuita.starswish.data.Biometrics.isAvailable(context),
                     onEnabledChange = { enabled -> mutate { store.setAppLockEnabled(enabled) } },
-                    onModeChange = { mode -> mutate { store.setAppLockMode(mode) } },
                     onAutoLockChange = { seconds -> mutate { store.setAppLockAutoLockSeconds(seconds) } },
                     onLockOnScreenOffChange = { lock -> mutate { store.setAppLockLockOnScreenOff(lock) } },
+                    onPersistUnlockedChange = { persist ->
+                        mutate {
+                            store.setAppLockPersistUnlocked(persist)
+                            if (persist && appLockSettings.enabled) store.markAppLockUnlocked()
+                        }
+                    },
+                    onLockAfterRebootChange = { lock -> mutate { store.setAppLockLockAfterReboot(lock) } },
+                    onBiometricEnabledChange = { enabled -> mutate { store.setAppLockBiometricEnabled(enabled) } },
+                    onBiometricRequireConfirmationChange = { require ->
+                        mutate { store.setAppLockBiometricRequireConfirmation(require) }
+                    },
+                    onBiometricTimeoutChange = { seconds -> mutate { store.setAppLockBiometricTimeoutSeconds(seconds) } },
+                    onAutoUnlockBiometricChange = { enabled ->
+                        mutate { store.setAppLockAutoUnlockBiometric(enabled) }
+                    },
                     onSavePin = { pin -> mutate { store.setAppLockPin(pin) } },
                     onClearPin = { mutate { store.clearAppLockPin() } },
                     onCheckPin = { pin -> store.checkAppLockPin(pin) },

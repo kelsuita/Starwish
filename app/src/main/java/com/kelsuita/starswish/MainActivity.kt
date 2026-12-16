@@ -97,28 +97,19 @@ class MainActivity : ComponentActivity() {
     private var deviceSecure by mutableStateOf(false)
     // When the app was last paused, so an auto-lock threshold can be applied on return.
     private var pausedAt = 0L
-    // Set right after a successful credential prompt: the resume that follows must not lock again.
-    private var ignoreNextAutoLock = false
     // Locking the moment the display goes off must not wait for the auto-lock delay. The store is
     // re-read here because the switches can be flipped between two resumes.
     private val screenOffReceiver = object : BroadcastReceiver() {
         override fun onReceive(context: Context, intent: Intent) {
             if (intent.action != Intent.ACTION_SCREEN_OFF) return
-            val settings = SavingsStore(this@MainActivity).appLockSettings()
+            val store = SavingsStore(this@MainActivity)
+            val settings = store.appLockSettings()
             if (!settings.enabled || !settings.lockOnScreenOff) return
+            store.clearAppLockPersistedUnlock()
             appLocked = true
             pausedAt = 0L
         }
     }
-    private val deviceCredentialLauncher =
-        registerForActivityResult(ActivityResultContracts.StartActivityForResult()) { result ->
-            if (result.resultCode == RESULT_OK) {
-                appLocked = false
-                pausedAt = 0L
-                ignoreNextAutoLock = true
-                revision++
-            }
-        }
     // Set by the finished-download notification; cleared once the theme page is open.
     private var themeRequested by mutableStateOf(false)
     // Set by a milestone notification; the wish detail page opens once the goals are loaded.
@@ -146,7 +137,15 @@ class MainActivity : ComponentActivity() {
         // A configuration change (rotation, ui mode, font scale) recreates the activity without
         // leaving the app. Recording a pause there would make an "immediately" auto-lock fire on
         // the restored instance; a real backgrounding still stamps pausedAt for refreshAppLock.
-        if (!isChangingConfigurations) pausedAt = System.currentTimeMillis()
+        if (!isChangingConfigurations) {
+            val now = System.currentTimeMillis()
+            pausedAt = now
+            val store = SavingsStore(this)
+            val settings = store.appLockSettings()
+            if (settings.enabled && settings.persistUnlocked && !appLocked) {
+                store.setAppLockBackgroundAt(now)
+            }
+        }
         super.onPause()
     }
     override fun onSaveInstanceState(outState: Bundle) {
@@ -157,42 +156,58 @@ class MainActivity : ComponentActivity() {
         outState.putLong(STATE_PAUSED_AT, pausedAt)
     }
     /** Re-reads the lock options and applies the auto-lock threshold for the time spent away. */
-    private fun refreshAppLock() {
+    private fun refreshAppLock(initial: Boolean = false) {
         val keyguard = getSystemService(KeyguardManager::class.java)
         deviceSecure = keyguard?.isDeviceSecure == true
         val store = SavingsStore(this)
         val settings = store.appLockSettings()
         lockSettings = settings
         when {
-            !settings.enabled -> appLocked = false
-            !AppLock.usable(settings, deviceSecure) -> {
-                // The device credential was removed and no PIN was ever set: no prompt could
-                // ever pass, so turn the lock off instead of locking the user out for good.
+            !settings.enabled -> {
+                if (appLocked) store.clearAppLockPersistedUnlock()
+                appLocked = false
+            }
+            !AppLock.usable(settings) -> {
+                // A PIN is the only way in; an enabled lock without one could never be passed.
                 store.setAppLockEnabled(false)
+                store.clearAppLockPersistedUnlock()
                 lockSettings = settings.copy(enabled = false)
                 appLocked = false
-                pendingNotice = tr("app_lock.disabled_no_credential")
+                pendingNotice = tr("app_lock.disabled_no_pin")
             }
-            ignoreNextAutoLock -> ignoreNextAutoLock = false
-            pausedAt > 0L && AppLock.shouldLock(
-                enabled = true,
-                autoLockSeconds = settings.autoLockSeconds,
-                backgroundedForMillis = System.currentTimeMillis() - pausedAt,
-            ) -> appLocked = true
+            initial -> {
+                // A cold start only stays unlocked when the user opted into persisting the
+                // unlocked state and neither the reboot switch nor the timeout has expired.
+                val persisted = settings.persistUnlocked && store.appLockPersistedUnlock()
+                val nowElapsed = android.os.SystemClock.elapsedRealtime()
+                val rebooted = persisted && settings.lockAfterReboot &&
+                    store.appLockPersistElapsedAt() > nowElapsed
+                val backgroundAt = store.appLockBackgroundAt()
+                val awayTooLong = persisted && backgroundAt > 0L && AppLock.shouldLock(
+                    enabled = true,
+                    autoLockSeconds = settings.autoLockSeconds,
+                    backgroundedForMillis = System.currentTimeMillis() - backgroundAt,
+                )
+                if (!persisted || rebooted || awayTooLong) {
+                    appLocked = true
+                    store.clearAppLockPersistedUnlock()
+                } else {
+                    appLocked = false
+                    store.setAppLockBackgroundAt(0L)
+                }
+            }
+            else -> {
+                if (!appLocked && pausedAt > 0L && AppLock.shouldLock(
+                    enabled = true,
+                    autoLockSeconds = settings.autoLockSeconds,
+                    backgroundedForMillis = System.currentTimeMillis() - pausedAt,
+                )) {
+                    appLocked = true
+                    store.clearAppLockPersistedUnlock()
+                }
+            }
         }
         pausedAt = 0L
-    }
-    /** The system lock screen prompt; returns without doing anything on an unsecured device. */
-    private fun requestDeviceUnlock() {
-        val keyguard = getSystemService(KeyguardManager::class.java) ?: return
-        if (!keyguard.isDeviceSecure) return
-        val intent = runCatching {
-            keyguard.createConfirmDeviceCredentialIntent(
-                tr("app_lock.locked_title"),
-                tr("app_lock.locked_summary"),
-            )
-        }.getOrNull() ?: return
-        runCatching { deviceCredentialLauncher.launch(intent) }
     }
     override fun onNewIntent(intent: Intent) {
         super.onNewIntent(intent)
@@ -258,10 +273,7 @@ class MainActivity : ComponentActivity() {
             appLocked = savedInstanceState.getBoolean(STATE_APP_LOCKED, false)
             pausedAt = savedInstanceState.getLong(STATE_PAUSED_AT, 0L)
         }
-        refreshAppLock()
-        // A cold start arms the lock on the very first frame; refreshAppLock() only applies the
-        // background threshold. A recreation keeps the state restored above.
-        if (savedInstanceState == null) appLocked = lockSettings.enabled
+        refreshAppLock(initial = savedInstanceState == null)
         // Older builds downloaded four static Noto files; the serif option now uses one VF file, so
         // free the old copies on the first launch after the upgrade.
         AppFonts.cleanupLegacyNoto(this)
@@ -370,7 +382,12 @@ class MainActivity : ComponentActivity() {
                             openTabRequested = null
                             intent.removeExtra(EXTRA_OPEN_TAB)
                         },
-                        pendingNotice, { pendingNotice = null }, appLocked, { appLocked = true })
+                        pendingNotice, { pendingNotice = null }, appLocked, {
+                            val s = SavingsStore(this@MainActivity)
+                            s.clearAppLockPersistedUnlock()
+                            pausedAt = 0L
+                            appLocked = true
+                        })
                     // The gate fades out over the app instead of vanishing in one frame; it stays
                     // composed through the tail, so back must stop exiting the activity by then.
                     AnimatedVisibility(
@@ -382,11 +399,30 @@ class MainActivity : ComponentActivity() {
                             settings = lockSettings,
                             deviceSecure = deviceSecure,
                             interactive = appLocked,
-                            onUnlockDevice = ::requestDeviceUnlock,
                             onVerifyPin = { pin -> store.verifyAppLockPin(pin) },
                             pinRetryAfterMillis = { store.appLockPinRetryAfterMillis() },
                             pinFailedAttempts = { store.appLockPinFailedAttempts() },
-                            onUnlocked = {
+                            biometricAllowed = {
+                                lockSettings.biometricEnabled &&
+                                    !AppLock.biometricExpired(
+                                        store.appLockBiometricLastAt(),
+                                        System.currentTimeMillis(),
+                                        lockSettings.biometricTimeoutSeconds,
+                                    )
+                            },
+                            onUnlocked = { usedBiometric ->
+                                if (usedBiometric) {
+                                    store.markAppLockBiometricUnlocked()
+                                } else {
+                                    store.clearAppLockBiometricUnlock()
+                                }
+                                store.markAppLockUnlocked()
+                                appLocked = false
+                                pausedAt = 0L
+                            },
+                            onResetPin = { pin ->
+                                store.setAppLockPin(pin)
+                                store.markAppLockUnlocked()
                                 appLocked = false
                                 pausedAt = 0L
                             },

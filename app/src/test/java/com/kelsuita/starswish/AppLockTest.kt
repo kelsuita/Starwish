@@ -73,10 +73,42 @@ class AppLockTest {
     }
 
     @Test
-    fun `auto-lock choices stay ordered and offer the short tiers`() {
-        assertEquals(listOf(0, 15, 30, 60, 300), AppLock.AutoLockChoices)
-        assertTrue(AppLock.AutoLockChoices.zipWithNext().all { (low, high) -> low < high })
-        assertTrue(AppLock.AutoLockChoices.all { it in 0..3600 })
+    fun `auto-lock choices follow keyguard tiers with never last`() {
+        assertEquals(listOf(0, 60, 300, 900, 1800, 3600, 14400, -1), AppLock.AutoLockChoices)
+        assertTrue(AppLock.AutoLockChoices.dropLast(1).zipWithNext().all { (low, high) -> low < high })
+        assertEquals(AppLock.AUTO_LOCK_NEVER, AppLock.AutoLockChoices.last())
+    }
+
+    @Test
+    fun `never disables time based locking but screen off and manual lock still work`() {
+        assertFalse(AppLock.shouldLock(enabled = true, autoLockSeconds = AppLock.AUTO_LOCK_NEVER, backgroundedForMillis = 365L * 24 * 3600 * 1000))
+        assertFalse(AppLock.shouldLock(enabled = false, autoLockSeconds = AppLock.AUTO_LOCK_NEVER, backgroundedForMillis = Long.MAX_VALUE))
+    }
+
+    @Test
+    fun `legacy 15 and 30 second tiers migrate to the nearest keyguard tier`() {
+        assertEquals(0, AppLock.normalizeAutoLockSeconds(15))
+        assertEquals(60, AppLock.normalizeAutoLockSeconds(30))
+        assertEquals(60, AppLock.normalizeAutoLockSeconds(60))
+        assertEquals(300, AppLock.normalizeAutoLockSeconds(300))
+        assertEquals(900, AppLock.normalizeAutoLockSeconds(900))
+        assertEquals(AppLock.AUTO_LOCK_NEVER, AppLock.normalizeAutoLockSeconds(-1))
+    }
+
+    @Test
+    fun `biometric timeout follows keyguard tiers and hides expired shortcuts`() {
+        assertEquals(AppLock.DEFAULT_BIOMETRIC_TIMEOUT_SECONDS, AppLock.normalizeBiometricTimeoutSeconds(12345))
+        assertFalse(AppLock.biometricExpired(0L, 10_000_000L, AppLock.DEFAULT_BIOMETRIC_TIMEOUT_SECONDS))
+        assertFalse(AppLock.biometricExpired(1_000L, 2_000L, AppLock.BIOMETRIC_NEVER))
+        assertTrue(AppLock.biometricExpired(1_000L, 2_000L, 0L))
+        assertFalse(AppLock.biometricExpired(1_000L, 2_000L, 8L * 3600))
+        assertTrue(AppLock.biometricExpired(1_000L, 1_000L + 8L * 3600 * 1000L, 8L * 3600))
+    }
+
+    @Test
+    fun `app lock is usable only with a pin`() {
+        assertFalse(AppLock.usable(AppLockSettings()))
+        assertTrue(AppLock.usable(AppLockSettings(hasPin = true)))
     }
 
     @Test
@@ -150,11 +182,17 @@ class AppLockTest {
     }
 
     @Test
-    fun `screen-off and screenshot switches default to on`() {
+    fun `lock defaults match the keyguard model`() {
         val defaults = AppLockSettings()
         assertTrue(defaults.lockOnScreenOff)
         assertTrue(defaults.allowScreenshots)
         assertFalse(defaults.enabled)
+        assertFalse(defaults.persistUnlocked)
+        assertTrue(defaults.lockAfterReboot)
+        assertFalse(defaults.biometricEnabled)
+        assertFalse(defaults.biometricRequireConfirmation)
+        assertEquals(AppLock.DEFAULT_BIOMETRIC_TIMEOUT_SECONDS, defaults.biometricTimeoutSeconds)
+        assertTrue(defaults.autoUnlockBiometric)
         assertEquals(AppLock.DEFAULT_AUTO_LOCK_SECONDS, defaults.autoLockSeconds)
     }
 }

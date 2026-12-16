@@ -8,19 +8,36 @@ import javax.crypto.SecretKeyFactory
 import javax.crypto.spec.PBEKeySpec
 import javax.crypto.spec.SecretKeySpec
 
-/** How the app is unlocked. The device credential is preferred; the PIN is the fallback. */
-enum class AppLockMode { DEVICE, PIN }
-
-/** Lock options stored in `savings_v1`; [hasPin] is derived from the stored hash, not a flag. */
+/**
+ * Lock options stored in `savings_v1`; [hasPin] is derived from the stored hash, not a flag.
+ *
+ * The settings follow Keyguard's vault lock options: an auto-lock delay, screen-off and reboot
+ * locking, optionally keeping the unlocked state across process death, and biometrics as a
+ * shortcut for the PIN with its own timeout.
+ */
 data class AppLockSettings(
     val enabled: Boolean = false,
-    val mode: AppLockMode = AppLockMode.DEVICE,
-    /** Seconds the app may stay in the background before it locks again; 0 locks at once. */
+    /**
+     * Seconds the app may stay in the background before it locks again; 0 locks at once and
+     * [AppLock.AUTO_LOCK_NEVER] never locks on time.
+     */
     val autoLockSeconds: Int = AppLock.DEFAULT_AUTO_LOCK_SECONDS,
     /** Lock the moment the display turns off, whatever [autoLockSeconds] says. */
     val lockOnScreenOff: Boolean = true,
     /** Screenshots stay allowed; the recents thumbnail is hidden while the lock is on. */
     val allowScreenshots: Boolean = true,
+    /** Keep the unlocked state across process death until the timeout/reboot/manual lock. */
+    val persistUnlocked: Boolean = false,
+    /** Require the PIN again after a device reboot while [persistUnlocked] is on. */
+    val lockAfterReboot: Boolean = true,
+    /** Biometrics can unlock the app as a shortcut for the PIN. */
+    val biometricEnabled: Boolean = false,
+    /** Ask for an explicit confirmation tap after a successful biometric prompt. */
+    val biometricRequireConfirmation: Boolean = false,
+    /** Seconds a biometric unlock stays valid before the PIN is required again; -1 = never. */
+    val biometricTimeoutSeconds: Long = AppLock.DEFAULT_BIOMETRIC_TIMEOUT_SECONDS,
+    /** Prompt biometrics automatically when the lock screen opens. */
+    val autoUnlockBiometric: Boolean = true,
     val hasPin: Boolean = false,
     /** Digits of the stored PIN, so the lock screen can draw the right number of dots. */
     val pinLength: Int = 0,
@@ -41,10 +58,24 @@ object AppLock {
     /** Length a newly chosen PIN must have: six digits. */
     const val NEW_PIN_LENGTH = 6
 
+    const val AUTO_LOCK_NEVER = -1
     const val DEFAULT_AUTO_LOCK_SECONDS = 60
 
-    /** Auto-lock choices offered in settings: immediately, 15 s, 30 s, one minute, five minutes. */
-    val AutoLockChoices = listOf(0, 15, 30, 60, 300)
+    /** Keyguard's auto-lock delay tiers, plus Never. */
+    val AutoLockChoices = listOf(0, 60, 300, 900, 1800, 3600, 14400, AUTO_LOCK_NEVER)
+
+    const val BIOMETRIC_NEVER = -1L
+    const val DEFAULT_BIOMETRIC_TIMEOUT_SECONDS = 14L * 24 * 60 * 60
+
+    /** Keyguard's "Require master password after" tiers, plus never. */
+    val BiometricTimeoutChoices = listOf(
+        0L,
+        8L * 60 * 60,
+        24L * 60 * 60,
+        7L * 24 * 60 * 60,
+        14L * 24 * 60 * 60,
+        BIOMETRIC_NEVER,
+    )
 
     /** Wrong PIN attempts allowed before the first cooldown kicks in. */
     const val PIN_FREE_ATTEMPTS = 5
@@ -75,8 +106,39 @@ object AppLock {
         return (30_000L shl steps).coerceAtMost(15 * 60_000L)
     }
 
-    /** The lock can only be passed with a PIN or a promptable device credential. */
-    fun usable(settings: AppLockSettings, deviceSecure: Boolean): Boolean = settings.hasPin || deviceSecure
+    /** The lock can only be passed with the Starwish PIN; biometrics is only a shortcut. */
+    fun usable(settings: AppLockSettings): Boolean = settings.hasPin
+
+    /**
+     * Older builds stored 15 s / 30 s tiers; map any out-of-range legacy value onto the closest
+     * Keyguard tier so an upgrade keeps a sensible delay.
+     */
+    fun normalizeAutoLockSeconds(value: Int): Int = when {
+        value in AutoLockChoices -> value
+        value <= 0 -> 0
+        value <= 15 -> 0
+        value <= 60 -> 60
+        value <= 300 -> 300
+        value <= 900 -> 900
+        value <= 1800 -> 1800
+        value <= 3600 -> 3600
+        else -> 14400
+    }
+
+    fun normalizeBiometricTimeoutSeconds(value: Long): Long =
+        if (value in BiometricTimeoutChoices) value else DEFAULT_BIOMETRIC_TIMEOUT_SECONDS
+
+    /**
+     * Whether the last biometric unlock is too old and the PIN must be entered again.
+     * A negative timeout means never; 0 requires the PIN after every biometric unlock; a missing
+     * timestamp (PIN was used last, or never unlocked) allows biometrics again.
+     */
+    fun biometricExpired(lastBiometricUnlockAt: Long, now: Long, timeoutSeconds: Long): Boolean {
+        if (timeoutSeconds < 0L) return false
+        if (timeoutSeconds == 0L) return true
+        if (lastBiometricUnlockAt <= 0L) return false
+        return now - lastBiometricUnlockAt >= timeoutSeconds * 1_000L
+    }
 
     private const val VERSION_LEGACY = "v1"
     private const val VERSION_PEPPERED = "v2"
@@ -150,10 +212,12 @@ object AppLock {
 
     /**
      * Milliseconds of background time after which the app must lock again. A threshold of zero
-     * locks as soon as the app leaves the foreground, so any positive background time counts.
+     * locks as soon as the app leaves the foreground, so any positive background time counts;
+     * [AUTO_LOCK_NEVER] disables time-based locking (screen-off/reboot/manual still lock).
      */
     fun shouldLock(enabled: Boolean, autoLockSeconds: Int, backgroundedForMillis: Long): Boolean {
         if (!enabled) return false
+        if (autoLockSeconds < 0) return false
         if (backgroundedForMillis < 0L) return true
         return backgroundedForMillis >= autoLockSeconds.coerceAtLeast(0) * 1_000L
     }
