@@ -1,334 +1,123 @@
-# Starwish 交接手册（给下一位 Agent）
+# Starwish Agent 约定
 
-> 你接手的是一个已经持续开发数月的 Android 项目。先读完本文件，再动代码。
-> 基线：2026-12-16，分支 `Miuix_0.9.5`，HEAD `e49cb17`，`versionCode 43` /
-> `versionName "Sunday_hotfix 2.7.7.5"`。
-> 实际状态一律以 `git status` / `git log` / `git branch -vv` 为准，不要相信本文档里的快照。
-> 本文件与代码一起走；大改之后顺手更新对应小节，别让它变成过期传说。
+> 本文件只记录写代码时必须遵守的约束与提醒，不维护版本号、HEAD、测试数量等易变快照。
+> 实际状态一律以 `git status` / `git log` / `git branch -vv` / `app/build.gradle.kts` 为准。
 
-## 1. 项目是什么
+## 1. 项目速览（稳定事实）
 
-Starwish（星愿）是一个 Kotlin + Jetpack Compose 的 Android 攒钱目标应用，界面基于
-**Miuix 0.9.5（`0.9.5-rc06`）**，模仿 HyperOS 的大标题、设置页和整页横向分页。用户维护
-多个心愿（SavingGoal）和多个账户（BankAccount），心愿进度绑定账户余额；可选读取小星记账
-的“人民币余额”。金额统一以整数分存储。
+- Starwish（星愿）：Kotlin + Jetpack Compose 的 Android 攒钱目标应用，界面基于 **Miuix 0.9.5（`0.9.5-rc06`）**。
+- applicationId `com.kelsuita.starswish`，单模块 `:app`，根项目名 `StarSavings`，`minSdk 26`。
+- 用户维护心愿（SavingGoal）和账户（BankAccount），心愿进度绑定账户余额；金额统一以 `Long` 整数分存储。
+- **两个远端**：`origin`（GitHub）与 `gitee`（Gitee 镜像）。分支、tag、Release 说明和附件（五个 APK + `update.json`）必须两边一致；日常提交两边都推。
+- 四份语言包 `app/src/main/assets/i18n/{zh-CN,zh-TW,en,ja}.json` 是文案唯一真源，构建时生成系统资源（应用名、无障碍服务标签等）。
+- 代码分层：页面与共用组件在包根和 `ui/`，无 UI 的状态与业务逻辑在 `data/`，WebDAV 与小星记账解析在 `sync/`；单测在 `app/src/test/java/com/kelsuita/starswish/`。
 
-- 包名 / applicationId：`com.kelsuita.starswish`
-- 仓库：GitHub https://github.com/kelsuita/Starwish （public，MIT），Gitee 镜像
-  https://gitee.com/kelsuita/Starwish
-- 单模块 `:app`，根项目名 `StarSavings`
-- `minSdk 26` / `targetSdk 37` / `compileSdk 37.2`
-- AGP `9.5.3`、Kotlin `2.5.0`、Gradle `9.9.3`、Gradle daemon JVM `25`
-- Compose BOM 线：`androidx.compose.* 1.13.x`、`activity-compose 1.13.0`
-- 现在：`versionCode 43`，`versionName "Sunday_hotfix 2.7.7.5"`
+## 2. 沟通与决策
 
-**两个远端**：`origin`（GitHub）与 `gitee`（Gitee 镜像）。分支、tag、Release 说明和附件
-（五个 APK + `update.json`）必须两边一致。日常提交两边都推；只推一边会在下次拉取时打架。
+- 用中文回复。
+- 需求模糊、涉及设计取舍、**任何 UI 样式/结构实现前**先提问确认，不要自行假设。
+- 风格以 Miuix 0.9.5 官方为准：官方源码 `github.com/compose-miuix-ui/miuix`、文档 `compose-miuix-ui.github.io/miuix`、wasm demo，以及本机的 `miuix-guidelines` / `miuix-components` skill。不要凭感觉发明间距、颜色、动效。
 
-## 2. 第一件事：确认仓库状态
+## 3. 不可违反的约束
 
-```powershell
-git status --short
-git log --oneline -8
-git branch -vv
-git remote -v
-```
+- 未经确认不得 `reset --hard`、`clean -fd`、rebase 或丢弃未提交/未跟踪文件。工作区可能带有本机环境文件（`gradle.properties` 的本地增量、未跟踪的 `gradle/gradle-daemon-jvm.properties`）以及未跟踪的 `docs/` 草稿，不要当垃圾清理。
+- 不重写已发布历史，不 force-push 公共分支。唯一例外：owner 明确要求替换同一个 release 时移动该 release 的 tag，且两个远端一起改。
+- 签名：`local.properties`、`keystore.properties`、`starswish-release.keystore` 被 gitignore 排除，不在 git 中。不要重新生成或替换签名 key；缺签名配置时产出的 unsigned APK 不能发布；缺失先问用户。发布包必须用同一把 key 签名，否则老用户无法覆盖升级。
+  - Release 证书 SHA-256 指纹：`F3:18:14:49:65:BE:F2:89:B7:A2:57:43:82:63:EC:7A:4B:9D:CE:C9:A8:37:D2:BE:A3:04:FF:A5:7A:6F:7A:63`
+  - 发布/安装前用 `apksigner.bat verify --print-certs <apk>` 核对指纹；不一致或 unsigned 的包不得发布。
+- 真机：没有 root，禁止 `su` / 直接读写 `/data/data/...`；**绝对不能对真机运行 smoke-test 或 `pm clear`**；覆盖安装只能同签名 `adb install -r`。装完核对 versionCode / versionName / lastUpdateTime 与 APK 哈希，并让用户确认数据仍在。
+- 模拟器：`tools\start-test-emulator.ps1` 启动隔离模拟器（`emulator-5580`，可 `adb root`）；`tools\smoke-test.ps1` 会清应用数据，仅用于模拟器。已知该脚本启动 Activity 仍写着旧组件 `com.starsavings.app.MainActivity`（实际是 `com.kelsuita.starswish.MainActivity`），运行前先修正。
+- 联调用的临时 debug source set（`app/src/debug` 下的自签 CA、network security config）和本地测试服务器，必须在提交前删除。
+- 不要把密钥、token、个人设备信息等敏感内容写进仓库文件。
 
-不要相信本文档里的快照。尤其注意：
+## 4. 提交与改动规范
 
-- 工作区可能有未提交的 `gradle.properties`（`android.sync.suppressAgpWarnings=…`）和
-  未跟踪的 `gradle/gradle-daemon-jvm.properties`，那是正常的本机环境文件。
-- **不要在没确认的情况下** `reset --hard`、`clean -fd`、rebase 或丢弃未提交文件。
-- 推送 GitHub 走本机代理 `127.0.0.1:7897`（已写入 `git config --global
-  http.https://github.com.proxy`）。代理没开时 `git push origin` 会报
-  `Failed to connect to github.com:443` / `Recv failure: Connection was reset`；
-  先确认代理进程在跑，再重试。Gitee 一般直连。
-
-## 3. 环境（Windows）
-
-| 项目 | 值 |
-| --- | --- |
-| 工作目录 | `C:\Users\28644\Documents\项目\软件`（路径含中文，别改；`android.overridePathCheck=true` 就是为此） |
-| 临时文件 / 证据 | `C:\Users\28644\AppData\Local\Temp\opencode\`（预建、可写） |
-| Android SDK | `C:\Users\28644\AppData\Local\Android\Sdk` |
-| adb | `C:\Users\28644\AppData\Local\Android\Sdk\platform-tools\adb.exe` |
-| 真机 | PLZ110，序列号 `3B162B003J800000`，**无 root** |
-| 测试模拟器 | `emulator-5580`，x86_64 API 35 `google_apis_ps16k` 镜像，**可 `adb root`** |
-| 启动模拟器 | `powershell -ExecutionPolicy Bypass -File tools\start-test-emulator.ps1` |
-| GitHub 代理 | `http://127.0.0.1:7897`（HTTP/HTTPS） |
-
-系统 `java` 是 21 没关系；Gradle wrapper 会按 `gradle/gradle-daemon-jvm.properties`
-自动准备 JVM 25。**首次构建需要网络**（下载 Gradle 9.9.3、JVM 25、依赖），缓存热了之后
-才可以用 `--offline`。命令用 PowerShell 执行，路径带空格或中文时加引号。
-
-## 4. 代码地图
-
-```
-app/src/main/java/com/kelsuita/starswish/
-  MainActivity.kt / StarwishApp.kt      入口、Application、边到边与预测返回
-  SavingsApp.kt                         导航、页面 Pager、主题、全局状态（改动最频繁）
-  HomePage.kt / AccountsPage.kt / VaultPage.kt         首页 / 账户 / 珍藏馆
-  GoalDetailPage.kt / AccountDetailPage.kt             心愿、账户详情
-  StatisticsPage.kt / CreditsPage.kt                   统计、致谢
-  SettingsPage.kt / AboutPage.kt / BackupPage.kt / SortPage.kt
-  AppLockPage.kt                        应用锁：锁屏门、解锁方式、PIN、自动锁定
-  WebDavBackupPage.kt / WebDavSync.kt                   云端备份页、读取用 WebDAV
-  NotificationSettingsPage.kt / BackupImportDialog.kt
-  BackInterceptor.kt / PredictiveBack.kt / RootBackCoordinator.kt   返回与预测返回
-  ui/                                   共用组件
-    Cards、Editors、Dialogs、GlassMenuPreference、FontPreference、FavoriteQuotes、
-    MoreMenu、Format、TrendChart、ThemeModePicker、CardImage、SymbolIcons…
-  data/                                 无 UI 的状态与业务逻辑
-    Models.kt                            SavingGoal / BankAccount（金额都是 Long 分）
-    SavingsStore.kt                     单一数据源，SharedPreferences 读写
-    AppLock.kt                           解锁方式、PIN 校验/冷却、自动锁定档位
-    AppUpdates.kt / UpdateDownloads.kt / UpdateNotifications.kt   更新检查、下载、通知
-    BackupData.kt                       备份序列化与校验
-    Appearance.kt / AppFonts.kt         主题、字体、可变字体轴
-    Quote* / Hitokoto / IcibaDaily      句子服务与文案
-    AccountHistory / SavingsStats / BannerAggregate   历史、统计、横幅聚合
-  sync/                                 WebDAV、小星记账辅助服务、余额解析
-    WebDavClient / WebDavSettings / WebDavBackup{Service,Crypto,Worker}
-    XiaoxingAccessibilityService / BalanceParser / SnapshotBalanceReader…
-app/src/main/assets/i18n/               zh-CN / zh-TW / en / ja 四份语言包（唯一真源）
-app/src/test/java/com/kelsuita/starswish/  32 个测试类、约 241 个 @Test
-app/build.gradle.kts                    版本号、签名、ABI 分包、构建时注入的 BUILD_*
-tools/                                  build.ps1 / start-test-emulator.ps1 /
-                                        smoke-test.ps1 / update-json.ps1
-docs/miuix-review.md                    Miuix 0.9.4 审查记录，历史上的坑可参考
-```
-
-补充：
-
-- `GenerateI18nSystemResources` 会在构建时从四份 JSON 生成 app 名、无障碍服务标签等
-  系统资源。**改文案只改 JSON**，四种语言必须同步，键名沿用既有命名
-  （`settings.*`、`goal.*`、`account.*`、`backup.*`、`app_lock.*`、`update.*`）。
-- `I18nTest` 只校验字面量 `tr("…")` 的键存在；动态拼接的键（`tr("theme.font_weight_$n")`、
-  `tr(error.key)`、`tr(type.labelKey)`、页面标题、`stats.*`、`notify.*`）必须人工核对四语。
-- 存储文件：`/data/data/com.kelsuita.starswish/shared_prefs/savings_v1.xml`，
-  `goals_json` / `accounts_json` 等键；同目录还有 `goal_milestones_v1` 相关记录。
-- 备份导入会校验版本、金额范围、账户关联，然后整体替换数据；
-  删除心愿或整体导入后必须清理已不存在心愿的里程碑记录。
-
-## 5. 构建、测试、安装
-
-```powershell
-# 单测 + Debug APK（脚本还会跑 lintDebug，加 -SkipLint 可跳过）
-powershell -ExecutionPolicy Bypass -File tools\build.ps1
-
-# 或者直接 Gradle（缓存热了再加 --offline）
-.\gradlew.bat :app:testDebugUnitTest :app:assembleDebug
-.\gradlew.bat :app:testDebugUnitTest :app:assembleRelease
-```
-
-产物：`app\build\outputs\apk\release\` 下有 `app-universal-release.apk`、
-`app-armeabi-v7a-release.apk`、`app-arm64-v8a-release.apk`、`app-x86-release.apk`、
-`app-x86_64-release.apk`；更新清单在 `app\build\outputs\update.json`。
-
-```powershell
-# 模拟器 x86_64，真机 arm64-v8a；真机先 force-stop，再原地覆盖
-adb -s emulator-5580 install --no-streaming -r app\build\outputs\apk\release\app-x86_64-release.apk
-adb -s 3B162B003J800000 shell am force-stop com.kelsuita.starswish
-adb -s 3B162B003J800000 install --no-streaming -r app\build\outputs\apk\release\app-arm64-v8a-release.apk
-```
-
-装完真机后核对版本与包完整性（同 versionCode 覆盖安装时尤其重要）：
-
-```powershell
-adb -s 3B162B003J800000 shell dumpsys package com.kelsuita.starswish | Select-String 'versionCode|versionName|lastUpdateTime'
-$p = (adb -s 3B162B003J800000 shell pm path com.kelsuita.starswish) -replace 'package:',''
-adb -s 3B162B003J800000 shell md5sum $p
-(Get-FileHash app\build\outputs\apk\release\app-arm64-v8a-release.apk -Algorithm MD5).Hash
-```
-
-两个 MD5 一致才算真的换成了新包。
-
-改完 UI 不要只看编译通过：在模拟器上装包、截图、必要时用 `uiautomator dump` 核对。
-字重这类肉眼难判断的改动，用可变字体按 400/500/600/700/800/900 逐档截图，
-裁同一区域用 PIL 算哈希/像素差确认真的变粗。
-
-## 6. 发布流程（顺序是硬性的）
-
-1. 改 `app/build.gradle.kts` 的 `versionCode` 和 `versionName`。
-   **每次发布/替换 release 都必须递增 `versionCode`**（即使沿用同一个 tag/`versionName`，
-   应用更新检测以 `update.json` 里的 `versionCode` 为准）。`versionName` 用「角色名 +
-   语义版本」，如 `Sunday_hotfix 2.7.7.5`；tag 与 `versionName` 的数字部分对应。
-2. 同步更新四份 README 的 “Current release” 链接。
-3. **先提交版本改动**。
-4. 再构建 release：
-   `.\gradlew.bat :app:testDebugUnitTest :app:assembleRelease --offline`
-5. 校验 APK 里记录的提交号等于当前 HEAD：
-
-   ```powershell
-   Select-String -Path app\build\generated\source\buildConfig\release\com\kelsuita\starswish\BuildConfig.java -Pattern 'BUILD_COMMIT'
-   git rev-parse --short HEAD
-   ```
-
-   `BuildConfig.BUILD_COMMIT` 在构建时从 `git rev-parse --short HEAD` 取值。
-   **先构建后提交会让开发者选项里的提交号比发布提交旧一笔，必须避免。**
-6. 打 annotated tag 并推送分支和 tag（两个远端都推）：
-
-   ```powershell
-   git tag -a v2.7.7.6 -m "Sunday_hotfix 2.7.7.6"
-   git push origin Miuix_0.9.5
-   git push origin v2.7.7.6
-   git push gitee Miuix_0.9.5
-   git push gitee v2.7.7.6
-   ```
-
-   生成更新清单并随 Release 一起上传（GitHub 与 Gitee 都要上传 `update.json`；
-   应用用它的 `versionCode` 判断同 tag 替换后的新构建，并用其中的 SHA-256 校验下载包）：
-
-   ```powershell
-   powershell -ExecutionPolicy Bypass -File tools\update-json.ps1 -Tag v2.7.7.6
-   gh release upload v2.7.7.6 app\build\outputs\update.json --clobber
-   ```
-
-   `update.json` 字段：`format=starswish-update`、`version=1`、`versionCode`、
-   `versionName`、`tagName`、`buildCommit`、`apks[]`（name / abi / size / sha256）。
-
-7. 用 `gh release create v2.7.7.6 --latest` 上传五个 APK（外加 `update.json`），
-   标题与 `versionName` 相同。Release body 用中英双语总结，并附
-   `Commits since <上一版本>` 的分组列表。Gitee 的 tag、Release 说明和附件必须与 GitHub
-   保持一致（Gitee 目前靠网页/API 手工上传）。
-
-**替换已发布的同一个 release**（用户要求“用最新提交替换现在发布的这版”时）：
-
-- 走 1–5 步（`versionCode` 必须再 +1），然后 `git tag -fa <tag> -m "<versionName>" <HEAD>`
-  并用 `git push -f origin <tag>` / `git push -f gitee <tag>` 移动 tag——这是唯一允许
-  改写 tag 的场景，且必须两个远端一起改，避免出现 GitHub 指向旧提交、Gitee 指向新提交。
-- 更新 Release body（`gh release edit <tag> --notes-file <文件>`，注意 gh 没有
-  `--body-file`，用 `--notes-file`），再 `gh release upload <tag> <五个 APK> update.json
-  --clobber`。
-- 重新生成并上传 `update.json`，否则同 tag 的旧客户端不会认为有更新。
-- 装到真机后核对 `BUILD_COMMIT` 与本地 MD5。
-
-## 7. 签名与密钥（别弄丢）
-
-`local.properties`、`keystore.properties`、`starswish-release.keystore` 都被 `.gitignore`
-排除，**不在 git 里**。如果只是 `git clone`，签名和 release 构建会缺失。
-
-- 工作副本里的 `keystore.properties` 指向根目录的 `starswish-release.keystore`
-- key alias：`starswish`
-- 备份位置：`C:\Users\28644\Downloads\starswish-signing` 与
-  `C:\Users\28644\.android\starswish-signing`
-- 证书 SHA-256：
-  `F3:18:14:49:65:BE:F2:89:B7:A2:57:43:82:63:EC:7A:4B:9D:CE:C9:A8:37:D2:BE:A3:04:FF:A5:7A:6F:7A:63`
-- 发布包必须用同一把 key 签名，否则老用户无法覆盖升级。不要重新生成或替换。
-- 覆盖安装前可核对签名：
-
-  ```powershell
-  & "$env:LOCALAPPDATA\Android\Sdk\build-tools\<最新版本>\apksigner.bat" verify --print-certs app\build\outputs\apk\release\app-arm64-v8a-release.apk
-  ```
-
-没有签名配置时构建仍会产出 unsigned APK，那种包不能发布。
-
-## 8. 数据、真机与模拟器（高风险区）
-
-- 测试模拟器只用于隔离测试；`tools\smoke-test.ps1` 会 `pm clear` 应用数据。
-  **绝对不能对真机运行 smoke-test 或 `pm clear`。**
-- 已知问题：`tools\smoke-test.ps1` 里启动 Activity 仍写着旧组件
-  `com.kelsuita.starswish/com.starsavings.app.MainActivity`，实际是
-  `com.kelsuita.starswish/com.kelsuita.starswish.MainActivity`，运行前先改。
-- **真机 PLZ110 没有 root**：不能用 `su` / 直接读写 `/data/data/…`，也不能备份
-  应用私有文件。覆盖安装只能靠同签名 `-r`，数据靠系统保留；装完让用户确认心愿和账户都在。
-- 模拟器可以 `adb root` 直写 `/data/data/com.kelsuita.starswish/shared_prefs/`；
-  debug 包还可以用 `run-as com.kelsuita.starswish` 读写私有文件（`shared_prefs`、
-  `no_backup/androidx.work.workdb`）。
-- 手写 `savings_v1.xml` 时：
-  - 文件是**不带 BOM 的 UTF-8**（不是 UTF-16），写入前先探测编码；
-  - `<int>` / `<boolean>` 的值必须写成属性 `value="…"`；写成元素正文会让
-    `SharedPreferencesImpl` 抛 `XmlPullParserException: Missing attribute value`，
-    随后应用按空数据重写整份文件、把预置键全抹掉；
-  - 写完改回应用 uid 属主，`am force-stop` 再 `am start` 才会重新读取；
-  - 拉回来用 Python 按 UTF-8 解析校验，别用 `adb shell cat` + PowerShell 重定向。
-- `am force-stop` 后应用处于 stopped 状态，WorkManager 不会跑；要验证自动任务先
-  `am start`，必要时 `adb shell cmd jobscheduler run -f -n androidx.work.systemjobscheduler
-  com.kelsuita.starswish <jobId>`。
-- 截图与看图：
-  - 全黑通常是屏幕休眠：先 `input keyevent KEYCODE_WAKEUP`，`svc power stayon true`；
-  - 用 `adb shell screencap -p /sdcard/x.png` 再 `adb pull`，**不要**在 PowerShell 5.1 里
-    `adb exec-out screencap -p > x.png`（`>` 会写成 UTF-16，PNG 直接损坏）；
-  - 直接 `read` PNG 查看；要给用户看就复制进工作区 `.temp/evidence/`（浏览器只能打开
-    工作区内的文件），`.temp/` 已加进 `.git/info/exclude`。
-- 点按命中率低时：`adb shell wm size` 固定分辨率，`uiautomator dump` 拿节点 bounds，
-  按坐标 `input tap`；避免盲点。
-- 常用调试入口：
-  ```powershell
-  adb shell am start -n com.kelsuita.starswish/com.kelsuita.starswish.MainActivity
-  adb shell am start -a com.kelsuita.starswish.action.OPEN_TAB --ei open_tab 3
-  adb shell am start -a com.kelsuita.starswish.action.OPEN_GOAL --es goal_id <id>
-  ```
-  `open_tab` 取值 0–3（首页 / 账户 / 珍藏馆 / 设置一侧的页序，代码为准）。
-
-## 9. 产品与 UI 约定（必须遵守）
-
-- **风格以 Miuix 0.9.5 官方为准**：官方源码
-  `github.com/compose-miuix-ui/miuix`、文档 `compose-miuix-ui.github.io/miuix`、
-  wasm demo，以及本机的 `miuix-guidelines` / `miuix-components` skill。
-  不要凭感觉发明间距、颜色、动效；改造前先对照官方实现。
-- 首页、账户页、珍藏馆统一用 `LazyVerticalGrid`（竖屏 `Fixed(1)`，宽屏 `Fixed(2)`）。
-  标题、空态、提示用 `fullWidthItem`；每张卡是独立 lazy item，用 `SectionCardItem`
-  或 `StandaloneCardItem`，内部 `animateItem()`；章节卡用 `offset(y = -12.dp)`
-  抵消 12dp 列表间距，横幅和汇总卡不偏移。
-- 卡片圆角统一 `ui/Cards.kt` 的 `AppCardRadius`（20dp），各页面 `Card` 显式传入。
-- 多选 glass 菜单（句子服务、句子类型、署名内容、位置）统一「全部选择」模式：
-  全选显示「全部选择」；未全选时右侧摘要显示具体所选名称（如「作者 · 出处」）；
-  句子类型和位置至少保留一项；署名允许两项都取消回到「不显示」。
-  自定义字体菜单不在此列。
-- 心愿和账户都有 `note` 字段：默认空串，上限 500 字，存于 savings JSON 的 `note`，
-  随备份保留；多行 GlassTextField，最少 1 行、不限最大行数，保存时 trim。
-  心愿备注显示在进度条下、按钮上；账户备注显示在「更新于」下、按钮上。
-- 心愿目标金额可留空（存 0）：无目标时卡片和横幅隐藏金额、百分比、进度条，
-  状态视为已完成、可移入珍藏馆，且不计入横幅「全部目标」合计；无关联账户时显示
-  「未关联账户」。
-- 横幅百分比**向下截断**，99.9% 不提前显示 100%（`FormattingTest` 有断言）。
-- 字体：自定义字体 16 KB–128 MB；TTF/OTF（含可变字体）可用，TTC 只取第一个字面，
-  WOFF/WOFF2 未适配。字重是 100–900 的**任意整数（步进 1）**，不是 100 的倍数；
-  滑块连续拖动并磁吸到字体命名实例和范围端点；切换字体时把存储值夹到新范围；
-  单字重字体回退 400。右侧读数格式如「437 · Medium」。
-- 应用锁（`AppLockPage.kt` + `data/AppLock.kt`）：
-  - 解锁方式二选一：设备锁屏（device credential）或 Starwish PIN；
-  - 自动锁定档位 `0 / 15 / 30 / 60 / 300` 秒（`AppLock.AutoLockChoices`），
-    设置页摘要用 `app_lock.auto_short_*`；
-  - **关闭应用锁必须先弹确认框**说明后果；设过 PIN 就必须输入当前 PIN；
-  - 移除 PIN 也先确认，且只在设备已有锁屏（deviceSecure）时才要求验证；
-  - 修改 PIN 必须先验证当前 PIN；锁屏门退场淡出期间忽略输入；
-  - 旋转/配置变更不得丢失锁定状态；错误尝试有冷却，锁定后隐藏剩余次数提示。
-- 更新检查（`data/AppUpdates.kt`）：简体中文先查 Gitee、失败回退 GitHub，其他语言反之；
-  以 `update.json` 的 `versionCode` 判断新旧（同 tag 替换后仍能识别），下载后校验
-  SHA-256；支持前台检查与更新通知。
-- WebDAV 云端备份：远端目录 `Starswish/`，后缀 `.swenc`（magic
-  `STARWISH-WEBDAV-BACKUP-1` + PBKDF2-SHA256 210000 + AES-GCM），最多保留 30 份；
-  配置键 `webdav_backup_*`（不进 JSON 备份）；自动备份 WorkManager 每天一次 +
-  `MainActivity.onResume` 补跑；读取余额用的 WebDAV 与备份用 WebDAV 相互独立。
-- i18n 四种语言：zh-CN / zh-TW / en / ja。新增文案四份一起加。
-  **给 JSON 加键要做文本级插入**，不要 `json.dump` 整份重写（会改掉原有排版/转义/换行）。
-
-## 10. 协作习惯
-
-- 用户说中文，用中文回复；需求模糊或涉及设计取舍时**先用提问工具确认**，不要自行假设。
-  任何 UI 样式实现前先确认结构与样式。
-- 提交信息用英文祈使句、短标题，与现有历史一致（如
-  `Confirm turning App lock off instead of toggling it away`）。
-  一个提交只做一件事；提交前跑 `:app:testDebugUnitTest`。
+- 提交信息用英文祈使句短标题，一件事一个提交；提交前跑 `:app:testDebugUnitTest`。
+- 改数据层逻辑要补单测，测试按行为命名。
+- 改 UI 要在模拟器上截图核对，别只说编译通过。
+- 改文案：四份 i18n JSON 同步加键；**给 JSON 加键做文本级插入**，不要 `json.dump` 整份重写（会改掉原有排版/转义/换行）。
+- `I18nTest` 只校验：四份语言包键集合一致、占位符数量一致、源码中字面量 `tr("…")` 的键存在。动态拼接的键（如 `tr("theme.font_weight_$n")`、`tr(error.key)`、`tr(type.labelKey)`）和未使用的键它都不管，需人工核对四语。
 - 功能或发布影响 README 时，四份 README 一起改。
-- 不要重写已发布的历史，不要 force-push 公共分支；唯一例外是 owner 明确要求替换同一个
-  release 时移动该 release 的 tag（两个远端同时改）。
-- 改数据层逻辑要补单测；现有测试是按行为命名的，照这个风格加。
-- 视觉改动要给模拟器截图证据，别只说“已修复”。
-- 联调用的临时 debug source set（`app/src/debug` 下的自签 CA、network security config）
-  与本地测试服务器，必须在提交前删除。
 
-## 11. 上手清单
+## 5. 发布与更新流程（顺序是硬性的）
 
-1. 读 `README.md`（以及本文件），了解产品语气和现有功能。
-2. `git status` / `git log` / `git branch -vv` / `git remote -v`，确认未提交与未推送内容；
-   GitHub 推不动时先检查代理 `127.0.0.1:7897`。
-3. 确认 `local.properties`、`keystore.properties`、`starswish-release.keystore` 都在。
-   缺失就先问用户，别擅自生成新 key。
-4. `.\gradlew.bat :app:testDebugUnitTest` 跑通；首次需要网络。
-5. 起模拟器（`tools\start-test-emulator.ps1`），装 `app-x86_64-release.apk`，
-   截图确认首页、账户、珍藏馆、设置、应用锁都能打开。
-6. `gh auth status` 确认 GitHub CLI 可用；Gitee 账号能推 tag 并能在网页发 Release。
-7. 有疑问先问，再动手。
+1. 每次发布/**替换现有 release** 都必须递增 `app/build.gradle.kts` 的 `versionCode`，即使沿用同一 tag/`versionName`（更新检测以 `update.json` 的 `versionCode` 为准）。`versionName` 用「角色名 + 语义版本」，如 `RoleName X.Y.Z`；tag 与版本数字对应。
+2. 同步更新四份 README 的当前发布版本链接。
+3. **先提交版本改动，再构建 release**（`.\gradlew.bat :app:testDebugUnitTest :app:assembleRelease --offline`）。`BuildConfig.BUILD_COMMIT` 取 `git rev-parse --short HEAD`，先构建后提交会让包内提交号落后一提交。
+4. 校验 `app/build/generated/source/buildConfig/release/com/kelsuita/starswish/BuildConfig.java` 中的 `BUILD_COMMIT` 等于当前 HEAD。
+5. 打 annotated tag 并推送分支和 tag 到两个远端。替换同一 release 时在最终提交上 `git tag -fa <tag> -m "<versionName>" <HEAD>`，两个远端都 `git push -f` 该 tag。
+6. **tag 指向最终提交之后**再生成更新清单，`update.json` 随 Release 一起上传（GitHub 与 Gitee 都要传）：
+
+   ```powershell
+   powershell -ExecutionPolicy Bypass -File tools\update-json.ps1 -Tag <tag>
+   ```
+
+   脚本默认用 tag 指向的 commit 填 `buildCommit`，需要覆盖时传 `-Commit`。`update.json` 字段：`format=starswish-update`、`version=1`、`versionCode`、`versionName`、`tagName`、`buildCommit`、`apks[]`（name / abi / size / sha256）。
+7. 创建/编辑 Release：标题与 `versionName` 相同；body 用中英双语总结并附 `Commits since <上一版本>` 分组列表；上传五个 APK **和 `update.json`**。
+   - 替换时：`gh release edit <tag> --notes-file <文件>`（`gh` 没有 `--body-file`），再 `gh release upload <tag> <五个 APK> app\build\outputs\update.json --clobber`。
+   - Gitee 的 tag、Release 标题/说明、附件必须与 GitHub 逐字一致。Gitee latest API 不返回附件大小；列/删/传附件走 `/repos/{owner}/{repo}/releases/{id}/attach_files` API，token 可用 `git credential fill`（host=gitee.com）获取。同步后回下载 `update.json` 校验 SHA-256。
+8. 真机安装前核对本地 APK 与包内 `BUILD_COMMIT`、哈希一致，再 `adb install --no-streaming -r` 覆盖（绝对不跑 smoke-test / `pm clear`）。
+
+网络提醒：GitHub 推送和 `gh` 需要本机代理；git 的 proxy 配置对 `gh` 不生效，调用 `gh` 前先设置 `$env:HTTPS_PROXY` / `$env:HTTP_PROXY`（地址见本机 git config），git push 卡住时可显式加 `-c http.proxy=... -c https.proxy=...`。Gitee 一般直连。
+
+## 6. 编码约定（必须遵守）
+
+### UI / Compose
+
+- 首页、账户页、统计等列表统一 `LazyVerticalGrid`（竖屏 `Fixed(1)`，宽屏 `Fixed(2)`）。标题、空态、提示用 `fullWidthItem`；每张卡是独立 lazy item，用 `SectionCardItem` / `StandaloneCardItem`（内部 `animateItem()`）。
+- 卡片留在自己的 item 边界内，**不要给卡片加负 offset**；标题与首张卡之间需要压缩 12dp 时，用 section header 的 `tightenSectionGap()`（见 `ui/Cards.kt`）。
+- 卡片圆角统一 `AppCardRadius`（20dp），各页面 `Card` 显式传入。
+- 多选 glass 菜单（句子服务、句子类型、署名内容、位置）统一「全部选择」模式：全选显示「全部选择」；未全选时右侧摘要显示具体所选名称（如「作者 · 出处」）；句子类型和位置至少保留一项；署名允许两项都取消回到「不显示」。自定义字体菜单不在此列。
+- 横幅百分比**向下截断**，99.9% 不提前显示 100%（`FormattingTest` 有断言）。
+- 心愿目标金额可留空（存 0）：无目标时卡片和横幅隐藏金额、百分比、进度条，状态视为已完成、可移入珍藏馆，且不计入横幅「全部目标」合计；无关联账户时显示「未关联账户」。
+- 心愿和账户都有 `note` 字段：默认空串、上限 500 字、存 savings JSON 的 `note`、随备份保留；多行 GlassTextField，最少 1 行、不限最大行数，保存时 trim。心愿备注显示在进度条下、按钮上；账户备注显示在「更新于」下、按钮上。
+- 字体：自定义字体 16 KB–128 MB；TTF/OTF（含可变字体）可用，TTC 只取第一个字面，WOFF/WOFF2 未适配。字重是 100–900 的**任意整数（步进 1）**，滑块连续拖动并磁吸到命名实例和范围端点；切换字体时把存储值夹到新范围；单字重字体回退 400。
+
+### 应用锁（`AppLockPage.kt` + `data/AppLock.kt`）
+
+- 解锁方式二选一：设备锁屏（device credential）或 Starwish PIN。**方式选择卡片只在 `hasPin && deviceSecure` 时显示**；没有安全锁屏的设备只能用 Starwish PIN。
+- 自动锁定档位 `0 / 15 / 30 / 60 / 300` 秒（`AppLock.AutoLockChoices`），设置页摘要用 `app_lock.auto_short_*`。
+- 关闭应用锁必须先弹确认框说明后果；设过 PIN（`settings.hasPin`）时必须输入当前 PIN。
+- 「移除 PIN」在 `hasPin` 时始终可见（没有系统锁屏也要能移除）：先弹确认框说明会一并关闭应用锁，**不验证当前 PIN**，确认后 `clearAppLockPin()` 同步关闭应用锁。
+- 设置/修改 PIN：已设 PIN 时必须先验证当前 PIN；锁屏门退场淡出期间忽略输入。
+- 旋转/配置变更不得丢失锁定状态（`isChangingConfigurations` 时不要记录暂停时间）；错误尝试有冷却，锁定后隐藏剩余次数提示，冷却结束且失败次数处于警告区间才显示剩余次数。
+
+### 更新检查（`data/AppUpdates.kt`）
+
+- 简体中文先查 Gitee、失败回退 GitHub；其他语言反之。
+- 每次进入前台（`RESUMED`）自动检查一次（2 秒去抖），不做后台定时/轮询。
+- **Release 指纹**：`releaseKey(release) = "${tagName}|${versionCode ?: 0}|${buildCommit.orEmpty()}"`，三个字段都来自 Release 里的 `update.json`（`buildCommit` 由 `tools/update-json.ps1` 取 tag 指向的提交，`versionCode` / `versionName` 来自 `app/build.gradle.kts`）。
+  - 自动弹窗去重：进程内 `lastAutoPresentedKey`，同一指纹只自动弹一次；判定无更新时清空。
+  - 通知去重：持久化在 `savings_v1.xml` 的 `update_notified_release_key`；同一指纹只发一次通知，划掉通知或重开应用不会重复提醒；Release 被替换后 versionCode/commit 变化，指纹变化会重新提醒。
+- **新版本判定 `isUpdateAvailable`**：优先比较 `versionCode`（远端 > 当前 为有更新，远端 < 当前为无更新）；`versionCode` 相等或清单缺失时回退语义版本比较（当前 `versionName` vs 远端 tag/versionName）。`buildCommit` 只进指纹、不参与新旧比较——所以同 tag 替换时**必须递增 `versionCode`**，只改 `buildCommit` 不会被认作更新。
+- 更新通知复用现有通知设置页（`notify_app_updates` / 「应用更新」开关）；判定无更新、或开始下载时取消通知。
+- 下载时边下边算 SHA-256，按清单校验 `size` 与 `sha256`；还会校验包名与已安装应用一致，release 包要求签名与已安装证书一致（`signedLikeInstalled`）。点击通知经 `EXTRA_OPEN_UPDATE` 打开更新弹窗（进程被杀后由 `openDialogAfterCheck` 在下次检查成功时补开）。
+
+### 数据 / 备份 / WebDAV
+
+- 存储文件：`/data/data/com.kelsuita.starswish/shared_prefs/savings_v1.xml`（`goals`、`accounts` 等键；同目录还有 `goal_milestones_v1` 里程碑记录）。
+- 删除心愿或整体导入后必须清理已不存在心愿的里程碑记录（`GoalMilestones.forget` / `retain`）。
+- 备份导入会校验版本、金额范围、账户关联，然后整体替换数据。
+- WebDAV 云端备份：远端目录 `Starswish/`，后缀 `.swenc`（magic `STARWISH-WEBDAV-BACKUP-1` + PBKDF2-SHA256 210000 + AES-GCM），最多保留 30 份；配置键 `webdav_backup_*` 不进 JSON 备份；自动备份 WorkManager 每天一次 + `MainActivity.onResume` 补跑；读取余额用的 WebDAV 与备份用 WebDAV 相互独立。
+
+## 7. 环境与调试提醒
+
+- 工作目录路径含中文，`android.overridePathCheck=true` 就是为此，不要改路径。首次构建需要网络（下载 Gradle / JVM / 依赖），缓存热了之后才可用 `--offline`。
+- PowerShell 5.1 读 UTF-8 无 BOM 的中文文件用 `Get-Content -Encoding UTF8`，否则可能乱码。
+- 模拟器：`tools\start-test-emulator.ps1`（AVD `StarSavingsTest`，日志在 `%LOCALAPPDATA%\Temp\opencode\star-savings-emulator\`），装 `app-x86_64-release.apk`；真机（序列号用 `adb devices` 查）装 `app-arm64-v8a-release.apk`，先 `am force-stop` 再原地覆盖。
+- 截图：全黑通常是屏幕休眠，先 `input keyevent KEYCODE_WAKEUP`、`svc power stayon true`；用 `adb shell screencap -p /sdcard/x.png` 再 `adb pull`，**不要**在 PowerShell 5.1 里 `adb exec-out screencap -p > x.png`（`>` 会写成 UTF-16 损坏 PNG）。要给用户看就复制进工作区 `.temp/evidence/`（`.temp/` 已加入 `.git/info/exclude`）；核对整页可调 `wm density`。
+- 点按命中率低时：用 `uiautomator dump` 拿节点 bounds，按坐标 `input tap`；`dump` 偶发 null root，重试即可。
+- 手写 `savings_v1.xml`（仅模拟器）：必须是不带 BOM 的 UTF-8；`<int>` / `<boolean>` 的值必须是属性 `value="…"`（写成元素正文会导致 `SharedPreferencesImpl` 抛 `XmlPullParserException`，随后应用按空数据重写整份文件）；写完改回应用 uid 属主与权限，`am force-stop` 再 `am start` 才重新读取；拉回来用 Python 按 UTF-8 解析校验，不要 `adb shell cat` + PowerShell 重定向。
+- `am force-stop` 后应用处于 stopped 状态，WorkManager 不会跑；验证自动任务先 `am start`，必要时 `adb shell cmd jobscheduler run -f -n androidx.work.systemjobscheduler com.kelsuita.starswish <jobId>`。
+- 常用调试入口：
+  - `adb shell am start -n com.kelsuita.starswish/com.kelsuita.starswish.MainActivity`
+  - `adb shell am start -a com.kelsuita.starswish.action.OPEN_TAB --ei open_tab <0-3>`：0 首页 / 1 账户 / 2 统计 / 3 设置（珍藏馆是页面 9，不走 open_tab）
+  - `adb shell am start -a com.kelsuita.starswish.action.OPEN_GOAL --es goal_id <id>`
+- 同 versionCode 覆盖安装后，核对 `dumpsys package com.kelsuita.starswish` 的 versionCode / versionName / lastUpdateTime 以及 APK 哈希一致。
+
+## 8. 上手检查
+
+1. `git status --short` / `git log --oneline -8` / `git branch -vv` / `git remote -v`，确认未提交与未推送内容。
+2. 确认 `local.properties`、`keystore.properties`、`starswish-release.keystore` 存在；缺失先问用户，别擅自生成新 key。
+3. `.\gradlew.bat :app:testDebugUnitTest` 跑通（首次需要网络）。
+4. 有疑问先问，再动手。
