@@ -22,6 +22,7 @@ import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.RowScope
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
+import androidx.compose.foundation.layout.navigationBarsPadding
 import androidx.compose.foundation.layout.offset
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
@@ -56,6 +57,7 @@ import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.input.ImeAction
 import androidx.compose.ui.text.input.KeyboardType
+import androidx.compose.ui.unit.DpSize
 import androidx.compose.ui.unit.dp
 import com.kelsuita.starswish.data.AppLock
 import com.kelsuita.starswish.data.AppLockMode
@@ -67,10 +69,12 @@ import com.kelsuita.starswish.ui.CardSection
 import com.kelsuita.starswish.ui.DialogAction
 import com.kelsuita.starswish.ui.DialogHost
 import com.kelsuita.starswish.ui.FieldError
+import com.kelsuita.starswish.ui.LocalModalBackdrop
 import com.kelsuita.starswish.ui.Note
 import com.kelsuita.starswish.ui.Panel
 import com.kelsuita.starswish.ui.Symbol
 import com.kelsuita.starswish.ui.dialogFieldColors
+import com.kelsuita.starswish.ui.iconClose
 import com.kelsuita.starswish.ui.primaryButtonColors
 import com.kelsuita.starswish.ui.statusChipBackground
 import com.kelsuita.starswish.ui.statusChipContent
@@ -78,12 +82,17 @@ import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.delay
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.withContext
+import top.yukonga.miuix.kmp.basic.BasicComponentDefaults
 import top.yukonga.miuix.kmp.basic.Button
 import top.yukonga.miuix.kmp.basic.Card
 import top.yukonga.miuix.kmp.basic.CardDefaults
+import top.yukonga.miuix.kmp.basic.Icon
 import top.yukonga.miuix.kmp.basic.Text
 import top.yukonga.miuix.kmp.basic.TextButton
+import top.yukonga.miuix.kmp.glass.GlassBottomSheet
+import top.yukonga.miuix.kmp.glass.GlassCard
 import top.yukonga.miuix.kmp.glass.GlassDialogButtonRole
+import top.yukonga.miuix.kmp.glass.GlassIconButton
 import top.yukonga.miuix.kmp.glass.GlassTextField
 import top.yukonga.miuix.kmp.preference.ArrowPreference
 import top.yukonga.miuix.kmp.preference.RadioButtonPreference
@@ -104,10 +113,13 @@ internal fun ColumnScope.AppLockSettingsPage(
     onEnabledChange: (Boolean) -> Unit,
     onModeChange: (AppLockMode) -> Unit,
     onAutoLockChange: (Int) -> Unit,
+    onLockOnScreenOffChange: (Boolean) -> Unit,
+    onAllowScreenshotsChange: (Boolean) -> Unit,
     onSavePin: (String) -> Unit,
     onClearPin: () -> Unit,
     onCheckPin: (String) -> Boolean,
     onLockNow: () -> Unit,
+    onOpenBackup: () -> Unit,
 ) {
     var pinDialog by remember { mutableStateOf(false) }
     // Lifting the switch turns the lock on only after a PIN exists, so the app can never end up
@@ -121,6 +133,10 @@ internal fun ColumnScope.AppLockSettingsPage(
     // Switching the lock off is not just a toggle: it asks first, and needs the Starwish PIN again
     // when that PIN is the only way in, so a borrowed unlocked phone cannot quietly disable it.
     var disableVisible by remember { mutableStateOf(false) }
+    // The five delays live in one sheet instead of five radio rows, so the PIN section stays above
+    // the fold on small screens.
+    var autoLockVisible by remember { mutableStateOf(false) }
+    val backdrop = LocalModalBackdrop.current
 
     fun requestEnable(enabled: Boolean) {
         if (!enabled) {
@@ -147,15 +163,32 @@ internal fun ColumnScope.AppLockSettingsPage(
                 enter = fadeIn() + expandVertically(expandFrom = Alignment.Top),
                 exit = fadeOut() + shrinkVertically(shrinkTowards = Alignment.Top),
             ) {
-                ArrowPreference(
-                    title = tr("app_lock.lock_now"),
-                    summary = tr("app_lock.lock_now_summary"),
-                    onClick = onLockNow,
-                )
+                Column {
+                    ArrowPreference(
+                        title = tr("app_lock.lock_now"),
+                        summary = tr("app_lock.lock_now_summary"),
+                        onClick = onLockNow,
+                    )
+                    SwitchPreference(
+                        title = tr("app_lock.screen_off"),
+                        summary = tr("app_lock.screen_off_summary"),
+                        checked = settings.lockOnScreenOff,
+                        onCheckedChange = onLockOnScreenOffChange,
+                    )
+                    SwitchPreference(
+                        title = tr("app_lock.allow_screenshots"),
+                        summary = tr("app_lock.allow_screenshots_summary"),
+                        checked = settings.allowScreenshots,
+                        onCheckedChange = onAllowScreenshotsChange,
+                    )
+                }
             }
         }
         AnimatedVisibility(
             visible = !deviceSecure,
+            // The warning is a card of its own under the security card; without the top gap the
+            // two white surfaces touched and read as one broken card.
+            modifier = Modifier.padding(top = 12.dp),
             enter = fadeIn() + expandVertically(expandFrom = Alignment.Top),
             exit = fadeOut() + shrinkVertically(shrinkTowards = Alignment.Top),
         ) {
@@ -193,21 +226,11 @@ internal fun ColumnScope.AppLockSettingsPage(
             }
             CardSection(title = tr("app_lock.section_auto")) {
                 Card(Modifier.fillMaxWidth(), cornerRadius = AppCardRadius) {
-                    AppLock.AutoLockChoices.forEach { seconds ->
-                        RadioButtonPreference(
-                            title = tr(
-                                when (seconds) {
-                                    0 -> "app_lock.auto_immediately"
-                                    15 -> "app_lock.auto_fifteen_seconds"
-                                    30 -> "app_lock.auto_thirty_seconds"
-                                    300 -> "app_lock.auto_five_minutes"
-                                    else -> "app_lock.auto_one_minute"
-                                }
-                            ),
-                            selected = settings.autoLockSeconds == seconds,
-                            onClick = { onAutoLockChange(seconds) },
-                        )
-                    }
+                    ArrowPreference(
+                        title = autoLockLabel(settings.autoLockSeconds),
+                        summary = tr("app_lock.auto_summary"),
+                        onClick = { autoLockVisible = true },
+                    )
                 }
             }
             CardSection(title = tr("app_lock.section_pin")) {
@@ -228,12 +251,73 @@ internal fun ColumnScope.AppLockSettingsPage(
                         enter = fadeIn() + expandVertically(expandFrom = Alignment.Top),
                         exit = fadeOut() + shrinkVertically(shrinkTowards = Alignment.Top),
                     ) {
-                        ArrowPreference(
-                            title = tr("app_lock.pin_clear"),
-                            summary = tr("app_lock.pin_clear_summary"),
-                            onClick = { clearPinVisible = true },
-                        )
+                        Column {
+                            ArrowPreference(
+                                title = tr("app_lock.pin_clear"),
+                                summary = tr("app_lock.pin_clear_summary"),
+                                // The row is destructive, so it carries the same error role the
+                                // removal dialog uses, including the disabled alpha.
+                                titleColor = BasicComponentDefaults.titleColor(
+                                    color = MiuixTheme.colorScheme.error,
+                                    disabledColor = MiuixTheme.colorScheme.error.copy(alpha = 0.3f),
+                                ),
+                                onClick = { clearPinVisible = true },
+                            )
+                            // Without a keyguard the PIN is the only way in, and removing it needs
+                            // the PIN: a forgotten one cannot be reset, so point at the backup
+                            // while the user can still act on it.
+                            AnimatedVisibility(
+                                visible = !deviceSecure,
+                                enter = fadeIn() + expandVertically(expandFrom = Alignment.Top),
+                                exit = fadeOut() + shrinkVertically(shrinkTowards = Alignment.Top),
+                            ) {
+                                ArrowPreference(
+                                    title = tr("app_lock.forgot_title"),
+                                    summary = tr("app_lock.forgot_summary"),
+                                    onClick = onOpenBackup,
+                                )
+                            }
+                        }
                     }
+                }
+            }
+        }
+    }
+
+    GlassBottomSheet(
+        backdrop = backdrop,
+        show = autoLockVisible,
+        enableNestedScroll = false,
+        title = tr("app_lock.section_auto"),
+        startAction = {
+            GlassIconButton(onClick = { autoLockVisible = false }) {
+                Icon(
+                    iconClose,
+                    contentDescription = tr("common.cancel"),
+                    tint = MiuixTheme.colorScheme.onBackground,
+                )
+            }
+        },
+        onDismissRequest = { autoLockVisible = false },
+        insideMargin = DpSize(12.dp, 0.dp),
+    ) { innerPadding ->
+        Box(
+            Modifier
+                .fillMaxWidth()
+                .padding(innerPadding)
+                .navigationBarsPadding()
+                .padding(bottom = 16.dp),
+        ) {
+            GlassCard(Modifier.fillMaxWidth()) {
+                AppLock.AutoLockChoices.forEach { seconds ->
+                    RadioButtonPreference(
+                        title = autoLockLabel(seconds),
+                        selected = settings.autoLockSeconds == seconds,
+                        onClick = {
+                            onAutoLockChange(seconds)
+                            autoLockVisible = false
+                        },
+                    )
                 }
             }
         }
@@ -283,6 +367,8 @@ internal fun ColumnScope.AppLockSettingsPage(
         AppPinDialog(
             show = pinDialog,
             requireCurrent = pinRequiresCurrent,
+            // Only a device without its own lock screen can be locked out for good.
+            noRecoveryWarning = !deviceSecure,
             onDismiss = {
                 pinDialog = false
                 enablePending = false
@@ -301,6 +387,17 @@ internal fun ColumnScope.AppLockSettingsPage(
     }
 }
 
+/** The label of one auto-lock delay, shared by the settings row and its sheet. */
+private fun autoLockLabel(seconds: Int): String = tr(
+    when (seconds) {
+        0 -> "app_lock.auto_immediately"
+        15 -> "app_lock.auto_fifteen_seconds"
+        30 -> "app_lock.auto_thirty_seconds"
+        300 -> "app_lock.auto_five_minutes"
+        else -> "app_lock.auto_one_minute"
+    },
+)
+
 /** Replaces every digit with a dot in the visual buffer; the state keeps the real PIN. */
 private val PinMask = OutputTransformation {
     if (length > 0) replace(0, length, "•".repeat(length))
@@ -316,6 +413,7 @@ private val PinMask = OutputTransformation {
 private fun AppPinDialog(
     show: Boolean,
     requireCurrent: Boolean,
+    noRecoveryWarning: Boolean,
     onDismiss: () -> Unit,
     onDismissFinished: () -> Unit,
     onVerifyCurrent: (String) -> Boolean,
@@ -339,9 +437,9 @@ private fun AppPinDialog(
 
     fun submit() {
         if (checking) return
-        val pin = AppLock.normalizePin(first.text.toString())
+        val pin = AppLock.normalizeNewPin(first.text.toString())
         error = when {
-            pin == null -> tr("app_lock.pin_invalid", AppLock.MIN_PIN_LENGTH, AppLock.MAX_PIN_LENGTH)
+            pin == null -> tr("app_lock.pin_length", AppLock.NEW_PIN_LENGTH)
             second.text.toString() != pin -> tr("app_lock.pin_mismatch")
             else -> ""
         }
@@ -430,7 +528,14 @@ private fun AppPinDialog(
             colors = dialogFieldColors(error.isNotEmpty()),
         )
         FieldError(error)
-        Note(tr("app_lock.pin_hint", AppLock.MIN_PIN_LENGTH, AppLock.MAX_PIN_LENGTH))
+        Note(tr("app_lock.pin_hint"))
+        if (noRecoveryWarning) {
+            Text(
+                text = tr("app_lock.pin_no_recovery"),
+                style = MiuixTheme.textStyles.footnote1,
+                color = MiuixTheme.colorScheme.error,
+            )
+        }
     }
 }
 

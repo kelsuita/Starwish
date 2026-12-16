@@ -1899,10 +1899,13 @@ internal fun SavingsApp(
                     onEnabledChange = { enabled -> mutate { store.setAppLockEnabled(enabled) } },
                     onModeChange = { mode -> mutate { store.setAppLockMode(mode) } },
                     onAutoLockChange = { seconds -> mutate { store.setAppLockAutoLockSeconds(seconds) } },
+                    onLockOnScreenOffChange = { lock -> mutate { store.setAppLockLockOnScreenOff(lock) } },
+                    onAllowScreenshotsChange = { allow -> mutate { store.setAppLockAllowScreenshots(allow) } },
                     onSavePin = { pin -> mutate { store.setAppLockPin(pin) } },
                     onClearPin = { mutate { store.clearAppLockPin() } },
                     onCheckPin = { pin -> store.checkAppLockPin(pin) },
                     onLockNow = onLockNow,
+                    onOpenBackup = { navigate(5) },
                 )
                 12 -> NavigationSettingsPage(
                     appearance = appearance,

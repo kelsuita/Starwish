@@ -3,8 +3,10 @@ package com.kelsuita.starswish.data
 import java.security.MessageDigest
 import java.security.SecureRandom
 import java.util.Base64
+import javax.crypto.Mac
 import javax.crypto.SecretKeyFactory
 import javax.crypto.spec.PBEKeySpec
+import javax.crypto.spec.SecretKeySpec
 
 /** How the app is unlocked. The device credential is preferred; the PIN is the fallback. */
 enum class AppLockMode { DEVICE, PIN }
@@ -15,6 +17,10 @@ data class AppLockSettings(
     val mode: AppLockMode = AppLockMode.DEVICE,
     /** Seconds the app may stay in the background before it locks again; 0 locks at once. */
     val autoLockSeconds: Int = AppLock.DEFAULT_AUTO_LOCK_SECONDS,
+    /** Lock the moment the display turns off, whatever [autoLockSeconds] says. */
+    val lockOnScreenOff: Boolean = true,
+    /** Screenshots stay allowed; the recents thumbnail is hidden while the lock is on. */
+    val allowScreenshots: Boolean = true,
     val hasPin: Boolean = false,
     /** Digits of the stored PIN, so the lock screen can draw the right number of dots. */
     val pinLength: Int = 0,
@@ -28,8 +34,13 @@ data class AppLockSettings(
  * brute-force of a four-digit PIN expensive without a noticeable unlock delay.
  */
 object AppLock {
+    /** Digits an existing PIN may have; older builds allowed four and five as well. */
     const val MIN_PIN_LENGTH = 4
     const val MAX_PIN_LENGTH = 6
+
+    /** Length a newly chosen PIN must have: six digits. */
+    const val NEW_PIN_LENGTH = 6
+
     const val DEFAULT_AUTO_LOCK_SECONDS = 60
 
     /** Auto-lock choices offered in settings: immediately, 15 s, 30 s, one minute, five minutes. */
@@ -67,37 +78,75 @@ object AppLock {
     /** The lock can only be passed with a PIN or a promptable device credential. */
     fun usable(settings: AppLockSettings, deviceSecure: Boolean): Boolean = settings.hasPin || deviceSecure
 
-    private const val VERSION = "v1"
+    private const val VERSION_LEGACY = "v1"
+    private const val VERSION_PEPPERED = "v2"
     private const val ITERATIONS = 120_000
     private const val SALT_BYTES = 16
     private const val KEY_BITS = 256
+    private const val HMAC = "HmacSHA256"
 
     /**
      * Returns the digits of a valid PIN, or null when the input is not 4–6 digits. Non-digits are
      * rejected rather than stripped so a pasted number with spaces cannot silently change.
+     * Used for verifying an existing PIN: builds before the six-digit rule stored four and five
+     * digit PINs, and those must keep working.
      */
     fun normalizePin(pin: String): String? =
         pin.takeIf { it.length in MIN_PIN_LENGTH..MAX_PIN_LENGTH && it.all(Char::isDigit) }
 
-    /** `v1$iterations$salt$hash`; [pin] must already be valid. */
-    fun hashPin(pin: String, random: SecureRandom = SecureRandom()): String {
+    /** Returns the digits of a PIN being set; a new PIN must be exactly [NEW_PIN_LENGTH] digits. */
+    fun normalizeNewPin(pin: String): String? =
+        pin.takeIf { it.length == NEW_PIN_LENGTH && it.all(Char::isDigit) }
+
+    /**
+     * `v1$iterations$salt$hash`, or `v2$iterations$salt$pepperedHash` when a device-bound
+     * [pepper] is available. The pepper is an HMAC key kept in the Android Keystore, so a copy of
+     * `savings_v1.xml` cannot be brute-forced off the device. [pin] must already be valid.
+     */
+    fun hashPin(
+        pin: String,
+        random: SecureRandom = SecureRandom(),
+        pepper: ByteArray? = null,
+    ): String {
         val salt = ByteArray(SALT_BYTES).also(random::nextBytes)
         val digest = derive(pin, salt, ITERATIONS)
+        val stored = if (pepper == null) digest else applyPepper(digest, pepper)
         val encoder = Base64.getEncoder()
-        return listOf(VERSION, ITERATIONS.toString(), encoder.encodeToString(salt), encoder.encodeToString(digest))
+        val version = if (pepper == null) VERSION_LEGACY else VERSION_PEPPERED
+        return listOf(version, ITERATIONS.toString(), encoder.encodeToString(salt), encoder.encodeToString(stored))
             .joinToString("$")
     }
 
-    /** Compares in constant time so a wrong PIN cannot be narrowed down by timing. */
-    fun verifyPin(pin: String, stored: String): Boolean {
+    /** True for digests written before the Keystore pepper existed; they can be upgraded in place. */
+    fun needsPepper(stored: String): Boolean = stored.startsWith("$VERSION_LEGACY$")
+
+    /**
+     * Compares in constant time so a wrong PIN cannot be narrowed down by timing. A peppered
+     * digest cannot be checked without the matching [pepper]; legacy digests ignore it.
+     */
+    fun verifyPin(pin: String, stored: String, pepper: ByteArray? = null): Boolean {
         val parts = stored.split("$")
-        if (parts.size != 4 || parts[0] != VERSION) return false
+        if (parts.size != 4) return false
+        val peppered = when (parts[0]) {
+            VERSION_LEGACY -> false
+            VERSION_PEPPERED -> true
+            else -> return false
+        }
+        if (peppered && pepper == null) return false
         val iterations = parts[1].toIntOrNull()?.takeIf { it in 1..1_000_000 } ?: return false
         val salt = runCatching { Base64.getDecoder().decode(parts[2]) }.getOrNull() ?: return false
         val expected = runCatching { Base64.getDecoder().decode(parts[3]) }.getOrNull() ?: return false
-        val actual = derive(pin, salt, iterations)
+        val base = derive(pin, salt, iterations)
+        val actual = if (peppered) applyPepper(base, pepper!!) else base
         return MessageDigest.isEqual(expected, actual)
     }
+
+    /** HMAC-SHA256(pepper, digest): a device-bound second layer over the salted PBKDF2 digest. */
+    private fun applyPepper(digest: ByteArray, pepper: ByteArray): ByteArray =
+        Mac.getInstance(HMAC).run {
+            init(SecretKeySpec(pepper, HMAC))
+            doFinal(digest)
+        }
 
     /**
      * Milliseconds of background time after which the app must lock again. A threshold of zero

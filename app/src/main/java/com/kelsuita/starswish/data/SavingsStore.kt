@@ -310,6 +310,8 @@ class SavingsStore(context: Context) {
             enabled = prefs.getBoolean("app_lock_enabled", false),
             mode = mode,
             autoLockSeconds = prefs.getInt("app_lock_auto_lock", AppLock.DEFAULT_AUTO_LOCK_SECONDS),
+            lockOnScreenOff = prefs.getBoolean("app_lock_screen_off", true),
+            allowScreenshots = prefs.getBoolean("app_lock_allow_screenshots", true),
             hasPin = pin.isNotBlank(),
             pinLength = prefs.getInt("app_lock_pin_length", 0),
         )
@@ -327,14 +329,39 @@ class SavingsStore(context: Context) {
         prefs.edit().putInt("app_lock_auto_lock", seconds.coerceIn(0, 3_600)).apply()
     }
 
-    /** Stores a digest for [pin]; the caller must validate it with [AppLock.normalizePin] first. */
+    fun setAppLockLockOnScreenOff(lock: Boolean) {
+        prefs.edit().putBoolean("app_lock_screen_off", lock).apply()
+    }
+
+    fun setAppLockAllowScreenshots(allow: Boolean) {
+        prefs.edit().putBoolean("app_lock_allow_screenshots", allow).apply()
+    }
+
+    /**
+     * Stores a digest for [pin]; the caller must validate it with [AppLock.normalizeNewPin] first.
+     * New PINs are peppered with the device-bound Keystore secret when one is available.
+     */
     fun setAppLockPin(pin: String) {
-        require(AppLock.normalizePin(pin) != null)
+        require(AppLock.normalizeNewPin(pin) != null)
         prefs.edit()
-            .putString("app_lock_pin", AppLock.hashPin(pin))
+            .putString("app_lock_pin", AppLock.hashPin(pin, pepper = PinPepper.get()))
             .putInt("app_lock_pin_length", pin.length)
             .remove("app_lock_pin_fails").remove("app_lock_pin_locked_until")
             .apply()
+    }
+
+    /**
+     * Verifies [pin] against the stored digest, upgrading a legacy unpeppered digest to the
+     * peppered format on the first successful check once the Keystore can provide a pepper.
+     */
+    private fun verifyStoredPin(pin: String): Boolean {
+        val stored = prefs.getString("app_lock_pin", "").orEmpty()
+        val pepper = PinPepper.get()
+        if (!AppLock.verifyPin(pin, stored, pepper)) return false
+        if (pepper != null && AppLock.needsPepper(stored)) {
+            prefs.edit().putString("app_lock_pin", AppLock.hashPin(pin, pepper = pepper)).apply()
+        }
+        return true
     }
 
     /**
@@ -344,7 +371,7 @@ class SavingsStore(context: Context) {
     fun verifyAppLockPin(pin: String): Boolean = synchronized(StoreLock) {
         val now = System.currentTimeMillis()
         if (now < prefs.getLong("app_lock_pin_locked_until", 0L)) return@synchronized false
-        val ok = AppLock.verifyPin(pin, prefs.getString("app_lock_pin", "").orEmpty())
+        val ok = verifyStoredPin(pin)
         if (ok) {
             prefs.edit().remove("app_lock_pin_fails").remove("app_lock_pin_locked_until").apply()
         } else {
@@ -361,8 +388,7 @@ class SavingsStore(context: Context) {
      * Checks the stored PIN for the change flow without touching the failure counter or cooldown:
      * the caller is already past the lock, so a typo here must not throttle the lock screen itself.
      */
-    fun checkAppLockPin(pin: String): Boolean =
-        AppLock.verifyPin(pin, prefs.getString("app_lock_pin", "").orEmpty())
+    fun checkAppLockPin(pin: String): Boolean = verifyStoredPin(pin)
 
     /** Consecutive wrong PINs so far, so the lock screen can warn before the cooldown starts. */
     fun appLockPinFailedAttempts(): Int = prefs.getInt("app_lock_pin_fails", 0)

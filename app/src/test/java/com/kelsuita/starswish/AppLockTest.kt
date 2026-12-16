@@ -1,6 +1,7 @@
 package com.kelsuita.starswish
 
 import com.kelsuita.starswish.data.AppLock
+import com.kelsuita.starswish.data.AppLockSettings
 import java.security.SecureRandom
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertFalse
@@ -114,5 +115,46 @@ class AppLockTest {
         assertFalse(AppLock.warnsAttemptsLeft(AppLock.PIN_WARN_ATTEMPTS, 1_000L))
         assertFalse(AppLock.warnsAttemptsLeft(AppLock.PIN_FREE_ATTEMPTS, 0L))
         assertFalse(AppLock.warnsAttemptsLeft(AppLock.PIN_FREE_ATTEMPTS + 1, 0L))
+    }
+
+    @Test
+    fun `a new pin must be exactly six digits`() {
+        assertEquals("123456", AppLock.normalizeNewPin("123456"))
+        assertNull(AppLock.normalizeNewPin("1234"))
+        assertNull(AppLock.normalizeNewPin("12345"))
+        assertNull(AppLock.normalizeNewPin("1234567"))
+        assertNull(AppLock.normalizeNewPin("12345a"))
+        assertEquals(6, AppLock.NEW_PIN_LENGTH)
+    }
+
+    @Test
+    fun `a peppered digest needs the very same pepper`() {
+        val pepper = ByteArray(32) { it.toByte() }
+        val stored = AppLock.hashPin("246813", fixedRandom, pepper)
+        assertTrue(stored.startsWith("v2\$"))
+        assertTrue(AppLock.verifyPin("246813", stored, pepper))
+        assertFalse(AppLock.verifyPin("246814", stored, pepper))
+        // Without the Keystore secret the digest is unverifiable, which is the point of it.
+        assertFalse(AppLock.verifyPin("246813", stored))
+        assertFalse(AppLock.verifyPin("246813", stored, ByteArray(32) { 7 }))
+        assertFalse(AppLock.needsPepper(stored))
+    }
+
+    @Test
+    fun `legacy digests keep working and ask to be peppered`() {
+        val stored = AppLock.hashPin("135790", fixedRandom)
+        assertTrue(AppLock.needsPepper(stored))
+        assertTrue(AppLock.verifyPin("135790", stored))
+        // An older digest ignores a pepper that is offered, so upgrading cannot lock anyone out.
+        assertTrue(AppLock.verifyPin("135790", stored, ByteArray(32) { 3 }))
+    }
+
+    @Test
+    fun `screen-off and screenshot switches default to on`() {
+        val defaults = AppLockSettings()
+        assertTrue(defaults.lockOnScreenOff)
+        assertTrue(defaults.allowScreenshots)
+        assertFalse(defaults.enabled)
+        assertEquals(AppLock.DEFAULT_AUTO_LOCK_SECONDS, defaults.autoLockSeconds)
     }
 }

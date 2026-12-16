@@ -2,9 +2,11 @@ package com.kelsuita.starswish
 
 import android.annotation.SuppressLint
 import android.app.KeyguardManager
+import android.content.BroadcastReceiver
 import android.content.ComponentName
 import android.content.Context
 import android.content.Intent
+import android.content.IntentFilter
 import android.os.Build
 import android.os.Bundle
 import android.provider.Settings
@@ -31,6 +33,7 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.unit.Density
+import androidx.core.content.ContextCompat
 import androidx.core.view.WindowInsetsControllerCompat
 import com.kelsuita.starswish.data.AppForeground
 import com.kelsuita.starswish.data.AppLanguage
@@ -96,6 +99,17 @@ class MainActivity : ComponentActivity() {
     private var pausedAt = 0L
     // Set right after a successful credential prompt: the resume that follows must not lock again.
     private var ignoreNextAutoLock = false
+    // Locking the moment the display goes off must not wait for the auto-lock delay. The store is
+    // re-read here because the switches can be flipped between two resumes.
+    private val screenOffReceiver = object : BroadcastReceiver() {
+        override fun onReceive(context: Context, intent: Intent) {
+            if (intent.action != Intent.ACTION_SCREEN_OFF) return
+            val settings = SavingsStore(this@MainActivity).appLockSettings()
+            if (!settings.enabled || !settings.lockOnScreenOff) return
+            appLocked = true
+            pausedAt = 0L
+        }
+    }
     private val deviceCredentialLauncher =
         registerForActivityResult(ActivityResultContracts.StartActivityForResult()) { result ->
             if (result.resultCode == RESULT_OK) {
@@ -113,6 +127,10 @@ class MainActivity : ComponentActivity() {
     private var openTabRequested by mutableStateOf<Int?>(null)
     // A notice for the app's snackbar host, handed over once (e.g. the lock auto-disabled).
     private var pendingNotice by mutableStateOf<String?>(null)
+    override fun onDestroy() {
+        unregisterReceiver(screenOffReceiver)
+        super.onDestroy()
+    }
     override fun onResume() {
         super.onResume()
         AppForeground.resumed = true
@@ -204,6 +222,16 @@ class MainActivity : ComponentActivity() {
     }
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
+        // The framework pauses and stops the activity before it delivers ACTION_SCREEN_OFF, so a
+        // receiver bound to the started state was already gone when the broadcast arrived. Hold it
+        // for the activity's whole lifetime instead (paired with onDestroy) so screen-off still
+        // locks while the app is in the background.
+        ContextCompat.registerReceiver(
+            this,
+            screenOffReceiver,
+            IntentFilter(Intent.ACTION_SCREEN_OFF),
+            ContextCompat.RECEIVER_NOT_EXPORTED,
+        )
         confirmBalanceRequested = intent.action == ACTION_CONFIRM_BALANCE
         themeRequested = intent.getBooleanExtra(FontDownloads.EXTRA_OPEN_THEME, false)
         openGoalRequested = intent.getStringExtra(EXTRA_GOAL_ID)
@@ -278,12 +306,19 @@ class MainActivity : ComponentActivity() {
                     isAppearanceLightNavigationBars = !dark
                 }
             }
-            // Keep the balances out of the recents thumbnail while the lock screen is up.
+            // Balances stay out of captures while the gate is up, and always when the user turned
+            // screenshots off. With screenshots allowed, only the recents thumbnail is hidden
+            // (API 33+), so sharing a screenshot of a wish keeps working.
+            val captureSettings = remember(revision) { store.appLockSettings() }
             SideEffect {
-                if (appLocked) {
+                val blockCapture = appLocked || (captureSettings.enabled && !captureSettings.allowScreenshots)
+                if (blockCapture) {
                     window.setFlags(WindowManager.LayoutParams.FLAG_SECURE, WindowManager.LayoutParams.FLAG_SECURE)
                 } else {
                     window.clearFlags(WindowManager.LayoutParams.FLAG_SECURE)
+                }
+                if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.TIRAMISU) {
+                    setRecentsScreenshotEnabled(!(captureSettings.enabled && captureSettings.allowScreenshots))
                 }
             }
             // The chosen font is loaded from storage once and cached; 全部生效 hands it to every
