@@ -66,6 +66,17 @@ internal sealed interface QuickSyncOutcome {
  */
 internal object QuickSync {
     private val syncLock = Mutex()
+    private val deferred = DeferredCloudPrompts()
+
+    fun defer(store: SavingsStore, backup: WebDavBackup) =
+        deferred.defer(store.webDavBackupUrl(), store.webDavBackupAccount(), backup)
+
+    fun isDeferred(store: SavingsStore, backup: WebDavBackup) =
+        deferred.contains(store.webDavBackupUrl(), store.webDavBackupAccount(), backup)
+
+    // A dismissed conflict remains unresolved, even if a later local edit changes the timestamps.
+    fun pending(store: SavingsStore, remote: List<WebDavBackup>): Boolean =
+        remote.firstOrNull()?.let { isDeferred(store, it) } == true
 
     suspend fun check(context: Context, store: SavingsStore): QuickSyncOutcome = withContext(Dispatchers.IO) {
         if (!store.quickSyncEnabled() || !store.webDavBackupConfigured()) return@withContext QuickSyncOutcome.Skipped
@@ -74,6 +85,7 @@ internal object QuickSync {
             WebDavBackupLock.withLock {
                 val service = WebDavBackupService(store)
                 val remote = service.list()
+                if (pending(store, remote)) return@withContext QuickSyncOutcome.Skipped
                 val decision = decideQuickSync(
                     remote = remote,
                     localChangedAt = store.lastLocalChangeAt(),

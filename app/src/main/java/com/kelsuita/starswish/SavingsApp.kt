@@ -670,7 +670,7 @@ internal fun SavingsApp(
             AppUpdates.checkOnOpen(context, versionName, BuildConfig.VERSION_CODE.toLong())
         }
     }
-    // Local automatic backup and quick sync run whenever the app returns to the foreground.
+    // Local backups retain their own foreground and settings triggers.
     // Quick sync waits until an app lock is passed so its conflict dialog is never shown locked.
     LaunchedEffect(lifecycle, backupSyncTick, appLocked) {
         lifecycle.repeatOnLifecycle(androidx.lifecycle.Lifecycle.State.RESUMED) {
@@ -682,10 +682,23 @@ internal fun SavingsApp(
                 false
             }
             if (localBackedUp) refresh()
-            if (!appLocked && store.quickSyncEnabled() && store.webDavBackupConfigured()) {
+        }
+    }
+    val syncHome = backStack.lastOrNull() == AppRoute(0) && selectedTab == 0 &&
+        pagerState.settledPage == 0 && !appLocked && openTabRequested == null && openGoalRequested == null
+    LaunchedEffect(lifecycle, syncHome) {
+        if (!syncHome) {
+            quickSyncConflictVisible = false
+            return@LaunchedEffect
+        }
+        lifecycle.repeatOnLifecycle(androidx.lifecycle.Lifecycle.State.RESUMED) {
+            if (!quickSyncConflictVisible && !backupBusy && !passwordPromptVisible && !importVisible &&
+                store.quickSyncEnabled() && store.webDavBackupConfigured()) {
                 try {
                     when (val outcome = QuickSync.check(context, store)) {
                         is QuickSyncOutcome.CloudNewer -> {
+                            if (backupBusy || passwordPromptVisible || importVisible || !store.quickSyncEnabled() ||
+                                QuickSync.isDeferred(store, outcome.backup)) return@repeatOnLifecycle
                             quickSyncConflict = outcome.backup
                             quickSyncConflictVisible = true
                         }
@@ -2376,6 +2389,7 @@ internal fun SavingsApp(
         error = passwordPromptError,
         onDismiss = {
             if (!backupBusy) {
+                (passwordRequest as? BackupPasswordRequest.CloudBackup)?.let { QuickSync.defer(store, it.backup) }
                 passwordPromptVisible = false
                 passwordRequest = null
                 passwordPromptError = ""
@@ -2397,13 +2411,18 @@ internal fun SavingsApp(
             }
         },
     )
+    fun deferConflict() {
+        if (backupBusy) return
+        quickSyncConflict?.let { QuickSync.defer(store, it) }
+        quickSyncConflictVisible = false
+    }
     DialogHost(quickSyncConflictVisible) { finished ->
         val conflict = quickSyncConflict
         if (conflict != null) {
             AppDialog(
                 show = quickSyncConflictVisible,
                 title = tr("backup.quick_sync_conflict_title"),
-                onDismiss = { if (!backupBusy) quickSyncConflictVisible = false },
+                onDismiss = ::deferConflict,
                 onDismissFinished = {
                     if (!quickSyncConflictVisible) quickSyncConflict = null
                     finished()
@@ -2414,7 +2433,7 @@ internal fun SavingsApp(
                         Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(12.dp)) {
                             DialogAction(
                                 text = tr("common.cancel"),
-                                onClick = { quickSyncConflictVisible = false },
+                                onClick = ::deferConflict,
                                 enabled = !backupBusy,
                                 modifier = Modifier.weight(1f),
                             )

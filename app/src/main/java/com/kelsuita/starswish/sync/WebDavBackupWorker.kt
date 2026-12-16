@@ -33,7 +33,16 @@ internal class WebDavBackupWorker(context: Context, parameters: WorkerParameters
         return WebDavBackupLock.withLock {
             if (!store.webDavBackupDue()) return@withLock Result.success()
             try {
-                WebDavBackupService(store).backupAutomatic()
+                val service = WebDavBackupService(store)
+                if (store.quickSyncEnabled()) {
+                    val remote = service.list()
+                    if (QuickSync.pending(store, remote) || decideQuickSync(
+                            remote, store.lastLocalChangeAt(), store.webDavBackupLastAt(),
+                            store.quickSyncKnownRemoteName(),
+                        ) is QuickSyncDecision.UseCloud
+                    ) return@withLock Result.success()
+                }
+                service.backupAutomatic()
                 Result.success()
             } catch (error: CancellationException) {
                 throw error
