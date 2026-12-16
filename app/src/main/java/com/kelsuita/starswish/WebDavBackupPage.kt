@@ -85,7 +85,7 @@ private fun webDavErrorText(error: Exception): String {
 @Composable
 internal fun ColumnScope.WebDavBackupPage(
     store: SavingsStore,
-    onRestoreBackup: (BackupPayload) -> Unit,
+    onRestoreBackup: (BackupPayload, WebDavBackup) -> Unit,
     onNotice: (String) -> Unit,
     onSettingsChanged: () -> Unit = {},
 ) {
@@ -213,7 +213,7 @@ internal fun ColumnScope.WebDavBackupPage(
                 remoteVisible = false
                 passwordVisible = false
                 passwordTarget = null
-                onRestoreBackup(payload)
+                onRestoreBackup(payload, backup)
             } catch (error: CancellationException) {
                 throw error
             } catch (_: BackupArchive.BackupPasswordRequiredException) {
@@ -278,7 +278,9 @@ internal fun ColumnScope.WebDavBackupPage(
                 // configuration or hand broken credentials to the automatic backup worker.
                 WebDavBackupService(store).testConnection(url, account, encryptedPassword)
                 withContext(Dispatchers.IO) {
-                    store.saveWebDavBackupSettings(url, account, encryptedPassword, encryptedSecret)
+                    WebDavBackupLock.withLock {
+                        store.saveWebDavBackupSettings(url, account, encryptedPassword, encryptedSecret)
+                    }
                 }
                 store.clearWebDavBackupFailure()
                 refresh()

@@ -37,7 +37,7 @@ internal class WebDavBackupWorker(context: Context, parameters: WorkerParameters
                 if (store.quickSyncEnabled()) {
                     val remote = service.list()
                     if (QuickSync.pending(store, remote) || decideQuickSync(
-                            remote, store.lastLocalChangeAt(), store.webDavBackupLastAt(),
+                            remote, store.lastLocalChangeAt(), store.syncedChangeAt(),
                             store.quickSyncKnownRemoteName(),
                         ) is QuickSyncDecision.UseCloud
                     ) return@withLock Result.success()

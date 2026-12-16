@@ -122,7 +122,7 @@ class SavingsStore(context: Context) {
         if (endpointChanged) {
             // A different server/account has its own backup history; never compare against the
             // previous endpoint's last upload or filename.
-            editor.remove("quick_sync_remote_name").remove("webdav_backup_last_at")
+            editor.remove("quick_sync_remote_name").remove("quick_sync_revision").remove("webdav_backup_last_at")
         }
         editor.apply()
     }
@@ -146,16 +146,15 @@ class SavingsStore(context: Context) {
         prefs.edit().putBoolean("quick_sync_enabled", enabled).apply()
     }
     fun quickSyncKnownRemoteName(): String = prefs.getString("quick_sync_remote_name", "").orEmpty()
-    fun setQuickSyncKnownRemoteName(name: String) {
-        prefs.edit().putString("quick_sync_remote_name", name).apply()
-    }
     fun lastLocalChangeAt(): Long = prefs.getLong(LocalDataClock.KEY_LAST_CHANGE, 0L)
-    fun setLastLocalChangeAt(at: Long) {
-        prefs.edit().putLong(LocalDataClock.KEY_LAST_CHANGE, at.coerceAtLeast(0L)).apply()
-    }
     fun webDavBackupLastAt(): Long = prefs.getLong("webdav_backup_last_at", 0L)
-    fun setWebDavBackupLastAt(at: Long) {
-        prefs.edit().putLong("webdav_backup_last_at", at).apply()
+    fun syncedChangeAt(): Long = prefs.getLong("quick_sync_revision", webDavBackupLastAt())
+    fun backupEndpoint() = webDavBackupUrl().trimEnd('/') to webDavBackupAccount()
+
+    fun recordSync(name: String, revision: Long, at: Long = System.currentTimeMillis()) {
+        prefs.edit().putLong("webdav_backup_last_at", at).putString("quick_sync_remote_name", name)
+            .putLong("quick_sync_revision", revision).remove("webdav_backup_error_key")
+            .remove("webdav_backup_error_arg").apply()
     }
     fun webDavBackupLastFailure(): WebDavBackupFailure? {
         val key = prefs.getString("webdav_backup_error_key", "").orEmpty()

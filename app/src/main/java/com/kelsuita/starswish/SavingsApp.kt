@@ -398,6 +398,7 @@ internal fun SavingsApp(
     // Archives may carry card images and fonts, so the pending import lives in memory rather
     // than in saved instance state; the confirmation still survives normal recomposition.
     var pendingImport by remember { mutableStateOf<BackupPayload?>(null) }
+    var cloudSource by remember { mutableStateOf<QuickSync.CloudSource?>(null) }
     var importVisible by rememberSaveable { mutableStateOf(false) }
     var backupBusy by remember { mutableStateOf(false) }
     var exportOptionsVisible by remember { mutableStateOf(false) }
@@ -952,27 +953,13 @@ internal fun SavingsApp(
         refresh()
     }
 
-    suspend fun importPayload(payload: BackupPayload) {
+    suspend fun importPayload(payload: BackupPayload, source: QuickSync.CloudSource? = cloudSource) {
         invalidateSortUndo()
         goalSortQueue.flush()
         vaultSortQueue.flush()
         accountSortQueue.flush()
         sortCommitLock.withLock {
-            withContext(Dispatchers.IO) { BackupArchive.applyPayload(context, store, payload) }
-            goalSortQueue.revision++
-            vaultSortQueue.revision++
-            accountSortQueue.revision++
-        }
-        WebDavBackupScheduler.ensure(context, store)
-        reloadAfterImport(payload)
-    }
-
-    suspend fun refreshAfterExternalRestore(payload: BackupPayload) {
-        invalidateSortUndo()
-        goalSortQueue.flush()
-        vaultSortQueue.flush()
-        accountSortQueue.flush()
-        sortCommitLock.withLock {
+            QuickSync.applyRestore(store, source) { BackupArchive.applyPayload(context, store, payload) }
             goalSortQueue.revision++
             vaultSortQueue.revision++
             accountSortQueue.revision++
@@ -986,6 +973,7 @@ internal fun SavingsApp(
             val payload = withContext(Dispatchers.IO) {
                 BackupArchive.read(bytes, password?.takeIf { it.isNotEmpty() })
             }
+            cloudSource = null
             pendingImport = payload
             importVisible = true
             passwordPromptVisible = false
@@ -1010,10 +998,11 @@ internal fun SavingsApp(
 
     suspend fun restoreQuickSync(backup: WebDavBackup, password: String?) {
         try {
-            val payload = withContext(Dispatchers.IO) {
-                QuickSync.restoreCloud(context, store, backup, password?.takeIf { it.isNotEmpty() })
+            val source = QuickSync.CloudSource(store.backupEndpoint(), backup)
+            val payload = com.kelsuita.starswish.sync.WebDavBackupLock.withLock {
+                com.kelsuita.starswish.sync.WebDavBackupService(store).restore(backup, password)
             }
-            refreshAfterExternalRestore(payload)
+            importPayload(payload, source)
             quickSyncConflictVisible = false
             quickSyncConflict = null
             passwordPromptVisible = false
@@ -2153,7 +2142,8 @@ internal fun SavingsApp(
                 )
                 19 -> WebDavBackupPage(
                     store = store,
-                    onRestoreBackup = { payload ->
+                    onRestoreBackup = { payload, file ->
+                        cloudSource = QuickSync.CloudSource(store.backupEndpoint(), file)
                         pendingImport = payload
                         importVisible = true
                     },
@@ -2175,6 +2165,7 @@ internal fun SavingsApp(
                 23 -> LocalBackupPage(
                     store = store,
                     onImportPayload = { payload ->
+                        cloudSource = null
                         pendingImport = payload
                         importVisible = true
                     },
@@ -2477,7 +2468,7 @@ internal fun SavingsApp(
         backup = pendingBackup,
         busy = backupBusy,
         onDismiss = { importVisible = false },
-        onDismissFinished = { pendingImport = null },
+        onDismissFinished = { pendingImport = null; cloudSource = null },
         onConfirm = { _ ->
             val payload = pendingImport
             if (payload != null) {

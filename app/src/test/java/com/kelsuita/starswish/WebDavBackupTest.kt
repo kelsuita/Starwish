@@ -11,6 +11,20 @@ import org.junit.Test
 import java.nio.charset.StandardCharsets
 
 class WebDavBackupTest {
+    @Test fun editOneMillisecondAfterSnapshotIsNotLost() {
+        val file = WebDavBackup("a", 999999, 1, "a")
+        assertEquals(com.kelsuita.starswish.sync.QuickSyncDecision.UploadLocal,
+            com.kelsuita.starswish.sync.decideQuickSync(listOf(file), 101, 100, "a"))
+    }
+
+    @Test fun unknownTimeAndDivergentCloudRequireConfirmation() {
+        for (time in listOf(0L, 200L)) {
+            val file = WebDavBackup("b", time, 1, "b")
+            assertEquals(com.kelsuita.starswish.sync.QuickSyncDecision.UseCloud(file),
+                com.kelsuita.starswish.sync.decideQuickSync(listOf(file), 20000, 100, "a"))
+        }
+    }
+
     @Test fun davDateAcceptsSurroundingWhitespace() {
         assertEquals(1000L, com.kelsuita.starswish.sync.davModifiedTime(" Thu, 01 Jan 1970 00:00:01 GMT "))
         assertEquals(0L, com.kelsuita.starswish.sync.davModifiedTime(null))

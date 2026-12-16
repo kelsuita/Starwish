@@ -3,8 +3,6 @@ package com.kelsuita.starswish.sync
 import android.content.Context
 import android.net.ConnectivityManager
 import android.net.NetworkCapabilities
-import com.kelsuita.starswish.data.BackupArchive
-import com.kelsuita.starswish.data.BackupPayload
 import com.kelsuita.starswish.data.SavingsStore
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.sync.Mutex
@@ -44,8 +42,13 @@ internal fun decideQuickSync(
         compareByDescending<WebDavBackup> { it.modified }.thenByDescending { it.name },
     ).first()
     if (!knownRemoteName.isNullOrBlank() && latest.name == knownRemoteName) {
-        return if (localChangedAt > lastBackupAt + toleranceMs) QuickSyncDecision.UploadLocal
+        return if (localChangedAt > lastBackupAt) QuickSyncDecision.UploadLocal
         else QuickSyncDecision.UpToDate
+    }
+    if (latest.modified <= 0) return QuickSyncDecision.UseCloud(latest)
+    if (lastBackupAt > 0 && !knownRemoteName.isNullOrBlank()) {
+        // Another device wrote a different snapshot. Never bury it with an automatic upload.
+        return QuickSyncDecision.UseCloud(latest)
     }
     return if (localChangedAt > latest.modified + toleranceMs) QuickSyncDecision.UploadLocal
     else QuickSyncDecision.UseCloud(latest)
@@ -65,6 +68,7 @@ internal sealed interface QuickSyncOutcome {
  * too.
  */
 internal object QuickSync {
+    data class CloudSource(val endpoint: Pair<String, String>, val file: WebDavBackup)
     private val syncLock = Mutex()
     private val deferred = DeferredCloudPrompts()
 
@@ -89,7 +93,7 @@ internal object QuickSync {
                 val decision = decideQuickSync(
                     remote = remote,
                     localChangedAt = store.lastLocalChangeAt(),
-                    lastBackupAt = store.webDavBackupLastAt(),
+                    lastBackupAt = store.syncedChangeAt(),
                     knownRemoteName = store.quickSyncKnownRemoteName(),
                 )
                 when (decision) {
@@ -104,26 +108,20 @@ internal object QuickSync {
         }
     }
 
-    /** Restores [backup] over local data and records the cloud state as the synced baseline. */
-    suspend fun restoreCloud(
-        context: Context,
-        store: SavingsStore,
-        backup: WebDavBackup,
-        password: String? = null,
-    ): BackupPayload = withContext(Dispatchers.IO) {
-        syncLock.withLock {
-            WebDavBackupLock.withLock {
-                val service = WebDavBackupService(store)
-                val payload = service.restore(backup, password)
-                BackupArchive.applyPayload(context, store, payload)
-                store.setWebDavBackupLastAt(backup.modified)
-                store.setLastLocalChangeAt(backup.modified)
-                store.setQuickSyncKnownRemoteName(backup.name)
-                store.clearWebDavBackupFailure()
-                payload
+    /** Wait for preference callbacks queued by the IO-thread restore before recording its revision. */
+    suspend fun <T> applyRestore(store: SavingsStore, source: CloudSource?, apply: () -> T): T =
+        WebDavBackupLock.withLock {
+            withContext(Dispatchers.IO + kotlinx.coroutines.NonCancellable) {
+                if (source != null) require(source.endpoint == store.backupEndpoint())
+                val result = apply()
+                if (source != null && source.endpoint == store.backupEndpoint()) {
+                    withContext(Dispatchers.Main) {
+                        store.recordSync(source.file.name, store.lastLocalChangeAt())
+                    }
+                }
+                result
             }
         }
-    }
 
     /** "Discard" choice: uploads the local data so it becomes the newest cloud backup. */
     suspend fun overwriteCloud(store: SavingsStore): WebDavBackup = withContext(Dispatchers.IO) {

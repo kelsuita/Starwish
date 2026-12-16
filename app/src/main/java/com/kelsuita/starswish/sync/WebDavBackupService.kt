@@ -52,14 +52,13 @@ internal class WebDavBackupService(private val store: SavingsStore) {
     ): WebDavBackup = withContext(Dispatchers.IO) {
         requireConfigured()
         val client = client()
+        val revision = store.lastLocalChangeAt()
         val archive = BackupArchive.create(store.context(), store, options, password?.takeIf { it.isNotEmpty() })
         val size = archive.size.toLong()
         val name = WebDavBackupRemote.fileName(now)
         try {
             client.upload(WebDavBackupRemote.FOLDER, name, archive)
-            store.setWebDavBackupLastAt(now)
-            store.setQuickSyncKnownRemoteName(name)
-            store.clearWebDavBackupFailure()
+            store.recordSync(name, revision)
         } finally {
             archive.fill(0)
         }
