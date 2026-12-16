@@ -97,12 +97,6 @@ internal fun BackupOptionsSheet(
                     onCheckedChange = { draft = draft.copy(cardImages = it) },
                 )
                 SwitchPreference(
-                    title = tr("backup.option_app_lock"),
-                    summary = tr("backup.option_app_lock_summary"),
-                    checked = draft.appLock,
-                    onCheckedChange = { draft = draft.copy(appLock = it) },
-                )
-                SwitchPreference(
                     title = tr("backup.option_webdav"),
                     summary = tr("backup.option_webdav_summary"),
                     checked = draft.webDavConfig,

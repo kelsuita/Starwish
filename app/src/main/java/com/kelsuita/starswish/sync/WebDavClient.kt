@@ -9,6 +9,7 @@ import okhttp3.MediaType.Companion.toMediaType
 import okhttp3.OkHttpClient
 import okhttp3.Request
 import okhttp3.RequestBody.Companion.toRequestBody
+import okhttp3.RequestBody.Companion.asRequestBody
 import java.io.File
 import java.io.ByteArrayOutputStream
 import java.net.URI
@@ -68,13 +69,13 @@ internal class WebDavClient(
     }
 
     /** Uploads one file, creating [folder] first when necessary. */
-    suspend fun upload(folder: String, name: String, bytes: ByteArray, mediaType: String = "application/octet-stream") =
+    suspend fun upload(folder: String, name: String, file: File, mediaType: String = "application/octet-stream") =
         withContext(Dispatchers.IO) {
             val base = URL(normalizeRoot(root))
             ensureCollection(base, resolve(base, folder))
             val target = resolve(base, folder + name)
             val request = Request.Builder().url(target)
-                .put(bytes.toRequestBody(mediaType.toMediaType()))
+                .put(file.asRequestBody(mediaType.toMediaType()))
                 .header("Authorization", authorization())
                 .header("User-Agent", "Starwish/1.0")
                 .build()
@@ -100,24 +101,6 @@ internal class WebDavClient(
             http.newCall(request).execute().use { response ->
                 if (response.code == 404 || response.code == 410) return@use
                 if (!response.isSuccessful) throw httpError(response.code)
-            }
-        }
-    }
-
-    /** Downloads a bounded file into memory. Used by the encrypted backup reader. */
-    suspend fun downloadBytes(backup: WebDavBackup, limit: Long): ByteArray = withContext(Dispatchers.IO) {
-        if (backup.length > limit) throw SyncError("webdav.error_download")
-        val base = URL(normalizeRoot(root))
-        val url = resolve(base, backup.href)
-        val request = Request.Builder().url(url).header("Authorization", authorization()).get().build()
-        runInterruptible {
-            http.newCall(request).execute().use { response ->
-                if (!response.isSuccessful) throw httpError(response.code)
-                response.body.byteStream().use { input ->
-                    val bytes = readLimited(input, limit)
-                    if (backup.length > 0 && bytes.size.toLong() != backup.length) throw SyncError("webdav.error_download")
-                    bytes
-                }
             }
         }
     }
@@ -157,10 +140,10 @@ internal class WebDavClient(
         }
     }
 
-    suspend fun download(backup: WebDavBackup, output: File) = withContext(Dispatchers.IO) {
+    suspend fun download(backup: WebDavBackup, output: File, limit: Long = MAX_BACKUP_BYTES) = withContext(Dispatchers.IO) {
         // The size may be unknown (0) on servers that omit getcontentlength; the streaming
         // limit below still bounds the download.
-        if (backup.length > MAX_BACKUP_BYTES) throw SyncError("webdav.error_download")
+        if (backup.length > limit) throw SyncError("webdav.error_download")
         val base = URL(normalizeRoot(root))
         val url = resolve(base, backup.href)
         val request = Request.Builder().url(url).header("Authorization", authorization()).get().build()
@@ -177,7 +160,7 @@ internal class WebDavClient(
                             val count = input.read(buffer)
                             if (count < 0) break
                             total += count
-                            if (total > MAX_BACKUP_BYTES) throw SyncError("webdav.error_download")
+                            if (total > limit) throw SyncError("webdav.error_download")
                             out.write(buffer, 0, count)
                         }
                         if (backup.length > 0 && total != backup.length) throw SyncError("webdav.error_download")

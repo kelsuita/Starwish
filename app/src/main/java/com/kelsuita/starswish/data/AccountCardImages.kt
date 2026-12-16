@@ -6,6 +6,8 @@ import android.graphics.BitmapFactory
 import android.util.LruCache
 import java.io.ByteArrayOutputStream
 import java.io.File
+import java.nio.file.Files
+import java.nio.file.StandardCopyOption
 import java.security.MessageDigest
 import java.util.concurrent.TimeUnit
 import kotlinx.coroutines.Dispatchers
@@ -115,19 +117,25 @@ object AccountCardImages {
     }
 
     /** Restores a card image from a backup archive, replacing any cached copy. */
-    internal fun restore(context: Context, url: String, bytes: ByteArray) {
+    internal fun restore(context: Context, url: String, source: File) {
         val key = url.trim()
-        if (key.isEmpty() || !isSupported(key) || bytes.isEmpty() || bytes.size > MAX_RESTORE_BYTES) return
+        if (key.isEmpty() || !isSupported(key) || source.length() !in 1..MAX_RESTORE_BYTES.toLong()) throw java.io.IOException("Invalid attachment")
         val file = fileFor(context, key)
-        memory.remove(key)
         val temp = File.createTempFile(file.name, ".tmp", file.parentFile)
-        runCatching {
-            temp.writeBytes(bytes)
-            if (!temp.renameTo(file)) {
-                file.delete()
-                if (!temp.renameTo(file)) temp.delete()
+        try {
+            source.copyTo(temp, overwrite = true)
+            val bounds = BitmapFactory.Options().apply { inJustDecodeBounds = true }
+            BitmapFactory.decodeFile(temp.path, bounds)
+            require(bounds.outWidth > 0 && bounds.outHeight > 0)
+            val options = BitmapFactory.Options().apply {
+                while (maxOf(bounds.outWidth, bounds.outHeight) / inSampleSize > 512) inSampleSize *= 2
             }
-        }.onFailure { temp.delete() }
+            requireNotNull(BitmapFactory.decodeFile(temp.path, options)).recycle()
+            Files.move(temp.toPath(), file.toPath(), StandardCopyOption.REPLACE_EXISTING)
+            memory.remove(key)
+        } finally {
+            temp.delete()
+        }
     }
 
     private fun dir(context: Context): File =

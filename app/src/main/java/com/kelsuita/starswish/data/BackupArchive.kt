@@ -3,10 +3,9 @@ package com.kelsuita.starswish.data
 import android.content.Context
 import com.kelsuita.starswish.sync.WebDavSettings
 import kotlinx.serialization.Serializable
-import kotlinx.serialization.SerializationException
 import kotlinx.serialization.encodeToString
 import kotlinx.serialization.json.Json
-import net.lingala.zip4j.ZipFile
+import com.kelsuita.starswish.sync.WebDavBackupCrypto
 import net.lingala.zip4j.exception.ZipException
 import net.lingala.zip4j.io.inputstream.ZipInputStream
 import net.lingala.zip4j.io.outputstream.ZipOutputStream
@@ -14,7 +13,8 @@ import net.lingala.zip4j.model.ZipParameters
 import net.lingala.zip4j.model.enums.AesKeyStrength
 import net.lingala.zip4j.model.enums.CompressionMethod
 import net.lingala.zip4j.model.enums.EncryptionMethod
-import java.io.ByteArrayInputStream
+import java.io.InputStream
+import java.io.OutputStream
 import java.io.ByteArrayOutputStream
 import java.io.File
 
@@ -30,7 +30,18 @@ data class BackupOptions(
     val webDavConfig: Boolean = true,
     val accountReadConfig: Boolean = true,
     val customFonts: Boolean = false,
-)
+) {
+    companion object {
+        /** Fixed defaults for background automatic backups so manual exports cannot bloat them. */
+        val AUTOMATIC = BackupOptions(
+            cardImages = true,
+            appLock = false,
+            webDavConfig = true,
+            accountReadConfig = true,
+            customFonts = false,
+        )
+    }
+}
 
 /** App lock settings and the stored PIN digest, copied into `extras.json`. */
 @Serializable
@@ -74,35 +85,27 @@ data class BackupExtras(
     val fonts: List<String> = emptyList(),
 )
 
-/** One decoded backup: the core JSON plus any files that came with it. */
-class BackupPayload(
+/** The caller owns the staged files until close. The source archive is independent. */
+class BackupPayload internal constructor(
     val backup: BackupData,
     val extras: BackupExtras? = null,
-    /** Card-face image bytes keyed by the account's image URL. */
-    val images: Map<String, ByteArray> = emptyMap(),
-    /** Font file bytes keyed by the app-private file name. */
-    val fonts: Map<String, ByteArray> = emptyMap(),
-)
+    val images: Map<String, File> = emptyMap(),
+    val fonts: Map<String, File> = emptyMap(),
+    internal val attachmentFailures: Int = 0,
+) : java.io.Closeable {
+    override fun close() {
+        images.values.forEach { it.delete() }
+        fonts.values.forEach { it.delete() }
+    }
+}
 
-/**
- * Starwish backup archives.
- *
- * A current backup is a ZIP file with:
- *  - `backup.json` — the same [BackupData] JSON older versions wrote
- *  - `extras.json` — optional metadata (app lock, WebDAV credentials, image index, font list)
- *  - `images/<sha256(url)>` — cached account card-face images
- *  - `fonts/<name>` — optional font files (never included unless the user opts in)
- *
- * The whole ZIP can be AES-256 encrypted with a user-supplied password. Older raw JSON backups
- * (and the legacy `.swenc` WebDAV envelope, handled by the WebDAV service) remain readable.
- */
 object BackupArchive {
     const val MIME_TYPE = "application/zip"
     const val EXTENSION = ".zip"
 
     /** Hard ceiling for an archive read from a file picker or WebDAV. */
-    const val MAX_ARCHIVE_BYTES = 256L * 1024 * 1024
-    private const val MAX_BACKUP_JSON_BYTES = 2L * 1024 * 1024
+    const val MAX_ARCHIVE_BYTES = 384L * 1024 * 1024
+    private const val MAX_BACKUP_JSON_BYTES = BackupData.MAX_BYTES.toLong()
     private const val MAX_EXTRAS_BYTES = 1024L * 1024
     private const val MAX_IMAGE_BYTES = 16L * 1024 * 1024
     private const val MAX_FONT_BYTES = 128L * 1024 * 1024
@@ -118,7 +121,7 @@ object BackupArchive {
     private val safeName = Regex("[A-Za-z0-9._-]{1,128}")
     private val extrasCodec = Json {
         ignoreUnknownKeys = true
-        encodeDefaults = true
+        encodeDefaults = false
     }
 
     class BackupPasswordRequiredException : Exception()
@@ -143,33 +146,14 @@ object BackupArchive {
         return false
     }
 
-    /** Builds the archive bytes for [store] with the chosen [options] and optional password. */
-    fun create(context: Context, store: SavingsStore, options: BackupOptions, password: String?): ByteArray {
-        val backup = store.exportBackup()
-        val assets = ArrayList<Pair<String, ByteArray>>()
+    /** The caller must delete the completed file after transport. */
+    fun createFile(context: Context, store: SavingsStore, options: BackupOptions, password: String?): File {
+        val original = store.exportBackup()
+        val backup = if (options.accountReadConfig) original else original.copy(webDavBalanceEnabled = null)
+        val assets = linkedMapOf<String, File>()
+        val encrypted = !password.isNullOrEmpty()
         var extras = BackupExtras()
-
-        if (options.appLock) {
-            val settings = store.appLockSettings()
-            extras = extras.copy(
-                appLock = AppLockBackup(
-                    enabled = settings.enabled,
-                    autoLockSeconds = settings.autoLockSeconds,
-                    lockOnScreenOff = settings.lockOnScreenOff,
-                    allowScreenshots = settings.allowScreenshots,
-                    persistUnlocked = settings.persistUnlocked,
-                    lockAfterReboot = settings.lockAfterReboot,
-                    biometricEnabled = settings.biometricEnabled,
-                    biometricRequireConfirmation = settings.biometricRequireConfirmation,
-                    biometricTimeoutSeconds = settings.biometricTimeoutSeconds,
-                    autoUnlockBiometric = settings.autoUnlockBiometric,
-                    pinHash = store.appLockPinHash().takeIf { it.isNotBlank() },
-                    pinLength = settings.pinLength,
-                ),
-            )
-        }
-
-        if (options.webDavConfig) {
+        if (encrypted && options.webDavConfig) {
             val url = store.webDavBackupUrl()
             val account = store.webDavBackupAccount()
             val passwordText = decryptStored(store.encryptedWebDavBackupPassword())
@@ -186,7 +170,7 @@ object BackupArchive {
             }
         }
 
-        if (options.accountReadConfig) {
+        if (encrypted && options.accountReadConfig) {
             val url = store.webDavUrl()
             val account = store.webDavAccount()
             val passwordText = decryptStored(store.encryptedWebDavPassword())
@@ -207,10 +191,9 @@ object BackupArchive {
             for (url in urls.take(MAX_IMAGES)) {
                 val file = AccountCardImages.storedFile(context, url) ?: continue
                 if (!file.isFile || file.length() <= 0L || file.length() > MAX_IMAGE_BYTES) continue
-                val bytes = runCatching { file.readBytes() }.getOrNull() ?: continue
                 val fileName = AccountCardImages.fileNameFor(url)
                 images += BackupImage(url, fileName)
-                assets += "$IMAGES_PREFIX$fileName" to bytes
+                assets["$IMAGES_PREFIX$fileName"] = file
             }
             extras = extras.copy(images = images)
         }
@@ -220,69 +203,180 @@ object BackupArchive {
             for (name in listOf(AppFonts.SERIF_FILE_NAME, AppFonts.CUSTOM_FILE_NAME)) {
                 val file = File(AppFonts.directory(context), name)
                 if (!file.isFile || file.length() <= 0L || file.length() > MAX_FONT_BYTES) continue
-                val bytes = runCatching { file.readBytes() }.getOrNull() ?: continue
                 names += name
-                assets += "$FONTS_PREFIX$name" to bytes
+                assets["$FONTS_PREFIX$name"] = file
             }
             extras = extras.copy(fonts = names)
         }
 
-        val entries = ArrayList<Pair<String, ByteArray>>()
-        entries += ENTRY_BACKUP to backup.toJson().toByteArray(Charsets.UTF_8)
-        entries += ENTRY_EXTRAS to extrasCodec.encodeToString(extras).toByteArray(Charsets.UTF_8)
-        entries += assets
-        return writeBackupZip(entries, password?.takeIf { it.isNotEmpty() })
+        val file = File.createTempFile("starwish-", EXTENSION, context.cacheDir)
+        try {
+            writeArchive(file, backup, extras, assets, password)
+            return file
+        } catch (error: Throwable) {
+            file.delete()
+            throw error
+        }
     }
 
-    /**
-     * Reads a current ZIP archive or an older raw JSON backup. Encrypted archives without a
-     * password raise [BackupPasswordRequiredException]; a wrong password raises
-     * [BackupPasswordException].
-     */
-    fun read(bytes: ByteArray, password: String? = null): BackupPayload {
-        require(bytes.isNotEmpty()) { tr("backup.error_invalid_file") }
-        if (isLegacyJson(bytes)) {
-            require(bytes.size <= BackupData.MAX_BYTES) { tr("backup.error_over_1mb") }
-            return BackupPayload(BackupData.fromJson(bytes.toString(Charsets.UTF_8)))
+    internal fun writeArchive(file: File, backup: BackupData, extras: BackupExtras, assets: Map<String, File>, password: String?) {
+        val metadata = if (password.isNullOrEmpty()) {
+            extras.copy(appLock = null, webDavBackup = null, webDavRead = null)
+        } else extras.copy(appLock = null)
+        val texts = mapOf(ENTRY_BACKUP to backup.toJson(), ENTRY_EXTRAS to extrasCodec.encodeToString(metadata))
+        val secret = password?.takeIf { it.isNotEmpty() }?.toCharArray()
+        try {
+            file.outputStream().buffered().use { out ->
+                val zip = if (secret == null) ZipOutputStream(out) else ZipOutputStream(out, secret)
+                zip.use {
+                    val budget = Budget()
+                    fun entry(name: String, source: InputStream) = source.use { input ->
+                        zip.putNextEntry(ZipParameters().apply {
+                            fileNameInZip = name
+                            compressionMethod = CompressionMethod.DEFLATE
+                            if (secret != null) {
+                                isEncryptFiles = true
+                                encryptionMethod = EncryptionMethod.AES
+                                aesKeyStrength = AesKeyStrength.KEY_STRENGTH_256
+                            }
+                        })
+                        require(budget.transfer(input, zip, entryLimit(name)!!) > 0)
+                        zip.closeEntry()
+                    }
+                    texts.forEach { (name, text) -> entry(name, text.byteInputStream()) }
+                    assets.forEach { (name, asset) -> entry(name, asset.inputStream()) }
+                }
+            }
+            require(file.length() <= MAX_ARCHIVE_BYTES) { tr("backup.error_too_large") }
+        } finally {
+            secret?.fill('\u0000')
         }
-        val entries = readBackupZip(bytes, password)
-        val byName = entries.toMap()
-        val backupBytes = byName[ENTRY_BACKUP]
-            ?: throw IllegalArgumentException(tr("backup.error_invalid_file"))
-        val backup = BackupData.fromJson(backupBytes.toString(Charsets.UTF_8))
-        val extras = byName[ENTRY_EXTRAS]?.let { raw ->
-            val text = raw.toString(Charsets.UTF_8).removePrefix("\uFEFF")
-            try {
-                extrasCodec.decodeFromString<BackupExtras>(text)
-            } catch (error: SerializationException) {
-                throw IllegalArgumentException(tr("backup.error_invalid_file"), error)
+    }
+
+    private class Budget {
+        private var remaining = MAX_ARCHIVE_BYTES
+        private val buffer = ByteArray(64 * 1024)
+
+        fun transfer(input: InputStream, output: OutputStream?, limit: Long): Long {
+            var total = 0L
+            while (true) {
+                val count = input.read(buffer)
+                if (count < 0) return total
+                total += count
+                remaining -= count
+                require(remaining >= 0 && total <= limit) { tr("backup.error_too_large") }
+                output?.write(buffer, 0, count)
             }
         }
-        val sanitized = extras?.let(::validateExtras)
-        val images = LinkedHashMap<String, ByteArray>()
-        sanitized?.images?.forEach { image ->
-            byName["$IMAGES_PREFIX${image.fileName}"]?.let { images[image.url] = it }
+    }
+
+    fun read(file: File, password: String? = null): BackupPayload {
+        require(file.length() in 1..MAX_ARCHIVE_BYTES) { tr("backup.error_too_large") }
+        file.inputStream().buffered().use { input ->
+            input.mark(legacyWebDavMagic.size)
+            val prefix = ByteArray(minOf(file.length(), legacyWebDavMagic.size.toLong()).toInt())
+            java.io.DataInputStream(input).readFully(prefix)
+            input.reset()
+            if (prefix.size >= 2 && prefix[0] == 80.toByte() && prefix[1] == 75.toByte()) {
+                return readZip(input, file.absoluteFile.parentFile!!, password)
+            }
+            val envelope = isLegacyWebDavEnvelope(prefix)
+            val raw = ByteArrayOutputStream()
+            Budget().transfer(input, raw, MAX_BACKUP_JSON_BYTES + if (envelope) 128 else 0)
+            val bytes = raw.toByteArray()
+            if (!envelope) return BackupPayload(BackupData.fromJson(bytes.decodeToString()))
+            val secret = password?.takeIf { it.isNotEmpty() }?.toCharArray() ?: throw BackupPasswordRequiredException()
+            try {
+                val plain = WebDavBackupCrypto.decrypt(bytes, secret)
+                return try {
+                    BackupPayload(BackupData.fromJson(plain.decodeToString()))
+                } finally {
+                    plain.fill(0)
+                }
+            } catch (error: WebDavBackupCrypto.CryptoException) {
+                throw BackupPasswordException().also { it.initCause(error) }
+            } finally {
+                secret.fill('\u0000')
+            }
         }
-        val fonts = LinkedHashMap<String, ByteArray>()
-        sanitized?.fonts?.forEach { name ->
-            byName["$FONTS_PREFIX$name"]?.let { fonts[name] = it }
+    }
+
+    private fun readZip(input: InputStream, directory: File, password: String?): BackupPayload {
+        val secret = password?.takeIf { it.isNotEmpty() }?.toCharArray()
+        val staged = mutableMapOf<String, File>()
+        val seen = hashSetOf<String>()
+        val budget = Budget()
+        var backup: BackupData? = null
+        var extras: BackupExtras? = null
+        var sawCoreEntry = false
+        var encrypted = true
+        try {
+            val zip = if (secret == null) ZipInputStream(input) else ZipInputStream(input, secret)
+            zip.use {
+                while (true) {
+                    val header = zip.nextEntry ?: break
+                    val name = header.fileName
+                    require(seen.add(name) && seen.size <= MAX_ENTRIES) { tr("backup.error_invalid_file") }
+                    val limit = entryLimit(name)
+                    when {
+                        limit == null -> budget.transfer(zip, null, MAX_ARCHIVE_BYTES)
+                        name == ENTRY_BACKUP || name == ENTRY_EXTRAS -> {
+                            sawCoreEntry = true
+                            encrypted = encrypted && header.isEncrypted && header.encryptionMethod == EncryptionMethod.AES
+                            val out = ByteArrayOutputStream()
+                            budget.transfer(zip, out, limit)
+                            val text = out.toString("UTF-8").removePrefix("\uFEFF")
+                            if (name == ENTRY_BACKUP) backup = BackupData.fromJson(text)
+                            else extras = extrasCodec.decodeFromString<BackupExtras>(text)
+                        }
+                        else -> {
+                            val temp = File.createTempFile("starwish-", ".stage", directory)
+                            staged[name] = temp
+                            temp.outputStream().use { budget.transfer(zip, it, limit) }
+                        }
+                    }
+                }
+            }
+            val core = requireNotNull(backup) { tr("backup.error_invalid_file") }
+            val allCoreEncrypted = sawCoreEntry && encrypted
+            val index = extras?.let {
+                validateExtras(if (allCoreEncrypted) it else it.copy(webDavBackup = null, webDavRead = null))
+            }
+            val images = linkedMapOf<String, File>()
+            val fonts = linkedMapOf<String, File>()
+            index?.images?.forEach { image ->
+                staged["$IMAGES_PREFIX${image.fileName}"]?.takeIf { it.length() > 0 }?.let { images[image.url] = it }
+            }
+            index?.fonts?.forEach { name ->
+                staged["$FONTS_PREFIX$name"]?.takeIf { it.length() > 0 }?.let { fonts[name] = it }
+            }
+            val requestedImages = extras?.images.orEmpty().distinctBy { it.url to it.fileName }
+            val requestedFonts = extras?.fonts.orEmpty().distinct()
+            val failures = (requestedImages.size - images.size).coerceAtLeast(0) +
+                (requestedFonts.size - fonts.size).coerceAtLeast(0)
+            val payload = BackupPayload(core, index, images, fonts, failures)
+            staged.values.removeAll((images.values + fonts.values).toSet())
+            return payload
+        } catch (error: ZipException) {
+            if (error.type == ZipException.Type.WRONG_PASSWORD || error.message?.contains("password", true) == true) {
+                if (secret == null) throw BackupPasswordRequiredException().also { it.initCause(error) }
+                throw BackupPasswordException().also { it.initCause(error) }
+            }
+            throw IllegalArgumentException(tr("backup.error_invalid_file"), error)
+        } finally {
+            staged.values.forEach { it.delete() }
+            secret?.fill('\u0000')
         }
-        return BackupPayload(backup, sanitized, images, fonts)
     }
 
     private fun validateExtras(extras: BackupExtras): BackupExtras {
         val images = extras.images
-            .filter { safeName.matches(it.fileName) && isSupportedCardImageUrl(it.url) && it.url.isNotBlank() }
+            .filter { it.url.isNotBlank() && isSupportedCardImageUrl(it.url) && it.fileName == AccountCardImages.fileNameFor(it.url) }
+            .distinctBy { it.url }
             .take(MAX_IMAGES)
-        val fonts = extras.fonts.filter { it == AppFonts.SERIF_FILE_NAME || it == AppFonts.CUSTOM_FILE_NAME }
-        val appLock = extras.appLock?.let { lock ->
-            lock.copy(
-                pinHash = lock.pinHash?.takeIf { it.length <= 512 },
-                autoLockSeconds = AppLock.normalizeAutoLockSeconds(lock.autoLockSeconds),
-                biometricTimeoutSeconds = AppLock.normalizeBiometricTimeoutSeconds(lock.biometricTimeoutSeconds),
-                pinLength = lock.pinLength.coerceIn(0, AppLock.MAX_PIN_LENGTH),
-            )
-        }
+        val fonts = extras.fonts
+            .filter { it == AppFonts.SERIF_FILE_NAME || it == AppFonts.CUSTOM_FILE_NAME }
+            .distinct()
         fun sanitizeCredentials(value: WebDavCredentialsBackup?): WebDavCredentialsBackup? = value?.let { config ->
             if (config.url.length > 2048 || config.account.length > 512) {
                 throw IllegalArgumentException(tr("backup.error_invalid_file"))
@@ -295,7 +389,7 @@ object BackupArchive {
             )
         }
         return extras.copy(
-            appLock = appLock,
+            appLock = extras.appLock?.let { AppLockBackup(enabled = it.enabled) },
             webDavBackup = sanitizeCredentials(extras.webDavBackup),
             webDavRead = sanitizeCredentials(extras.webDavRead),
             images = images,
@@ -303,49 +397,26 @@ object BackupArchive {
         )
     }
 
-    /** Replaces local data and restores every attachment present in [payload]. */
-    fun applyPayload(context: Context, store: SavingsStore, payload: BackupPayload) {
-        payload.images.forEach { (url, bytes) ->
-            runCatching { AccountCardImages.restore(context, url, bytes) }
-        }
-        payload.fonts.forEach { (name, bytes) ->
-            runCatching { AppFonts.restore(context, name, bytes) }
-        }
-        if (payload.fonts.isNotEmpty()) AppFonts.repairSerif(context)
+    internal data class RestoreResult(val attachmentFailures: Int, val pinNeedsSetup: Boolean)
 
-        store.importBackup(payload.backup)
-
-        payload.extras?.let { extras ->
-            extras.webDavBackup?.let { config ->
-                if (config.url.isNotBlank() || config.account.isNotBlank() ||
-                    config.password.isNotBlank() || config.secret.orEmpty().isNotBlank()
-                ) {
-                    store.saveWebDavBackupSettings(
-                        config.url,
-                        config.account,
-                        WebDavSettings.encryptPassword(config.password),
-                        WebDavSettings.encryptPassword(config.secret.orEmpty()),
-                    )
-                }
-            }
-            extras.webDavRead?.let { config ->
-                if (config.url.isNotBlank() || config.account.isNotBlank() || config.password.isNotBlank()) {
-                    store.saveWebDavSettings(
-                        config.url,
-                        config.account,
-                        WebDavSettings.encryptPassword(config.password),
-                        credentialsChanged = true,
-                    )
-                }
-            }
-            extras.appLock?.let { store.restoreAppLockBackup(it) }
+    internal fun applyPayload(context: Context, store: SavingsStore, payload: BackupPayload): RestoreResult {
+        fun encrypted(config: WebDavCredentialsBackup?) = config?.copy(
+            password = WebDavSettings.encryptPassword(config.password),
+            secret = config.secret?.let(WebDavSettings::encryptPassword),
+        )
+        val extras = payload.extras
+        store.importBackup(payload.backup, encrypted(extras?.webDavBackup), encrypted(extras?.webDavRead))
+        var failures = payload.attachmentFailures
+        payload.images.forEach { (url, file) ->
+            if (runCatching { AccountCardImages.restore(context, url, file) }.isFailure) failures++
         }
+        payload.fonts.forEach { (name, file) ->
+            if (runCatching { AppFonts.restore(context, name, file) }.isFailure) failures++
+        }
+        return RestoreResult(failures, extras?.appLock?.enabled == true && !store.appLockSettings().enabled)
     }
 
-    private fun decryptStored(encrypted: String): String {
-        if (encrypted.isBlank()) return ""
-        return runCatching { WebDavSettings.decryptPassword(encrypted) }.getOrDefault("")
-    }
+    private fun decryptStored(encrypted: String): String = WebDavSettings.decryptPassword(encrypted)
 
     private fun entryLimit(name: String): Long? = when {
         name == ENTRY_BACKUP -> MAX_BACKUP_JSON_BYTES
@@ -354,90 +425,5 @@ object BackupArchive {
         name.startsWith(FONTS_PREFIX) && name.removePrefix(FONTS_PREFIX) in
             setOf(AppFonts.SERIF_FILE_NAME, AppFonts.CUSTOM_FILE_NAME) -> MAX_FONT_BYTES
         else -> null
-    }
-
-    internal fun writeBackupZip(entries: List<Pair<String, ByteArray>>, password: String?): ByteArray {
-        val out = ByteArrayOutputStream()
-        val secret = password?.takeIf { it.isNotEmpty() }?.toCharArray()
-        try {
-            val zip = if (secret != null) ZipOutputStream(out, secret) else ZipOutputStream(out)
-            zip.use { stream ->
-                for ((name, bytes) in entries) {
-                    val params = ZipParameters().apply {
-                        fileNameInZip = name
-                        compressionMethod = CompressionMethod.DEFLATE
-                        if (secret != null) {
-                            isEncryptFiles = true
-                            encryptionMethod = EncryptionMethod.AES
-                            aesKeyStrength = AesKeyStrength.KEY_STRENGTH_256
-                        }
-                    }
-                    stream.putNextEntry(params)
-                    stream.write(bytes)
-                    stream.closeEntry()
-                }
-            }
-        } finally {
-            secret?.fill('\u0000')
-        }
-        return out.toByteArray()
-    }
-
-    internal fun readBackupZip(bytes: ByteArray, password: String?): List<Pair<String, ByteArray>> {
-        val secret = password?.takeIf { it.isNotEmpty() }?.toCharArray()
-        val result = ArrayList<Pair<String, ByteArray>>()
-        val buffer = ByteArray(16 * 1024)
-        try {
-            val stream = ByteArrayInputStream(bytes)
-            val zip = if (secret != null) ZipInputStream(stream, secret) else ZipInputStream(stream)
-            zip.use { input ->
-                while (true) {
-                    val entry = try {
-                        input.nextEntry
-                    } catch (error: ZipException) {
-                        throw zipFailure(bytes, secret, error)
-                    } ?: break
-                    val name = entry.fileName
-                    if (name.endsWith("/")) continue
-                    val limit = entryLimit(name) ?: continue
-                    if (result.size >= MAX_ENTRIES) throw IllegalArgumentException(tr("backup.error_invalid_file"))
-                    val output = ByteArrayOutputStream()
-                    var total = 0L
-                    while (true) {
-                        val read = try {
-                            input.read(buffer)
-                        } catch (error: ZipException) {
-                            throw zipFailure(bytes, secret, error)
-                        }
-                        if (read < 0) break
-                        total += read
-                        if (total > limit) throw IllegalArgumentException(tr("backup.error_too_large"))
-                        output.write(buffer, 0, read)
-                    }
-                    result += name to output.toByteArray()
-                }
-            }
-        } finally {
-            secret?.fill('\u0000')
-        }
-        return result
-    }
-
-    private fun zipFailure(bytes: ByteArray, secret: CharArray?, error: ZipException): Exception {
-        val encrypted = runCatching {
-            val temp = File.createTempFile("starwish-backup-check", ".zip")
-            try {
-                temp.writeBytes(bytes)
-                ZipFile(temp).isEncrypted
-            } finally {
-                temp.delete()
-            }
-        }.getOrDefault(false)
-        return when {
-            encrypted && (secret == null || secret.isEmpty()) ->
-                BackupPasswordRequiredException().also { it.initCause(error) }
-            encrypted -> BackupPasswordException().also { it.initCause(error) }
-            else -> IllegalArgumentException(tr("backup.error_invalid_file"), error)
-        }
     }
 }

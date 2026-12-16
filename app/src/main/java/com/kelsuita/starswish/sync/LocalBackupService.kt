@@ -15,7 +15,8 @@ import com.kelsuita.starswish.data.tr
 import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.withContext
-import java.io.ByteArrayOutputStream
+import java.io.File
+import com.kelsuita.starswish.data.BackupPayload
 import java.io.IOException
 
 internal data class LocalBackupFile(val name: String, val modified: Long, val size: Long, val uri: Uri)
@@ -107,7 +108,7 @@ internal object LocalBackupService {
         context: Context,
         treeUri: Uri,
         fileName: String,
-        bytes: ByteArray,
+        archive: File,
         modifiedFallback: Long = System.currentTimeMillis(),
     ): LocalBackupFile {
         val resolver = context.contentResolver
@@ -119,7 +120,7 @@ internal object LocalBackupService {
         ) ?: throw IOException("cannot create backup file")
         try {
             val out = resolver.openOutputStream(created, "wt") ?: throw IOException("cannot open backup file")
-            out.use { it.write(bytes) }
+            out.use { target -> archive.inputStream().use { it.copyTo(target) } }
         } catch (error: Exception) {
             runCatching { DocumentsContract.deleteDocument(resolver, created) }
             throw error
@@ -133,23 +134,28 @@ internal object LocalBackupService {
                 null,
             )?.use { cursor -> if (cursor.moveToFirst() && !cursor.isNull(0)) cursor.getLong(0) else 0L } ?: 0L
         }.getOrDefault(0L).takeIf { it > 0L } ?: modifiedFallback
-        return LocalBackupFile(fileName, modified, bytes.size.toLong(), created)
+        return LocalBackupFile(fileName, modified, archive.length(), created)
     }
 
-    fun read(context: Context, uri: Uri, limit: Long = BackupArchive.MAX_ARCHIVE_BYTES): ByteArray {
-        val input = context.contentResolver.openInputStream(uri) ?: throw IOException("cannot open backup file")
-        return input.use { stream ->
-            val output = ByteArrayOutputStream()
-            val buffer = ByteArray(16 * 1024)
-            var total = 0L
-            while (true) {
-                val count = stream.read(buffer)
-                if (count < 0) break
-                total += count
-                if (total > limit) throw IllegalArgumentException(tr("backup.error_too_large"))
-                output.write(buffer, 0, count)
+    fun read(context: Context, uri: Uri, password: String?): BackupPayload {
+        val file = File.createTempFile("import-", ".backup", context.cacheDir)
+        try {
+            checkNotNull(context.contentResolver.openInputStream(uri)) { tr("backup.error_read_selected") }.use { input ->
+                file.outputStream().use { out ->
+                    var total = 0L
+                    val buffer = ByteArray(64 * 1024)
+                    while (true) {
+                        val read = input.read(buffer)
+                        if (read < 0) break
+                        total += read
+                        require(total <= BackupArchive.MAX_ARCHIVE_BYTES) { tr("backup.error_too_large") }
+                        out.write(buffer, 0, read)
+                    }
+                }
             }
-            output.toByteArray()
+            return BackupArchive.read(file, password)
+        } finally {
+            file.delete()
         }
     }
 
@@ -163,13 +169,13 @@ internal object LocalBackupService {
         context: Context,
         store: SavingsStore,
         treeUri: Uri,
-        options: BackupOptions = store.backupOptions(),
+        options: BackupOptions = BackupOptions.AUTOMATIC,
         password: String? = null,
         now: Long = System.currentTimeMillis(),
     ): LocalBackupFile {
-        val bytes = BackupArchive.create(context, store, options, password?.takeIf { it.isNotEmpty() })
         val name = LocalBackupPolicy.fileName(deviceName(context), now)
-        val file = try { write(context, treeUri, name, bytes, now) } finally { bytes.fill(0) }
+        val archive = BackupArchive.createFile(context, store, options, password?.takeIf { it.isNotEmpty() })
+        val file = try { write(context, treeUri, name, archive, now) } finally { archive.delete() }
         if (store.localBackupTreeUri() != treeUri.toString()) return file
         store.setLocalBackupLastAt(now)
         store.clearLocalBackupFailure()

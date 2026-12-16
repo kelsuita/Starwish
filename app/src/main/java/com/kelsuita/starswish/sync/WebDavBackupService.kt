@@ -1,7 +1,6 @@
 package com.kelsuita.starswish.sync
 
 import com.kelsuita.starswish.data.BackupArchive
-import com.kelsuita.starswish.data.BackupData
 import com.kelsuita.starswish.data.BackupOptions
 import com.kelsuita.starswish.data.BackupPayload
 import com.kelsuita.starswish.data.SavingsStore
@@ -53,14 +52,14 @@ internal class WebDavBackupService(private val store: SavingsStore) {
         requireConfigured()
         val client = client()
         val revision = store.lastLocalChangeAt()
-        val archive = BackupArchive.create(store.context(), store, options, password?.takeIf { it.isNotEmpty() })
-        val size = archive.size.toLong()
+        val archive = BackupArchive.createFile(store.context(), store, options, password?.takeIf { it.isNotEmpty() })
+        val size = archive.length()
         val name = WebDavBackupRemote.fileName(now)
         try {
             client.upload(WebDavBackupRemote.FOLDER, name, archive)
             store.recordSync(name, revision)
         } finally {
-            archive.fill(0)
+            archive.delete()
         }
         // Retention is best-effort: a server that refuses DELETE must not turn a successful
         // upload into a failed backup.
@@ -79,7 +78,7 @@ internal class WebDavBackupService(private val store: SavingsStore) {
 
     /** Automatic backup: uses the encryption password from the WebDAV settings when set. */
     suspend fun backupAutomatic(now: Long = System.currentTimeMillis()): WebDavBackup =
-        backup(now = now, password = automaticSecret(), options = store.backupOptions())
+        backup(now = now, password = automaticSecret(), options = BackupOptions.AUTOMATIC)
 
     suspend fun list(): List<WebDavBackup> = withContext(Dispatchers.IO) {
         requireConfigured()
@@ -118,45 +117,20 @@ internal class WebDavBackupService(private val store: SavingsStore) {
      */
     suspend fun restore(backup: WebDavBackup, password: String? = null): BackupPayload = withContext(Dispatchers.IO) {
         requireConfigured()
-        val bytes = client().downloadBytes(backup, WebDavBackupRemote.MAX_BYTES)
+        val file = java.io.File.createTempFile("dav-", ".backup", store.context().cacheDir)
         try {
-            if (BackupArchive.isLegacyWebDavEnvelope(bytes)) {
-                restoreLegacy(bytes, password)
-            } else {
-                restoreArchive(bytes, password)
-            }
+            client().download(backup, file, WebDavBackupRemote.MAX_BYTES)
+            restoreArchive(file, password)
         } finally {
-            bytes.fill(0)
+            file.delete()
         }
     }
 
-    private fun restoreLegacy(bytes: ByteArray, password: String?): BackupPayload {
-        val explicit = password?.takeIf { it.isNotEmpty() }
-        val secret = explicit ?: storedSecretOrNull()
-            ?: throw BackupArchive.BackupPasswordRequiredException()
-        val chars = secret.toCharArray()
-        val plain = try {
-            WebDavBackupCrypto.decrypt(bytes, chars)
-        } catch (error: WebDavBackupCrypto.CryptoException) {
-            if (explicit == null) {
-                throw BackupArchive.BackupPasswordRequiredException().also { it.initCause(error) }
-            }
-            throw BackupArchive.BackupPasswordException().also { it.initCause(error) }
-        } finally {
-            chars.fill('\u0000')
-        }
-        try {
-            return BackupPayload(BackupData.fromJson(String(plain, Charsets.UTF_8)))
-        } finally {
-            plain.fill(0)
-        }
-    }
-
-    private fun restoreArchive(bytes: ByteArray, password: String?): BackupPayload {
+    private fun restoreArchive(file: java.io.File, password: String?): BackupPayload {
         val explicit = password?.takeIf { it.isNotEmpty() }
         val candidate = explicit ?: storedSecretOrNull()
         return try {
-            BackupArchive.read(bytes, candidate)
+            BackupArchive.read(file, candidate)
         } catch (error: BackupArchive.BackupPasswordRequiredException) {
             if (explicit == null) throw error
             throw BackupArchive.BackupPasswordException().also { it.initCause(error) }

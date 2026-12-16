@@ -19,8 +19,29 @@ import org.junit.Assert.assertFalse
 import org.junit.Assert.assertTrue
 import org.junit.Assert.fail
 import org.junit.Test
+import org.junit.Rule
+import org.junit.rules.TemporaryFolder
+import com.kelsuita.starswish.data.BackupExtras
+import com.kelsuita.starswish.data.BackupOptions
+import com.kelsuita.starswish.data.AppLockBackup
+import com.kelsuita.starswish.data.WebDavCredentialsBackup
+import com.kelsuita.starswish.sync.WebDavBackupCrypto
 
 class BackupArchiveTest {
+    @get:Rule val folder = TemporaryFolder()
+
+    private fun input(bytes: ByteArray) = folder.newFile().apply { writeBytes(bytes) }
+
+    private fun zipOf(entries: List<Pair<String, ByteArray>>) = folder.newFile().apply {
+        java.util.zip.ZipOutputStream(outputStream()).use { zip ->
+            for ((name, bytes) in entries) {
+                zip.putNextEntry(java.util.zip.ZipEntry(name))
+                zip.write(bytes)
+                zip.closeEntry()
+            }
+        }
+    }
+
     private fun sampleBackup() = BackupData(
         exportedAt = 1L,
         accounts = listOf(BankAccount("a", "现金", 100L, 1L)),
@@ -46,44 +67,88 @@ class BackupArchiveTest {
         fail("Expected BackupPasswordException")
     }
 
-    @Test fun zipRoundTripsWithoutPassword() {
-        val entries = listOf(
-            "backup.json" to sampleBackup().toJson().toByteArray(Charsets.UTF_8),
-            "images/image" to ByteArray(2048) { it.toByte() },
-        )
-        val zip = BackupArchive.writeBackupZip(entries, null)
-        val decoded = BackupArchive.readBackupZip(zip, null)
-        assertEquals(entries.map { it.first }.toSet(), decoded.map { it.first }.toSet())
-        for ((name, bytes) in entries) {
-            assertArrayEquals(bytes, decoded.first { it.first == name }.second)
-        }
+    @Test fun archiveRejectsExcessUnknownEntries() {
+        val entries = listOf("backup.json" to sampleBackup().toJson().toByteArray()) + (1..256).map { "ignored-$it" to byteArrayOf(1) }
+        val zip = zipOf(entries)
+        org.junit.Assert.assertThrows(IllegalArgumentException::class.java) { BackupArchive.read(zip) }
     }
 
-    @Test fun zipRoundTripsWithAesPassword() {
-        val entries = listOf(
-            "backup.json" to sampleBackup().toJson().toByteArray(Charsets.UTF_8),
-            "extras.json" to "{\"fonts\":[]}".toByteArray(Charsets.UTF_8),
-        )
-        val zip = BackupArchive.writeBackupZip(entries, "secret123")
-        val decoded = BackupArchive.readBackupZip(zip, "secret123")
-        for ((name, bytes) in entries) {
-            assertArrayEquals(bytes, decoded.first { it.first == name }.second)
+    @Test fun unknownEntriesCountTowardExpandedBudget() {
+        val out = folder.newFile()
+        java.util.zip.ZipOutputStream(out.outputStream()).use { zip ->
+            zip.putNextEntry(java.util.zip.ZipEntry("backup.json"))
+            zip.write(sampleBackup().toJson().toByteArray())
+            zip.closeEntry()
+            val block = ByteArray(1024 * 1024)
+            zip.putNextEntry(java.util.zip.ZipEntry("ignored.bin"))
+            repeat(BackupArchive.MAX_ARCHIVE_BYTES.toInt() / block.size + 1) { zip.write(block) }
+            zip.closeEntry()
         }
+        org.junit.Assert.assertThrows(IllegalArgumentException::class.java) { BackupArchive.read(out) }
+    }
+
+    @Test fun largeFontStaysOnDiskUntilClose() {
+        val source = folder.newFile()
+        java.io.RandomAccessFile(source, "rw").use { it.setLength(26L * 1024 * 1024) }
+        val archive = folder.newFile()
+        BackupArchive.writeArchive(archive, sampleBackup(), BackupExtras(fonts = listOf("custom-font")),
+            mapOf("fonts/custom-font" to source), null)
+        val staged = BackupArchive.read(archive).use { payload ->
+            assertTrue(archive.delete())
+            payload.fonts.getValue("custom-font").also { assertEquals(source.length(), it.length()) }
+        }
+        assertFalse(staged.exists())
+    }
+
+    @Test fun plaintextExcludesLoginAndPinAndIgnoresLegacyCredentials() {
+        val auth = WebDavCredentialsBackup(password = "private", secret = "secret")
+        val extras = BackupExtras(appLock = AppLockBackup(pinHash = "digest"), webDavRead = auth, webDavBackup = auth)
+        val archive = folder.newFile()
+        BackupArchive.writeArchive(archive, sampleBackup(), extras, emptyMap(), null)
+        java.util.zip.ZipFile(archive).use { zip ->
+            assertEquals("{}", zip.getInputStream(zip.getEntry("extras.json")).bufferedReader().use { it.readText() })
+        }
+        val old = zipOf(listOf("backup.json" to sampleBackup().toJson().toByteArray(),
+            "extras.json" to """{"webDavRead":{"password":"private"},"webDavBackup":{"secret":"secret"}}""".toByteArray()))
+        BackupArchive.read(old, "unused").use { assertEquals(BackupExtras(), it.extras) }
     }
 
     @Test fun encryptedZipRequiresPasswordAndRejectsWrongOne() {
-        val zip = BackupArchive.writeBackupZip(
-            listOf("backup.json" to sampleBackup().toJson().toByteArray(Charsets.UTF_8)),
-            "secret123",
-        )
-        assertPasswordRequired { BackupArchive.readBackupZip(zip, null) }
-        assertPasswordWrong { BackupArchive.readBackupZip(zip, "wrong") }
+        val zip = folder.newFile()
+        val extras = BackupExtras(webDavRead = WebDavCredentialsBackup(password = "private"))
+        BackupArchive.writeArchive(zip, sampleBackup(), extras, emptyMap(), "secret123")
+        assertPasswordRequired { BackupArchive.read(zip) }
+        assertPasswordWrong { BackupArchive.read(zip, "wrong") }
+        BackupArchive.read(zip, "secret123").use {
+            assertEquals(sampleBackup(), it.backup)
+            assertEquals(extras, it.extras)
+        }
+    }
+
+    @Test fun legacyEnvelopeRequiresExplicitPassword() {
+        val file = input(WebDavBackupCrypto.encrypt(sampleBackup().toJson().toByteArray(), "secret123".toCharArray()))
+        assertPasswordRequired { BackupArchive.read(file) }
+        assertPasswordWrong { BackupArchive.read(file, "wrong") }
+        BackupArchive.read(file, "secret123").use { assertEquals(sampleBackup(), it.backup) }
+    }
+
+    @Test fun missingIndexedFilesCountAsFailures() {
+        val url = "https://example.com/card.png"
+        val extras = """{"fonts":["custom-font"],"images":[{"url":"$url","fileName":"${fileNameFor(url)}"}]}"""
+        val file = zipOf(listOf("backup.json" to sampleBackup().toJson().toByteArray(), "extras.json" to extras.toByteArray()))
+        BackupArchive.read(file).use { assertEquals(2, it.attachmentFailures) }
+    }
+
+    @Test fun failedReadDeletesStagedFiles() {
+        val file = zipOf(listOf("fonts/custom-font" to byteArrayOf(1), "backup.json" to byteArrayOf(0)))
+        org.junit.Assert.assertThrows(IllegalArgumentException::class.java) { BackupArchive.read(file) }
+        assertEquals(listOf(file), folder.root.listFiles()!!.toList())
     }
 
     @Test fun corruptBytesAreRejectedAsInvalidFile() {
         val garbage = ByteArray(128) { (it * 7).toByte() }
         try {
-            BackupArchive.read(garbage, null)
+            BackupArchive.read(input(garbage))
             fail("Expected IllegalArgumentException")
         } catch (_: IllegalArgumentException) {
             // expected
@@ -92,10 +157,10 @@ class BackupArchiveTest {
 
     @Test fun legacyJsonBackupStillReads() {
         val backup = sampleBackup()
-        val payload = BackupArchive.read(backup.toJson().toByteArray(Charsets.UTF_8))
+        val payload = BackupArchive.read(input(backup.toJson().toByteArray(Charsets.UTF_8)))
         assertEquals(backup, payload.backup)
         assertEquals(null, payload.extras)
-        val withBom = BackupArchive.read("\uFEFF".toByteArray(Charsets.UTF_8) + backup.toJson().toByteArray(Charsets.UTF_8))
+        val withBom = BackupArchive.read(input("\uFEFF".toByteArray(Charsets.UTF_8) + backup.toJson().toByteArray(Charsets.UTF_8)))
         assertEquals(backup, withBom.backup)
     }
 
@@ -110,58 +175,91 @@ class BackupArchiveTest {
              "fonts":["custom-font"],
              "appLock":{"enabled":true,"pinLength":6}}
         """.trimIndent()
-        val zip = BackupArchive.writeBackupZip(
+        val zip = zipOf(
             listOf(
                 "backup.json" to backup.toJson().toByteArray(Charsets.UTF_8),
                 "extras.json" to extras.toByteArray(Charsets.UTF_8),
                 "images/$fileName" to imageBytes,
                 "fonts/custom-font" to fontBytes,
             ),
-            null,
         )
         val payload = BackupArchive.read(zip, null)
         assertEquals(backup, payload.backup)
         assertTrue(payload.extras?.appLock?.enabled == true)
-        assertEquals(6, payload.extras?.appLock?.pinLength)
-        assertArrayEquals(imageBytes, payload.images.getValue(imageUrl))
-        assertArrayEquals(fontBytes, payload.fonts.getValue("custom-font"))
+        assertEquals(0, payload.extras?.appLock?.pinLength)
+        assertArrayEquals(imageBytes, payload.images.getValue(imageUrl).readBytes())
+        assertArrayEquals(fontBytes, payload.fonts.getValue("custom-font").readBytes())
+        payload.close()
     }
 
     @Test fun unknownFontAndUnsafeImageNamesAreIgnored() {
         val backup = sampleBackup()
         val extras = """{"images":[{"url":"https://example.com/a","fileName":"../evil"}],"fonts":["passwd"]}"""
-        val zip = BackupArchive.writeBackupZip(
+        val zip = zipOf(
             listOf(
                 "backup.json" to backup.toJson().toByteArray(Charsets.UTF_8),
                 "extras.json" to extras.toByteArray(Charsets.UTF_8),
             ),
-            null,
         )
-        val payload = BackupArchive.read(zip, null)
-        assertTrue(payload.extras?.images?.isEmpty() == true)
-        assertTrue(payload.extras?.fonts?.isEmpty() == true)
-        assertTrue(payload.images.isEmpty())
-        assertTrue(payload.fonts.isEmpty())
+        BackupArchive.read(zip, null).use { payload ->
+            assertTrue(payload.extras?.images?.isEmpty() == true)
+            assertTrue(payload.extras?.fonts?.isEmpty() == true)
+            assertTrue(payload.images.isEmpty())
+            assertTrue(payload.fonts.isEmpty())
+            assertEquals(2, payload.attachmentFailures)
+        }
+    }
+
+    @Test fun duplicateIndexedFilesDoNotProduceNegativeFailures() {
+        val backup = sampleBackup()
+        val imageUrl = "https://example.com/card.png"
+        val fileName = fileNameFor(imageUrl)
+        val imageBytes = ByteArray(128) { it.toByte() }
+        val fontBytes = ByteArray(64) { (it + 1).toByte() }
+        val extras = """
+            {"images":[{"url":"$imageUrl","fileName":"$fileName"},{"url":"$imageUrl","fileName":"$fileName"}],
+             "fonts":["custom-font","custom-font"]}
+        """.trimIndent()
+        val zip = zipOf(
+            listOf(
+                "backup.json" to backup.toJson().toByteArray(Charsets.UTF_8),
+                "extras.json" to extras.toByteArray(Charsets.UTF_8),
+                "images/$fileName" to imageBytes,
+                "fonts/custom-font" to fontBytes,
+            ),
+        )
+        BackupArchive.read(zip, null).use { payload ->
+            assertEquals(0, payload.attachmentFailures)
+            assertEquals(1, payload.images.size)
+            assertEquals(1, payload.fonts.size)
+        }
+    }
+
+    @Test fun automaticBackupOptionsExcludeCustomFontsAndAppLock() {
+        val auto = BackupOptions.AUTOMATIC
+        assertTrue(auto.cardImages)
+        assertFalse(auto.appLock)
+        assertTrue(auto.webDavConfig)
+        assertTrue(auto.accountReadConfig)
+        assertFalse(auto.customFonts)
     }
 
     @Test fun zipWithOnlyBackupJsonIsValid() {
         val backup = sampleBackup()
-        val zip = BackupArchive.writeBackupZip(
+        val zip = zipOf(
             listOf("backup.json" to backup.toJson().toByteArray(Charsets.UTF_8)),
-            null,
         )
         assertEquals(backup, BackupArchive.read(zip, null).backup)
     }
 
     @Test fun unknownEntriesBeforeCoreJsonAreSkipped() {
         val backup = sampleBackup()
-        val zip = BackupArchive.writeBackupZip(
+        val zip = zipOf(
             listOf(
                 "notes.txt" to ByteArray(4096) { 7 },
                 "backup.json" to backup.toJson().toByteArray(Charsets.UTF_8),
                 "future/data.bin" to ByteArray(2048) { 3 },
             ),
-            null,
         )
         assertEquals(backup, BackupArchive.read(zip, null).backup)
     }

@@ -11,6 +11,8 @@ import androidx.compose.ui.text.font.FontWeight
 import java.io.File
 import java.io.IOException
 import java.io.RandomAccessFile
+import java.nio.file.Files
+import java.nio.file.StandardCopyOption
 import java.net.HttpURLConnection
 import java.net.URL
 import java.util.Locale
@@ -409,19 +411,19 @@ object AppFonts {
     private fun invalidateFamilyCache() = synchronized(CacheLock) { cachedChoice = -1 }
 
     /** Restores a font file from a backup archive into app-private storage. */
-    internal fun restore(context: Context, name: String, bytes: ByteArray) {
-        if (name != SERIF_FILE_NAME && name != CUSTOM_FILE_NAME) return
-        if (bytes.isEmpty() || bytes.size > MAX_CUSTOM_BYTES) return
+    internal fun restore(context: Context, name: String, source: File) {
+        if (name != SERIF_FILE_NAME && name != CUSTOM_FILE_NAME) throw java.io.IOException("Invalid attachment")
+        if (source.length() !in 1..MAX_CUSTOM_BYTES) throw java.io.IOException("Invalid attachment")
         val target = File(directory(context), name)
-        val temp = File(directory(context), "$name.part")
-        temp.delete()
-        runCatching {
-            temp.writeBytes(bytes)
-            if (!temp.renameTo(target)) {
-                target.delete()
-                if (!temp.renameTo(target)) throw IOException("cannot store font")
-            }
-        }.onFailure { temp.delete() }
+        val temp = File.createTempFile(name, ".restore", target.parentFile)
+        try {
+            source.copyTo(temp, overwrite = true)
+            if (name == SERIF_FILE_NAME) repairLocaFormat(temp)
+            Typeface.createFromFile(temp)
+            Files.move(temp.toPath(), target.toPath(), StandardCopyOption.REPLACE_EXISTING)
+        } finally {
+            temp.delete()
+        }
         invalidateFamilyCache()
     }
 

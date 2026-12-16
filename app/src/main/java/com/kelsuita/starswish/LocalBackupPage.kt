@@ -194,12 +194,7 @@ internal fun ColumnScope.LocalBackupPage(
         scope.launch {
             try {
                 val payload = withContext(Dispatchers.IO) {
-                    val bytes = LocalBackupService.read(context, file.uri)
-                    try {
-                        BackupArchive.read(bytes, password?.takeIf { it.isNotEmpty() })
-                    } finally {
-                        bytes.fill(0)
-                    }
+                    LocalBackupService.read(context, file.uri, password)
                 }
                 listVisible = false
                 passwordVisible = false

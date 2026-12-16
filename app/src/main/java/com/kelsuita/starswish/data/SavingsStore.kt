@@ -687,39 +687,6 @@ class SavingsStore(context: Context) {
     /** Raw stored PIN digest; only ever written to an encrypted-by-choice backup archive. */
     fun appLockPinHash(): String = prefs.getString("app_lock_pin", "").orEmpty()
 
-    /** Restores app lock settings and the PIN digest carried by a backup archive. */
-    fun restoreAppLockBackup(backup: AppLockBackup) {
-        val pinHash = backup.pinHash?.takeIf { it.isNotBlank() }
-        val editor = prefs.edit()
-            .putBoolean("app_lock_enabled", backup.enabled && pinHash != null)
-            .putInt("app_lock_auto_lock", AppLock.normalizeAutoLockSeconds(backup.autoLockSeconds))
-            .putBoolean("app_lock_screen_off", backup.lockOnScreenOff)
-            .putBoolean("app_lock_allow_screenshots", backup.allowScreenshots)
-            .putBoolean("app_lock_persist", backup.persistUnlocked)
-            .putBoolean("app_lock_lock_after_reboot", backup.lockAfterReboot)
-            .putBoolean("app_lock_biometric", backup.biometricEnabled)
-            .putBoolean("app_lock_biometric_confirm", backup.biometricRequireConfirmation)
-            .putLong(
-                "app_lock_biometric_timeout",
-                AppLock.normalizeBiometricTimeoutSeconds(backup.biometricTimeoutSeconds),
-            )
-            .putBoolean("app_lock_auto_biometric", backup.autoUnlockBiometric)
-            .remove("app_lock_unlocked_persist").remove("app_lock_persist_elapsed")
-            .remove("app_lock_background_at").remove("app_lock_biometric_last")
-            .remove("app_lock_pin_fails").remove("app_lock_pin_locked_until").remove("app_lock_mode")
-        if (pinHash != null) {
-            editor.putString("app_lock_pin", pinHash)
-                .putInt(
-                    "app_lock_pin_length",
-                    backup.pinLength.takeIf { it in AppLock.MIN_PIN_LENGTH..AppLock.MAX_PIN_LENGTH }
-                        ?: AppLock.NEW_PIN_LENGTH,
-                )
-        } else {
-            editor.remove("app_lock_pin").remove("app_lock_pin_length")
-        }
-        editor.apply()
-    }
-
     fun notificationSettings(): NotificationSettings = NotificationSettings(
         goalMilestones = prefs.getBoolean("notify_goal_milestones", false),
         monthlyReminder = prefs.getBoolean("notify_monthly_reminder", false),
@@ -911,7 +878,11 @@ class SavingsStore(context: Context) {
             notifyAppUpdates = notifications.updateNotifications).validate()
     }
 
-    fun importBackup(backup: BackupData) = synchronized(StoreLock) {
+    fun importBackup(backup: BackupData) = importBackup(backup, null, null)
+
+    internal fun importBackup(
+        backup: BackupData, cloud: WebDavCredentialsBackup?, read: WebDavCredentialsBackup?,
+    ) = synchronized(StoreLock) {
         backup.validate()
         val value = backup.appearance.migratedAccent()
         val now = System.currentTimeMillis()
@@ -1023,6 +994,18 @@ class SavingsStore(context: Context) {
             else editor.putString("hitokoto_source", backup.hitokotoSource)
             if (backup.hitokotoTranslation == null) editor.remove("hitokoto_translation")
             else editor.putString("hitokoto_translation", backup.hitokotoTranslation)
+        }
+        // PIN and device lock policy belong exclusively to the current installation.
+        cloud?.let {
+            if (webDavBackupUrl() != it.url || webDavBackupAccount() != it.account) {
+                editor.remove("quick_sync_remote_name").remove("quick_sync_revision").remove("webdav_backup_last_at")
+            }
+            editor.putString("webdav_backup_url", it.url).putString("webdav_backup_account", it.account)
+                .putString("webdav_backup_password", it.password).putString("webdav_backup_secret", it.secret.orEmpty())
+        }
+        read?.let {
+            editor.putString("webdav_url", it.url).putString("webdav_account", it.account)
+                .putString("webdav_password", it.password).putBoolean("webdav_connected", false)
         }
         check(editor.commit()) { tr("backup.error_import_save") }
         // The replacement can remove wishes; drop their milestone flags so a later import of the

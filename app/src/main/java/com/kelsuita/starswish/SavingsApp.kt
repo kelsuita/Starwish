@@ -137,7 +137,7 @@ private val NoticeDuration = SnackbarDuration.Custom(durationMillis = 2000)
 
 /** A backup that needs a password from the user before it can be decoded. */
 private sealed interface BackupPasswordRequest {
-    class LocalFile(val bytes: ByteArray) : BackupPasswordRequest
+    class LocalFile(val uri: android.net.Uri) : BackupPasswordRequest
     class CloudBackup(val backup: WebDavBackup) : BackupPasswordRequest
 }
 
@@ -398,6 +398,10 @@ internal fun SavingsApp(
     // Archives may carry card images and fonts, so the pending import lives in memory rather
     // than in saved instance state; the confirmation still survives normal recomposition.
     var pendingImport by remember { mutableStateOf<BackupPayload?>(null) }
+    DisposableEffect(pendingImport) {
+        val payload = pendingImport
+        onDispose { payload?.close() }
+    }
     var cloudSource by remember { mutableStateOf<QuickSync.CloudSource?>(null) }
     var importVisible by rememberSaveable { mutableStateOf(false) }
     var backupBusy by remember { mutableStateOf(false) }
@@ -405,7 +409,7 @@ internal fun SavingsApp(
     var exportPendingOptions by remember { mutableStateOf<BackupOptions?>(null) }
     var exportPasswordVisible by remember { mutableStateOf(false) }
     var exportPasswordError by remember { mutableStateOf("") }
-    var awaitingExport by remember { mutableStateOf<Pair<BackupOptions, String?>>(store.backupOptions() to null) }
+    var awaitingExport by remember { mutableStateOf<Pair<BackupOptions, String?>?>(null) }
     var passwordRequest by remember { mutableStateOf<BackupPasswordRequest?>(null) }
     var passwordPromptVisible by remember { mutableStateOf(false) }
     var passwordPromptError by remember { mutableStateOf("") }
@@ -953,25 +957,35 @@ internal fun SavingsApp(
         refresh()
     }
 
-    suspend fun importPayload(payload: BackupPayload, source: QuickSync.CloudSource? = cloudSource) {
+    fun showRestoreResult(result: BackupArchive.RestoreResult) {
+        notify(buildString {
+            append(tr("backup.imported"))
+            if (result.attachmentFailures != 0) append(" " ).append(tr("backup.attachments_failed", result.attachmentFailures))
+            if (result.pinNeedsSetup) append(" " ).append(tr("backup.pin_setup_again"))
+        })
+    }
+
+    suspend fun importPayload(payload: BackupPayload, source: QuickSync.CloudSource? = cloudSource): BackupArchive.RestoreResult {
         invalidateSortUndo()
         goalSortQueue.flush()
         vaultSortQueue.flush()
         accountSortQueue.flush()
-        sortCommitLock.withLock {
-            QuickSync.applyRestore(store, source) { BackupArchive.applyPayload(context, store, payload) }
+        val result = sortCommitLock.withLock {
+            val restored = QuickSync.applyRestore(store, source) { BackupArchive.applyPayload(context, store, payload) }
             goalSortQueue.revision++
             vaultSortQueue.revision++
             accountSortQueue.revision++
+            restored
         }
         WebDavBackupScheduler.ensure(context, store)
         reloadAfterImport(payload)
+        return result
     }
 
-    suspend fun submitImportBytes(bytes: ByteArray, password: String?) {
+    suspend fun submitImportUri(uri: android.net.Uri, password: String?) {
         try {
             val payload = withContext(Dispatchers.IO) {
-                BackupArchive.read(bytes, password?.takeIf { it.isNotEmpty() })
+                LocalBackupService.read(context, uri, password)
             }
             cloudSource = null
             pendingImport = payload
@@ -982,11 +996,11 @@ internal fun SavingsApp(
         } catch (error: CancellationException) {
             throw error
         } catch (_: BackupArchive.BackupPasswordRequiredException) {
-            passwordRequest = BackupPasswordRequest.LocalFile(bytes)
+            passwordRequest = BackupPasswordRequest.LocalFile(uri)
             passwordPromptError = ""
             passwordPromptVisible = true
         } catch (_: BackupArchive.BackupPasswordException) {
-            passwordRequest = BackupPasswordRequest.LocalFile(bytes)
+            passwordRequest = BackupPasswordRequest.LocalFile(uri)
             passwordPromptError = if (password == null) "" else tr("backup.password_wrong")
             passwordPromptVisible = true
         } catch (error: Exception) {
@@ -1002,13 +1016,13 @@ internal fun SavingsApp(
             val payload = com.kelsuita.starswish.sync.WebDavBackupLock.withLock {
                 com.kelsuita.starswish.sync.WebDavBackupService(store).restore(backup, password)
             }
-            importPayload(payload, source)
+            val result = payload.use { importPayload(it, source) }
             quickSyncConflictVisible = false
             quickSyncConflict = null
             passwordPromptVisible = false
             passwordRequest = null
             passwordPromptError = ""
-            notify(tr("backup.imported"))
+            showRestoreResult(result)
         } catch (error: CancellationException) {
             throw error
         } catch (_: BackupArchive.BackupPasswordRequiredException) {
@@ -1055,17 +1069,15 @@ internal fun SavingsApp(
         if (uri != null) scope.launch {
             backupBusy = true
             try {
-                val (options, password) = awaitingExport
-                val bytes = withContext(Dispatchers.IO) {
-                    BackupArchive.create(context, store, options, password)
-                }
-                try {
-                    withContext(Dispatchers.IO) {
+                val (options, password) = awaitingExport ?: error(tr("backup.error_write"))
+                withContext(Dispatchers.IO) {
+                    val archive = BackupArchive.createFile(context, store, options, password)
+                    try {
                         checkNotNull(context.contentResolver.openOutputStream(uri, "wt")) { tr("backup.error_write_selected") }
-                            .use { it.write(bytes) }
+                            .use { target -> archive.inputStream().use { it.copyTo(target) } }
+                    } finally {
+                        archive.delete()
                     }
-                } finally {
-                    bytes.fill(0)
                 }
                 notify(tr("backup.exported"))
             } catch (error: Exception) {
@@ -1074,34 +1086,18 @@ internal fun SavingsApp(
             } finally {
                 backupBusy = false
                 exportPendingOptions = null
-                awaitingExport = store.backupOptions() to null
+                awaitingExport = null
             }
         } else {
             exportPendingOptions = null
-            awaitingExport = store.backupOptions() to null
+            awaitingExport = null
         }
     }
     val importLauncher = rememberLauncherForActivityResult(ActivityResultContracts.OpenDocument()) { uri ->
         if (uri != null) scope.launch {
             backupBusy = true
             try {
-                val bytes = withContext(Dispatchers.IO) {
-                    val input = checkNotNull(context.contentResolver.openInputStream(uri)) { tr("backup.error_read_selected") }
-                    input.use { stream ->
-                        val output = java.io.ByteArrayOutputStream()
-                        val buffer = ByteArray(16 * 1024)
-                        var total = 0L
-                        while (true) {
-                            val count = stream.read(buffer)
-                            if (count < 0) break
-                            total += count
-                            require(total <= BackupArchive.MAX_ARCHIVE_BYTES) { tr("backup.error_too_large") }
-                            output.write(buffer, 0, count)
-                        }
-                        output.toByteArray()
-                    }
-                }
-                submitImportBytes(bytes, null)
+                submitImportUri(uri, null)
             } catch (error: Exception) {
                 if (error is CancellationException) throw error
                 notify(tr("backup.import_failed", error.message ?: tr("backup.error_read")))
@@ -2436,7 +2432,7 @@ internal fun SavingsApp(
                 passwordPromptError = ""
                 try {
                     when (request) {
-                        is BackupPasswordRequest.LocalFile -> submitImportBytes(request.bytes, password)
+                        is BackupPasswordRequest.LocalFile -> submitImportUri(request.uri, password)
                         is BackupPasswordRequest.CloudBackup -> restoreQuickSync(request.backup, password)
                     }
                 } finally {
@@ -2518,9 +2514,9 @@ internal fun SavingsApp(
                 scope.launch {
                     backupBusy = true
                     try {
-                        importPayload(payload)
+                        val result = importPayload(payload)
                         importVisible = false
-                        notify(tr("backup.imported"))
+                        showRestoreResult(result)
                     } catch (error: Exception) {
                         if (error is CancellationException) throw error
                         notify(tr("backup.import_failed", error.message ?: tr("common.save_failed")))
