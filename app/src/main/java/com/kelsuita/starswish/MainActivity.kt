@@ -1,5 +1,7 @@
 package com.kelsuita.starswish
 
+import com.kelsuita.starswish.data.withMonet
+
 import android.annotation.SuppressLint
 import android.app.KeyguardManager
 import android.content.BroadcastReceiver
@@ -293,8 +295,9 @@ class MainActivity : ComponentActivity() {
             // Demo-style accent: the Monet switch selects dynamic colours; with Default key colour
             // the platform wallpaper drives the palette, otherwise the chosen Key Color seeds it.
             val monetSeed = remember(resumeTick) { monetSeedColor(this@MainActivity) }
-            val keyColor = if (appearance.monetEnabled && appearance.keyColorIndex in 1..KEY_COLOR_COUNT) {
-                Color(KEY_COLOR_VALUES[appearance.keyColorIndex - 1])
+            val seedIndex = appearance.withMonet(appearance.monetEnabled, monetSeed != null).keyColorIndex
+            val keyColor = if (appearance.monetEnabled && seedIndex in 1..KEY_COLOR_COUNT) {
+                Color(KEY_COLOR_VALUES[seedIndex - 1])
             } else null
             val paletteStyle = ThemePaletteStyle.entries[appearance.paletteStyle]
             val colorSpec = ThemeColorSpec.entries[appearance.colorSpec]

@@ -110,3 +110,9 @@ data class Appearance(
 /** The quote body is bolded on request; the setting is shared by the home and settings cards. */
 val Appearance.boldQuote: Boolean
     get() = boldSingleWeightQuote
+
+/** Devices without a wallpaper palette can still generate a scheme from a fixed seed. */
+internal fun Appearance.withMonet(enabled: Boolean, wallpaperAvailable: Boolean): Appearance = copy(
+    monetEnabled = enabled,
+    keyColorIndex = if (enabled && !wallpaperAvailable && keyColorIndex == 0) 1 else keyColorIndex,
+)

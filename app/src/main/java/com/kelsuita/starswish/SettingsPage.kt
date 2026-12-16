@@ -47,6 +47,7 @@ import androidx.compose.ui.unit.DpSize
 import androidx.compose.ui.unit.dp
 import com.kelsuita.starswish.data.AppLanguage
 import com.kelsuita.starswish.data.Appearance
+import com.kelsuita.starswish.data.withMonet
 import com.kelsuita.starswish.data.HitokotoSentenceTypes
 import com.kelsuita.starswish.data.KEY_COLOR_COUNT
 import com.kelsuita.starswish.data.KEY_COLOR_LABELS
@@ -637,10 +638,9 @@ internal fun ColumnScope.ThemeSettingsPage(
         Card(Modifier.fillMaxWidth(), cornerRadius = AppCardRadius) {
             SwitchPreference(
                 title = tr("theme.monet"),
-                summary = if (monetAvailable) tr("theme.monet_switch_summary") else tr("theme.needs_android12"),
+                summary = if (monetAvailable) tr("theme.monet_switch_summary") else tr("theme.custom_seed_only"),
                 checked = appearance.monetEnabled,
-                enabled = monetAvailable,
-                onCheckedChange = { value -> onUpdateAppearance { copy(monetEnabled = value) } },
+                onCheckedChange = { value -> onUpdateAppearance { withMonet(value, monetAvailable) } },
             )
             AnimatedVisibility(
                 visible = appearance.monetEnabled,
@@ -648,18 +648,19 @@ internal fun ColumnScope.ThemeSettingsPage(
                 exit = shrinkVertically(shrinkTowards = Alignment.Top) + fadeOut(),
             ) {
                 Column {
+                    val effectiveKeyColor = appearance.withMonet(appearance.monetEnabled, monetAvailable).keyColorIndex
                     GlassDropdownPreference(
                         backdrop = modalBackdrop,
                         title = tr("theme.key_color"),
-                        items = listOf(tr("theme.palette_default")) + KEY_COLOR_LABELS.map { tr(it) },
-                        selectedIndex = appearance.keyColorIndex.coerceIn(0, KEY_COLOR_COUNT),
-                        onSelectedIndexChange = { value -> onUpdateAppearance { copy(keyColorIndex = value) } },
+                        items = (if (monetAvailable) listOf(tr("theme.palette_default")) else emptyList()) + KEY_COLOR_LABELS.map { tr(it) },
+                        selectedIndex = (effectiveKeyColor - if (monetAvailable) 0 else 1).coerceAtLeast(0),
+                        onSelectedIndexChange = { value -> onUpdateAppearance { copy(keyColorIndex = if (monetAvailable) value else value + 1) } },
                     )
                     SwitchPreference(title = tr("theme.pure_black"), summary = tr("theme.pure_black_summary"),
                         checked = appearance.pureBlackBackground,
                         onCheckedChange = { value -> onUpdateAppearance { copy(pureBlackBackground = value) } })
                     AnimatedVisibility(
-                        visible = appearance.keyColorIndex != 0,
+                        visible = effectiveKeyColor != 0,
                         enter = expandVertically(expandFrom = Alignment.Top) + fadeIn(),
                         exit = shrinkVertically(shrinkTowards = Alignment.Top) + fadeOut(),
                     ) {

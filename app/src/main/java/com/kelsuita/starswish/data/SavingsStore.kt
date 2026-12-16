@@ -895,7 +895,11 @@ class SavingsStore(context: Context) {
         // WebDAV credentials and connection state stay on this device.
         backup.developerMode?.let { editor.putBoolean("developer_mode", it) }
         backup.webDavBalanceEnabled?.let { editor.putBoolean("webdav_balance_enabled", it) }
-        backup.liquidBarBlurRadius?.let { editor.putInt("liquid_bar_blur_radius", it) }
+        if (backup.developerMode ?: developerModeEnabled()) {
+            backup.liquidBarBlurRadius?.let { editor.putInt("liquid_bar_blur_radius", it) }
+        } else {
+            developerOptionKeys.forEach { editor.remove(it) }
+        }
         backup.notifyGoalMilestones?.let { editor.putBoolean("notify_goal_milestones", it) }
         backup.notifyMonthlyReminder?.let { editor.putBoolean("notify_monthly_reminder", it) }
         backup.notifyMonthlyDay?.let { editor.putInt("notify_monthly_day", it) }

@@ -9,9 +9,18 @@ import com.kelsuita.starswish.data.migratedAccent
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertFalse
 import org.junit.Assert.assertTrue
+import com.kelsuita.starswish.data.withMonet
 import org.junit.Test
 
 class AppearanceTest {
+    @Test fun fixedColorsRemainSelectableWithoutWallpaperSupport() {
+        assertEquals(1, Appearance().withMonet(true, false).keyColorIndex)
+        assertEquals(0, Appearance().withMonet(true, true).keyColorIndex)
+        val old = Appearance(monetEnabled = true, keyColorIndex = 4)
+        assertEquals(4, old.withMonet(true, false).keyColorIndex)
+        assertEquals(false, old.withMonet(false, false).monetEnabled)
+    }
+
     @Test
     fun `demo key colours list seven entries`() {
         assertEquals(7, KEY_COLOR_COUNT)

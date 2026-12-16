@@ -899,5 +899,6 @@
   "backup.quick_sync_restore": "恢复（使用云盘数据覆盖本地）",
   "backup.quick_sync_conflict_summary": "云盘最新备份创建于 %s，比本机数据更新。",
   "backup.quick_sync_conflict_detail": "恢复会用云盘备份替换全部账户、心愿和设置（可先导出本地数据）。丢弃会把本机数据上传，覆盖云盘备份。",
-  "backup.quick_sync_discarded": "已上传本地数据覆盖云盘备份"
+  "backup.quick_sync_discarded": "已上传本地数据覆盖云盘备份",
+  "theme.custom_seed_only": "按指定的关键色推导 Miuix 调色板（提取系统壁纸取色需 Android 12 及以上）"
 }
