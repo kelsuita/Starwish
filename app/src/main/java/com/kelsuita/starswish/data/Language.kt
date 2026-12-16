@@ -20,6 +20,15 @@ enum class AppLanguage(val nativeName: String, val pack: String) {
 
     /** Chinese copy turns the quote (一言) on by default; other languages can enable it. */
     val isChinese: Boolean get() = this == SimplifiedChinese || this == TraditionalChinese
+
+    companion object {
+        /**
+         * Languages offered in Settings. Traditional Chinese and Japanese packs stay in the APK
+         * for a future return, but their entries keep their enum positions so stored indexes and
+         * old backups stay valid.
+         */
+        val selectable: List<AppLanguage> = listOf(FollowSystem, SimplifiedChinese, English)
+    }
 }
 
 /**
@@ -57,8 +66,10 @@ object Languages {
 
     /** Applies a stored choice on start-up and whenever the user picks a new one. */
     fun set(value: AppLanguage) {
-        choice = value
-        current = resolve(value)
+        // A stored Traditional Chinese / Japanese choice (or an old backup) falls back to English
+        // while those packs are paused, instead of keeping a language the picker no longer lists.
+        choice = if (value in AppLanguage.selectable) value else AppLanguage.English
+        current = resolve(choice)
     }
 
     /**
@@ -68,6 +79,7 @@ object Languages {
      */
     fun resolve(value: AppLanguage): AppLanguage = when (value) {
         AppLanguage.FollowSystem -> systemLanguage()
+        AppLanguage.TraditionalChinese, AppLanguage.Japanese -> AppLanguage.English
         else -> value
     }
 
@@ -75,6 +87,7 @@ object Languages {
      * Picks a pack for [AppLanguage.FollowSystem]. Exact regional packs win, then a pack for the
      * same language, so adding a language only needs its enum entry and JSON file. Chinese needs
      * one explicit script check because the packs are split by region rather than by script.
+     * While Traditional Chinese and Japanese are paused, those system locales fall back to English.
      */
     private fun systemLanguage(): AppLanguage {
         val locale = Locale.getDefault()
@@ -82,9 +95,10 @@ object Languages {
         val chinesePack = if (locale.script == "Hant" || locale.country in setOf("TW", "HK", "MO"))
             "zh-TW" else "zh-CN"
         val preferred = if (language == "zh") chinesePack else locale.toLanguageTag()
-        val available = AppLanguage.entries.filter { it.pack.isNotEmpty() }
+        val available = AppLanguage.selectable.filter { it.pack.isNotEmpty() }
         return available.firstOrNull { it.pack.equals(preferred, ignoreCase = true) }
-            ?: available.firstOrNull { it.pack.substringBefore('-').equals(language, ignoreCase = true) }
+            ?: if (language == "zh") AppLanguage.English
+            else available.firstOrNull { it.pack.substringBefore('-').equals(language, ignoreCase = true) }
             ?: AppLanguage.English
     }
 

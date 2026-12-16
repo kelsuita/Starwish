@@ -32,21 +32,27 @@ class I18nTest {
     @Test fun everyPackHasTheSameKeys() {
         val english = pack("en")
         assertTrue("English pack is empty", english.size > 100)
-        for (code in listOf("zh-CN", "zh-TW", "ja")) {
+        // The active Simplified Chinese pack must mirror English.
+        val simplified = pack("zh-CN")
+        assertEquals("zh-CN is missing keys", emptySet<String>(), english.keys - simplified.keys)
+        assertEquals("zh-CN has keys English lacks", emptySet<String>(), simplified.keys - english.keys)
+        // Traditional Chinese and Japanese are paused legacy packs: new strings are not added to
+        // them, so they may be missing keys, but must never carry keys English does not know.
+        for (code in listOf("zh-TW", "ja")) {
             val other = pack(code)
-            assertEquals("$code is missing keys", emptySet<String>(), english.keys - other.keys)
             assertEquals("$code has keys English lacks", emptySet<String>(), other.keys - english.keys)
         }
     }
 
     @Test fun everyPackUsesTheSamePlaceholders() {
-        val packs = listOf("en", "zh-CN", "zh-TW", "ja").associateWith(::pack)
+        val english = pack("en")
         val specifier = Regex("%(?:\\d+\\$)?[-+ 0,(<]*\\d*(?:\\.\\d+)?[a-zA-Z]")
-        for ((key, english) in packs.getValue("en")) {
-            val expected = specifier.findAll(english).count()
-            for ((code, strings) in packs) {
-                val actual = specifier.findAll(strings.getValue(key)).count()
-                assertEquals("$code placeholder count for $key (${english})", expected, actual)
+        for (code in listOf("zh-CN", "zh-TW", "ja")) {
+            val strings = pack(code)
+            for ((key, value) in strings) {
+                val expected = specifier.findAll(english.getValue(key)).count()
+                val actual = specifier.findAll(value).count()
+                assertEquals("$code placeholder count for $key (${english.getValue(key)})", expected, actual)
             }
         }
     }

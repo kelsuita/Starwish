@@ -164,11 +164,13 @@ internal fun SettingsPage(
                 summary = if (Languages.choice == AppLanguage.FollowSystem)
                     tr("settings.follow_system_language", Languages.current.nativeName)
                 else tr("settings.choose_language"),
-                items = AppLanguage.entries.map {
+                items = AppLanguage.selectable.map {
                     if (it == AppLanguage.FollowSystem) tr("settings.follow_system") else it.nativeName
                 },
-                selectedIndex = Languages.choice.ordinal,
-                onSelectedIndexChange = onLanguageChange)
+                selectedIndex = AppLanguage.selectable.indexOf(Languages.choice).coerceAtLeast(0),
+                onSelectedIndexChange = { index ->
+                    AppLanguage.selectable.getOrNull(index)?.let { onLanguageChange(it.ordinal) }
+                })
         }
     }
     CardSection(title = tr("settings.appearance")) {
