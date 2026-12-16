@@ -4,7 +4,7 @@ import androidx.compose.animation.AnimatedContent
 import androidx.compose.animation.AnimatedVisibility
 import androidx.compose.animation.EnterExitState
 import androidx.compose.animation.animateContentSize
-import androidx.compose.animation.core.animateFloat
+import androidx.compose.animation.core.Animatable
 import androidx.compose.animation.core.tween
 import androidx.compose.animation.expandVertically
 import androidx.compose.animation.fadeIn
@@ -111,7 +111,7 @@ internal fun LazyGridScope.homePageItems(
             StandaloneCardItem {
                 QuoteCard(quoteText, quoteLoading, quoteError, onRefreshQuote, interactive = quoteTapToRefresh,
                     bold = boldQuote, style = quoteStyle, author = quoteAuthor, source = quoteSource,
-                    translation = quoteTranslation,
+                    translation = quoteTranslation, blurEnabled = appearance.blurEnabled,
                     onLongClick = if (quoteText != null && !quoteLoading && !quoteError && onQuoteLongClick != null) {
                         { onQuoteLongClick(SentenceQuote(quoteText, quoteAuthor, quoteSource, quoteTranslation)) }
                     } else null)
@@ -213,6 +213,7 @@ internal fun QuoteCard(
     source: String? = null,
     translation: String? = null,
     onLongClick: (() -> Unit)? = null,
+    blurEnabled: Boolean = true,
     menu: (@Composable () -> Unit)? = null,
 ) {
     val bodyStyle = MiuixTheme.textStyles.body2.copy(
@@ -220,99 +221,138 @@ internal fun QuoteCard(
         letterSpacing = style.letterSpacingSp.sp,
         lineHeight = (style.fontSizeSp * style.lineHeightScale).sp,
     )
+    val quoteKey = listOf(quote, author, source, translation)
+    // The blur covers the whole card interior (padding included) instead of just the text box,
+    // so a refresh never shows a hard blur boundary around the glyphs. With blur turned off the
+    // crossfade alone carries the change as a plain opacity transition.
+    val quoteBlur = remember { Animatable(0f) }
+    var lastQuoteKey by remember { mutableStateOf(quoteKey) }
+    LaunchedEffect(quoteKey) {
+        if (lastQuoteKey == quoteKey) return@LaunchedEffect
+        lastQuoteKey = quoteKey
+        if (blurEnabled) {
+            quoteBlur.snapTo(16f)
+            quoteBlur.animateTo(0f, tween(260))
+        } else {
+            quoteBlur.snapTo(0f)
+        }
+    }
+    val showingStatus = loading || error
     Card(
         Modifier.fillMaxWidth().animateContentSize(),
         cornerRadius = AppCardRadius,
-        insideMargin = PaddingValues(horizontal = 16.dp, vertical = 14.dp),
+        insideMargin = PaddingValues(0.dp),
         pressFeedbackType = PressFeedbackType.Sink,
         showIndication = interactive || onLongClick != null,
         onClick = if (interactive && !loading) onRefresh else null,
         onLongPress = if (quote != null) onLongClick else null,
     ) {
-        // The menu shares the first line with the sentence instead of taking a row of its own.
-        // A separate row left a blank strip above every saved sentence and pushed the text down.
-        // A refresh blurs the old sentence out and the new one in; the key carries only content,
-        // so style edits (size, bold, indent) still apply live without triggering the transition.
-        val quoteText: @Composable (Modifier) -> Unit = { modifier ->
-            AnimatedContent(
-                targetState = listOf(quote, author, source, translation),
-                transitionSpec = { fadeIn(tween(260)) togetherWith fadeOut(tween(260)) using null },
-                modifier = modifier,
-                label = "quote-refresh",
-            ) { state ->
-                val (stateQuote, stateAuthor, stateSource, stateTranslation) = state
-                // The entering copy starts blurred and sharpens; the leaving one blurs away.
-                // Below Android 12 Modifier.blur is a no-op, so the fade carries the swap alone.
-                val blur by transition.animateFloat(
-                    transitionSpec = { tween(260) },
-                    label = "quote-blur",
-                ) { if (it == EnterExitState.Visible) 0f else 16f }
-                val translationLine = stateTranslation?.trim()
-                    ?.takeIf { it.isNotEmpty() && it != stateQuote?.trim() }
-                val composed = when {
-                    stateQuote == null -> null
-                    translationLine == null -> stateQuote
-                    else -> stateQuote.trimEnd() + "\n" + translationLine
-                }
-                val bodyText = if (style.indentFirstLine && composed != null) {
-                    indentedQuote(composed)
-                } else AnnotatedString(composed ?: tr("settings.quote_loading"))
-                Column(if (blur > 0.05f) Modifier.blur(blur.dp) else Modifier) {
-                    Text(
-                        text = bodyText,
-                        style = bodyStyle,
-                        color = MiuixTheme.colorScheme.onSurfaceContainer,
-                        fontFamily = LocalQuoteFont.current,
-                        fontWeight = if (bold) FontWeight.Bold else null,
-                    )
-                    val attribution = quoteAttribution(
-                        author = stateAuthor,
-                        source = stateSource,
-                        showAuthor = style.showAuthor,
-                        showSource = style.showSource,
-                        chinese = Languages.current.isChinese,
-                    )
-                    if (stateQuote != null && attribution != null) {
-                        Text(
-                            text = attribution,
-                            modifier = Modifier.fillMaxWidth().padding(top = 8.dp),
-                            style = bodyStyle.copy(
-                                fontSize = style.attributionFontSizeSp.sp,
-                                letterSpacing = 0.4.sp,
-                                fontStyle = if (style.italicAttribution) FontStyle.Italic else FontStyle.Normal,
-                            ),
-                            color = MiuixTheme.colorScheme.onSurfaceVariantSummary,
-                            fontFamily = LocalQuoteFont.current,
-                            textAlign = TextAlign.End,
-                        )
+        // The zero Card margin lets this container span the entire card interior, including the
+        // 16dp/14dp content padding, so the blur edge is the card edge rather than the text width.
+        Box(
+            Modifier
+                .fillMaxWidth()
+                .then(
+                    if (blurEnabled && quoteBlur.value > 0.05f) Modifier.blur(quoteBlur.value.dp)
+                    else Modifier,
+                ),
+        ) {
+            Column(Modifier.fillMaxWidth()) {
+                val quoteText: @Composable (Modifier) -> Unit = { modifier ->
+                    AnimatedContent(
+                        targetState = quoteKey,
+                        transitionSpec = { fadeIn(tween(260)) togetherWith fadeOut(tween(260)) using null },
+                        modifier = modifier,
+                        label = "quote-refresh",
+                    ) { state ->
+                        val (stateQuote, stateAuthor, stateSource, stateTranslation) = state
+                        val translationLine = stateTranslation?.trim()
+                            ?.takeIf { it.isNotEmpty() && it != stateQuote?.trim() }
+                        val composed = when {
+                            stateQuote == null -> null
+                            translationLine == null -> stateQuote
+                            else -> stateQuote.trimEnd() + "\n" + translationLine
+                        }
+                        val bodyText = if (style.indentFirstLine && composed != null) {
+                            indentedQuote(composed)
+                        } else AnnotatedString(composed ?: tr("settings.quote_loading"))
+                        Column(Modifier.fillMaxWidth()) {
+                            Text(
+                                text = bodyText,
+                                style = bodyStyle,
+                                color = MiuixTheme.colorScheme.onSurfaceContainer,
+                                fontFamily = LocalQuoteFont.current,
+                                fontWeight = if (bold) FontWeight.Bold else null,
+                            )
+                            val attribution = quoteAttribution(
+                                author = stateAuthor,
+                                source = stateSource,
+                                showAuthor = style.showAuthor,
+                                showSource = style.showSource,
+                                chinese = Languages.current.isChinese,
+                            )
+                            if (stateQuote != null && attribution != null) {
+                                Text(
+                                    text = attribution,
+                                    modifier = Modifier.fillMaxWidth().padding(top = 8.dp),
+                                    style = bodyStyle.copy(
+                                        fontSize = style.attributionFontSizeSp.sp,
+                                        letterSpacing = 0.4.sp,
+                                        fontStyle = if (style.italicAttribution) FontStyle.Italic else FontStyle.Normal,
+                                    ),
+                                    color = MiuixTheme.colorScheme.onSurfaceVariantSummary,
+                                    fontFamily = LocalQuoteFont.current,
+                                    textAlign = TextAlign.End,
+                                )
+                            }
+                        }
                     }
                 }
+                if (menu == null) {
+                    quoteText(
+                        Modifier
+                            .fillMaxWidth()
+                            .padding(
+                                start = 16.dp,
+                                end = 16.dp,
+                                top = 14.dp,
+                                bottom = if (showingStatus) 0.dp else 14.dp,
+                            ),
+                    )
+                } else {
+                    Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.Top) {
+                        quoteText(
+                            Modifier
+                                .weight(1f)
+                                .padding(
+                                    start = 16.dp,
+                                    top = 14.dp,
+                                    bottom = if (showingStatus) 0.dp else 14.dp,
+                                ),
+                        )
+                        Box(Modifier.padding(start = 4.dp, top = 14.dp, end = 16.dp)) { menu() }
+                    }
+                }
+                // The exit keeps recomposing after loading clears; hold the last status so a successful
+                // refresh fades out 刷新中 instead of flashing the red failure line on the way out.
+                var lastStatusLoading by remember { mutableStateOf(true) }
+                if (showingStatus) lastStatusLoading = loading
+                AnimatedVisibility(
+                    visible = showingStatus,
+                    enter = fadeIn() + expandVertically(expandFrom = Alignment.Top),
+                    exit = fadeOut() + shrinkVertically(shrinkTowards = Alignment.Top),
+                ) {
+                    Text(
+                        text = if (lastStatusLoading) tr("settings.quote_refreshing") else tr("settings.quote_failed"),
+                        modifier = Modifier
+                            .fillMaxWidth()
+                            .padding(start = 16.dp, end = 16.dp, top = 6.dp, bottom = 14.dp),
+                        style = MiuixTheme.textStyles.footnote2,
+                        color = if (lastStatusLoading) MiuixTheme.colorScheme.onSurfaceVariantSummary
+                        else MiuixTheme.colorScheme.error,
+                    )
+                }
             }
-        }
-        if (menu == null) {
-            quoteText(Modifier.fillMaxWidth())
-        } else {
-            Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.Top) {
-                quoteText(Modifier.weight(1f))
-                Box(Modifier.padding(start = 4.dp)) { menu() }
-            }
-        }
-        // The exit keeps recomposing after loading clears; hold the last status so a successful
-        // refresh fades out 刷新中 instead of flashing the red failure line on the way out.
-        var lastStatusLoading by remember { mutableStateOf(true) }
-        if (loading || error) lastStatusLoading = loading
-        AnimatedVisibility(
-            visible = loading || error,
-            enter = fadeIn() + expandVertically(expandFrom = Alignment.Top),
-            exit = fadeOut() + shrinkVertically(shrinkTowards = Alignment.Top),
-        ) {
-            Text(
-                text = if (lastStatusLoading) tr("settings.quote_refreshing") else tr("settings.quote_failed"),
-                modifier = Modifier.fillMaxWidth().padding(top = 6.dp),
-                style = MiuixTheme.textStyles.footnote2,
-                color = if (lastStatusLoading) MiuixTheme.colorScheme.onSurfaceVariantSummary
-                    else MiuixTheme.colorScheme.error,
-            )
         }
     }
 }

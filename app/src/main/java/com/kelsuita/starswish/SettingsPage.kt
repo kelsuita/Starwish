@@ -115,6 +115,7 @@ internal fun SettingsPage(
     quoteAuthor: String?,
     quoteSource: String?,
     quoteTranslation: String?,
+    blurEnabled: Boolean,
     notificationsEnabled: Boolean,
     appLockEnabled: Boolean,
     appLockSummary: String?,
@@ -153,6 +154,7 @@ internal fun SettingsPage(
             author = quoteAuthor,
             source = quoteSource,
             translation = quoteTranslation,
+            blurEnabled = blurEnabled,
             onLongClick = if (quoteText != null && !quoteLoading && !quoteError && onQuoteLongClick != null) {
                 { onQuoteLongClick(SentenceQuote(quoteText, quoteAuthor, quoteSource, quoteTranslation)) }
             } else null,
@@ -288,6 +290,7 @@ internal fun ColumnScope.QuoteSettingsPage(
     quoteAuthor: String?,
     quoteSource: String?,
     quoteTranslation: String?,
+    blurEnabled: Boolean,
     onRefreshQuote: () -> Unit,
     onQuoteLongClick: ((SentenceQuote) -> Unit)?,
     favoriteCount: Int,
@@ -315,6 +318,7 @@ internal fun ColumnScope.QuoteSettingsPage(
         author = if (quoteEnabled) quoteAuthor else null,
         source = if (quoteEnabled) quoteSource else null,
         translation = if (quoteEnabled) quoteTranslation else null,
+        blurEnabled = blurEnabled,
         onLongClick = if (quoteEnabled && quoteText != null && !quoteLoading && !quoteError && onQuoteLongClick != null) {
             { onQuoteLongClick(SentenceQuote(quoteText, quoteAuthor, quoteSource, quoteTranslation)) }
         } else null,

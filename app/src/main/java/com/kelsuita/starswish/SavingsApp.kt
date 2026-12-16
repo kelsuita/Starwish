@@ -1603,6 +1603,7 @@ internal fun SavingsApp(
                                 favorites = favorites,
                                 style = quoteStyle,
                                 bold = appearance.boldQuote,
+                                blurEnabled = appearance.blurEnabled,
                                 onOpenActions = {
                                     favoriteActionTarget = it
                                     favoriteActionVisible = true
@@ -1682,6 +1683,7 @@ internal fun SavingsApp(
                     quoteAuthor = quoteAuthor,
                     quoteSource = quoteSource,
                     quoteTranslation = quoteTranslation,
+                    blurEnabled = appearance.blurEnabled,
                     notificationsEnabled = notificationSettings.goalMilestones || notificationSettings.monthlyReminder,
                     appLockEnabled = appLockSettings.enabled,
                     appLockSummary = appLockEntrySummary,
@@ -1726,6 +1728,7 @@ internal fun SavingsApp(
                     quoteAuthor = quoteAuthor,
                     quoteSource = quoteSource,
                     quoteTranslation = quoteTranslation,
+                    blurEnabled = appearance.blurEnabled,
                     onRefreshQuote = { scope.launch { loadQuote() } },
                     onQuoteLongClick = {
                             quoteActionTarget = it

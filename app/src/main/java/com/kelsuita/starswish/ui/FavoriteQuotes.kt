@@ -37,6 +37,7 @@ internal fun LazyGridScope.favoriteQuoteItems(
     favorites: List<FavoriteQuote>,
     style: QuoteStyle,
     bold: Boolean,
+    blurEnabled: Boolean = true,
     onOpenActions: (FavoriteQuote) -> Unit,
 ) {
     items(favorites, key = { it.text }) { favorite ->
@@ -52,6 +53,7 @@ internal fun LazyGridScope.favoriteQuoteItems(
                 author = favorite.author,
                 source = favorite.source,
                 translation = favorite.translation,
+                blurEnabled = blurEnabled,
                 onLongClick = { onOpenActions(favorite) },
             )
         }
