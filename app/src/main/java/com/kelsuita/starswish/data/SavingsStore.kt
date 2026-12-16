@@ -46,6 +46,16 @@ class SavingsStore(context: Context) {
     fun setDeveloperMode(enabled: Boolean) {
         prefs.edit().putBoolean("developer_mode", enabled).apply()
     }
+
+    /** Keys owned by Developer options; add new developer settings here so turning it off resets them. */
+    private val developerOptionKeys = listOf("liquid_bar_blur_radius", "ios_bar_blur_radius")
+
+    /** Restores every Developer options setting to its default when the mode is switched off. */
+    fun resetDeveloperOptions() {
+        val editor = prefs.edit()
+        developerOptionKeys.forEach { editor.remove(it) }
+        editor.apply()
+    }
     /** Blur radius of the liquid glass bar. The legacy key is still read so an existing choice
      *  survives the rename; it is dropped as soon as the new key is written. */
     fun liquidBarBlurRadius(): Int {

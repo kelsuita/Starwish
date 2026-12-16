@@ -1990,7 +1990,15 @@ internal fun SavingsApp(
                     developerMode = developerMode,
                     liquidBarBlurEnabled = useLiquidBar && !wideLayout && blurActive,
                     liquidBarBlurRadius = liquidBarBlurRadius,
-                    onDeveloperModeChange = { value -> mutate { store.setDeveloperMode(value) } },
+                    onDeveloperModeChange = { value ->
+                        if (!value) {
+                            liquidBarBlurRadius = com.kelsuita.starswish.data.LIQUID_BAR_BLUR_DEFAULT_PX
+                        }
+                        mutate {
+                            store.setDeveloperMode(value)
+                            if (!value) store.resetDeveloperOptions()
+                        }
+                    },
                     onLiquidBarBlurRadiusChange = { liquidBarBlurRadius = it },
                     onLiquidBarBlurRadiusChangeFinished = { store.setLiquidBarBlurRadius(liquidBarBlurRadius) },
                 )
