@@ -230,6 +230,7 @@ class BackupArchiveTest {
 
     @Test fun localBackupDueRespectsToggleFolderAndInterval() {
         val hour = 60L * 60L * 1000L
+        assertTrue(LocalBackupPolicy.due(true, true, 12 * hour, 24, 10 * hour))
         assertFalse(LocalBackupPolicy.due(false, true, 0L, 24, 100 * hour))
         assertFalse(LocalBackupPolicy.due(true, false, 0L, 24, 100 * hour))
         assertTrue(LocalBackupPolicy.due(true, true, 0L, 24, 1L))
@@ -238,7 +239,8 @@ class BackupArchiveTest {
     }
 
     @Test fun localDataClockTracksUserDataNotBookkeeping() {
-        assertTrue(LocalDataClock.shouldTrack("hitokoto"))
+        assertFalse(LocalDataClock.shouldTrack("hitokoto"))
+        assertTrue(LocalDataClock.shouldTrack("quote_enabled"))
         assertTrue(LocalDataClock.shouldTrack("accounts"))
         assertTrue(LocalDataClock.shouldTrack("theme_mode"))
         assertTrue(LocalDataClock.shouldTrack("font_choice"))

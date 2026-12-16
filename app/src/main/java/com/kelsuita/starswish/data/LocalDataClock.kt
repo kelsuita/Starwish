@@ -27,6 +27,8 @@ internal object LocalDataClock {
         "vault_sort",
         "account_sort",
         "webdav_connected",
+        // Refresh-on-launch writes cached quote text without a user edit.
+        "hitokoto", "hitokoto_author", "hitokoto_source", "hitokoto_translation",
     )
 
     private val ignoredPrefixes = listOf(

@@ -27,11 +27,12 @@ internal class WebDavBackupWorker(context: Context, parameters: WorkerParameters
     CoroutineWorker(context, parameters) {
     override suspend fun doWork(): Result {
         val store = SavingsStore(applicationContext)
-        if (store.webDavBackupWifiOnly() && !isOnWifi(applicationContext)) return Result.success()
+
         // Claim the upload under one process-wide lock and re-check due inside it, so a manual
         // backup or quick sync that just uploaded is not duplicated.
         return WebDavBackupLock.withLock {
             if (!store.webDavBackupDue()) return@withLock Result.success()
+            if (store.webDavBackupWifiOnly() && !isOnWifi(applicationContext)) return@withLock Result.retry()
             try {
                 val service = WebDavBackupService(store)
                 if (store.quickSyncEnabled()) {
@@ -59,8 +60,8 @@ internal object WebDavBackupScheduler {
     private const val PERIODIC_WORK = "webdav-backup-periodic"
     private const val CATCH_UP_WORK = "webdav-backup-catch-up"
 
-    private fun constraints(store: SavingsStore): Constraints = Constraints.Builder()
-        .setRequiredNetworkType(if (store.webDavBackupWifiOnly()) NetworkType.UNMETERED else NetworkType.CONNECTED)
+    private fun constraints(): Constraints = Constraints.Builder()
+        .setRequiredNetworkType(NetworkType.CONNECTED)
         .build()
 
     /** Called on every app start: keeps the periodic worker in sync and catches up a missed run. */
@@ -75,7 +76,7 @@ internal object WebDavBackupScheduler {
             PERIODIC_WORK,
             ExistingPeriodicWorkPolicy.UPDATE,
             PeriodicWorkRequestBuilder<WebDavBackupWorker>(interval, TimeUnit.HOURS)
-                .setConstraints(constraints(store))
+                .setConstraints(constraints())
                 .build(),
         )
         if (store.webDavBackupDue()) {
@@ -83,7 +84,7 @@ internal object WebDavBackupScheduler {
                 CATCH_UP_WORK,
                 ExistingWorkPolicy.KEEP,
                 OneTimeWorkRequestBuilder<WebDavBackupWorker>()
-                    .setConstraints(constraints(store))
+                    .setConstraints(constraints())
                     .build(),
             )
         }
@@ -112,7 +113,7 @@ internal fun isPermanent(error: Exception): Boolean = when (error) {
     is WebDavBackupCrypto.CryptoException -> true
     is IllegalArgumentException -> true
     is SyncError -> error.key in setOf(
-        "webdav.error_auth", "webdav.error_credentials", "webdav.error_https",
+        "backup.webdav_secret_missing", "webdav.error_auth", "webdav.error_credentials", "webdav.error_https",
         "webdav.error_url", "webdav.error_host", "webdav.error_no_backup",
     )
     else -> false

@@ -9,13 +9,12 @@ import kotlinx.coroutines.sync.Mutex
 import kotlinx.coroutines.sync.withLock
 import kotlinx.coroutines.withContext
 
-/** Whether the active network is an unmetered local connection (Wi-Fi or Ethernet). */
+/** Whether the active network is Wi-Fi, including metered Wi-Fi. */
 internal fun isOnWifi(context: Context): Boolean {
     val manager = context.getSystemService(ConnectivityManager::class.java) ?: return false
     val network = manager.activeNetwork ?: return false
     val capabilities = manager.getNetworkCapabilities(network) ?: return false
-    return capabilities.hasTransport(NetworkCapabilities.TRANSPORT_WIFI) ||
-        capabilities.hasTransport(NetworkCapabilities.TRANSPORT_ETHERNET)
+    return capabilities.hasTransport(NetworkCapabilities.TRANSPORT_WIFI)
 }
 
 internal sealed interface QuickSyncDecision {
@@ -46,7 +45,7 @@ internal fun decideQuickSync(
         else QuickSyncDecision.UpToDate
     }
     if (latest.modified <= 0) return QuickSyncDecision.UseCloud(latest)
-    if (lastBackupAt > 0 && !knownRemoteName.isNullOrBlank()) {
+    if (!knownRemoteName.isNullOrBlank()) {
         // Another device wrote a different snapshot. Never bury it with an automatic upload.
         return QuickSyncDecision.UseCloud(latest)
     }

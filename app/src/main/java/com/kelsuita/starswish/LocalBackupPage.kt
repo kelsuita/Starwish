@@ -105,7 +105,15 @@ internal fun ColumnScope.LocalBackupPage(
 
     val folderPicker = rememberLauncherForActivityResult(ActivityResultContracts.OpenDocumentTree()) { uri ->
         if (uri != null) {
-            LocalBackupService.takePersistablePermission(context, uri)
+            if (!LocalBackupService.takePersistablePermission(context, uri)) {
+                enableAutoAfterPick = false
+                onNotice(tr("backup.local_backup_permission"))
+                return@rememberLauncherForActivityResult
+            }
+            if (store.localBackupTreeUri() != uri.toString()) {
+                store.setLocalBackupLastAt(0L)
+                store.clearLocalBackupFailure()
+            }
             store.setLocalBackupTreeUri(uri.toString())
             store.setLocalBackupFolderName(LocalBackupService.folderName(context, uri).orEmpty())
             val enableAuto = enableAutoAfterPick

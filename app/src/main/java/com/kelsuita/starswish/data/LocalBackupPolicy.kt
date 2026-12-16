@@ -45,7 +45,7 @@ object LocalBackupPolicy {
 
     fun due(enabled: Boolean, hasFolder: Boolean, lastAt: Long, intervalHours: Int, now: Long): Boolean {
         if (!enabled || !hasFolder) return false
-        if (lastAt <= 0L) return true
+        if (lastAt <= 0L || lastAt > now) return true
         val interval = intervalHours.coerceAtLeast(1) * 60L * 60L * 1000L
         return now - lastAt >= interval
     }

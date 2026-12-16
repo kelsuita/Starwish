@@ -38,13 +38,13 @@ internal object LocalBackupService {
     fun treeUri(value: String): Uri? =
         value.takeIf { it.isNotBlank() }?.let { runCatching { Uri.parse(it) }.getOrNull() }
 
-    fun takePersistablePermission(context: Context, treeUri: Uri) {
-        runCatching {
+    fun takePersistablePermission(context: Context, treeUri: Uri): Boolean {
+        return runCatching {
             context.contentResolver.takePersistableUriPermission(
                 treeUri,
                 Intent.FLAG_GRANT_READ_URI_PERMISSION or Intent.FLAG_GRANT_WRITE_URI_PERMISSION,
             )
-        }
+        }.isSuccess
     }
 
     fun folderName(context: Context, treeUri: Uri): String? = runCatching {
@@ -158,6 +158,7 @@ internal object LocalBackupService {
     }
 
     /** Writes one local backup archive and trims old files beyond the configured retention. */
+    @Synchronized
     fun backupNow(
         context: Context,
         store: SavingsStore,
@@ -168,18 +169,20 @@ internal object LocalBackupService {
     ): LocalBackupFile {
         val bytes = BackupArchive.create(context, store, options, password?.takeIf { it.isNotEmpty() })
         val name = LocalBackupPolicy.fileName(deviceName(context), now)
-        val file = write(context, treeUri, name, bytes, now)
+        val file = try { write(context, treeUri, name, bytes, now) } finally { bytes.fill(0) }
+        if (store.localBackupTreeUri() != treeUri.toString()) return file
         store.setLocalBackupLastAt(now)
         store.clearLocalBackupFailure()
         try {
             val files = list(context, treeUri)
+            if (files.none { it.uri == file.uri } || files.any { it.modified <= 0 }) return file
             val stale = LocalBackupPolicy.stampsToDelete(
                 files.filter { LocalBackupPolicy.isManagedName(it.name) }
                     .map { LocalBackupStamp(it.name, it.modified) },
                 store.localBackupKeep(),
             ).mapTo(HashSet()) { it.name }
             if (stale.isNotEmpty()) {
-                files.filter { it.name in stale }.forEach { runCatching { delete(context, it) } }
+                files.filter { it.uri != file.uri && it.name in stale }.forEach { runCatching { delete(context, it) } }
             }
         } catch (error: CancellationException) {
             throw error
@@ -195,7 +198,12 @@ internal object LocalBackupService {
         store: SavingsStore,
         now: Long = System.currentTimeMillis(),
     ): Boolean = withContext(Dispatchers.IO) {
-        val treeUri = treeUri(store.localBackupTreeUri()) ?: return@withContext false
+        runAutomatic(context, store, now)
+    }
+
+    @Synchronized
+    private fun runAutomatic(context: Context, store: SavingsStore, now: Long): Boolean {
+        val treeUri = treeUri(store.localBackupTreeUri()) ?: return false
         if (!LocalBackupPolicy.due(
                 store.localBackupEnabled(),
                 true,
@@ -203,9 +211,9 @@ internal object LocalBackupService {
                 store.localBackupIntervalHours(),
                 now,
             )
-        ) return@withContext false
-        if (store.localBackupWifiOnly() && !isOnWifi(context)) return@withContext false
-        try {
+        ) return false
+        if (store.localBackupWifiOnly() && !isOnWifi(context)) return false
+        return try {
             backupNow(context, store, treeUri, now = now)
             true
         } catch (error: CancellationException) {
