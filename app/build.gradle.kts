@@ -169,6 +169,12 @@ android {
                 storePassword = releaseSigning.getProperty("storePassword")
                 keyAlias = releaseSigning.getProperty("keyAlias")
                 keyPassword = releaseSigning.getProperty("keyPassword")
+                // APK Signature Scheme v2/v3/v4. minSdk 26 already verifies v2, so the old v1
+                // scheme is not needed; existing installs keep upgrading because the key is the same.
+                enableV1Signing = false
+                enableV2Signing = true
+                enableV3Signing = true
+                enableV4Signing = true
             }
         }
     }
