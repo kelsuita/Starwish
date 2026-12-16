@@ -82,7 +82,7 @@
 - 解锁方式二选一：设备锁屏（device credential）或 Starwish PIN。**方式选择卡片只在 `hasPin && deviceSecure` 时显示**；没有安全锁屏的设备只能用 Starwish PIN。
 - 自动锁定档位 `0 / 15 / 30 / 60 / 300` 秒（`AppLock.AutoLockChoices`），设置页摘要用 `app_lock.auto_short_*`。
 - 关闭应用锁必须先弹确认框说明后果；设过 PIN（`settings.hasPin`）时必须输入当前 PIN。
-- 「移除 PIN」在 `hasPin` 时始终可见（没有系统锁屏也要能移除）：先弹确认框说明会一并关闭应用锁，**不验证当前 PIN**，确认后 `clearAppLockPin()` 同步关闭应用锁。
+- 「移除 PIN」在 `hasPin` 时始终可见（没有系统锁屏也要能移除）：先弹确认框说明会一并关闭应用锁，并**要求输入当前 PIN 验证通过后才执行**，确认后 `clearAppLockPin()` 同步关闭应用锁。
 - 设置/修改 PIN：已设 PIN 时必须先验证当前 PIN；锁屏门退场淡出期间忽略输入。
 - 旋转/配置变更不得丢失锁定状态（`isChangingConfigurations` 时不要记录暂停时间）；错误尝试有冷却，锁定后隐藏剩余次数提示，冷却结束且失败次数处于警告区间才显示剩余次数。
 

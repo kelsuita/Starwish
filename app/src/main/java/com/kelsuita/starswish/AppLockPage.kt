@@ -239,36 +239,38 @@ internal fun ColumnScope.AppLockSettingsPage(
         }
     }
 
-    // Removing the PIN also switches the lock off (see SavingsStore.clearAppLockPin),
-    // which is a bigger change than the row title suggests: confirm it first.
+    // Removing the PIN also switches the lock off (see SavingsStore.clearAppLockPin), which is a
+    // bigger change than the row title suggests: confirm it first, and require the current PIN so a
+    // borrowed unlocked phone cannot quietly strip the protection either.
     DialogHost(clearPinVisible) { finished ->
-        AppDialog(
+        AppLockConfirmDialog(
             show = clearPinVisible,
             title = tr("app_lock.pin_clear_confirm_title"),
+            message = tr("app_lock.pin_clear_confirm_message"),
+            actionText = tr("app_lock.pin_clear"),
+            // The row is only offered while a PIN exists, so this always asks for it in practice.
+            requirePin = settings.hasPin,
             onDismiss = { clearPinVisible = false },
             onDismissFinished = finished,
-        ) {
-            Note(tr("app_lock.pin_clear_confirm_message"))
-            Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(12.dp)) {
-                DialogAction(text = tr("common.cancel"), onClick = { clearPinVisible = false },
-                    modifier = Modifier.weight(1f))
-                DialogAction(text = tr("app_lock.pin_clear"), onClick = {
-                    onClearPin()
-                    clearPinVisible = false
-                }, modifier = Modifier.weight(1f),
-                    role = GlassDialogButtonRole.Destructive)
-            }
-        }
+            onVerifyPin = onCheckPin,
+            onConfirm = {
+                onClearPin()
+                clearPinVisible = false
+            },
+        )
     }
 
     DialogHost(disableVisible) { finished ->
-        AppLockDisableDialog(
+        AppLockConfirmDialog(
             show = disableVisible,
+            title = tr("app_lock.disable_confirm_title"),
+            message = tr("app_lock.disable_confirm_message"),
+            actionText = tr("app_lock.disable_confirm_action"),
             requirePin = settings.hasPin,
             onDismiss = { disableVisible = false },
             onDismissFinished = finished,
             onVerifyPin = onCheckPin,
-            onDisable = {
+            onConfirm = {
                 onEnabledChange(false)
                 disableVisible = false
             },
@@ -436,18 +438,22 @@ private fun AppPinDialog(
 private fun InputTransformation.thenInput(block: () -> Unit): InputTransformation = then { block() }
 
 /**
- * Turning the lock off asks for the Starwish PIN whenever one is set, so a phone left unlocked
- * cannot be used to switch the protection off quietly. A device-only lock needs no extra secret:
- * its own keyguard already guards the setting.
+ * Confirms a change that can leave the app unprotected (turning the lock off, removing the PIN).
+ * Whenever a Starwish PIN exists it must be typed again, so an unlocked phone left on a table
+ * cannot be used to strip the protection quietly. A device-only lock needs no extra secret: its
+ * own keyguard already guards the setting.
  */
 @Composable
-private fun AppLockDisableDialog(
+private fun AppLockConfirmDialog(
     show: Boolean,
+    title: String,
+    message: String,
+    actionText: String,
     requirePin: Boolean,
     onDismiss: () -> Unit,
     onDismissFinished: () -> Unit,
     onVerifyPin: (String) -> Boolean,
-    onDisable: () -> Unit,
+    onConfirm: () -> Unit,
 ) {
     val pin = remember { TextFieldState("") }
     var error by remember { mutableStateOf("") }
@@ -467,7 +473,7 @@ private fun AppLockDisableDialog(
     fun confirm() {
         if (checking) return
         if (!requirePin) {
-            onDisable()
+            onConfirm()
             return
         }
         val value = pin.text.toString()
@@ -479,7 +485,7 @@ private fun AppLockDisableDialog(
         scope.launch {
             val ok = withContext(Dispatchers.Default) { onVerifyPin(value) }
             checking = false
-            if (ok) onDisable() else {
+            if (ok) onConfirm() else {
                 error = tr("app_lock.pin_current_wrong")
                 pin.setTextAndPlaceCursorAtEnd("")
             }
@@ -488,7 +494,7 @@ private fun AppLockDisableDialog(
 
     AppDialog(
         show = show,
-        title = tr("app_lock.disable_confirm_title"),
+        title = title,
         onDismiss = onDismiss,
         onDismissFinished = onDismissFinished,
         contentSpacing = 12.dp,
@@ -497,7 +503,7 @@ private fun AppLockDisableDialog(
             Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(12.dp)) {
                 DialogAction(text = tr("common.cancel"), onClick = onDismiss, modifier = Modifier.weight(1f))
                 DialogAction(
-                    text = tr("app_lock.disable_confirm_action"),
+                    text = actionText,
                     onClick = ::confirm,
                     modifier = Modifier.weight(1f),
                     enabled = !checking,
@@ -506,7 +512,7 @@ private fun AppLockDisableDialog(
             }
         },
     ) {
-        Note(tr("app_lock.disable_confirm_message"))
+        Note(message)
         if (requirePin) {
             GlassTextField(
                 state = pin,
