@@ -934,5 +934,7 @@
   "app_lock.use_password": "Use password",
   "app_lock.biometric_password_required": "Biometrics is paused for now. Enter your password to continue.",
   "app_lock.biometric_password_failed": "Biometric unlock unavailable; use your password",
-  "app_lock.disabled_no_password": "App lock turned off: no password is set"
+  "app_lock.disabled_no_password": "App lock turned off: no password is set",
+  "app_lock.biometric_verify_title": "Verify biometrics",
+  "app_lock.biometric_verify_failed": "Biometric verification failed"
 }

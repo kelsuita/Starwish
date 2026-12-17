@@ -57,11 +57,17 @@ object Biometrics {
     ) {
         val executor = ContextCompat.getMainExecutor(activity)
         val signal = android.os.CancellationSignal()
+        var finished = false
+        fun deliver(ok: Boolean) {
+            if (finished) return
+            finished = true
+            onResult(ok)
+        }
         val prompt = BiometricPrompt.Builder(activity)
             .setTitle(title)
             .setNegativeButton(negativeText, executor) { _, _ ->
                 signal.cancel()
-                onResult(false)
+                deliver(false)
             }
             .build()
         prompt.authenticate(
@@ -69,11 +75,11 @@ object Biometrics {
             executor,
             object : BiometricPrompt.AuthenticationCallback() {
                 override fun onAuthenticationSucceeded(result: BiometricPrompt.AuthenticationResult?) {
-                    onResult(true)
+                    deliver(true)
                 }
 
                 override fun onAuthenticationError(errorCode: Int, errString: CharSequence?) {
-                    onResult(false)
+                    deliver(false)
                 }
 
                 override fun onAuthenticationFailed() {

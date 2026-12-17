@@ -934,5 +934,7 @@
   "app_lock.use_password": "使用密码",
   "app_lock.biometric_password_required": "现在需要使用密码解锁",
   "app_lock.biometric_password_failed": "生物识别不可用，请使用密码",
-  "app_lock.disabled_no_password": "应用锁已关闭：尚未设置密码"
+  "app_lock.disabled_no_password": "应用锁已关闭：尚未设置密码",
+  "app_lock.biometric_verify_title": "验证生物识别",
+  "app_lock.biometric_verify_failed": "生物识别未通过"
 }

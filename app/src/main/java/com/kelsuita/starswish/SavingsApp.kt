@@ -2141,6 +2141,7 @@ internal fun SavingsApp(
                         },
                         onCheckPin = { pin -> store.checkAppLockPin(pin) },
                         onLockNow = onLockNow,
+                        onNotice = ::notifyShort,
                         onOpenBackup = { navigate(5) },
                     )
                 }

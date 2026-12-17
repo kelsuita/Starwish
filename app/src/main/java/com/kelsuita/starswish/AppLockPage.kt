@@ -1,6 +1,8 @@
 package com.kelsuita.starswish
 
 import android.app.Activity
+import android.content.Context
+import android.content.ContextWrapper
 import androidx.activity.compose.BackHandler
 import androidx.compose.animation.AnimatedVisibility
 import androidx.compose.animation.core.Animatable
@@ -120,8 +122,10 @@ internal fun ColumnScope.AppLockSettingsPage(
     onSavePin: suspend (pin: String, enableLock: Boolean) -> Boolean,
     onCheckPin: (String) -> Boolean,
     onLockNow: () -> Unit,
+    onNotice: (String) -> Unit,
     onOpenBackup: () -> Unit,
 ) {
+    val context = LocalContext.current
     var pinDialog by remember { mutableStateOf(false) }
     // Turning the lock on always asks for a new password, and turning it off removes it.
     var enablePending by remember { mutableStateOf(false) }
@@ -135,6 +139,10 @@ internal fun ColumnScope.AppLockSettingsPage(
     var autoUnlockVisible by remember { mutableStateOf(false) }
     val backdrop = LocalModalBackdrop.current
     val latestSettings by rememberUpdatedState(settings)
+    var biometricVerifying by remember { mutableStateOf(false) }
+    val latestBiometricAvailable by rememberUpdatedState(biometricAvailable)
+    val latestBiometricChange by rememberUpdatedState(onBiometricEnabledChange)
+    val latestNotice by rememberUpdatedState(onNotice)
 
     fun requestEnable(enabled: Boolean) {
         if (!enabled) {
@@ -144,6 +152,36 @@ internal fun ColumnScope.AppLockSettingsPage(
         }
         enablePending = true
         pinDialog = true
+    }
+
+    fun requestBiometricEnable(enabled: Boolean) {
+        if (!enabled) {
+            latestBiometricChange(false)
+            return
+        }
+        if (biometricVerifying) return
+        val activity = context.findActivity()
+        if (!latestBiometricAvailable || activity == null) {
+            latestNotice(tr("app_lock.biometric_verify_failed"))
+            return
+        }
+        biometricVerifying = true
+        val started = Biometrics.authenticate(
+            activity = activity,
+            title = tr("app_lock.biometric_verify_title"),
+            negativeText = tr("common.cancel"),
+        ) { success ->
+            biometricVerifying = false
+            if (success) {
+                latestBiometricChange(true)
+            } else {
+                latestNotice(tr("app_lock.biometric_verify_failed"))
+            }
+        }
+        if (!started) {
+            biometricVerifying = false
+            latestNotice(tr("app_lock.biometric_verify_failed"))
+        }
     }
 
     CardSection(title = tr("app_lock.section_security")) {
@@ -220,8 +258,8 @@ internal fun ColumnScope.AppLockSettingsPage(
                             tr("app_lock.biometric_unavailable")
                         },
                         checked = settings.biometricEnabled,
-                        enabled = biometricAvailable || settings.biometricEnabled,
-                        onCheckedChange = onBiometricEnabledChange,
+                        enabled = (biometricAvailable || settings.biometricEnabled) && !biometricVerifying,
+                        onCheckedChange = ::requestBiometricEnable,
                     )
                     AnimatedVisibility(
                         visible = settings.biometricEnabled,
@@ -833,7 +871,11 @@ internal fun AppLockGate(
             biometricMessage = tr("app_lock.biometric_password_required")
             return
         }
-        val activity = context as? Activity ?: return
+        val activity = context.findActivity()
+        if (activity == null) {
+            biometricMessage = tr("app_lock.biometric_password_failed")
+            return
+        }
         biometricBusy = true
         val started = Biometrics.authenticate(
             activity = activity,
@@ -1087,4 +1129,10 @@ internal fun AppLockGate(
             }
         }
     }
+}
+
+private tailrec fun Context.findActivity(): Activity? = when (this) {
+    is Activity -> this
+    is ContextWrapper -> baseContext.findActivity()
+    else -> null
 }
