@@ -19,7 +19,7 @@ class AppLockTest {
     }
 
     @Test
-    fun `normalizePin and normalizeNewPin accept only ascii digits`() {
+    fun `normalizePin accepts only ascii digits`() {
         assertEquals("1234", AppLock.normalizePin("1234"))
         assertEquals("123456", AppLock.normalizePin("123456"))
         assertNull(AppLock.normalizePin("123"))
@@ -30,8 +30,6 @@ class AppLockTest {
         assertNull(AppLock.normalizePin("１２３４"))
         assertNull(AppLock.normalizePin("１２３４５６"))
         assertNull(AppLock.normalizePin("١٢٣٤٥٦"))
-        assertNull(AppLock.normalizeNewPin("１２３４５６"))
-        assertNull(AppLock.normalizeNewPin("١٢٣٤٥٦"))
     }
 
     @Test
@@ -167,13 +165,28 @@ class AppLockTest {
     }
 
     @Test
-    fun `a new pin must be exactly six digits`() {
-        assertEquals("123456", AppLock.normalizeNewPin("123456"))
-        assertNull(AppLock.normalizeNewPin("1234"))
-        assertNull(AppLock.normalizeNewPin("12345"))
-        assertNull(AppLock.normalizeNewPin("1234567"))
-        assertNull(AppLock.normalizeNewPin("12345a"))
-        assertEquals(6, AppLock.NEW_PIN_LENGTH)
+    fun `normalizePassword accepts any four to 128 characters including legacy pins`() {
+        assertEquals("1234", AppLock.normalizePassword("1234"))
+        assertEquals("123456", AppLock.normalizePassword("123456"))
+        assertEquals("abcd", AppLock.normalizePassword("abcd"))
+        assertEquals("Passw0rd!@# ", AppLock.normalizePassword("Passw0rd!@# "))
+        assertEquals("星愿密码12", AppLock.normalizePassword("星愿密码12"))
+        assertEquals("a".repeat(128), AppLock.normalizePassword("a".repeat(128)))
+        assertNull(AppLock.normalizePassword(""))
+        assertNull(AppLock.normalizePassword("123"))
+        assertNull(AppLock.normalizePassword("a".repeat(129)))
+        assertEquals(4, AppLock.MIN_PASSWORD_LENGTH)
+        assertEquals(128, AppLock.MAX_PASSWORD_LENGTH)
+    }
+
+    @Test
+    fun `hashPin verifies both legacy numeric pins and alphanumeric passwords`() {
+        val pepper = ByteArray(32) { it.toByte() }
+        val legacyStored = AppLock.hashPin("2468", fixedRandom)
+        assertTrue(AppLock.verifyPin("2468", legacyStored))
+        val passwordStored = AppLock.hashPin("Keyguard#2026!", fixedRandom, pepper)
+        assertTrue(AppLock.verifyPin("Keyguard#2026!", passwordStored, pepper))
+        assertFalse(AppLock.verifyPin("Keyguard#2026?", passwordStored, pepper))
     }
 
     @Test

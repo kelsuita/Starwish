@@ -1,13 +1,8 @@
 package com.kelsuita.starswish
 
 import android.app.Activity
-import android.app.KeyguardManager
 import androidx.activity.compose.BackHandler
-import androidx.activity.compose.rememberLauncherForActivityResult
-import androidx.activity.result.contract.ActivityResultContracts
-import androidx.compose.animation.AnimatedContent
 import androidx.compose.animation.AnimatedVisibility
-import androidx.compose.animation.animateColorAsState
 import androidx.compose.animation.core.Animatable
 import androidx.compose.animation.core.keyframes
 import androidx.compose.animation.core.tween
@@ -15,31 +10,30 @@ import androidx.compose.animation.expandVertically
 import androidx.compose.animation.fadeIn
 import androidx.compose.animation.fadeOut
 import androidx.compose.animation.shrinkVertically
-import androidx.compose.animation.togetherWith
 import androidx.compose.foundation.background
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.ColumnScope
 import androidx.compose.foundation.layout.Row
-import androidx.compose.foundation.layout.RowScope
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
+import androidx.compose.foundation.layout.imePadding
 import androidx.compose.foundation.layout.navigationBarsPadding
 import androidx.compose.foundation.layout.offset
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.systemBarsPadding
 import androidx.compose.foundation.layout.widthIn
-import androidx.compose.foundation.shape.CircleShape
+import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.text.KeyboardOptions
 import androidx.compose.foundation.text.input.InputTransformation
 import androidx.compose.foundation.text.input.OutputTransformation
 import androidx.compose.foundation.text.input.TextFieldLineLimits
 import androidx.compose.foundation.text.input.TextFieldState
-import androidx.compose.foundation.text.input.maxLengthTrim
 import androidx.compose.foundation.text.input.setTextAndPlaceCursorAtEnd
 import androidx.compose.foundation.text.input.then
+import androidx.compose.foundation.verticalScroll
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
@@ -51,14 +45,11 @@ import androidx.compose.runtime.setValue
 import androidx.compose.runtime.withFrameNanos
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
-import androidx.compose.ui.draw.clip
 import androidx.compose.ui.focus.FocusRequester
 import androidx.compose.ui.focus.focusRequester
 import androidx.compose.ui.hapticfeedback.HapticFeedbackType
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.platform.LocalHapticFeedback
-import androidx.compose.ui.semantics.contentDescription
-import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.input.ImeAction
 import androidx.compose.ui.text.input.KeyboardType
@@ -79,6 +70,8 @@ import com.kelsuita.starswish.ui.Note
 import com.kelsuita.starswish.ui.Symbol
 import com.kelsuita.starswish.ui.dialogFieldColors
 import com.kelsuita.starswish.ui.iconClose
+import com.kelsuita.starswish.ui.iconHidePassword
+import com.kelsuita.starswish.ui.iconShowPassword
 import com.kelsuita.starswish.ui.primaryButtonColors
 import com.kelsuita.starswish.ui.statusChipBackground
 import com.kelsuita.starswish.ui.statusChipContent
@@ -87,10 +80,10 @@ import kotlinx.coroutines.Job
 import kotlinx.coroutines.delay
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.withContext
-import top.yukonga.miuix.kmp.basic.BasicComponentDefaults
 import top.yukonga.miuix.kmp.basic.Button
 import top.yukonga.miuix.kmp.basic.Card
 import top.yukonga.miuix.kmp.basic.Icon
+import top.yukonga.miuix.kmp.basic.IconButton
 import top.yukonga.miuix.kmp.basic.Text
 import top.yukonga.miuix.kmp.basic.TextButton
 import top.yukonga.miuix.kmp.glass.GlassBottomSheet
@@ -125,22 +118,18 @@ internal fun ColumnScope.AppLockSettingsPage(
     onBiometricTimeoutChange: (Long) -> Unit,
     onAutoUnlockBiometricChange: (Boolean) -> Unit,
     onSavePin: suspend (pin: String, enableLock: Boolean) -> Boolean,
-    onClearPin: () -> Boolean,
     onCheckPin: (String) -> Boolean,
     onLockNow: () -> Unit,
     onOpenBackup: () -> Unit,
 ) {
     var pinDialog by remember { mutableStateOf(false) }
-    // Lifting the switch turns the lock on only after a PIN exists, so the app can never end up
-    // locked with no way in.
+    // Turning the lock on always asks for a new password, and turning it off removes it.
     var enablePending by remember { mutableStateOf(false) }
-    // Fixed while the dialog is open: saving a first PIN must not grow a current-PIN field while
-    // the panel is still playing its exit animation.
+    // Fixed while the dialog is open: saving a first password must not grow a current-password
+    // field while the panel is still playing its exit animation.
     var pinRequiresCurrent by remember { mutableStateOf(false) }
     if (pinDialog) pinRequiresCurrent = settings.hasPin
-    var clearPinVisible by remember { mutableStateOf(false) }
     var disableVisible by remember { mutableStateOf(false) }
-    var enableVisible by remember { mutableStateOf(false) }
     var autoLockVisible by remember { mutableStateOf(false) }
     var biometricTimeoutVisible by remember { mutableStateOf(false) }
     var autoUnlockVisible by remember { mutableStateOf(false) }
@@ -149,15 +138,12 @@ internal fun ColumnScope.AppLockSettingsPage(
 
     fun requestEnable(enabled: Boolean) {
         if (!enabled) {
-            disableVisible = true
+            if (latestSettings.hasPin) disableVisible = true
+            else onEnabledChange(false, false)
             return
         }
-        if (latestSettings.hasPin) {
-            enableVisible = true
-        } else {
-            enablePending = true
-            pinDialog = true
-        }
+        enablePending = true
+        pinDialog = true
     }
 
     CardSection(title = tr("app_lock.section_security")) {
@@ -218,77 +204,66 @@ internal fun ColumnScope.AppLockSettingsPage(
         }
     }
 
-    CardSection(title = tr("app_lock.section_biometric")) {
-        Card(Modifier.fillMaxWidth(), cornerRadius = AppCardRadius) {
-            SwitchPreference(
-                title = tr("app_lock.biometric"),
-                summary = if (biometricAvailable || settings.biometricEnabled) {
-                    tr("app_lock.biometric_summary")
-                } else {
-                    tr("app_lock.biometric_unavailable")
-                },
-                checked = settings.biometricEnabled,
-                enabled = biometricAvailable || settings.biometricEnabled,
-                onCheckedChange = onBiometricEnabledChange,
-            )
-            AnimatedVisibility(
-                visible = settings.biometricEnabled,
-                enter = fadeIn() + expandVertically(expandFrom = Alignment.Top),
-                exit = fadeOut() + shrinkVertically(shrinkTowards = Alignment.Top),
-            ) {
-                Column {
+    AnimatedVisibility(
+        visible = settings.enabled,
+        enter = fadeIn() + expandVertically(expandFrom = Alignment.Top),
+        exit = fadeOut() + shrinkVertically(shrinkTowards = Alignment.Top),
+    ) {
+        Column(verticalArrangement = Arrangement.spacedBy(12.dp)) {
+            CardSection(title = tr("app_lock.section_biometric")) {
+                Card(Modifier.fillMaxWidth(), cornerRadius = AppCardRadius) {
                     SwitchPreference(
-                        title = tr("app_lock.biometric_confirm"),
-                        summary = tr("app_lock.biometric_confirm_summary"),
-                        checked = settings.biometricRequireConfirmation,
-                        onCheckedChange = onBiometricRequireConfirmationChange,
+                        title = tr("app_lock.biometric"),
+                        summary = if (biometricAvailable || settings.biometricEnabled) {
+                            tr("app_lock.biometric_summary")
+                        } else {
+                            tr("app_lock.biometric_unavailable")
+                        },
+                        checked = settings.biometricEnabled,
+                        enabled = biometricAvailable || settings.biometricEnabled,
+                        onCheckedChange = onBiometricEnabledChange,
                     )
-                    ArrowPreference(
-                        title = tr("app_lock.auto_biometric"),
-                        summary = if (settings.autoUnlockBiometric) tr("app_lock.auto_biometric_biometric")
-                        else tr("app_lock.auto_biometric_none"),
-                        onClick = { autoUnlockVisible = true },
-                    )
-                    ArrowPreference(
-                        title = tr("app_lock.biometric_timeout"),
-                        summary = biometricTimeoutLabel(settings.biometricTimeoutSeconds),
-                        onClick = { biometricTimeoutVisible = true },
-                    )
+                    AnimatedVisibility(
+                        visible = settings.biometricEnabled,
+                        enter = fadeIn() + expandVertically(expandFrom = Alignment.Top),
+                        exit = fadeOut() + shrinkVertically(shrinkTowards = Alignment.Top),
+                    ) {
+                        Column {
+                            SwitchPreference(
+                                title = tr("app_lock.biometric_confirm"),
+                                summary = tr("app_lock.biometric_confirm_summary"),
+                                checked = settings.biometricRequireConfirmation,
+                                onCheckedChange = onBiometricRequireConfirmationChange,
+                            )
+                            ArrowPreference(
+                                title = tr("app_lock.auto_biometric"),
+                                summary = if (settings.autoUnlockBiometric) tr("app_lock.auto_biometric_biometric")
+                                else tr("app_lock.auto_biometric_none"),
+                                onClick = { autoUnlockVisible = true },
+                            )
+                            ArrowPreference(
+                                title = tr("app_lock.biometric_timeout"),
+                                summary = biometricTimeoutLabel(settings.biometricTimeoutSeconds),
+                                onClick = { biometricTimeoutVisible = true },
+                            )
+                        }
+                    }
                 }
             }
-        }
-    }
 
-    CardSection(title = tr("app_lock.section_pin")) {
-        Card(Modifier.fillMaxWidth(), cornerRadius = AppCardRadius) {
-            ArrowPreference(
-                title = if (settings.hasPin) tr("app_lock.pin_change") else tr("app_lock.pin_set"),
-                summary = if (settings.hasPin) tr("app_lock.pin_set_summary")
-                else tr("app_lock.pin_missing_summary"),
-                onClick = {
-                    enablePending = false
-                    pinDialog = true
-                },
-            )
-            AnimatedVisibility(
-                // Removing the PIN also switches the lock off.
-                visible = settings.hasPin,
-                enter = fadeIn() + expandVertically(expandFrom = Alignment.Top),
-                exit = fadeOut() + shrinkVertically(shrinkTowards = Alignment.Top),
-            ) {
-                Column {
+            CardSection(title = tr("app_lock.section_password")) {
+                Card(Modifier.fillMaxWidth(), cornerRadius = AppCardRadius) {
                     ArrowPreference(
-                        title = tr("app_lock.pin_clear"),
-                        summary = tr("app_lock.pin_clear_summary"),
-                        titleColor = BasicComponentDefaults.titleColor(
-                            color = MiuixTheme.colorScheme.error,
-                            disabledColor = MiuixTheme.colorScheme.error.copy(alpha = 0.3f),
-                        ),
-                        onClick = { clearPinVisible = true },
+                        title = tr("app_lock.password_change"),
+                        summary = tr("app_lock.password_set_summary"),
+                        onClick = {
+                            enablePending = false
+                            pinDialog = true
+                        },
                     )
                     ArrowPreference(
-                        title = tr("app_lock.forgot_title"),
-                        summary = tr("app_lock.forgot_summary"),
+                        title = tr("app_lock.forgot_password_title"),
+                        summary = tr("app_lock.forgot_password_summary"),
                         onClick = onOpenBackup,
                     )
                 }
@@ -419,46 +394,11 @@ internal fun ColumnScope.AppLockSettingsPage(
         }
     }
 
-    // Removing the PIN also switches the lock off (see SavingsStore.clearAppLockPin), which is a
-    // bigger change than the row title suggests: confirm it first and require the current PIN.
-    DialogHost(clearPinVisible) { finished ->
-        AppLockConfirmDialog(
-            show = clearPinVisible,
-            title = tr("app_lock.pin_clear_confirm_title"),
-            message = tr("app_lock.pin_clear_confirm_message"),
-            actionText = tr("app_lock.pin_clear"),
-            requirePin = settings.hasPin,
-            onDismiss = { clearPinVisible = false },
-            onDismissFinished = finished,
-            onVerifyPin = onCheckPin,
-            onConfirm = {
-                onClearPin().also { if (it) clearPinVisible = false }
-            },
-        )
-    }
-
-    DialogHost(enableVisible) { finished ->
-        AppLockConfirmDialog(
-            show = enableVisible,
-            title = tr("app_lock.title"),
-            message = tr("app_lock.enable_confirm_message"),
-            actionText = tr("common.confirm"),
-            requirePin = settings.hasPin,
-            role = GlassDialogButtonRole.Primary,
-            onDismiss = { enableVisible = false },
-            onDismissFinished = finished,
-            onVerifyPin = onCheckPin,
-            onConfirm = {
-                onEnabledChange(true, true).also { if (it) enableVisible = false }
-            },
-        )
-    }
-
     DialogHost(disableVisible) { finished ->
         AppLockConfirmDialog(
             show = disableVisible,
             title = tr("app_lock.disable_confirm_title"),
-            message = tr("app_lock.disable_confirm_message"),
+            message = tr("app_lock.disable_password_confirm_message"),
             actionText = tr("app_lock.disable_confirm_action"),
             requirePin = settings.hasPin,
             onDismiss = { disableVisible = false },
@@ -543,6 +483,29 @@ private val PinMask = OutputTransformation {
  * take the lock over.
  */
 @Composable
+private fun PasswordVisibilityButton(
+    visible: Boolean,
+    enabled: Boolean = true,
+    onToggle: () -> Unit,
+) {
+    IconButton(
+        onClick = onToggle,
+        enabled = enabled,
+        modifier = Modifier.padding(end = 6.dp),
+    ) {
+        Icon(
+            imageVector = if (visible) iconHidePassword else iconShowPassword,
+            contentDescription = tr(if (visible) "app_lock.password_hide" else "app_lock.password_show"),
+            tint = MiuixTheme.colorScheme.onSurfaceVariantActions,
+        )
+    }
+}
+
+/**
+ * Keyguard-style password dialog: supports letters, digits and symbols, reveals on request, and
+ * asks for the current password (or legacy PIN) when changing an active lock.
+ */
+@Composable
 private fun AppPinDialog(
     show: Boolean,
     requireCurrent: Boolean,
@@ -554,6 +517,9 @@ private fun AppPinDialog(
     val current = remember { TextFieldState("") }
     val first = remember { TextFieldState("") }
     val second = remember { TextFieldState("") }
+    var currentVisible by remember { mutableStateOf(false) }
+    var firstVisible by remember { mutableStateOf(false) }
+    var secondVisible by remember { mutableStateOf(false) }
     var error by remember { mutableStateOf("") }
     var checking by remember { mutableStateOf(false) }
     var activeJob by remember { mutableStateOf<Job?>(null) }
@@ -571,23 +537,25 @@ private fun AppPinDialog(
         current.setTextAndPlaceCursorAtEnd("")
         first.setTextAndPlaceCursorAtEnd("")
         second.setTextAndPlaceCursorAtEnd("")
+        currentVisible = false
+        firstVisible = false
+        secondVisible = false
         error = ""
         checking = false
-        // The dialog is a popup window; wait a frame for it to attach before requesting focus so
-        // the numeric IME comes up on its own, on the first field the user has to fill.
+        // Wait a frame for the dialog popup window to attach before requesting focus.
         withFrameNanos { }
         if (requireCurrent) currentFocus.requestFocus() else firstFocus.requestFocus()
     }
 
     fun submit() {
         if (checking) return
-        val pin = AppLock.normalizeNewPin(first.text.toString())
+        val password = AppLock.normalizePassword(first.text.toString())
         error = when {
-            pin == null -> tr("app_lock.pin_length", AppLock.NEW_PIN_LENGTH)
-            second.text.toString() != pin -> tr("app_lock.pin_mismatch")
+            password == null -> tr("app_lock.password_too_short", AppLock.MIN_PASSWORD_LENGTH)
+            second.text.toString() != password -> tr("app_lock.password_mismatch")
             else -> ""
         }
-        if (error.isNotEmpty() || pin == null) return
+        if (error.isNotEmpty() || password == null) return
         // Verification and PBKDF2 hashing are deliberately slow; keep both off the main thread.
         checking = true
         activeJob = scope.launch {
@@ -596,11 +564,11 @@ private fun AppPinDialog(
                     val ok = withContext(Dispatchers.Default) { onVerifyCurrent(current.text.toString()) }
                     if (!show) return@launch
                     if (!ok) {
-                        error = tr("app_lock.pin_current_wrong")
+                        error = tr("app_lock.password_current_wrong")
                         return@launch
                     }
                 }
-                val saved = onSave(pin)
+                val saved = onSave(password)
                 if (!show) return@launch
                 if (!saved) error = tr("app_lock.save_failed")
             } finally {
@@ -612,11 +580,9 @@ private fun AppPinDialog(
 
     AppDialog(
         show = show,
-        title = tr("app_lock.pin_title"),
+        title = tr("app_lock.password_title"),
         onDismiss = { if (!checking) onDismiss() },
         onDismissFinished = onDismissFinished,
-        // Tight field stack above a wide gap before the buttons, so the three inputs read as one
-        // group instead of drifting towards the actions.
         contentSpacing = 12.dp,
         actionSpacing = 24.dp,
         actions = {
@@ -641,67 +607,72 @@ private fun AppPinDialog(
             GlassTextField(
                 state = current,
                 modifier = Modifier.focusRequester(currentFocus),
-                inputTransformation = pinInputTransformation { error = "" },
-                label = tr("app_lock.pin_current"),
+                inputTransformation = passwordInputTransformation { error = "" },
+                label = tr("app_lock.password_current"),
                 lineLimits = TextFieldLineLimits.SingleLine,
                 keyboardOptions = KeyboardOptions(
-                    keyboardType = KeyboardType.NumberPassword,
+                    keyboardType = KeyboardType.Password,
                     imeAction = ImeAction.Next,
                 ),
                 onKeyboardAction = { firstFocus.requestFocus() },
-                outputTransformation = PinMask,
+                outputTransformation = if (currentVisible) null else PinMask,
+                trailingIcon = {
+                    PasswordVisibilityButton(visible = currentVisible) { currentVisible = !currentVisible }
+                },
                 colors = dialogFieldColors(error.isNotEmpty()),
             )
         }
         GlassTextField(
             state = first,
             modifier = Modifier.focusRequester(firstFocus),
-            inputTransformation = pinInputTransformation { error = "" },
-            label = tr("app_lock.pin_new"),
+            inputTransformation = passwordInputTransformation { error = "" },
+            label = tr("app_lock.password_new"),
             lineLimits = TextFieldLineLimits.SingleLine,
             keyboardOptions = KeyboardOptions(
-                keyboardType = KeyboardType.NumberPassword,
+                keyboardType = KeyboardType.Password,
                 imeAction = ImeAction.Next,
             ),
             onKeyboardAction = { secondFocus.requestFocus() },
-            outputTransformation = PinMask,
+            outputTransformation = if (firstVisible) null else PinMask,
+            trailingIcon = {
+                PasswordVisibilityButton(visible = firstVisible) { firstVisible = !firstVisible }
+            },
             colors = dialogFieldColors(error.isNotEmpty()),
         )
         GlassTextField(
             state = second,
             modifier = Modifier.focusRequester(secondFocus),
-            inputTransformation = pinInputTransformation { error = "" },
-            label = tr("app_lock.pin_confirm"),
+            inputTransformation = passwordInputTransformation { error = "" },
+            label = tr("app_lock.password_confirm"),
             lineLimits = TextFieldLineLimits.SingleLine,
             keyboardOptions = KeyboardOptions(
-                keyboardType = KeyboardType.NumberPassword,
+                keyboardType = KeyboardType.Password,
                 imeAction = ImeAction.Done,
             ),
-            // Done saves just like the button; the IME stays open so a rejected PIN can be fixed.
             onKeyboardAction = { submit() },
-            outputTransformation = PinMask,
+            outputTransformation = if (secondVisible) null else PinMask,
+            trailingIcon = {
+                PasswordVisibilityButton(visible = secondVisible) { secondVisible = !secondVisible }
+            },
             colors = dialogFieldColors(error.isNotEmpty()),
         )
         FieldError(error)
-        Note(tr("app_lock.pin_hint"))
+        Note(tr("app_lock.password_hint"))
     }
 }
 
-/** Rejects non-ASCII digits (such as full-width IME characters) so every entered digit works on the lock keypad. */
-private fun pinInputTransformation(onChanged: () -> Unit): InputTransformation =
-    InputTransformation.maxLengthTrim(AppLock.MAX_PIN_LENGTH)
-        .then {
-            if (!asCharSequence().all(AppLock::isAsciiDigit)) revertAllChanges()
-        }
-        .thenInput(onChanged)
+/** Caps password length without stripping whitespace or non-digit characters. */
+private fun passwordInputTransformation(onChanged: () -> Unit): InputTransformation =
+    InputTransformation {
+        if (length > AppLock.MAX_PASSWORD_LENGTH) revertAllChanges()
+    }.thenInput(onChanged)
 
 /** `then` on an InputTransformation without importing the compose helper at every call site. */
 private fun InputTransformation.thenInput(block: () -> Unit): InputTransformation = then { block() }
 
 /**
- * Confirms a change that alters lock protection (turning the lock on/off, removing the PIN).
- * A Starwish PIN must be typed again, so an unlocked phone left on a table cannot be used to
- * quietly change the protection.
+ * Confirms turning off the lock (which also removes the stored password), requiring the active
+ * password so an unlocked phone cannot be used to strip protection quietly.
  */
 @Composable
 private fun AppLockConfirmDialog(
@@ -717,6 +688,7 @@ private fun AppLockConfirmDialog(
     onConfirm: () -> Boolean,
 ) {
     val pin = remember { TextFieldState("") }
+    var visible by remember { mutableStateOf(false) }
     var error by remember { mutableStateOf("") }
     var checking by remember { mutableStateOf(false) }
     var activeJob by remember { mutableStateOf<Job?>(null) }
@@ -729,8 +701,9 @@ private fun AppLockConfirmDialog(
             checking = false
             return@LaunchedEffect
         }
-        // Start every open empty: a cancelled attempt must not carry its digits into the next one.
+        // Start every open empty: a cancelled attempt must not carry its text into the next one.
         pin.setTextAndPlaceCursorAtEnd("")
+        visible = false
         error = ""
         checking = false
         if (!requirePin) return@LaunchedEffect
@@ -745,8 +718,8 @@ private fun AppLockConfirmDialog(
             return
         }
         val value = pin.text.toString()
-        if (AppLock.normalizePin(value) == null) {
-            error = tr("app_lock.pin_invalid", AppLock.MIN_PIN_LENGTH, AppLock.MAX_PIN_LENGTH)
+        if (AppLock.normalizePassword(value) == null) {
+            error = tr("app_lock.password_too_short", AppLock.MIN_PASSWORD_LENGTH)
             return
         }
         checking = true
@@ -757,7 +730,7 @@ private fun AppLockConfirmDialog(
                 if (ok) {
                     if (!onConfirm()) error = tr("app_lock.save_failed")
                 } else {
-                    error = tr("app_lock.pin_current_wrong")
+                    error = tr("app_lock.password_current_wrong")
                     pin.setTextAndPlaceCursorAtEnd("")
                 }
             } finally {
@@ -797,15 +770,18 @@ private fun AppLockConfirmDialog(
             GlassTextField(
                 state = pin,
                 modifier = Modifier.focusRequester(pinFocus),
-                inputTransformation = pinInputTransformation { error = "" },
-                label = tr("app_lock.pin_current"),
+                inputTransformation = passwordInputTransformation { error = "" },
+                label = tr("app_lock.password_current"),
                 lineLimits = TextFieldLineLimits.SingleLine,
                 keyboardOptions = KeyboardOptions(
-                    keyboardType = KeyboardType.NumberPassword,
+                    keyboardType = KeyboardType.Password,
                     imeAction = ImeAction.Done,
                 ),
                 onKeyboardAction = { confirm() },
-                outputTransformation = PinMask,
+                outputTransformation = if (visible) null else PinMask,
+                trailingIcon = {
+                    PasswordVisibilityButton(visible = visible) { visible = !visible }
+                },
                 colors = dialogFieldColors(error.isNotEmpty()),
             )
             FieldError(error)
@@ -818,53 +794,43 @@ private fun AppLockConfirmDialog(
  * recomposed from scratch after unlocking; the opaque surface plus the activity's FLAG_SECURE keep
  * the balances out of view and out of the recents thumbnail.
  *
- * PIN is the only credential. Biometrics is an optional shortcut with its own timeout, and a
- * forgotten PIN can be reset after verifying the device's own lock screen.
+ * Password is the only credential; biometrics is an optional shortcut with its own timeout.
  */
 @Composable
 internal fun AppLockGate(
     settings: AppLockSettings,
-    deviceSecure: Boolean,
     onVerifyPin: (String) -> Boolean,
     pinRetryAfterMillis: () -> Long,
     pinFailedAttempts: () -> Int,
     biometricAllowed: () -> Boolean,
     onUnlocked: (usedBiometric: Boolean) -> Unit,
-    onResetPin: suspend (String) -> Boolean,
     onExit: () -> Unit,
     /** False while the gate is fading out after a successful unlock. */
     interactive: Boolean = true,
 ) {
     val context = LocalContext.current
-    var entered by remember { mutableStateOf("") }
+    val scope = rememberCoroutineScope()
+    val passwordState = remember { TextFieldState("") }
+    var passwordVisible by remember { mutableStateOf(false) }
+    var verifying by remember { mutableStateOf(false) }
+    var unlockError by remember { mutableStateOf("") }
     var shakeTick by remember { mutableStateOf(0) }
     val shake = remember { Animatable(0f) }
     val haptics = LocalHapticFeedback.current
-    val pinLength = settings.pinLength.takeIf { it in AppLock.MIN_PIN_LENGTH..AppLock.MAX_PIN_LENGTH }
-        ?: AppLock.NEW_PIN_LENGTH
+    val passwordFocus = remember { FocusRequester() }
     var retryAfter by remember { mutableStateOf(pinRetryAfterMillis()) }
     var failedAttempts by remember { mutableStateOf(pinFailedAttempts()) }
     var biometricBusy by remember { mutableStateOf(false) }
     var biometricReady by remember { mutableStateOf(false) }
     var biometricMessage by remember { mutableStateOf("") }
-    var forgotError by remember { mutableStateOf("") }
-    var resetPinVisible by remember { mutableStateOf(false) }
     val interactiveNow by rememberUpdatedState(interactive)
     val unlockNow by rememberUpdatedState(onUnlocked)
-
-    val resetLauncher = rememberLauncherForActivityResult(
-        ActivityResultContracts.StartActivityForResult(),
-    ) { result ->
-        if (result.resultCode == Activity.RESULT_OK) {
-            resetPinVisible = true
-        }
-    }
 
     fun startBiometric() {
         if (!interactiveNow || biometricBusy) return
         biometricMessage = ""
         if (!biometricAllowed()) {
-            biometricMessage = tr("app_lock.biometric_pin_required")
+            biometricMessage = tr("app_lock.biometric_password_required")
             return
         }
         val activity = context as? Activity ?: return
@@ -872,7 +838,7 @@ internal fun AppLockGate(
         val started = Biometrics.authenticate(
             activity = activity,
             title = tr("app_lock.biometric_prompt_title"),
-            negativeText = tr("app_lock.use_pin"),
+            negativeText = tr("app_lock.use_password"),
         ) { success ->
             biometricBusy = false
             if (!interactiveNow) return@authenticate
@@ -886,7 +852,7 @@ internal fun AppLockGate(
         }
         if (!started) {
             biometricBusy = false
-            biometricMessage = tr("app_lock.biometric_failed")
+            biometricMessage = tr("app_lock.biometric_password_failed")
         }
     }
 
@@ -900,25 +866,16 @@ internal fun AppLockGate(
         }
     }
 
-    fun requestPinReset() {
-        forgotError = ""
-        if (!deviceSecure) {
-            forgotError = tr("app_lock.forgot_no_device_lock")
-            return
+    LaunchedEffect(interactive) {
+        if (!interactive) {
+            verifying = false
+            return@LaunchedEffect
         }
-        val keyguard = context.getSystemService(KeyguardManager::class.java)
-        val intent = runCatching {
-            keyguard?.createConfirmDeviceCredentialIntent(
-                tr("app_lock.forgot_pin_title"),
-                tr("app_lock.forgot_pin_summary"),
-            )
-        }.getOrNull()
-        if (intent == null) {
-            forgotError = tr("app_lock.forgot_no_device_lock")
-            return
+        // Only focus the password field automatically when biometrics isn't prompting over it.
+        if (retryAfter <= 0L && !(settings.biometricEnabled && settings.autoUnlockBiometric && biometricAllowed())) {
+            withFrameNanos { }
+            if (interactiveNow) passwordFocus.requestFocus()
         }
-        runCatching { resetLauncher.launch(intent) }
-            .onFailure { forgotError = tr("app_lock.forgot_no_device_lock") }
     }
 
     // Tick the cooldown down once a second; the deadline itself lives in the store so a
@@ -951,21 +908,32 @@ internal fun AppLockGate(
         )
     }
 
-    // Check once the dots reach the stored length; a valid PIN never leaves the field half-typed.
-    LaunchedEffect(entered, interactive, retryAfter) {
-        if (!interactive || retryAfter > 0L || entered.length != pinLength) {
-            return@LaunchedEffect
-        }
-        val ok = withContext(Dispatchers.Default) { onVerifyPin(entered) }
-        if (ok) {
-            entered = ""
-            unlockNow(false)
-        } else {
-            haptics.performHapticFeedback(HapticFeedbackType.LongPress)
-            shakeTick++
-            entered = ""
-            retryAfter = pinRetryAfterMillis()
-            failedAttempts = pinFailedAttempts()
+    fun submitPassword() {
+        if (!interactiveNow || verifying || retryAfter > 0L) return
+        val candidate = passwordState.text.toString()
+        if (candidate.isEmpty()) return
+        verifying = true
+        unlockError = ""
+        scope.launch {
+            try {
+                val ok = withContext(Dispatchers.Default) { onVerifyPin(candidate) }
+                if (!interactiveNow) return@launch
+                if (ok) {
+                    passwordState.setTextAndPlaceCursorAtEnd("")
+                    passwordVisible = false
+                    unlockError = ""
+                    unlockNow(false)
+                } else {
+                    haptics.performHapticFeedback(HapticFeedbackType.LongPress)
+                    shakeTick++
+                    passwordState.setTextAndPlaceCursorAtEnd("")
+                    retryAfter = pinRetryAfterMillis()
+                    failedAttempts = pinFailedAttempts()
+                    unlockError = if (retryAfter > 0L) "" else tr("app_lock.password_wrong")
+                }
+            } finally {
+                verifying = false
+            }
         }
     }
 
@@ -974,204 +942,148 @@ internal fun AppLockGate(
             .fillMaxSize()
             .background(MiuixTheme.colorScheme.surface)
             .systemBarsPadding()
-            .padding(horizontal = 24.dp, vertical = 32.dp),
-        contentAlignment = Alignment.Center,
+            .imePadding(),
     ) {
         Column(
-            modifier = Modifier.widthIn(max = 340.dp).fillMaxWidth(),
+            modifier = Modifier
+                .fillMaxSize()
+                .verticalScroll(rememberScrollState())
+                .padding(horizontal = 24.dp, vertical = 32.dp),
+            verticalArrangement = Arrangement.Center,
             horizontalAlignment = Alignment.CenterHorizontally,
-            verticalArrangement = Arrangement.spacedBy(22.dp),
         ) {
-            Box(
-                modifier = Modifier
-                    .size(76.dp)
-                    .squircleSurface(color = statusChipBackground(), cornerRadius = 26.dp),
-                contentAlignment = Alignment.Center,
-            ) {
-                Symbol("star", statusChipContent(), Modifier.size(40.dp))
-            }
             Column(
+                modifier = Modifier.widthIn(max = 360.dp).fillMaxWidth(),
                 horizontalAlignment = Alignment.CenterHorizontally,
-                verticalArrangement = Arrangement.spacedBy(6.dp),
+                verticalArrangement = Arrangement.spacedBy(20.dp),
             ) {
-                Text(
-                    text = tr("app_lock.locked_title"),
-                    style = MiuixTheme.textStyles.title2,
-                    fontWeight = FontWeight.Bold,
-                )
-                Text(
-                    text = tr("app_lock.locked_summary"),
-                    style = MiuixTheme.textStyles.footnote1,
-                    color = MiuixTheme.colorScheme.onSurfaceVariantSummary,
-                )
-            }
-
-            Column(
-                modifier = Modifier.fillMaxWidth(),
-                horizontalAlignment = Alignment.CenterHorizontally,
-                verticalArrangement = Arrangement.spacedBy(22.dp),
-            ) {
-                val progressLabel = tr("app_lock.pin_progress", entered.length, pinLength)
-                Row(
+                Box(
                     modifier = Modifier
-                        .offset(x = shake.value.dp)
-                        .semantics { contentDescription = progressLabel },
-                    horizontalArrangement = Arrangement.spacedBy(14.dp),
+                        .size(76.dp)
+                        .squircleSurface(color = statusChipBackground(), cornerRadius = 26.dp),
+                    contentAlignment = Alignment.Center,
                 ) {
-                    repeat(pinLength) { index ->
-                        val dotColor by animateColorAsState(
-                            targetValue = if (index < entered.length) MiuixTheme.colorScheme.primary
-                            else MiuixTheme.colorScheme.onSurfaceVariantSummary.copy(alpha = 0.28f),
-                            animationSpec = tween(260),
-                            label = "pin-dot",
-                        )
-                        Box(
-                            modifier = Modifier
-                                .size(13.dp)
-                                .clip(CircleShape)
-                                .background(dotColor),
-                        )
-                    }
+                    Symbol("star", statusChipContent(), Modifier.size(40.dp))
                 }
-                Column(verticalArrangement = Arrangement.spacedBy(10.dp)) {
-                    listOf(
-                        listOf("1", "2", "3"),
-                        listOf("4", "5", "6"),
-                        listOf("7", "8", "9"),
-                        listOf("", "0", "⌫"),
-                    ).forEach { row ->
-                        Row(
-                            modifier = Modifier.fillMaxWidth(),
-                            horizontalArrangement = Arrangement.spacedBy(10.dp),
-                        ) {
-                            row.forEach { key ->
-                                when {
-                                    key.isEmpty() -> Box(Modifier.weight(1f))
-                                    key == "⌫" -> PinKey(key, Modifier.weight(1f), tr("app_lock.pin_backspace")) {
-                                        if (interactive && retryAfter <= 0L && entered.isNotEmpty()) entered = entered.dropLast(1)
-                                    }
-                                    else -> PinKey(key, Modifier.weight(1f)) {
-                                        if (interactive && retryAfter <= 0L && entered.length < pinLength) entered += key
-                                    }
-                                }
-                            }
-                        }
-                    }
-                }
-                AnimatedVisibility(
-                    visible = AppLock.warnsAttemptsLeft(failedAttempts, retryAfter),
-                    enter = fadeIn() + expandVertically(expandFrom = Alignment.Top),
-                    exit = fadeOut() + shrinkVertically(shrinkTowards = Alignment.Top),
+                Column(
+                    horizontalAlignment = Alignment.CenterHorizontally,
+                    verticalArrangement = Arrangement.spacedBy(6.dp),
                 ) {
                     Text(
-                        text = tr(
-                            "app_lock.pin_attempts_left",
-                            AppLock.remainingFreeAttempts(failedAttempts),
-                        ),
+                        text = tr("app_lock.locked_title"),
+                        style = MiuixTheme.textStyles.title2,
+                        fontWeight = FontWeight.Bold,
+                    )
+                    Text(
+                        text = tr("app_lock.password_locked_summary"),
                         style = MiuixTheme.textStyles.footnote1,
                         color = MiuixTheme.colorScheme.onSurfaceVariantSummary,
                     )
                 }
-                AnimatedVisibility(
-                    visible = retryAfter > 0L,
-                    enter = fadeIn() + expandVertically(expandFrom = Alignment.Top),
-                    exit = fadeOut() + shrinkVertically(shrinkTowards = Alignment.Top),
-                ) {
-                    Text(
-                        text = tr("app_lock.pin_cooldown", (retryAfter + 999L) / 1000L),
-                        style = MiuixTheme.textStyles.footnote1,
-                        color = MiuixTheme.colorScheme.error,
-                    )
-                }
 
-                if (biometricReady) {
-                    Button(
-                        onClick = { if (interactive) onUnlocked(true) },
-                        modifier = Modifier.fillMaxWidth(),
-                        colors = primaryButtonColors(),
-                    ) {
-                        Text(tr("app_lock.biometric_confirm_button"))
-                    }
-                } else if (settings.biometricEnabled) {
-                    val allowed = biometricAllowed()
-                    if (!allowed) {
+                Column(
+                    modifier = Modifier.fillMaxWidth(),
+                    horizontalAlignment = Alignment.CenterHorizontally,
+                    verticalArrangement = Arrangement.spacedBy(12.dp),
+                ) {
+                    GlassTextField(
+                        state = passwordState,
+                        modifier = Modifier
+                            .fillMaxWidth()
+                            .offset(x = shake.value.dp)
+                            .focusRequester(passwordFocus),
+                        enabled = interactive && !verifying && retryAfter <= 0L,
+                        inputTransformation = passwordInputTransformation { unlockError = "" },
+                        label = tr("app_lock.password_label"),
+                        lineLimits = TextFieldLineLimits.SingleLine,
+                        keyboardOptions = KeyboardOptions(
+                            keyboardType = KeyboardType.Password,
+                            imeAction = ImeAction.Done,
+                        ),
+                        onKeyboardAction = { submitPassword() },
+                        outputTransformation = if (passwordVisible) null else PinMask,
+                        trailingIcon = {
+                            PasswordVisibilityButton(
+                                visible = passwordVisible,
+                                enabled = interactive && !verifying,
+                            ) { passwordVisible = !passwordVisible }
+                        },
+                        colors = dialogFieldColors(unlockError.isNotEmpty() || retryAfter > 0L),
+                    )
+                    if (unlockError.isNotEmpty() && retryAfter <= 0L) {
                         Text(
-                            text = tr("app_lock.biometric_pin_required"),
+                            text = unlockError,
+                            style = MiuixTheme.textStyles.footnote1,
+                            color = MiuixTheme.colorScheme.error,
+                        )
+                    }
+                    AnimatedVisibility(
+                        visible = AppLock.warnsAttemptsLeft(failedAttempts, retryAfter),
+                        enter = fadeIn() + expandVertically(expandFrom = Alignment.Top),
+                        exit = fadeOut() + shrinkVertically(shrinkTowards = Alignment.Top),
+                    ) {
+                        Text(
+                            text = tr(
+                                "app_lock.pin_attempts_left",
+                                AppLock.remainingFreeAttempts(failedAttempts),
+                            ),
                             style = MiuixTheme.textStyles.footnote1,
                             color = MiuixTheme.colorScheme.onSurfaceVariantSummary,
                         )
                     }
-                    TextButton(
-                        text = tr("app_lock.biometric_unlock_button"),
-                        onClick = { if (interactive) startBiometric() },
-                        enabled = interactive && !biometricBusy && allowed,
+                    AnimatedVisibility(
+                        visible = retryAfter > 0L,
+                        enter = fadeIn() + expandVertically(expandFrom = Alignment.Top),
+                        exit = fadeOut() + shrinkVertically(shrinkTowards = Alignment.Top),
+                    ) {
+                        Text(
+                            text = tr("app_lock.pin_cooldown", (retryAfter + 999L) / 1000L),
+                            style = MiuixTheme.textStyles.footnote1,
+                            color = MiuixTheme.colorScheme.error,
+                        )
+                    }
+
+                    Button(
+                        onClick = ::submitPassword,
+                        enabled = interactive && !verifying && retryAfter <= 0L && passwordState.text.isNotEmpty(),
                         modifier = Modifier.fillMaxWidth(),
-                    )
-                }
-                if (biometricMessage.isNotEmpty()) {
-                    Text(
-                        text = biometricMessage,
-                        style = MiuixTheme.textStyles.footnote1,
-                        color = MiuixTheme.colorScheme.error,
-                    )
-                }
-                TextButton(
-                    text = tr("app_lock.forgot_pin"),
-                    onClick = { if (interactive) requestPinReset() },
-                    modifier = Modifier.fillMaxWidth(),
-                )
-                if (forgotError.isNotEmpty()) {
-                    Text(
-                        text = forgotError,
-                        style = MiuixTheme.textStyles.footnote1,
-                        color = MiuixTheme.colorScheme.error,
-                    )
-                }
-            }
-        }
-    }
+                        colors = primaryButtonColors(),
+                    ) {
+                        Text(tr("app_lock.unlock_device"), style = MiuixTheme.textStyles.button)
+                    }
 
-    DialogHost(resetPinVisible) { finished ->
-        AppPinDialog(
-            show = resetPinVisible,
-            requireCurrent = false,
-            onDismiss = { resetPinVisible = false },
-            onDismissFinished = finished,
-            onVerifyCurrent = { true },
-            onSave = { pin ->
-                onResetPin(pin).also { if (it) resetPinVisible = false }
-            },
-        )
-    }
-}
-
-@Composable
-private fun RowScope.PinKey(
-    label: String,
-    modifier: Modifier,
-    description: String? = null,
-    onClick: () -> Unit,
-) {
-    Card(
-        onClick = onClick,
-        modifier = modifier.semantics { if (description != null) contentDescription = description },
-        cornerRadius = 18.dp,
-        insideMargin = androidx.compose.foundation.layout.PaddingValues(vertical = 16.dp),
-    ) {
-        Box(Modifier.fillMaxWidth(), contentAlignment = Alignment.Center) {
-            if (label == "⌫") {
-                Text(
-                    text = label,
-                    style = MiuixTheme.textStyles.title3,
-                    color = MiuixTheme.colorScheme.onSurfaceContainer,
-                )
-            } else {
-                Text(
-                    text = label,
-                    style = MiuixTheme.textStyles.title3,
-                    fontWeight = FontWeight.Medium,
-                    color = MiuixTheme.colorScheme.onSurfaceContainer,
-                )
+                    if (biometricReady) {
+                        Button(
+                            onClick = { if (interactive) onUnlocked(true) },
+                            modifier = Modifier.fillMaxWidth(),
+                            colors = primaryButtonColors(),
+                        ) {
+                            Text(tr("app_lock.biometric_confirm_button"), style = MiuixTheme.textStyles.button)
+                        }
+                    } else if (settings.biometricEnabled) {
+                        val allowed = biometricAllowed()
+                        if (!allowed) {
+                            Text(
+                                text = tr("app_lock.biometric_password_required"),
+                                style = MiuixTheme.textStyles.footnote1,
+                                color = MiuixTheme.colorScheme.onSurfaceVariantSummary,
+                            )
+                        }
+                        TextButton(
+                            text = tr("app_lock.biometric_unlock_button"),
+                            onClick = { if (interactive) startBiometric() },
+                            enabled = interactive && !biometricBusy && allowed,
+                            modifier = Modifier.fillMaxWidth(),
+                        )
+                    }
+                    if (biometricMessage.isNotEmpty()) {
+                        Text(
+                            text = biometricMessage,
+                            style = MiuixTheme.textStyles.footnote1,
+                            color = MiuixTheme.colorScheme.error,
+                        )
+                    }
+                }
             }
         }
     }

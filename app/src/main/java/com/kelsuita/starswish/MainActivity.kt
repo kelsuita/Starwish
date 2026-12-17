@@ -2,7 +2,6 @@ package com.kelsuita.starswish
 
 import com.kelsuita.starswish.data.withMonet
 import android.annotation.SuppressLint
-import android.app.KeyguardManager
 import android.content.BroadcastReceiver
 import android.content.ComponentName
 import android.content.Context
@@ -95,7 +94,6 @@ class MainActivity : ComponentActivity() {
     // every resume so enabling or changing it needs no restart.
     private var appLocked by mutableStateOf(false)
     private var lockSettings by mutableStateOf(AppLockSettings())
-    private var deviceSecure by mutableStateOf(false)
     // When the app was last paused, so an auto-lock threshold can be applied on return.
     private var pausedAt = 0L
     // Locking the moment the display goes off must not wait for the auto-lock delay. The store is
@@ -159,23 +157,25 @@ class MainActivity : ComponentActivity() {
     }
     /** Re-reads the lock options and applies the auto-lock threshold for the time spent away. */
     private fun refreshAppLock(initial: Boolean = false) {
-        val keyguard = getSystemService(KeyguardManager::class.java)
-        deviceSecure = keyguard?.isDeviceSecure == true
         val store = SavingsStore(this)
         val settings = store.appLockSettings()
         lockSettings = settings
         when {
             !settings.enabled -> {
-                if (appLocked) store.clearAppLockPersistedUnlock()
+                if (settings.hasPin || settings.biometricEnabled) {
+                    store.clearAppLockPin()
+                    lockSettings = store.appLockSettings()
+                } else if (appLocked) {
+                    store.clearAppLockPersistedUnlock()
+                }
                 appLocked = false
             }
             !AppLock.usable(settings) -> {
-                // A PIN is the only way in; an enabled lock without one could never be passed.
-                store.setAppLockEnabled(false)
-                store.clearAppLockPersistedUnlock()
-                lockSettings = settings.copy(enabled = false)
+                // A password is the only way in; an enabled lock without one could never be passed.
+                store.clearAppLockPin()
+                lockSettings = store.appLockSettings()
                 appLocked = false
-                pendingNotice = tr("app_lock.disabled_no_pin")
+                pendingNotice = tr("app_lock.disabled_no_password")
             }
             initial -> {
                 // A cold start only stays unlocked when the user opted into persisting the
@@ -408,7 +408,6 @@ class MainActivity : ComponentActivity() {
                     ) {
                         AppLockGate(
                             settings = captureSettings,
-                            deviceSecure = deviceSecure,
                             interactive = appLocked,
                             onVerifyPin = { pin -> store.verifyAppLockPin(pin) },
                             pinRetryAfterMillis = { store.appLockPinRetryAfterMillis() },
@@ -422,33 +421,12 @@ class MainActivity : ComponentActivity() {
                                     )
                             },
                             onUnlocked = { _ ->
-                                // PIN verification already stamped app_lock_pin_last_at in
+                                // Password verification already stamped app_lock_pin_last_at in
                                 // verifyAppLockPin; biometric unlocks must not push that anchor forward.
                                 store.markAppLockUnlocked(currentBootCount())
                                 appLocked = false
                                 pausedAt = 0L
                                 revision++
-                            },
-                            onResetPin = { pin ->
-                                val bootCount = currentBootCount()
-                                val saved = withContext(Dispatchers.Default) {
-                                    val digest = store.computeAppLockPinDigest(pin)
-                                    withContext(Dispatchers.IO) {
-                                        store.saveAppLockPinDigest(
-                                            digest = digest,
-                                            length = pin.length,
-                                            enableLock = true,
-                                            bootCount = bootCount,
-                                        )
-                                    }
-                                }
-                                if (saved) {
-                                    lockSettings = store.appLockSettings()
-                                    appLocked = false
-                                    pausedAt = 0L
-                                    revision++
-                                }
-                                saved
                             },
                             onExit = { finish() },
                         )

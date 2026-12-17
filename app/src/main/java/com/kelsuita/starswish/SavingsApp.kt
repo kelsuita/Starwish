@@ -543,7 +543,7 @@ internal fun SavingsApp(
     val appLockEntrySummary = if (!appLockSettings.enabled) null else {
         tr(
             "app_lock.entry_summary",
-            tr("app_lock.method_pin"),
+            tr("app_lock.method_password"),
             autoLockShortLabel(appLockSettings.autoLockSeconds),
         )
     }
@@ -2138,9 +2138,6 @@ internal fun SavingsApp(
                             }
                             if (saved) refresh()
                             saved
-                        },
-                        onClearPin = {
-                            mutate { check(store.clearAppLockPin()) { tr("app_lock.save_failed") } }
                         },
                         onCheckPin = { pin -> store.checkAppLockPin(pin) },
                         onLockNow = onLockNow,

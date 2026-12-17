@@ -51,12 +51,16 @@ data class AppLockSettings(
  * brute-force of a four-digit PIN expensive without a noticeable unlock delay.
  */
 object AppLock {
-    /** Digits an existing PIN may have; older builds allowed four and five as well. */
+    /** Digits an existing legacy PIN may have; kept for validating legacy stored entries. */
     const val MIN_PIN_LENGTH = 4
     const val MAX_PIN_LENGTH = 6
 
-    /** Length a newly chosen PIN must have: six digits. */
+    /** Length a legacy numeric PIN used; new passwords use [MIN_PASSWORD_LENGTH]..[MAX_PASSWORD_LENGTH]. */
     const val NEW_PIN_LENGTH = 6
+
+    /** Keyguard-style password length bounds: any 4..128 characters (letters, digits, symbols). */
+    const val MIN_PASSWORD_LENGTH = 4
+    const val MAX_PASSWORD_LENGTH = 128
 
     const val AUTO_LOCK_NEVER = -1
     const val DEFAULT_AUTO_LOCK_SECONDS = 60
@@ -176,9 +180,9 @@ object AppLock {
     fun normalizePin(pin: String): String? =
         pin.takeIf { it.length in MIN_PIN_LENGTH..MAX_PIN_LENGTH && it.all(::isAsciiDigit) }
 
-    /** Returns the digits of a PIN being set; a new PIN must be exactly [NEW_PIN_LENGTH] ASCII digits. */
-    fun normalizeNewPin(pin: String): String? =
-        pin.takeIf { it.length == NEW_PIN_LENGTH && it.all(::isAsciiDigit) }
+    /** Returns [password] when its length is within [MIN_PASSWORD_LENGTH]..[MAX_PASSWORD_LENGTH], preserving whitespace and Unicode characters. */
+    fun normalizePassword(password: String): String? =
+        password.takeIf { it.length in MIN_PASSWORD_LENGTH..MAX_PASSWORD_LENGTH }
 
     /**
      * `v1$iterations$salt$hash`, or `v2$iterations$salt$pepperedHash` when a device-bound
