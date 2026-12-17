@@ -1,13 +1,15 @@
 package com.kelsuita.starswish
 
-import androidx.compose.foundation.layout.Arrangement
-import androidx.compose.foundation.layout.Column
+import androidx.compose.animation.AnimatedVisibility
+import androidx.compose.animation.expandVertically
+import androidx.compose.animation.fadeIn
+import androidx.compose.animation.fadeOut
+import androidx.compose.animation.shrinkVertically
 import androidx.compose.foundation.layout.ColumnScope
-import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.runtime.Composable
+import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
-import androidx.compose.ui.unit.dp
 import com.kelsuita.starswish.data.tr
 import com.kelsuita.starswish.ui.AppCardRadius
 import com.kelsuita.starswish.ui.CardSection
@@ -47,7 +49,11 @@ internal fun ColumnScope.BackupSyncPage(
                 backdrop = modalBackdrop,
                 modifier = Modifier.fillMaxWidth(),
             )
-            if (webDavMode) {
+            AnimatedVisibility(
+                visible = webDavMode,
+                enter = fadeIn() + expandVertically(expandFrom = Alignment.Top),
+                exit = fadeOut() + shrinkVertically(shrinkTowards = Alignment.Top),
+            ) {
                 ArrowPreference(
                     title = tr("settings.webdav_read_config"),
                     summary = tr("settings.webdav_read_config_summary"),
