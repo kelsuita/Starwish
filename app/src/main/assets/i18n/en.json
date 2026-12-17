@@ -907,5 +907,8 @@
   "backup.sync_different": "Cloud backup differs from local data",
   "backup.sync_unknown": "Cloud backup timestamp unavailable",
   "backup.cloud_modified": "Cloud backup time: %s",
-  "theme.custom_seed_only": "Derive the Miuix palette from a chosen key color (wallpaper extraction requires Android 12+)"
+  "theme.custom_seed_only": "Derive the Miuix palette from a chosen key color (wallpaper extraction requires Android 12+)",
+  "theme.font_select": "Choose custom font",
+  "theme.font_scope": "Custom font scope",
+  "theme.font_scope_unavailable": "Pick a custom font or Dream Han Serif Full VF to adjust"
 }

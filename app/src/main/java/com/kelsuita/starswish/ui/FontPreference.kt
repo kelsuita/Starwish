@@ -71,7 +71,6 @@ import top.yukonga.miuix.kmp.basic.ButtonDefaults
 import top.yukonga.miuix.kmp.basic.Card
 import top.yukonga.miuix.kmp.basic.CardDefaults
 import top.yukonga.miuix.kmp.basic.DropdownArrowEndAction
-import top.yukonga.miuix.kmp.basic.HorizontalDivider
 import top.yukonga.miuix.kmp.basic.Icon
 import top.yukonga.miuix.kmp.basic.LinearProgressIndicator
 import top.yukonga.miuix.kmp.basic.SliderDefaults
@@ -83,6 +82,8 @@ import top.yukonga.miuix.kmp.glass.GlassDropdownPopup
 import top.yukonga.miuix.kmp.glass.GlassPopupDefaults
 import top.yukonga.miuix.kmp.glass.GlassPopupItem
 import top.yukonga.miuix.kmp.glass.GlassDialogButtonRole
+import top.yukonga.miuix.kmp.glass.glassPopupAnchorValue
+import top.yukonga.miuix.kmp.glass.rememberGlassPopupAnchor
 import top.yukonga.miuix.kmp.icon.MiuixIcons
 import top.yukonga.miuix.kmp.icon.symbol.Ok
 import top.yukonga.miuix.kmp.preference.SliderPreference
@@ -154,6 +155,7 @@ internal fun FontPreference(
     val backdrop = LocalModalBackdrop.current
     var expanded by remember { mutableStateOf(false) }
     val mounted = remember { mutableStateOf(false) }
+    val anchor = rememberGlassPopupAnchor()
     // The popup places itself from the row's window bounds.
     var rowBounds by remember { mutableStateOf(Rect.Zero) }
     // Frozen when the popup opens: selection changes re-lay the page out, and following the row
@@ -286,16 +288,11 @@ internal fun FontPreference(
         haptic.performHapticFeedback(HapticFeedbackType.Confirm)
         when (index) {
             AppFonts.DOWNLOADED_SERIF -> {
-                // Keep the menu open: the scope groups only appear once a real font is picked, and
-                // they have to be choosable from the same menu. The one exception is the data-cost
-                // confirmation below: the menu lives in its own window, which would sit above the
-                // dialog and hide its buttons, so the menu steps aside for it.
                 when {
-                    AppFonts.serifDownloaded(context) ->
+                    AppFonts.serifDownloaded(context) || downloading -> {
+                        expanded = false
                         onUpdateAppearance { copy(fontChoice = AppFonts.DOWNLOADED_SERIF) }
-                    // A run already in flight owns the download; picking the option should not
-                    // interrupt it with a second confirmation.
-                    downloading -> onUpdateAppearance { copy(fontChoice = AppFonts.DOWNLOADED_SERIF) }
+                    }
                     else -> {
                         // The serif VF is ~60 MB; say what the pick costs before using data.
                         expanded = false
@@ -304,13 +301,19 @@ internal fun FontPreference(
                     }
                 }
             }
-            AppFonts.CUSTOM -> picker.launch(
-                // Document providers disagree about font MIME types (many report .otf as
-                // application/octet-stream, others only list */*), so filter nothing here and let
-                // the import validate the bytes instead.
-                arrayOf("*/*"),
-            )
-            else -> onUpdateAppearance { copy(fontChoice = AppFonts.FOLLOW_SYSTEM) }
+            AppFonts.CUSTOM -> {
+                expanded = false
+                picker.launch(
+                    // Document providers disagree about font MIME types (many report .otf as
+                    // application/octet-stream, others only list */*), so filter nothing here and let
+                    // the import validate the bytes instead.
+                    arrayOf("*/*"),
+                )
+            }
+            else -> {
+                expanded = false
+                onUpdateAppearance { copy(fontChoice = AppFonts.FOLLOW_SYSTEM) }
+            }
         }
     }
 
@@ -356,14 +359,7 @@ internal fun FontPreference(
 
     val actionColor = MiuixTheme.colorScheme.onSurfaceVariantActions
     BasicComponent(
-        title = tr("theme.font"),
-        summary = when {
-            choice == AppFonts.FOLLOW_SYSTEM -> null
-            fontScope == AppFonts.SCOPE_QUOTE -> tr("theme.font_scope_quote")
-            fontScope == AppFonts.SCOPE_BANNER -> tr("theme.font_scope_banner")
-            fontScope == AppFonts.SCOPE_BANNER_AND_QUOTE -> tr("theme.font_scope_quote_banner")
-            else -> tr("theme.font_scope_all")
-        },
+        title = tr("theme.font_select"),
         modifier = Modifier.fillMaxWidth(),
         holdDownState = mounted.value,
         onClick = {
@@ -379,7 +375,9 @@ internal fun FontPreference(
         role = Role.DropdownList,
         endActions = {
             Row(
-                modifier = Modifier.onGloballyPositioned { rowBounds = it.boundsInWindow() },
+                modifier = Modifier
+                    .glassPopupAnchorValue(anchor)
+                    .onGloballyPositioned { rowBounds = it.boundsInWindow() },
                 horizontalArrangement = Arrangement.spacedBy(8.dp),
                 verticalAlignment = Alignment.CenterVertically,
             ) {
@@ -392,6 +390,41 @@ internal fun FontPreference(
                 DropdownArrowEndAction(actionColor = actionColor)
             }
         },
+    )
+    val scopeEnabled = choice != AppFonts.FOLLOW_SYSTEM
+    val scopeValue = when (fontScope) {
+        AppFonts.SCOPE_QUOTE -> tr("theme.font_scope_quote")
+        AppFonts.SCOPE_BANNER -> tr("theme.font_scope_banner")
+        AppFonts.SCOPE_BANNER_AND_QUOTE -> tr("theme.font_scope_quote_banner")
+        else -> tr("theme.font_scope_all")
+    }
+    GroupedChoiceDropdownPreference(
+        title = tr("theme.font_scope"),
+        summary = if (scopeEnabled) null else tr("theme.font_scope_unavailable"),
+        valueText = if (scopeEnabled) scopeValue else null,
+        backdrop = backdrop,
+        enabled = scopeEnabled,
+        groups = listOf(
+            listOf(
+                GlassMenuChoice(
+                    text = tr("theme.font_scope_all"),
+                    selected = fontScope == AppFonts.SCOPE_ALL,
+                    onClick = { onUpdateAppearance { copy(fontScope = AppFonts.SCOPE_ALL) } },
+                ),
+            ),
+            listOf(
+                GlassMenuChoice(
+                    text = tr("theme.font_scope_quote"),
+                    selected = AppFonts.quoteScoped(fontScope),
+                    onClick = ::toggleQuote,
+                ),
+                GlassMenuChoice(
+                    text = tr("theme.font_scope_banner"),
+                    selected = AppFonts.bannerScoped(fontScope),
+                    onClick = ::toggleBanner,
+                ),
+            ),
+        ),
     )
     SliderPreference(
         value = weightDraft.coerceIn(sliderRange.first.toFloat(), sliderRange.last.toFloat()),
@@ -494,6 +527,7 @@ internal fun FontPreference(
                     onDismissRequest = { expanded = false },
                     anchorBounds = anchorBounds,
                     backdrop = backdrop,
+                    anchor = anchor,
                 ) {
                     // 跟随系统 must read in the system face even when 全体生效 already swapped every
                     // style over to the picked family, so it draws through the stock styles.
@@ -561,36 +595,6 @@ internal fun FontPreference(
                             text = tr("theme.font_custom"),
                             selected = choice == AppFonts.CUSTOM,
                             onClick = { select(AppFonts.CUSTOM) },
-                        )
-                    }
-                    // The scope only means something once a font is actually applied: with 跟随系统
-                    // the group would be a choice between identical system faces.
-                    if (choice != AppFonts.FOLLOW_SYSTEM) {
-                        // 全部生效 stands as its own group; the partial scopes form the third group
-                        // and can be ticked together. 一言生效 targets the quote card, which is
-                        // available in every language.
-                        HorizontalDivider(
-                            Modifier.padding(horizontal = GlassPopupDefaults.DividerPaddingHorizontal),
-                            color = MiuixTheme.colorScheme.dividerLine,
-                        )
-                        FontOption(
-                            text = tr("theme.font_scope_all"),
-                            selected = fontScope == AppFonts.SCOPE_ALL,
-                            onClick = { onUpdateAppearance { copy(fontScope = AppFonts.SCOPE_ALL) } },
-                        )
-                        HorizontalDivider(
-                            Modifier.padding(horizontal = GlassPopupDefaults.DividerPaddingHorizontal),
-                            color = MiuixTheme.colorScheme.dividerLine,
-                        )
-                        FontOption(
-                            text = tr("theme.font_scope_quote"),
-                            selected = AppFonts.quoteScoped(fontScope),
-                            onClick = { toggleQuote() },
-                        )
-                        FontOption(
-                            text = tr("theme.font_scope_banner"),
-                            selected = AppFonts.bannerScoped(fontScope),
-                            onClick = { toggleBanner() },
                         )
                     }
                 }

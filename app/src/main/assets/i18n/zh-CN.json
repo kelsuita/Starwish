@@ -907,5 +907,8 @@
   "backup.sync_different": "云盘备份与本机数据不一致",
   "backup.sync_unknown": "无法确认云盘备份时间",
   "backup.cloud_modified": "云盘备份时间：%s",
-  "theme.custom_seed_only": "按指定的关键色推导 Miuix 调色板（提取系统壁纸取色需 Android 12 及以上）"
+  "theme.custom_seed_only": "按指定的关键色推导 Miuix 调色板（提取系统壁纸取色需 Android 12 及以上）",
+  "theme.font_select": "选择自定义字体",
+  "theme.font_scope": "自定义字体生效范围",
+  "theme.font_scope_unavailable": "选择自定义字体或梦源宋体 Full VF 后可调整"
 }

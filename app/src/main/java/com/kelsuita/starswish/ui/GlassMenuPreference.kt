@@ -76,6 +76,11 @@ internal fun GlassMenuPreference(
     var rowBounds by remember { mutableStateOf(Rect.Zero) }
     var anchorBounds by remember { mutableStateOf(Rect.Zero) }
 
+    // Close any open menu when the row becomes disabled (matches official GlassDropdownPreference).
+    LaunchedEffect(enabled) {
+        if (!enabled) expanded = false
+    }
+
     // Keep the popup host composed through its exit animation, then drop it: a composed host is a
     // full-screen window, and leaving it up would swallow taps on the rest of the settings page.
     LaunchedEffect(expanded) {
@@ -93,7 +98,11 @@ internal fun GlassMenuPreference(
 
     InterceptBack(enabled = expanded) { expanded = false }
 
-    val actionColor = MiuixTheme.colorScheme.onSurfaceVariantActions
+    val actionColor = if (enabled) {
+        MiuixTheme.colorScheme.onSurfaceVariantActions
+    } else {
+        MiuixTheme.colorScheme.disabledOnSecondaryVariant
+    }
     BasicComponent(
         title = title,
         summary = summary,
