@@ -82,6 +82,7 @@ import com.kelsuita.starswish.ui.SecurityPrivacyEntryIcon
 import com.kelsuita.starswish.ui.SettingsEntryRow
 import com.kelsuita.starswish.ui.ThemeEntryIcon
 import com.kelsuita.starswish.ui.ThemeModePicker
+import com.kelsuita.starswish.ui.preferenceFlashTarget
 import com.kelsuita.starswish.ui.iconClose
 import com.kelsuita.starswish.ui.iconOk
 import com.kyant.backdrop.backdrops.layerBackdrop as liquidLayerBackdrop
@@ -288,12 +289,14 @@ internal fun ColumnScope.QuoteSettingsPage(
     Card(Modifier.fillMaxWidth(), cornerRadius = AppCardRadius) {
         SwitchPreference(
             title = tr("settings.quote_enable"),
+            modifier = Modifier.preferenceFlashTarget(tr("settings.quote_enable")),
             summary = tr("settings.quote_summary"),
             checked = quoteEnabled,
             onCheckedChange = onQuoteEnabledChange,
         )
         ArrowPreference(
             title = tr("settings.favorite_quotes"),
+            modifier = Modifier.preferenceFlashTarget(tr("settings.favorite_quotes")),
             summary = tr("settings.favorite_quotes_summary", favoriteCount),
             onClick = onOpenFavorites,
         )
@@ -308,6 +311,7 @@ internal fun ColumnScope.QuoteSettingsPage(
                 val services = quoteServices.normalized()
                 GroupedChoiceDropdownPreference(
                     title = tr("settings.quote_service"),
+                    modifier = Modifier.preferenceFlashTarget(tr("settings.quote_service")),
                     valueText = if (services.all) {
                         tr("settings.quote_services_all")
                     } else {
@@ -345,6 +349,7 @@ internal fun ColumnScope.QuoteSettingsPage(
                     val sentenceTypes = quoteSentenceTypes.normalized()
                     GroupedChoiceDropdownPreference(
                         title = tr("settings.quote_types"),
+                        modifier = Modifier.preferenceFlashTarget(tr("settings.quote_types")),
                         valueText = if (sentenceTypes.all) {
                             tr("settings.quote_types_all")
                         } else {
@@ -376,6 +381,7 @@ internal fun ColumnScope.QuoteSettingsPage(
                 ) {
                     ChoiceDropdownPreference(
                         title = tr("settings.quote_language"),
+                        modifier = Modifier.preferenceFlashTarget(tr("settings.quote_language")),
                         choices = QuoteLanguage.entries.map { language ->
                             DropdownChoice(language.nativeName)
                         },
@@ -409,6 +415,7 @@ internal fun ColumnScope.QuoteSettingsPage(
                     )
                     SwitchPreference(
                         title = tr("settings.quote_style_bold"),
+                        modifier = Modifier.preferenceFlashTarget(tr("settings.quote_style_bold")),
                         summary = tr("settings.quote_style_bold_summary"),
                         checked = quoteBold,
                         onCheckedChange = onQuoteBoldChange,
@@ -455,6 +462,7 @@ internal fun ColumnScope.QuoteSettingsPage(
                     )
                     SwitchPreference(
                         title = tr("settings.quote_style_indent"),
+                        modifier = Modifier.preferenceFlashTarget(tr("settings.quote_style_indent")),
                         summary = tr("settings.quote_style_indent_summary"),
                         checked = quoteStyle.indentFirstLine,
                         onCheckedChange = { onQuoteStyleChange(quoteStyle.copy(indentFirstLine = it)) },
@@ -470,6 +478,7 @@ internal fun ColumnScope.QuoteSettingsPage(
                     val allSignature = quoteStyle.allAttribution
                     GroupedChoiceDropdownPreference(
                         title = tr("settings.quote_signature_content"),
+                        modifier = Modifier.preferenceFlashTarget(tr("settings.quote_signature_content")),
                         summary = tr("settings.quote_signature_content_summary"),
                         valueText = when {
                             allSignature -> tr("settings.quote_signature_all")
@@ -522,6 +531,7 @@ internal fun ColumnScope.QuoteSettingsPage(
                     )
                     SwitchPreference(
                         title = tr("settings.quote_style_italic"),
+                        modifier = Modifier.preferenceFlashTarget(tr("settings.quote_style_italic")),
                         summary = tr("settings.quote_style_italic_summary"),
                         checked = quoteStyle.italicAttribution,
                         onCheckedChange = { onQuoteStyleChange(quoteStyle.copy(italicAttribution = it)) },
@@ -540,6 +550,7 @@ internal fun ColumnScope.QuoteSettingsPage(
                     val allPlacement = placement.all
                     GroupedChoiceDropdownPreference(
                         title = tr("settings.quote_placement"),
+                        modifier = Modifier.preferenceFlashTarget(tr("settings.quote_placement")),
                         valueText = if (allPlacement) {
                             tr("settings.quote_placement_all")
                         } else {
@@ -570,12 +581,14 @@ internal fun ColumnScope.QuoteSettingsPage(
                     )
                     SwitchPreference(
                         title = tr("settings.quote_refresh_on_launch"),
+                        modifier = Modifier.preferenceFlashTarget(tr("settings.quote_refresh_on_launch")),
                         summary = tr("settings.quote_refresh_on_launch_summary"),
                         checked = quoteInteraction.refreshOnLaunch,
                         onCheckedChange = { onQuoteInteractionChange(quoteInteraction.copy(refreshOnLaunch = it)) },
                     )
                     SwitchPreference(
                         title = tr("settings.quote_tap_to_refresh"),
+                        modifier = Modifier.preferenceFlashTarget(tr("settings.quote_tap_to_refresh")),
                         summary = tr("settings.quote_tap_to_refresh_summary"),
                         checked = quoteInteraction.tapToRefresh,
                         onCheckedChange = { onQuoteInteractionChange(quoteInteraction.copy(tapToRefresh = it)) },
@@ -619,6 +632,7 @@ internal fun ColumnScope.ThemeSettingsPage(
         Card(Modifier.fillMaxWidth(), cornerRadius = AppCardRadius) {
             SwitchPreference(
                 title = tr("theme.monet"),
+                modifier = Modifier.preferenceFlashTarget(tr("theme.monet")),
                 summary = if (monetAvailable) tr("theme.monet_switch_summary") else tr("theme.custom_seed_only"),
                 checked = appearance.monetEnabled,
                 onCheckedChange = { value -> onUpdateAppearance { withMonet(value, monetAvailable) } },
@@ -633,11 +647,13 @@ internal fun ColumnScope.ThemeSettingsPage(
                     GlassDropdownPreference(
                         backdrop = modalBackdrop,
                         title = tr("theme.key_color"),
+                        modifier = Modifier.preferenceFlashTarget(tr("theme.key_color")),
                         items = (if (monetAvailable) listOf(tr("theme.palette_default")) else emptyList()) + KEY_COLOR_LABELS.map { tr(it) },
                         selectedIndex = (effectiveKeyColor - if (monetAvailable) 0 else 1).coerceAtLeast(0),
                         onSelectedIndexChange = { value -> onUpdateAppearance { copy(keyColorIndex = if (monetAvailable) value else value + 1) } },
                     )
                     SwitchPreference(title = tr("theme.pure_black"), summary = tr("theme.pure_black_summary"),
+                        modifier = Modifier.preferenceFlashTarget(tr("theme.pure_black")),
                         checked = appearance.pureBlackBackground,
                         onCheckedChange = { value -> onUpdateAppearance { copy(pureBlackBackground = value) } })
                     AnimatedVisibility(
@@ -647,6 +663,7 @@ internal fun ColumnScope.ThemeSettingsPage(
                     ) {
                         Column {
                             GlassDropdownPreference(backdrop = modalBackdrop, title = tr("theme.palette_style"), summary = tr("theme.monet_summary"),
+                                modifier = Modifier.preferenceFlashTarget(tr("theme.palette_style")),
                                 items = ThemePaletteStyle.entries.map { it.name }, selectedIndex = appearance.paletteStyle,
                                 onSelectedIndexChange = { value -> onUpdateAppearance { copy(paletteStyle = value) } })
                             val currentStyle = ThemePaletteStyle.entries.getOrNull(appearance.paletteStyle)
@@ -659,6 +676,7 @@ internal fun ColumnScope.ThemeSettingsPage(
                                 else -> Triple(ThemeColorSpec.entries.map { it.name }, appearance.colorSpec, true)
                             }
                             GlassDropdownPreference(backdrop = modalBackdrop, title = tr("theme.color_spec"), summary = tr("theme.material3_palette"),
+                                modifier = Modifier.preferenceFlashTarget(tr("theme.color_spec")),
                                 enabled = colorSpecEnabled,
                                 items = colorSpecItems, selectedIndex = colorSpecIndex,
                                 onSelectedIndexChange = { value -> onUpdateAppearance { copy(colorSpec = value) } })
@@ -667,11 +685,13 @@ internal fun ColumnScope.ThemeSettingsPage(
                 }
             }
             SwitchPreference(title = tr("theme.blur"), summary = if (Build.VERSION.SDK_INT >= 33) tr("settings.blur_summary") else tr("theme.needs_android13"),
+                modifier = Modifier.preferenceFlashTarget(tr("theme.blur")),
                 enabled = Build.VERSION.SDK_INT >= 33,
                 checked = appearance.blurEnabled,
                 onCheckedChange = { value -> onUpdateAppearance { copy(blurEnabled = value) } })
             ArrowPreference(
                 title = tr("theme.font"),
+                modifier = Modifier.preferenceFlashTarget(tr("theme.font")),
                 summary = fontChoiceName(appearance.fontChoice),
                 onClick = onOpenFont,
             )
@@ -681,10 +701,12 @@ internal fun ColumnScope.ThemeSettingsPage(
         Card(Modifier.fillMaxWidth(), cornerRadius = AppCardRadius) {
             ArrowPreference(
                 title = tr("settings.navigation"),
+                modifier = Modifier.preferenceFlashTarget(tr("settings.navigation")),
                 summary = tr("settings.navigation_summary"),
                 onClick = onOpenNavigation,
             )
             SwitchPreference(title = tr("settings.predictive_back"),
+                modifier = Modifier.preferenceFlashTarget(tr("settings.predictive_back")),
                 summary = if (predictiveBackAvailable) tr("settings.predictive_back_summary") else tr("theme.needs_android13"),
                 enabled = predictiveBackAvailable,
                 checked = predictiveBackAvailable && appearance.predictiveBackEnabled,
@@ -702,13 +724,16 @@ internal fun ColumnScope.ThemeSettingsPage(
                 exit = fadeOut() + shrinkVertically(),
             ) {
                 SwitchPreference(title = tr("settings.predictive_back_fix"), summary = tr("settings.predictive_back_fix_summary"),
+                    modifier = Modifier.preferenceFlashTarget(tr("settings.predictive_back_fix")),
                     checked = appearance.predictiveBackFix,
                     onCheckedChange = { value -> onUpdateAppearance { copy(predictiveBackFix = value) } })
             }
             SwitchPreference(title = tr("settings.swipe_back"), summary = tr("settings.swipe_back_summary"),
+                modifier = Modifier.preferenceFlashTarget(tr("settings.swipe_back")),
                 checked = appearance.swipeBackEnabled,
                 onCheckedChange = { value -> onUpdateAppearance { copy(swipeBackEnabled = value) } })
             GlassDropdownPreference(backdrop = modalBackdrop, title = tr("settings.pager_gesture"),
+                modifier = Modifier.preferenceFlashTarget(tr("settings.pager_gesture")),
                 summary = tr("settings.pager_gesture_summary"),
                 items = listOf(tr("settings.pager_gesture_native"), tr("settings.pager_gesture_cross_axis")),
                 selectedIndex = appearance.pagerInterceptionMode.coerceIn(0, 1),
@@ -720,6 +745,7 @@ internal fun ColumnScope.ThemeSettingsPage(
     CardSection(title = tr("nav.home")) {
         Card(Modifier.fillMaxWidth(), cornerRadius = AppCardRadius) {
             ArrowPreference(title = tr("settings.banner_decimals"),
+                modifier = Modifier.preferenceFlashTarget(tr("settings.banner_decimals")),
                 summary = tr("settings.banner_decimals_summary", appearance.bannerDecimals),
                 onClick = onOpenBannerDecimals)
             // Keep the entry visible while the aggregate is on even if every wish was
@@ -733,6 +759,7 @@ internal fun ColumnScope.ThemeSettingsPage(
                 // the unfiltered goals here would pick the wrong wish once any wish is archived.
                 val bannerGoals = goals.filter { !it.archived }
                 GlassDropdownPreference(backdrop = modalBackdrop, title = tr("home.banner_goal"),
+                    modifier = Modifier.preferenceFlashTarget(tr("home.banner_goal")),
                     items = listOf(tr("theme.auto"), tr("theme.all_goals")) + bannerGoals.map { it.title },
                     selectedIndex = when {
                         appearance.bannerAllGoals -> 1
@@ -749,6 +776,7 @@ internal fun ColumnScope.ThemeSettingsPage(
                     })
             }
             SwitchPreference(title = tr("settings.collapse_card_actions"), summary = tr("settings.collapse_card_actions_summary"),
+                modifier = Modifier.preferenceFlashTarget(tr("settings.collapse_card_actions")),
                 checked = appearance.collapseCardActions,
                 onCheckedChange = { value -> onUpdateAppearance { copy(collapseCardActions = value) } })
         }
@@ -865,17 +893,20 @@ internal fun NavigationSettingsPage(
     val modalBackdrop = LocalModalBackdrop.current
     Card(Modifier.fillMaxWidth(), cornerRadius = AppCardRadius) {
         SwitchPreference(title = tr("settings.floating_bar_enabled"), summary = tr("settings.floating_bar_summary"),
+            modifier = Modifier.preferenceFlashTarget(tr("settings.floating_bar_enabled")),
             checked = appearance.floatingNavBar,
             onCheckedChange = { value -> onUpdateAppearance { copy(floatingNavBar = value) } })
         AnimatedVisibility(visible = appearance.floatingNavBar) {
             Column {
                 GlassDropdownPreference(backdrop = modalBackdrop, title = tr("settings.floating_bar_style"),
+                    modifier = Modifier.preferenceFlashTarget(tr("settings.floating_bar_style")),
                     items = listOf(tr("theme.nav_style_miuix"), tr("theme.nav_style_glass"), tr("theme.nav_style_liquid_glass")),
                     selectedIndex = appearance.floatingNavBarStyle,
                     onSelectedIndexChange = { value -> onUpdateAppearance { copy(floatingNavBarStyle = value) } })
             }
         }
         SwitchPreference(title = tr("settings.status_bar_badge"), summary = tr("settings.status_bar_badge_summary"),
+            modifier = Modifier.preferenceFlashTarget(tr("settings.status_bar_badge")),
             checked = appearance.navBadgeEnabled,
             onCheckedChange = { value -> onUpdateAppearance { copy(navBadgeEnabled = value) } })
     }
@@ -969,6 +1000,7 @@ internal fun DeveloperOptionsPage(
 ) {
     Card(Modifier.fillMaxWidth(), cornerRadius = AppCardRadius) {
         SwitchPreference(title = tr("settings.developer_options"),
+            modifier = Modifier.preferenceFlashTarget(tr("settings.developer_options")),
             summary = tr("settings.developer_options_summary"),
             checked = developerMode,
             onCheckedChange = onDeveloperModeChange)
@@ -992,6 +1024,7 @@ internal fun DeveloperOptionsPage(
                     // Informational only: which branch and commit this copy was built from, and when.
                     BasicComponent(
                         title = tr("settings.developer_branch"),
+                        modifier = Modifier.preferenceFlashTarget(tr("settings.developer_branch")),
                         endActions = {
                             Text(BuildConfig.BUILD_CHANNEL, style = MiuixTheme.textStyles.body2,
                                 color = MiuixTheme.colorScheme.onSurfaceVariantSummary)

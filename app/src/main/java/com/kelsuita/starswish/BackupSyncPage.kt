@@ -14,6 +14,7 @@ import com.kelsuita.starswish.data.tr
 import com.kelsuita.starswish.ui.AppCardRadius
 import com.kelsuita.starswish.ui.CardSection
 import com.kelsuita.starswish.ui.LocalModalBackdrop
+import com.kelsuita.starswish.ui.preferenceFlashTarget
 import top.yukonga.miuix.kmp.basic.Card
 import top.yukonga.miuix.kmp.preference.ArrowPreference
 import top.yukonga.miuix.kmp.glass.GlassDropdownPreference
@@ -47,7 +48,7 @@ internal fun ColumnScope.BackupSyncPage(
                     else -> tr("settings.account_read_mode_not_connected")
                 },
                 backdrop = modalBackdrop,
-                modifier = Modifier.fillMaxWidth(),
+                modifier = Modifier.fillMaxWidth().preferenceFlashTarget(tr("settings.account_read_mode")),
             )
             AnimatedVisibility(
                 visible = webDavMode,
@@ -56,6 +57,7 @@ internal fun ColumnScope.BackupSyncPage(
             ) {
                 ArrowPreference(
                     title = tr("settings.webdav_read_config"),
+                    modifier = Modifier.preferenceFlashTarget(tr("settings.webdav_read_config")),
                     summary = tr("settings.webdav_read_config_summary"),
                     onClick = onConfigureWebDav,
                 )

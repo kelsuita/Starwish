@@ -28,6 +28,7 @@ import com.kelsuita.starswish.data.UI_SCALE_MIN
 import com.kelsuita.starswish.data.normalizeUiScale
 import com.kelsuita.starswish.data.tr
 import com.kelsuita.starswish.ui.LocalModalBackdrop
+import com.kelsuita.starswish.ui.preferenceFlashTarget
 import kotlin.math.roundToInt
 import top.yukonga.miuix.kmp.basic.ButtonDefaults
 import top.yukonga.miuix.kmp.basic.Slider
@@ -67,6 +68,7 @@ internal fun PageScalePreference(
 
     ArrowPreference(
         title = tr("settings.page_scale"),
+        modifier = Modifier.preferenceFlashTarget(tr("settings.page_scale")),
         summary = tr("settings.page_scale_summary"),
         endActions = {
             Text(

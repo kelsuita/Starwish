@@ -28,6 +28,7 @@ import com.kelsuita.starswish.data.tr
 import com.kelsuita.starswish.ui.IconTile
 import com.kelsuita.starswish.ui.LocalModalBackdrop
 import com.kelsuita.starswish.ui.StatusPill
+import com.kelsuita.starswish.ui.preferenceFlashTarget
 import top.yukonga.miuix.kmp.basic.BasicComponent
 import top.yukonga.miuix.kmp.basic.CircularProgressIndicator
 import top.yukonga.miuix.kmp.basic.InfiniteProgressIndicator
@@ -199,7 +200,8 @@ internal fun AboutPage(
                 // The whole card is the button, with the demo's Sink press animation and its
                 // press highlight; the row inside only draws.
                 GlassCard(
-                    modifier = Modifier.fillMaxWidth().padding(horizontal = 12.dp),
+                    modifier = Modifier.fillMaxWidth().padding(horizontal = 12.dp)
+                        .preferenceFlashTarget(tr("about.check_update")),
                     colors = GlassCardDefaults.colors(color = glassFill),
                     pressFeedbackType = PressFeedbackType.Sink,
                     showIndication = true,
@@ -211,7 +213,8 @@ internal fun AboutPage(
                     )
                 }
                 GlassCard(
-                    modifier = Modifier.fillMaxWidth().padding(horizontal = 12.dp),
+                    modifier = Modifier.fillMaxWidth().padding(horizontal = 12.dp)
+                        .preferenceFlashTarget(tr("settings.language")),
                     colors = GlassCardDefaults.colors(color = glassFill),
                 ) {
                     GlassDropdownPreference(
@@ -237,16 +240,19 @@ internal fun AboutPage(
                 ) {
                     ArrowPreference(
                         title = tr("about.github_link"),
+                        modifier = Modifier.preferenceFlashTarget(tr("about.github_link")),
                         endActions = { EndLabel("GitHub") },
                         onClick = { uriHandler.openUri("https://github.com/kelsuita/Starwish") },
                     )
                     ArrowPreference(
                         title = tr("about.gitee_link"),
+                        modifier = Modifier.preferenceFlashTarget(tr("about.gitee_link")),
                         endActions = { EndLabel("Gitee") },
                         onClick = { uriHandler.openUri("https://gitee.com/kelsuita/Starwish") },
                     )
                     ArrowPreference(
                         title = tr("about.donate"),
+                        modifier = Modifier.preferenceFlashTarget(tr("about.donate")),
                         endActions = { EndLabel("Afdian") },
                         onClick = { uriHandler.openUri("https://afdian.com/a/kelsuita") },
                     )

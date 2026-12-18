@@ -9,6 +9,8 @@ import androidx.activity.ComponentActivity
 import androidx.activity.compose.rememberLauncherForActivityResult
 import androidx.activity.result.contract.ActivityResultContracts
 
+import androidx.compose.animation.core.animateFloatAsState
+import androidx.compose.animation.core.tween
 import androidx.compose.foundation.gestures.Orientation
 import androidx.compose.foundation.pager.HorizontalPager
 import androidx.compose.foundation.pager.PagerDefaults
@@ -27,6 +29,8 @@ import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.RectangleShape
+import androidx.compose.ui.graphics.graphicsLayer
+import androidx.compose.ui.input.pointer.pointerInput
 import com.kyant.backdrop.backdrops.layerBackdrop as liquidLayerBackdrop
 import com.kyant.backdrop.backdrops.rememberLayerBackdrop as rememberLiquidLayerBackdrop
 import top.yukonga.miuix.kmp.blur.BlendColorEntry
@@ -50,7 +54,9 @@ import androidx.compose.ui.draw.clipToBounds
 import androidx.compose.ui.platform.LocalConfiguration
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.platform.LocalDensity
+import androidx.compose.ui.platform.LocalFocusManager
 import androidx.compose.ui.platform.LocalLayoutDirection
+import androidx.compose.ui.platform.LocalSoftwareKeyboardController
 import androidx.compose.ui.semantics.contentDescription
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.Dp
@@ -85,6 +91,10 @@ import com.kelsuita.starswish.ui.AppCardRadius
 import com.kelsuita.starswish.ui.iconBack
 import com.kelsuita.starswish.ui.iconRefresh
 import com.kelsuita.starswish.ui.LocalModalBackdrop
+import com.kelsuita.starswish.ui.LocalSettingsScrollState
+import com.kelsuita.starswish.ui.LocalSettingsViewportHeight
+import com.kelsuita.starswish.ui.LocalSettingsViewportTop
+import com.kelsuita.starswish.ui.PreferenceFlash
 import com.kelsuita.starswish.ui.fullWidthItem
 import com.kelsuita.starswish.ui.iconBankCards
 import com.kelsuita.starswish.ui.iconHome
@@ -172,6 +182,7 @@ internal fun SavingsApp(
             "currency.cached" else "currency.rates", com.kelsuita.starswish.ui.timeLabel(it.updatedAt * 1000))
     }
     val backStack = rememberNavBackStack<AppRoute>(AppRoute(0))
+    val settingsSearchState = rememberSettingsSearchState()
     val pagerState = rememberPagerState(pageCount = { 4 })
     val pagerFlingBehavior = PagerDefaults.flingBehavior(pagerState, snapAnimationSpec = PagerNavigationSpringSpec)
     val scope = rememberCoroutineScope()
@@ -1633,10 +1644,69 @@ internal fun SavingsApp(
                     }
                 })
         }, containerColor = pageBackground) { pagePadding ->
+        val settingsSearchScope = SettingsSearchScope(
+            monetEnabled = appearance.monetEnabled,
+            monetAvailable = monetSeed != null,
+            effectiveKeyColor = appearance.withMonet(appearance.monetEnabled, monetSeed != null).keyColorIndex,
+            sdkInt = android.os.Build.VERSION.SDK_INT,
+            floatingNavBar = appearance.floatingNavBar,
+            predictiveBackEnabled = appearance.predictiveBackEnabled,
+            hasBannerGoals = goals.any { !it.archived } || appearance.bannerAllGoals,
+            fontSelected = appearance.fontChoice != AppFonts.FOLLOW_SYSTEM,
+            quoteEnabled = quoteEnabled,
+            showHitokotoTypes = quoteServices.normalized().let { it.all || it.isSelected(QuoteService.HITOKOTO) },
+            showQuoteLanguage = quoteServices.normalized().let { it.all || it.isSelected(QuoteService.BEHIND_THE_QUOTES) },
+            webDavReadMode = webDavMode,
+            monthlyReminder = notificationSettings.monthlyReminder,
+            appLockEnabled = appLockSettings.enabled,
+            persistUnlocked = appLockSettings.persistUnlocked,
+            biometricEnabled = appLockSettings.biometricEnabled,
+            developerMode = developerMode,
+            liquidBarBlurAvailable = useLiquidBar && !wideLayout && blurActive,
+        )
+        val searchActiveOnSettings = displayedPage == 3 && settingsSearchState.expanded
+        val searchContentAlpha by animateFloatAsState(
+            targetValue = if (searchActiveOnSettings) 0f else 1f,
+            animationSpec = tween(durationMillis = 180),
+            label = "settingsSearchContentAlpha",
+        )
+        if (displayedPage == 3) {
+            LaunchedEffect(settingsSearchState.expanded) {
+                if (settingsSearchState.expanded) {
+                    contentScrollBehavior.state.heightOffset = contentScrollBehavior.state.heightOffsetLimit
+                } else {
+                    settingsSearchState.query = ""
+                }
+            }
+            val searchMaterialThresholdPx = with(density) { 10.dp.roundToPx() }
+            LaunchedEffect(pageScrollState, searchMaterialThresholdPx) {
+                snapshotFlow {
+                    pageScrollState.value > searchMaterialThresholdPx || topBarScrollState.overscrollOffset < -1f
+                }.collect { settingsSearchState.listScrolled = it }
+            }
+            InterceptBack(enabled = selectedTab == 3 && backStack.size == 1 && settingsSearchState.expanded) {
+                settingsSearchState.query = ""
+                settingsSearchState.expanded = false
+            }
+        }
+        // The wide layout pins content to an 880dp column, so it cannot use the page scaffold's
+        // insets, yet a landscape camera cutout still occupies one edge. Take the largest of the
+        // base margin, the scaffold inset and the cutout: the cutout is then applied exactly once
+        // and the content never slides under the camera.
+        val baseSide = if (wideLayout) 32.dp else 12.dp
+        // The page itself stays edge-to-edge so it can scroll and slide past an expanded glass
+        // rail; the centred 880dp column is produced by this padding instead of by narrowing the
+        // scrollable, which keeps the cards exactly where they sat when the rail took a column.
+        val columnGutter = ((contentPaneWidth - 880.dp) * 0.5f).coerceAtLeast(0.dp)
+        val sideStart = railInset + columnGutter +
+            maxOf(baseSide, pagePadding.calculateStartPadding(layoutDirection), cutoutStart)
+        val sideEnd = columnGutter +
+            maxOf(baseSide, pagePadding.calculateEndPadding(layoutDirection), cutoutEnd)
         Box(Modifier.fillMaxSize().onGloballyPositioned {
             viewportTop = it.positionInWindow().y
             viewportHeight = it.size.height.toFloat()
-        }
+        }) {
+        Box(Modifier.fillMaxSize()
             .then(if (backdrop != null) Modifier.layerBackdrop(backdrop) else Modifier)) {
         // The About page carries the demo's OS3 animated background. It sits behind the scrolling
         // page so it stays pinned while the header fades out, and fades with the same scroll
@@ -1660,19 +1730,6 @@ internal fun SavingsApp(
                     else Modifier,
             )
         }
-        // The wide layout pins content to an 880dp column, so it cannot use the page scaffold's
-        // insets, yet a landscape camera cutout still occupies one edge. Take the largest of the
-        // base margin, the scaffold inset and the cutout: the cutout is then applied exactly once
-        // and the content never slides under the camera.
-        val baseSide = if (wideLayout) 32.dp else 12.dp
-        // The page itself stays edge-to-edge so it can scroll and slide past an expanded glass
-        // rail; the centred 880dp column is produced by this padding instead of by narrowing the
-        // scrollable, which keeps the cards exactly where they sat when the rail took a column.
-        val columnGutter = ((contentPaneWidth - 880.dp) * 0.5f).coerceAtLeast(0.dp)
-        val sideStart = railInset + columnGutter +
-            maxOf(baseSide, pagePadding.calculateStartPadding(layoutDirection), cutoutStart)
-        val sideEnd = columnGutter +
-            maxOf(baseSide, pagePadding.calculateEndPadding(layoutDirection), cutoutEnd)
         // A balance read can start from a goal card, so its status and confirmation are shared by
         // the home page and the accounts page instead of living only where the read used to start.
         // The lazy lists need to know beforehand whether the panel draws anything: an empty item
@@ -1845,10 +1902,20 @@ internal fun SavingsApp(
             }
         } else {
             Column(pageModifier
+                .then(if (displayedPage == 3) Modifier.graphicsLayer { alpha = searchContentAlpha } else Modifier)
                 .verticalScroll(pageScrollState, enabled = !navBarInteracting, overscrollEffect = null)
                 .padding(scrollTrackPadding),
                 verticalArrangement = Arrangement.spacedBy(12.dp)) {
-            Spacer(Modifier.height(2.dp))
+            if (displayedPage == 3) {
+                Spacer(Modifier.height(SettingsSearchBarBlockHeight))
+            } else {
+                Spacer(Modifier.height(2.dp))
+            }
+            CompositionLocalProvider(
+                LocalSettingsScrollState provides pageScrollState,
+                LocalSettingsViewportTop provides viewportTop,
+                LocalSettingsViewportHeight provides viewportHeight,
+            ) {
             when (displayedPage) {
                 10 -> SortPage(
                     state = vaultSort, queue = vaultSortQueue,
@@ -2267,6 +2334,7 @@ internal fun SavingsApp(
                     onLiquidBarBlurRadiusChangeFinished = { store.setLiquidBarBlurRadius(liquidBarBlurRadius) },
                 )
             }
+            }
             Spacer(Modifier.height(8.dp))
         }
         }
@@ -2275,6 +2343,55 @@ internal fun SavingsApp(
             modifier = Modifier.align(Alignment.CenterEnd).fillMaxHeight(),
             trackPadding = scrollTrackPadding,
         )
+        }
+        if (displayedPage == 3) {
+            val focusManager = LocalFocusManager.current
+            val keyboardController = LocalSoftwareKeyboardController.current
+            val searchResults = if (settingsSearchState.expanded) {
+                searchSettings(settingsSearchState.query, settingsSearchIndex(settingsSearchScope))
+            } else {
+                emptyList()
+            }
+            if (settingsSearchState.expanded) {
+                Box(
+                    modifier = Modifier
+                        .fillMaxSize()
+                        .pointerInput(Unit) {
+                            awaitPointerEventScope {
+                                while (true) {
+                                    awaitPointerEvent().changes.forEach { it.consume() }
+                                }
+                            }
+                        },
+                )
+            }
+            SettingsSearchOverlay(
+                visible = settingsSearchState.expanded,
+                groups = searchResults,
+                query = settingsSearchState.query,
+                contentPadding = PaddingValues(
+                    start = sideStart,
+                    end = sideEnd,
+                    top = pagePadding.calculateTopPadding() + SettingsSearchBarBlockHeight + 4.dp,
+                    bottom = maxOf(padding.calculateBottomPadding(), pagePadding.calculateBottomPadding()) + 16.dp,
+                ),
+                onEntryClick = { entry ->
+                    focusManager.clearFocus()
+                    keyboardController?.hide()
+                    PreferenceFlash.trigger(entry.flashKey)
+                    navigate(entry.targetPage)
+                },
+            )
+            SettingsSearchHeader(
+                state = settingsSearchState,
+                backdrop = backdrop,
+                blurActive = blurActive,
+                isDark = dark,
+                modifier = Modifier
+                    .align(Alignment.TopCenter)
+                    .padding(top = pagePadding.calculateTopPadding(), start = sideStart, end = sideEnd),
+            )
+        }
         }
         }
         }

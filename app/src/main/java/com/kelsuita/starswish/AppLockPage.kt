@@ -74,6 +74,7 @@ import com.kelsuita.starswish.ui.dialogFieldColors
 import com.kelsuita.starswish.ui.iconClose
 import com.kelsuita.starswish.ui.iconHidePassword
 import com.kelsuita.starswish.ui.iconShowPassword
+import com.kelsuita.starswish.ui.preferenceFlashTarget
 import com.kelsuita.starswish.ui.primaryButtonColors
 import com.kelsuita.starswish.ui.statusChipBackground
 import com.kelsuita.starswish.ui.statusChipContent
@@ -190,6 +191,7 @@ internal fun ColumnScope.AppLockSettingsPage(
         Card(Modifier.fillMaxWidth(), cornerRadius = AppCardRadius) {
             SwitchPreference(
                 title = tr("app_lock.title"),
+                modifier = Modifier.preferenceFlashTarget(tr("app_lock.title")),
                 summary = tr("app_lock.summary"),
                 checked = settings.enabled,
                 onCheckedChange = ::requestEnable,
@@ -202,17 +204,20 @@ internal fun ColumnScope.AppLockSettingsPage(
                 Column {
                     ArrowPreference(
                         title = tr("app_lock.lock_now"),
+                        modifier = Modifier.preferenceFlashTarget(tr("app_lock.lock_now")),
                         summary = tr("app_lock.lock_now_summary"),
                         onClick = onLockNow,
                     )
                     SwitchPreference(
                         title = tr("app_lock.screen_off"),
+                        modifier = Modifier.preferenceFlashTarget(tr("app_lock.screen_off")),
                         summary = tr("app_lock.screen_off_summary"),
                         checked = settings.lockOnScreenOff,
                         onCheckedChange = onLockOnScreenOffChange,
                     )
                     SwitchPreference(
                         title = tr("app_lock.persist"),
+                        modifier = Modifier.preferenceFlashTarget(tr("app_lock.persist")),
                         summary = tr("app_lock.persist_summary"),
                         checked = settings.persistUnlocked,
                         onCheckedChange = onPersistUnlockedChange,
@@ -224,6 +229,7 @@ internal fun ColumnScope.AppLockSettingsPage(
                     ) {
                         SwitchPreference(
                             title = tr("app_lock.lock_after_reboot"),
+                            modifier = Modifier.preferenceFlashTarget(tr("app_lock.lock_after_reboot")),
                             summary = tr("app_lock.lock_after_reboot_summary"),
                             checked = settings.lockAfterReboot,
                             onCheckedChange = onLockAfterRebootChange,
@@ -238,6 +244,7 @@ internal fun ColumnScope.AppLockSettingsPage(
         Card(Modifier.fillMaxWidth(), cornerRadius = AppCardRadius) {
             ArrowPreference(
                 title = autoLockLabel(settings.autoLockSeconds),
+                modifier = Modifier.preferenceFlashTarget(tr("app_lock.section_auto")),
                 summary = tr("app_lock.auto_summary"),
                 onClick = { autoLockVisible = true },
             )
@@ -248,6 +255,7 @@ internal fun ColumnScope.AppLockSettingsPage(
         Card(Modifier.fillMaxWidth(), cornerRadius = AppCardRadius) {
             SwitchPreference(
                 title = tr("app_lock.allow_screenshots"),
+                modifier = Modifier.preferenceFlashTarget(tr("app_lock.allow_screenshots")),
                 summary = tr("app_lock.allow_screenshots_summary"),
                 checked = allowScreenshots,
                 onCheckedChange = onAllowScreenshotsChange,
@@ -265,6 +273,7 @@ internal fun ColumnScope.AppLockSettingsPage(
                 Card(Modifier.fillMaxWidth(), cornerRadius = AppCardRadius) {
                     SwitchPreference(
                         title = tr("app_lock.biometric"),
+                        modifier = Modifier.preferenceFlashTarget(tr("app_lock.biometric")),
                         summary = if (biometricAvailable || settings.biometricEnabled) {
                             tr("app_lock.biometric_summary")
                         } else {
@@ -282,18 +291,21 @@ internal fun ColumnScope.AppLockSettingsPage(
                         Column {
                             SwitchPreference(
                                 title = tr("app_lock.biometric_confirm"),
+                                modifier = Modifier.preferenceFlashTarget(tr("app_lock.biometric_confirm")),
                                 summary = tr("app_lock.biometric_confirm_summary"),
                                 checked = settings.biometricRequireConfirmation,
                                 onCheckedChange = onBiometricRequireConfirmationChange,
                             )
                             ArrowPreference(
                                 title = tr("app_lock.auto_biometric"),
+                                modifier = Modifier.preferenceFlashTarget(tr("app_lock.auto_biometric")),
                                 summary = if (settings.autoUnlockBiometric) tr("app_lock.auto_biometric_biometric")
                                 else tr("app_lock.auto_biometric_none"),
                                 onClick = { autoUnlockVisible = true },
                             )
                             ArrowPreference(
                                 title = tr("app_lock.biometric_timeout"),
+                                modifier = Modifier.preferenceFlashTarget(tr("app_lock.biometric_timeout")),
                                 summary = biometricTimeoutLabel(settings.biometricTimeoutSeconds),
                                 onClick = { biometricTimeoutVisible = true },
                             )
@@ -306,6 +318,7 @@ internal fun ColumnScope.AppLockSettingsPage(
                 Card(Modifier.fillMaxWidth(), cornerRadius = AppCardRadius) {
                     ArrowPreference(
                         title = tr("app_lock.password_change"),
+                        modifier = Modifier.preferenceFlashTarget(tr("app_lock.password_change")),
                         summary = tr("app_lock.password_set_summary"),
                         onClick = {
                             enablePending = false
@@ -314,6 +327,7 @@ internal fun ColumnScope.AppLockSettingsPage(
                     )
                     ArrowPreference(
                         title = tr("app_lock.forgot_password_title"),
+                        modifier = Modifier.preferenceFlashTarget(tr("app_lock.forgot_password_title")),
                         summary = tr("app_lock.forgot_password_summary"),
                         onClick = onOpenBackup,
                     )

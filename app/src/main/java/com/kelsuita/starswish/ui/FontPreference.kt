@@ -360,7 +360,7 @@ internal fun FontPreference(
     val actionColor = MiuixTheme.colorScheme.onSurfaceVariantActions
     BasicComponent(
         title = tr("theme.font_select"),
-        modifier = Modifier.fillMaxWidth(),
+        modifier = Modifier.fillMaxWidth().preferenceFlashTarget(tr("theme.font_select")),
         holdDownState = mounted.value,
         onClick = {
             haptic.performHapticFeedback(HapticFeedbackType.ContextClick)
@@ -400,6 +400,7 @@ internal fun FontPreference(
     }
     GroupedChoiceDropdownPreference(
         title = tr("theme.font_scope"),
+        modifier = Modifier.preferenceFlashTarget(tr("theme.font_scope")),
         summary = if (scopeEnabled) null else tr("theme.font_scope_unavailable"),
         valueText = if (scopeEnabled) scopeValue else null,
         backdrop = backdrop,
@@ -427,6 +428,7 @@ internal fun FontPreference(
         ),
     )
     SliderPreference(
+        modifier = Modifier.preferenceFlashTarget(tr("theme.font_weight")),
         value = weightDraft.coerceIn(sliderRange.first.toFloat(), sliderRange.last.toFloat()),
         onValueChange = { value ->
             weightDragging = true

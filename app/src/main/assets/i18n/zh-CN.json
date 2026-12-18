@@ -941,5 +941,6 @@
   "app_lock.section_privacy": "隐私",
   "settings.search_placeholder": "搜索设置项",
   "settings.search_empty_title": "未找到相关设置",
-  "settings.search_empty_body": "换个关键词试试"
+  "settings.search_empty_body": "换个关键词试试",
+  "common.clear": "清除"
 }

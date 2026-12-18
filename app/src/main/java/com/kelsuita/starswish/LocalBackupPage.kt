@@ -41,6 +41,7 @@ import com.kelsuita.starswish.ui.LocalModalBackdrop
 import com.kelsuita.starswish.ui.Note
 import com.kelsuita.starswish.ui.Panel
 import com.kelsuita.starswish.ui.iconClose
+import com.kelsuita.starswish.ui.preferenceFlashTarget
 import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.launch
@@ -289,6 +290,7 @@ internal fun ColumnScope.LocalBackupPage(
         Card(Modifier.fillMaxWidth(), cornerRadius = AppCardRadius) {
             ArrowPreference(
                 title = tr("backup.local_folder"),
+                modifier = Modifier.preferenceFlashTarget(tr("backup.local_folder")),
                 summary = if (configured) {
                     folderLabel.ifBlank { store.localBackupTreeUri() }
                 } else {
@@ -298,6 +300,7 @@ internal fun ColumnScope.LocalBackupPage(
             )
             ArrowPreference(
                 title = tr("backup.local_backup_now"),
+                modifier = Modifier.preferenceFlashTarget(tr("backup.local_backup_now")),
                 summary = tr("backup.local_backup_now_summary"),
                 enabled = !busy,
                 onClick = {
@@ -311,6 +314,7 @@ internal fun ColumnScope.LocalBackupPage(
             )
             ArrowPreference(
                 title = tr("backup.local_restore"),
+                modifier = Modifier.preferenceFlashTarget(tr("backup.local_restore")),
                 summary = tr("backup.local_restore_summary"),
                 enabled = !busy,
                 onClick = ::openList,
@@ -322,6 +326,7 @@ internal fun ColumnScope.LocalBackupPage(
         Card(Modifier.fillMaxWidth(), cornerRadius = AppCardRadius) {
             SwitchPreference(
                 title = tr("backup.local_auto_switch"),
+                modifier = Modifier.preferenceFlashTarget(tr("backup.local_auto_switch")),
                 summary = if (autoEnabled) tr("backup.local_auto_summary_on")
                 else tr("backup.webdav_auto_summary_off"),
                 checked = autoEnabled,
@@ -341,6 +346,7 @@ internal fun ColumnScope.LocalBackupPage(
             GlassDropdownPreference(
                 backdrop = backdrop,
                 title = tr("backup.auto_interval_title"),
+                modifier = Modifier.preferenceFlashTarget("local:${tr("backup.auto_interval_title")}"),
                 summary = tr("backup.auto_interval_summary", tr("backup.hours_value", intervalHours)),
                 items = hourOptions.map { tr("backup.hours_value", it) },
                 selectedIndex = hourOptions.indexOf(intervalHours).coerceAtLeast(0),
@@ -355,6 +361,7 @@ internal fun ColumnScope.LocalBackupPage(
             GlassDropdownPreference(
                 backdrop = backdrop,
                 title = tr("backup.auto_retention_title"),
+                modifier = Modifier.preferenceFlashTarget("local:${tr("backup.auto_retention_title")}"),
                 summary = tr("backup.auto_retention_summary", keepCount),
                 items = keepOptions.map { tr("backup.retention_value", it) },
                 selectedIndex = keepOptions.indexOf(keepCount).coerceAtLeast(0),
@@ -368,6 +375,7 @@ internal fun ColumnScope.LocalBackupPage(
             )
             SwitchPreference(
                 title = tr("backup.auto_wifi_only"),
+                modifier = Modifier.preferenceFlashTarget("local:${tr("backup.auto_wifi_only")}"),
                 summary = tr("backup.local_auto_wifi_only_summary"),
                 checked = wifiOnly,
                 onCheckedChange = {

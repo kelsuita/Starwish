@@ -28,6 +28,7 @@ import com.kelsuita.starswish.ui.CardSection
 import com.kelsuita.starswish.ui.LocalModalBackdrop
 import com.kelsuita.starswish.ui.iconClose
 import com.kelsuita.starswish.ui.iconOk
+import com.kelsuita.starswish.ui.preferenceFlashTarget
 import top.yukonga.miuix.kmp.basic.Card
 import top.yukonga.miuix.kmp.basic.Icon
 import top.yukonga.miuix.kmp.basic.NumberPicker
@@ -96,6 +97,7 @@ internal fun ColumnScope.NotificationSettingsPage(
         Card(Modifier.fillMaxWidth(), cornerRadius = AppCardRadius) {
             SwitchPreference(
                 title = tr("notify.goal_title"),
+                modifier = Modifier.preferenceFlashTarget(tr("notify.goal_title")),
                 summary = tr("notify.goal_summary"),
                 checked = settings.goalMilestones,
                 onCheckedChange = { checked ->
@@ -104,6 +106,7 @@ internal fun ColumnScope.NotificationSettingsPage(
             )
             SwitchPreference(
                 title = tr("notify.monthly_title"),
+                modifier = Modifier.preferenceFlashTarget(tr("notify.monthly_title")),
                 summary = tr("notify.monthly_summary"),
                 checked = settings.monthlyReminder,
                 onCheckedChange = { checked ->
@@ -114,6 +117,7 @@ internal fun ColumnScope.NotificationSettingsPage(
             // the switch that owns it; open a wheel NumberPicker in a glass sheet on tap.
             ArrowPreference(
                 title = tr("notify.monthly_day"),
+                modifier = Modifier.preferenceFlashTarget(tr("notify.monthly_day")),
                 enabled = settings.monthlyReminder,
                 holdDownState = daySheetVisible,
                 endActions = {
@@ -131,6 +135,7 @@ internal fun ColumnScope.NotificationSettingsPage(
             )
             SwitchPreference(
                 title = tr("notify.update_title"),
+                modifier = Modifier.preferenceFlashTarget(tr("notify.update_title")),
                 summary = tr("notify.update_summary"),
                 checked = settings.updateNotifications,
                 onCheckedChange = { checked ->

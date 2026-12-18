@@ -8,6 +8,7 @@ import com.kelsuita.starswish.ui.AppCardRadius
 import com.kelsuita.starswish.ui.CardSection
 import com.kelsuita.starswish.ui.Note
 import com.kelsuita.starswish.ui.Panel
+import com.kelsuita.starswish.ui.preferenceFlashTarget
 import top.yukonga.miuix.kmp.basic.Card
 import top.yukonga.miuix.kmp.preference.ArrowPreference
 
@@ -20,12 +21,14 @@ internal fun BackupPage(
     Card(Modifier.fillMaxWidth(), cornerRadius = AppCardRadius) {
         ArrowPreference(
             title = tr("backup.export"),
+            modifier = Modifier.preferenceFlashTarget(tr("backup.export")),
             summary = tr("backup.export_summary"),
             enabled = !busy,
             onClick = onExport,
         )
         ArrowPreference(
             title = tr("backup.import"),
+            modifier = Modifier.preferenceFlashTarget(tr("backup.import")),
             summary = tr("settings.import_export_summary_short"),
             enabled = !busy,
             onClick = onImport,

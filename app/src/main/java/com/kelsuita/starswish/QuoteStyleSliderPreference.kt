@@ -21,6 +21,7 @@ import androidx.compose.ui.text.input.KeyboardType
 import androidx.compose.ui.unit.dp
 import com.kelsuita.starswish.data.tr
 import com.kelsuita.starswish.ui.LocalModalBackdrop
+import com.kelsuita.starswish.ui.preferenceFlashTarget
 import java.util.Locale
 import kotlin.math.roundToInt
 import top.yukonga.miuix.kmp.basic.ButtonDefaults
@@ -64,6 +65,7 @@ internal fun QuoteStyleSliderPreference(
 
     SliderPreference(
         title = title,
+        modifier = Modifier.preferenceFlashTarget(title),
         summary = summary,
         valueText = valueText,
         value = value,

@@ -35,6 +35,7 @@ import top.yukonga.miuix.kmp.preference.SliderPreference
 import top.yukonga.miuix.kmp.theme.MiuixTheme
 import top.yukonga.miuix.kmp.glass.GlassDialog
 import com.kelsuita.starswish.ui.LocalModalBackdrop
+import com.kelsuita.starswish.ui.preferenceFlashTarget
 
 @Composable
 internal fun LiquidBarBlurPreference(
@@ -53,6 +54,7 @@ internal fun LiquidBarBlurPreference(
         if (enabled) {
             SliderPreference(
                 title = title,
+                modifier = Modifier.preferenceFlashTarget(title),
                 summary = tr("settings.liquid_bar_blur_summary"),
                 valueText = valueText,
                 value = radius.toFloat(),

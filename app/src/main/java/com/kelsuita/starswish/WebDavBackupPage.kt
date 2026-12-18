@@ -51,6 +51,7 @@ import com.kelsuita.starswish.ui.Panel
 import com.kelsuita.starswish.ui.SectionTitlePadding
 import com.kelsuita.starswish.ui.iconClose
 import com.kelsuita.starswish.ui.iconOk
+import com.kelsuita.starswish.ui.preferenceFlashTarget
 import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.launch
@@ -385,12 +386,14 @@ internal fun ColumnScope.WebDavBackupPage(
         Card(Modifier.fillMaxWidth(), cornerRadius = AppCardRadius) {
             ArrowPreference(
                 title = tr("backup.webdav_backup_now"),
+                modifier = Modifier.preferenceFlashTarget(tr("backup.webdav_backup_now")),
                 summary = tr("backup.webdav_backup_now_summary"),
                 enabled = !busy,
                 onClick = ::requestBackupNow,
             )
             ArrowPreference(
                 title = tr("backup.webdav_restore"),
+                modifier = Modifier.preferenceFlashTarget(tr("backup.webdav_restore")),
                 summary = tr("backup.webdav_restore_summary"),
                 enabled = !busy,
                 onClick = ::openRemote,
@@ -402,6 +405,7 @@ internal fun ColumnScope.WebDavBackupPage(
         Card(Modifier.fillMaxWidth(), cornerRadius = AppCardRadius) {
             SwitchPreference(
                 title = tr("backup.webdav_auto_switch"),
+                modifier = Modifier.preferenceFlashTarget(tr("backup.webdav_auto_switch")),
                 summary = if (autoEnabled) {
                     tr("backup.webdav_auto_summary_on_hours", tr("backup.hours_value", intervalHours))
                 } else {
@@ -413,6 +417,7 @@ internal fun ColumnScope.WebDavBackupPage(
             GlassDropdownPreference(
                 backdrop = backdrop,
                 title = tr("backup.auto_interval_title"),
+                modifier = Modifier.preferenceFlashTarget("webdav:${tr("backup.auto_interval_title")}"),
                 summary = tr("backup.auto_interval_summary", tr("backup.hours_value", intervalHours)),
                 items = hourOptions.map { tr("backup.hours_value", it) },
                 selectedIndex = hourOptions.indexOf(intervalHours).coerceAtLeast(0),
@@ -428,6 +433,7 @@ internal fun ColumnScope.WebDavBackupPage(
             GlassDropdownPreference(
                 backdrop = backdrop,
                 title = tr("backup.auto_retention_title"),
+                modifier = Modifier.preferenceFlashTarget("webdav:${tr("backup.auto_retention_title")}"),
                 summary = tr("backup.auto_retention_summary", keepCount),
                 items = keepOptions.map { tr("backup.retention_value", it) },
                 selectedIndex = keepOptions.indexOf(keepCount).coerceAtLeast(0),
@@ -441,6 +447,7 @@ internal fun ColumnScope.WebDavBackupPage(
             )
             SwitchPreference(
                 title = tr("backup.auto_wifi_only"),
+                modifier = Modifier.preferenceFlashTarget("webdav:${tr("backup.auto_wifi_only")}"),
                 summary = tr("backup.webdav_auto_wifi_only_summary"),
                 checked = wifiOnly,
                 onCheckedChange = { value ->
@@ -457,6 +464,7 @@ internal fun ColumnScope.WebDavBackupPage(
         Card(Modifier.fillMaxWidth(), cornerRadius = AppCardRadius) {
             SwitchPreference(
                 title = tr("backup.quick_sync_switch"),
+                modifier = Modifier.preferenceFlashTarget(tr("backup.quick_sync_switch")),
                 summary = if (quickSyncEnabled) tr("backup.quick_sync_summary_on")
                 else tr("backup.quick_sync_summary_off"),
                 checked = quickSyncEnabled,
@@ -469,6 +477,7 @@ internal fun ColumnScope.WebDavBackupPage(
         Card(Modifier.fillMaxWidth(), cornerRadius = AppCardRadius) {
             ArrowPreference(
                 title = tr("backup.webdav_settings"),
+                modifier = Modifier.preferenceFlashTarget(tr("backup.webdav_settings")),
                 summary = if (configuredNow) {
                     val host = Uri.parse(store.webDavBackupUrl()).host.orEmpty()
                     tr("backup.webdav_settings_summary_configured", host.ifBlank { store.webDavBackupUrl() })
