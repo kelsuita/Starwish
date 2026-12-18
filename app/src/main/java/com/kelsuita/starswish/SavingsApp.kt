@@ -18,6 +18,7 @@ import androidx.compose.foundation.pager.rememberPagerState
 import androidx.compose.foundation.background
 import androidx.compose.foundation.layout.*
 import androidx.compose.foundation.lazy.grid.GridCells
+import androidx.compose.foundation.lazy.grid.LazyGridScope
 import androidx.compose.foundation.lazy.grid.LazyVerticalGrid
 import androidx.compose.foundation.lazy.grid.rememberLazyGridState
 import androidx.compose.foundation.rememberScrollState
@@ -36,6 +37,7 @@ import com.kyant.backdrop.backdrops.rememberLayerBackdrop as rememberLiquidLayer
 import top.yukonga.miuix.kmp.blur.BlendColorEntry
 import top.yukonga.miuix.kmp.blur.BlurDefaults
 import top.yukonga.miuix.kmp.material.isRuntimeShaderSupported
+import top.yukonga.miuix.kmp.blur.LayerBackdrop
 import top.yukonga.miuix.kmp.blur.layerBackdrop
 import top.yukonga.miuix.kmp.blur.rememberLayerBackdrop
 import top.yukonga.miuix.kmp.blur.textureBlur
@@ -183,6 +185,7 @@ internal fun SavingsApp(
     }
     val backStack = rememberNavBackStack<AppRoute>(AppRoute(0))
     val settingsSearchState = rememberSettingsSearchState()
+    var settingsPaneStack by rememberSaveable { mutableStateOf(listOf(4)) }
     val pagerState = rememberPagerState(pageCount = { 4 })
     val pagerFlingBehavior = PagerDefaults.flingBehavior(pagerState, snapAnimationSpec = PagerNavigationSpringSpec)
     val scope = rememberCoroutineScope()
@@ -240,6 +243,23 @@ internal fun SavingsApp(
     LaunchedEffect(expandedNavigation) {
         if (expandedNavigation) railState.expand() else railState.collapse()
         glassRailState.expanded = expandedNavigation
+    }
+    LaunchedEffect(wideLayout) {
+        if (wideLayout) {
+            val topPage = (backStack.lastOrNull() as? AppRoute)?.page
+            if (topPage != null && isSettingsRoute(topPage)) {
+                settingsPaneStack = settingsStackForTarget(topPage)
+                while (backStack.size > 1) backStack.removeLastOrNull()
+                selectedTab = 3
+                pagerState.scrollToPage(3)
+            }
+        } else if (selectedTab == 3 && backStack.size == 1 && settingsPaneStack.isNotEmpty()) {
+            settingsPaneStack.forEach { targetPage ->
+                if (backStack.none { (it as? AppRoute)?.page == targetPage }) {
+                    backStack.add(AppRoute(targetPage))
+                }
+            }
+        }
     }
     val goalGrid = configuration.screenWidthDp >= 840
     // Landscape phones stay below the tablet breakpoint but are still wide enough for two
@@ -316,7 +336,35 @@ internal fun SavingsApp(
         }
     }
     fun navigate(page: Int) {
-        if (page >= 4) {
+        if (wideLayout && isSettingsRoute(page)) {
+            while (backStack.size > 1) backStack.removeLastOrNull()
+            val root = settingsRootFor(page)
+            settingsPaneStack = when {
+                page == root -> listOf(root)
+                settingsPaneStack.firstOrNull() == root -> {
+                    if (settingsPaneStack.lastOrNull() == page) settingsPaneStack
+                    else settingsPaneStack + page
+                }
+                else -> listOf(root, page)
+            }
+            if (selectedTab != 3 || pagerState.currentPage != 3) {
+                val token = ++tabGeneration
+                navigationJob?.cancel()
+                selectedTab = 3
+                isNavigatingTab = true
+                navigationJob = scope.launch {
+                    try {
+                        pagerState.springAnimateToPage(3)
+                    } finally {
+                        if (token == tabGeneration) {
+                            isNavigatingTab = false
+                            selectedTab = pagerState.currentPage
+                            navigationJob = null
+                        }
+                    }
+                }
+            }
+        } else if (page >= 4) {
             val existing = backStack.indexOf(AppRoute(page))
             if (existing >= 0) {
                 while (backStack.size > existing + 1) backStack.removeLastOrNull()
@@ -1377,7 +1425,432 @@ internal fun SavingsApp(
           // Each page's TopAppBar owns the status-bar inset. Do not offset the pager.
           contentWindowInsets = WindowInsets(0, 0, 0, 0),
         ) { padding ->
+            val settingsSearchScope = SettingsSearchScope(
+                monetEnabled = appearance.monetEnabled,
+                monetAvailable = monetSeed != null,
+                effectiveKeyColor = appearance.withMonet(appearance.monetEnabled, monetSeed != null).keyColorIndex,
+                sdkInt = android.os.Build.VERSION.SDK_INT,
+                floatingNavBar = appearance.floatingNavBar,
+                predictiveBackEnabled = appearance.predictiveBackEnabled,
+                hasBannerGoals = goals.any { !it.archived } || appearance.bannerAllGoals,
+                fontSelected = appearance.fontChoice != AppFonts.FOLLOW_SYSTEM,
+                quoteEnabled = quoteEnabled,
+                showHitokotoTypes = quoteServices.normalized().let { it.all || it.isSelected(QuoteService.HITOKOTO) },
+                showQuoteLanguage = quoteServices.normalized().let { it.all || it.isSelected(QuoteService.BEHIND_THE_QUOTES) },
+                webDavReadMode = webDavMode,
+                monthlyReminder = notificationSettings.monthlyReminder,
+                appLockEnabled = appLockSettings.enabled,
+                persistUnlocked = appLockSettings.persistUnlocked,
+                biometricEnabled = appLockSettings.biometricEnabled,
+                developerMode = developerMode,
+                liquidBarBlurAvailable = useLiquidBar && !wideLayout && blurActive,
+            )
+            val settingsDirectoryContent: @Composable ColumnScope.(Int?) -> Unit = { selectedRoute ->
+                SettingsPage(
+                    versionName = versionName,
+                    quoteEnabled = quoteEnabled,
+                    quoteText = hitokoto,
+                    quoteLoading = quoteLoading,
+                    quoteError = quoteError,
+                    quoteBold = appearance.boldQuote,
+                    quoteStyle = quoteStyle,
+                    quoteInteraction = quoteInteraction,
+                    quotePlacement = quotePlacement,
+                    quoteAuthor = quoteAuthor,
+                    quoteSource = quoteSource,
+                    quoteTranslation = quoteTranslation,
+                    blurEnabled = appearance.blurEnabled,
+                    notificationsEnabled = notificationSettings.goalMilestones || notificationSettings.monthlyReminder,
+                    appLockEnabled = appLockSettings.enabled,
+                    appLockSummary = appLockEntrySummary,
+                    selectedRoute = selectedRoute,
+                    onRefreshQuote = { scope.launch { loadQuote() } },
+                    onQuoteLongClick = {
+                        quoteActionTarget = it
+                        quoteActionVisible = true
+                    },
+                    developerMode = developerMode,
+                    onOpenQuote = { navigate(13) },
+                    onOpenTheme = { navigate(4) },
+                    onOpenBackup = { navigate(5) },
+                    onOpenBackupSync = { navigate(22) },
+                    onOpenNotifications = { navigate(17) },
+                    onOpenAbout = { navigate(16) },
+                    onOpenDeveloperOptions = { navigate(8) },
+                    onOpenAppLock = { navigate(21) },
+                )
+            }
+            val settingsFavoritesGridContent: LazyGridScope.() -> Unit = {
+                if (favorites.isEmpty()) {
+                    fullWidthItem(key = "favorites_empty") {
+                        EmptyCard(
+                            kind = "star",
+                            title = tr("favorite.empty_title"),
+                            body = tr("favorite.empty_body"),
+                            action = tr("favorite.empty_action"),
+                            onClick = { navigate(13) },
+                        )
+                    }
+                } else {
+                    favoriteQuoteItems(
+                        favorites = favorites,
+                        style = quoteStyle,
+                        bold = appearance.boldQuote,
+                        blurEnabled = appearance.blurEnabled,
+                        onOpenActions = {
+                            favoriteActionTarget = it
+                            favoriteActionVisible = true
+                        },
+                    )
+                }
+            }
+            val settingsDetailContent: @Composable ColumnScope.(
+                Int,
+                ScrollState,
+                Float,
+                LayerBackdrop?,
+                (Int) -> Unit,
+            ) -> Unit = { detailPage, detailScrollState, detailViewportHeight, detailAboutBackdrop, onDetailAboutHeaderHeightChange ->
+                when (detailPage) {
+                    13 -> QuoteSettingsPage(
+                        quoteEnabled = quoteEnabled,
+                        quoteText = hitokoto,
+                        quoteLoading = quoteLoading,
+                        quoteError = quoteError,
+                        quoteBold = appearance.boldQuote,
+                        quoteStyle = quoteStyle,
+                        quoteInteraction = quoteInteraction,
+                        quotePlacement = quotePlacement,
+                        quoteServices = quoteServices,
+                        quoteLanguage = effectiveQuoteLanguage,
+                        quoteSentenceTypes = quoteSentenceTypes,
+                        quoteAuthor = quoteAuthor,
+                        quoteSource = quoteSource,
+                        quoteTranslation = quoteTranslation,
+                        blurEnabled = appearance.blurEnabled,
+                        onRefreshQuote = { scope.launch { loadQuote() } },
+                        onQuoteLongClick = {
+                            quoteActionTarget = it
+                            quoteActionVisible = true
+                        },
+                        favoriteCount = favorites.size,
+                        onOpenFavorites = { navigate(15) },
+                        onQuoteServicesChange = { value ->
+                            val normalized = value.normalized()
+                            mutate {
+                                store.saveQuoteServices(normalized)
+                                quoteServices = normalized
+                            }
+                            if (hitokoto == null) scope.launch { loadQuote() }
+                        },
+                        onQuoteLanguageChange = { value ->
+                            mutate {
+                                store.saveQuoteLanguage(value)
+                                quoteLanguage = value
+                            }
+                        },
+                        onQuoteSentenceTypesChange = { value ->
+                            mutate {
+                                val normalized = value.normalized()
+                                store.saveQuoteSentenceTypes(normalized)
+                                quoteSentenceTypes = normalized
+                            }
+                        },
+                        onQuoteEnabledChange = { value ->
+                            mutate {
+                                store.saveQuoteEnabled(value)
+                                quoteChoice = value
+                            }
+                        },
+                        onQuoteBoldChange = { value ->
+                            mutate {
+                                store.saveAppearance(store.appearance().copy(boldSingleWeightQuote = value))
+                            }
+                        },
+                        onQuoteStyleChange = { value ->
+                            mutate {
+                                store.saveQuoteStyle(value)
+                                quoteStyle = value.normalized()
+                            }
+                        },
+                        onQuoteInteractionChange = { value ->
+                            mutate {
+                                store.saveQuoteInteraction(value)
+                                quoteInteraction = value
+                            }
+                        },
+                        onQuotePlacementChange = { value ->
+                            mutate {
+                                store.saveQuotePlacement(value)
+                                quotePlacement = value.normalized()
+                            }
+                        },
+                    )
+                    4 -> ThemeSettingsPage(
+                        appearance = appearance,
+                        goals = goals,
+                        wideLayout = wideLayout,
+                        dark = dark,
+                        monetAvailable = monetSeed != null,
+                        bannerDecimalsVisible = bannerDecimalsSheet,
+                        draft = bannerDecimalsDraft,
+                        onUpdateAppearance = { transform ->
+                            mutate { store.saveAppearance(store.appearance().transform()) }
+                        },
+                        onOpenBannerDecimals = {
+                            bannerDecimalsDraft.intValue = appearance.bannerDecimals
+                            bannerDecimalsSheet = true
+                        },
+                        onDismissBannerDecimals = { bannerDecimalsSheet = false },
+                        onConfirmBannerDecimals = { value ->
+                            mutate { store.saveAppearance(store.appearance().copy(bannerDecimals = value)) }
+                            bannerDecimalsSheet = false
+                        },
+                        onOpenFont = { navigate(11) },
+                        onOpenNavigation = { navigate(12) },
+                        onNotice = ::notifyShort,
+                    )
+                    17 -> NotificationSettingsPage(
+                        settings = notificationSettings,
+                        onSettingsChange = ::updateNotificationSettings,
+                        onNotice = ::notifyShort,
+                    )
+                    21 -> {
+                        val bootCount = {
+                            runCatching {
+                                android.provider.Settings.Global.getInt(
+                                    context.contentResolver,
+                                    android.provider.Settings.Global.BOOT_COUNT,
+                                    -1,
+                                )
+                            }.getOrDefault(-1)
+                        }
+                        AppLockSettingsPage(
+                            settings = appLockSettings,
+                            biometricAvailable = com.kelsuita.starswish.data.Biometrics.isAvailable(context),
+                            onEnabledChange = { enabled, pinVerified ->
+                                mutate {
+                                    check(
+                                        store.setAppLockEnabled(
+                                            enabled = enabled,
+                                            bootCount = bootCount(),
+                                            markPinVerified = pinVerified,
+                                        ),
+                                    ) { tr("app_lock.save_failed") }
+                                }
+                            },
+                            onAutoLockChange = { seconds -> mutate { store.setAppLockAutoLockSeconds(seconds) } },
+                            onLockOnScreenOffChange = { lock -> mutate { store.setAppLockLockOnScreenOff(lock) } },
+                            onPersistUnlockedChange = { persist ->
+                                mutate {
+                                    store.setAppLockPersistUnlocked(persist)
+                                    if (persist && store.appLockSettings().enabled) store.markAppLockUnlocked(bootCount())
+                                }
+                            },
+                            onLockAfterRebootChange = { lock -> mutate { store.setAppLockLockAfterReboot(lock) } },
+                            onBiometricEnabledChange = { enabled -> mutate { store.setAppLockBiometricEnabled(enabled) } },
+                            onBiometricRequireConfirmationChange = { require ->
+                                mutate { store.setAppLockBiometricRequireConfirmation(require) }
+                            },
+                            onBiometricTimeoutChange = { seconds -> mutate { store.setAppLockBiometricTimeoutSeconds(seconds) } },
+                            onAutoUnlockBiometricChange = { enabled ->
+                                mutate { store.setAppLockAutoUnlockBiometric(enabled) }
+                            },
+                            onSavePin = { pin, enableLock ->
+                                val currentBootCount = bootCount()
+                                val saved = runCatching {
+                                    withContext(Dispatchers.Default) {
+                                        val digest = store.computeAppLockPinDigest(pin)
+                                        withContext(Dispatchers.IO) {
+                                            store.saveAppLockPinDigest(
+                                                digest = digest,
+                                                length = pin.length,
+                                                enableLock = enableLock,
+                                                bootCount = currentBootCount,
+                                            )
+                                        }
+                                    }
+                                }.getOrElse { error ->
+                                    if (error is CancellationException) throw error
+                                    false
+                                }
+                                if (saved) refresh()
+                                saved
+                            },
+                            onCheckPin = { pin -> store.checkAppLockPin(pin) },
+                            onLockNow = onLockNow,
+                            allowScreenshots = appLockSettings.allowScreenshots,
+                            onAllowScreenshotsChange = { allow -> mutate { store.setAppLockAllowScreenshots(allow) } },
+                            onNotice = ::notifyShort,
+                            onOpenBackup = { navigate(5) },
+                        )
+                    }
+                    12 -> NavigationSettingsPage(
+                        appearance = appearance,
+                        navItems = navItems,
+                        navBadges = navBadges,
+                        navSelectedColor = navSelectedColor,
+                        pageBackground = pageBackground,
+                        blurActive = blurActive,
+                        dark = dark,
+                        liquidBarBlurRadius = liquidBarBlurRadius,
+                        onPreviewInteractingChange = { navBarInteracting = it },
+                        onUpdateAppearance = { transform ->
+                            mutate { store.saveAppearance(store.appearance().transform()) }
+                        },
+                    )
+                    11 -> FontSettingsPage(
+                        appearance = appearance,
+                        onUpdateAppearance = { transform ->
+                            mutate { store.saveAppearance(store.appearance().transform()) }
+                        },
+                        onNotice = ::notifyShort,
+                    )
+                    5 -> BackupPage(
+                        busy = backupBusy,
+                        onExport = {
+                            if (!backupBusy) {
+                                exportPasswordError = ""
+                                exportOptionsVisible = true
+                            }
+                        },
+                        onImport = {
+                            importLauncher.launch(
+                                arrayOf(BackupArchive.MIME_TYPE, "application/json", "application/octet-stream", "text/*"),
+                            )
+                        },
+                    )
+                    19 -> WebDavBackupPage(
+                        store = store,
+                        onRestoreBackup = { payload, file ->
+                            cloudSource = QuickSync.CloudSource(store.backupEndpoint(), file)
+                            pendingImport = payload
+                            importVisible = true
+                        },
+                        onNotice = ::notifyShort,
+                        onSettingsChanged = { backupSyncTick++ },
+                    )
+                    22 -> BackupSyncPage(
+                        webDavMode = webDavMode,
+                        webDavConnected = webDavConnected,
+                        webDavBackupConfigured = store.webDavBackupConfigured(),
+                        webDavBackupLastAt = store.webDavBackupLastAt(),
+                        localBackupConfigured = store.localBackupTreeUri().isNotBlank(),
+                        localBackupLastAt = store.localBackupLastAt(),
+                        onWebDavModeChange = { value -> mutate { store.setWebDavBalanceEnabled(value) } },
+                        onConfigureWebDav = { webDav.beginWebDavRead() },
+                        onOpenWebDavBackup = { navigate(19) },
+                        onOpenLocalBackup = { navigate(23) },
+                    )
+                    23 -> LocalBackupPage(
+                        store = store,
+                        onImportPayload = { payload ->
+                            cloudSource = null
+                            pendingImport = payload
+                            importVisible = true
+                        },
+                        onNotice = ::notifyShort,
+                        onSettingsChanged = { backupSyncTick++ },
+                    )
+                    16 -> AboutPage(
+                        versionName = versionName,
+                        updateState = updateState,
+                        updateDownload = updateDownload,
+                        onCheckUpdate = {
+                            if (updateDownload !is AppUpdates.Download.Idle || updateState is AppUpdates.State.Available) {
+                                AppUpdates.reopenDialog()
+                            } else {
+                                AppUpdates.checkManually(
+                                    currentVersionName = versionName,
+                                    currentVersionCode = BuildConfig.VERSION_CODE.toLong(),
+                                    onUpToDate = { notifyShort(tr("about.update_latest")) },
+                                    onFailed = { notifyShort(tr("about.update_failed")) },
+                                )
+                            }
+                        },
+                        scrollState = detailScrollState,
+                        viewportHeight = detailViewportHeight,
+                        titleBackdrop = detailAboutBackdrop,
+                        onHeaderHeightChange = onDetailAboutHeaderHeightChange,
+                        onIconClick = {
+                            aboutIconTaps++
+                            if (aboutIconTaps >= 10 && !store.developerModeEnabled()) {
+                                aboutIconTaps = 0
+                                if (mutate { store.setDeveloperMode(true) }) notify(tr("webdav.developer_enabled"))
+                            }
+                        },
+                        onLanguageChange = { value ->
+                            mutate {
+                                store.saveLanguage(value)
+                                Languages.set(AppLanguage.entries[value])
+                            }
+                        },
+                        onOpenCredits = { navigate(14) },
+                    )
+                    14 -> CreditsPage()
+                    8 -> DeveloperOptionsPage(
+                        developerMode = developerMode,
+                        liquidBarBlurEnabled = useLiquidBar && !wideLayout && blurActive,
+                        liquidBarBlurRadius = liquidBarBlurRadius,
+                        onDeveloperModeChange = { value ->
+                            if (!value) {
+                                liquidBarBlurRadius = com.kelsuita.starswish.data.LIQUID_BAR_BLUR_DEFAULT_PX
+                            }
+                            mutate {
+                                store.setDeveloperMode(value)
+                                if (!value) store.resetDeveloperOptions()
+                            }
+                        },
+                        onLiquidBarBlurRadiusChange = { liquidBarBlurRadius = it },
+                        onLiquidBarBlurRadiusChangeFinished = { store.setLiquidBarBlurRadius(liquidBarBlurRadius) },
+                    )
+                }
+            }
             val pageContent: @Composable (Int) -> Unit = { displayedPage ->
+        if (wideLayout && displayedPage == 3) {
+            TabletSettingsScreen(
+                paneStack = settingsPaneStack,
+                settingsSearchState = settingsSearchState,
+                settingsSearchScope = settingsSearchScope,
+                outerPadding = padding,
+                railInset = railInset,
+                contentPaneWidth = contentPaneWidth,
+                cutoutStart = cutoutStart,
+                cutoutEnd = cutoutEnd,
+                useGlassRail = useGlassRail,
+                glassRailExpanded = glassRailState.expanded,
+                glassRailProgress = glassRailState.progress,
+                glassRailCollapsedWidth = glassRailState.collapsedWidth,
+                glassRailCollapsedStart = glassRailState.collapsedStart,
+                pageBackground = pageBackground,
+                blurActive = blurActive,
+                dynamicBackground = appearance.blurEnabled,
+                dark = dark,
+                navBarInteracting = navBarInteracting,
+                paneBackEnabled = selectedTab == 3 && backStack.size == 1 && settingsPaneStack.size > 1,
+                searchBackEnabled = selectedTab == 3 && backStack.size == 1 && settingsSearchState.expanded,
+                hasFavoriteQuotes = favorites.isNotEmpty(),
+                quoteLoading = quoteLoading,
+                onRefreshQuote = { scope.launch { loadQuote() } },
+                onClearFavorites = { favoriteClearVisible = true },
+                onPopRight = {
+                    if (settingsPaneStack.size > 1) settingsPaneStack = settingsPaneStack.dropLast(1)
+                },
+                onCollapseSearch = {
+                    settingsSearchState.query = ""
+                    settingsSearchState.expanded = false
+                },
+                onSelectSearchEntry = { entry ->
+                    settingsSearchState.query = ""
+                    settingsSearchState.expanded = false
+                    PreferenceFlash.trigger(entry.flashKey)
+                    settingsPaneStack = settingsStackForTarget(entry.targetPage)
+                },
+                directoryContent = settingsDirectoryContent,
+                favoritesGridContent = settingsFavoritesGridContent,
+                detailContent = settingsDetailContent,
+            )
+        } else {
         val backdrop = backdrops[if (route.page < 4) displayedPage else 0]
         val contentScrollBehavior = MiuixScrollBehavior()
         val topBarScrollState = contentScrollBehavior.state
@@ -1644,26 +2117,6 @@ internal fun SavingsApp(
                     }
                 })
         }, containerColor = pageBackground) { pagePadding ->
-        val settingsSearchScope = SettingsSearchScope(
-            monetEnabled = appearance.monetEnabled,
-            monetAvailable = monetSeed != null,
-            effectiveKeyColor = appearance.withMonet(appearance.monetEnabled, monetSeed != null).keyColorIndex,
-            sdkInt = android.os.Build.VERSION.SDK_INT,
-            floatingNavBar = appearance.floatingNavBar,
-            predictiveBackEnabled = appearance.predictiveBackEnabled,
-            hasBannerGoals = goals.any { !it.archived } || appearance.bannerAllGoals,
-            fontSelected = appearance.fontChoice != AppFonts.FOLLOW_SYSTEM,
-            quoteEnabled = quoteEnabled,
-            showHitokotoTypes = quoteServices.normalized().let { it.all || it.isSelected(QuoteService.HITOKOTO) },
-            showQuoteLanguage = quoteServices.normalized().let { it.all || it.isSelected(QuoteService.BEHIND_THE_QUOTES) },
-            webDavReadMode = webDavMode,
-            monthlyReminder = notificationSettings.monthlyReminder,
-            appLockEnabled = appLockSettings.enabled,
-            persistUnlocked = appLockSettings.persistUnlocked,
-            biometricEnabled = appLockSettings.biometricEnabled,
-            developerMode = developerMode,
-            liquidBarBlurAvailable = useLiquidBar && !wideLayout && blurActive,
-        )
         val searchActiveOnSettings = displayedPage == 3 && settingsSearchState.expanded
         val searchContentAlpha by animateFloatAsState(
             targetValue = if (searchActiveOnSettings) 0f else 1f,
@@ -1841,30 +2294,7 @@ internal fun SavingsApp(
                         onRestore = { removingGoal = it; removingVisible = true },
                         onDelete = { deletingGoal = it; deletingGoalVisible = true },
                     )
-                    15 -> {
-                        if (favorites.isEmpty()) {
-                            fullWidthItem(key = "favorites_empty") {
-                                EmptyCard(
-                                    kind = "star",
-                                    title = tr("favorite.empty_title"),
-                                    body = tr("favorite.empty_body"),
-                                    action = tr("favorite.empty_action"),
-                                    onClick = { navigate(13) },
-                                )
-                            }
-                        } else {
-                            favoriteQuoteItems(
-                                favorites = favorites,
-                                style = quoteStyle,
-                                bold = appearance.boldQuote,
-                                blurEnabled = appearance.blurEnabled,
-                                onOpenActions = {
-                                    favoriteActionTarget = it
-                                    favoriteActionVisible = true
-                                },
-                            )
-                        }
-                    }
+                    15 -> settingsFavoritesGridContent()
                     else -> accountPageItems(
                         accounts, appearance.collapseCardActions,
                         captureStatusShown, captureStatus,
@@ -1935,141 +2365,7 @@ internal fun SavingsApp(
                     row = { id -> accountsById[id]?.let { SortRow(it.name, it.balance, it.currency) } },
                     onPersist = { ids -> saveManualSort(accountSort, SortList.ACCOUNTS, ids) },
                 )
-                3 -> SettingsPage(
-                    versionName = versionName,
-                    quoteEnabled = quoteEnabled,
-                    quoteText = hitokoto,
-                    quoteLoading = quoteLoading,
-                    quoteError = quoteError,
-                    quoteBold = appearance.boldQuote,
-                    quoteStyle = quoteStyle,
-                    quoteInteraction = quoteInteraction,
-                    quotePlacement = quotePlacement,
-                    quoteAuthor = quoteAuthor,
-                    quoteSource = quoteSource,
-                    quoteTranslation = quoteTranslation,
-                    blurEnabled = appearance.blurEnabled,
-                    notificationsEnabled = notificationSettings.goalMilestones || notificationSettings.monthlyReminder,
-                    appLockEnabled = appLockSettings.enabled,
-                    appLockSummary = appLockEntrySummary,
-                    onRefreshQuote = { scope.launch { loadQuote() } },
-                    onQuoteLongClick = {
-                            quoteActionTarget = it
-                            quoteActionVisible = true
-                        },
-                    developerMode = developerMode,
-                    onOpenQuote = { navigate(13) },
-                    onOpenTheme = { navigate(4) },
-                    onOpenBackup = { navigate(5) },
-                    onOpenBackupSync = { navigate(22) },
-                    onOpenNotifications = { navigate(17) },
-                    onOpenAbout = { navigate(16) },
-                    onOpenDeveloperOptions = { navigate(8) },
-                    onOpenAppLock = { navigate(21) },
-                )
-                13 -> QuoteSettingsPage(
-                    quoteEnabled = quoteEnabled,
-                    quoteText = hitokoto,
-                    quoteLoading = quoteLoading,
-                    quoteError = quoteError,
-                    quoteBold = appearance.boldQuote,
-                    quoteStyle = quoteStyle,
-                    quoteInteraction = quoteInteraction,
-                    quotePlacement = quotePlacement,
-                    quoteServices = quoteServices,
-                    quoteLanguage = effectiveQuoteLanguage,
-                    quoteSentenceTypes = quoteSentenceTypes,
-                    quoteAuthor = quoteAuthor,
-                    quoteSource = quoteSource,
-                    quoteTranslation = quoteTranslation,
-                    blurEnabled = appearance.blurEnabled,
-                    onRefreshQuote = { scope.launch { loadQuote() } },
-                    onQuoteLongClick = {
-                            quoteActionTarget = it
-                            quoteActionVisible = true
-                        },
-                    favoriteCount = favorites.size,
-                    onOpenFavorites = { navigate(15) },
-                    onQuoteServicesChange = { value ->
-                        val normalized = value.normalized()
-                        mutate {
-                            store.saveQuoteServices(normalized)
-                            quoteServices = normalized
-                        }
-                        if (hitokoto == null) scope.launch { loadQuote() }
-                    },
-                    onQuoteLanguageChange = { value ->
-                        mutate {
-                            store.saveQuoteLanguage(value)
-                            quoteLanguage = value
-                        }
-                    },
-                    onQuoteSentenceTypesChange = { value ->
-                        mutate {
-                            val normalized = value.normalized()
-                            store.saveQuoteSentenceTypes(normalized)
-                            quoteSentenceTypes = normalized
-                        }
-                    },
-                    onQuoteEnabledChange = { value ->
-                        mutate {
-                            store.saveQuoteEnabled(value)
-                            quoteChoice = value
-                        }
-                    },
-                    onQuoteBoldChange = { value ->
-                        mutate {
-                            store.saveAppearance(store.appearance().copy(boldSingleWeightQuote = value))
-                        }
-                    },
-                    onQuoteStyleChange = { value ->
-                        mutate {
-                            store.saveQuoteStyle(value)
-                            quoteStyle = value.normalized()
-                        }
-                    },
-                    onQuoteInteractionChange = { value ->
-                        mutate {
-                            store.saveQuoteInteraction(value)
-                            quoteInteraction = value
-                        }
-                    },
-                    onQuotePlacementChange = { value ->
-                        mutate {
-                            store.saveQuotePlacement(value)
-                            quotePlacement = value.normalized()
-                        }
-                    },
-                )
-                4 -> ThemeSettingsPage(
-                    appearance = appearance,
-                    goals = goals,
-                    wideLayout = wideLayout,
-                    dark = dark,
-                    monetAvailable = monetSeed != null,
-                    bannerDecimalsVisible = bannerDecimalsSheet,
-                    draft = bannerDecimalsDraft,
-                    onUpdateAppearance = { transform ->
-                        mutate { store.saveAppearance(store.appearance().transform()) }
-                    },
-                    onOpenBannerDecimals = {
-                        bannerDecimalsDraft.intValue = appearance.bannerDecimals
-                        bannerDecimalsSheet = true
-                    },
-                    onDismissBannerDecimals = { bannerDecimalsSheet = false },
-                    onConfirmBannerDecimals = { value ->
-                        mutate { store.saveAppearance(store.appearance().copy(bannerDecimals = value)) }
-                        bannerDecimalsSheet = false
-                    },
-                    onOpenFont = { navigate(11) },
-                    onOpenNavigation = { navigate(12) },
-                    onNotice = ::notifyShort,
-                )
-                17 -> NotificationSettingsPage(
-                    settings = notificationSettings,
-                    onSettingsChange = ::updateNotificationSettings,
-                    onNotice = ::notifyShort,
-                )
+                3 -> settingsDirectoryContent(null)
                 18 -> {
                     val goal = goals.firstOrNull { it.id == detailGoalId }
                     if (goal == null) {
@@ -2142,197 +2438,12 @@ internal fun SavingsApp(
                         )
                     }
                 }
-                21 -> {
-                    val bootCount = {
-                        runCatching {
-                            android.provider.Settings.Global.getInt(
-                                context.contentResolver,
-                                android.provider.Settings.Global.BOOT_COUNT,
-                                -1,
-                            )
-                        }.getOrDefault(-1)
-                    }
-                    AppLockSettingsPage(
-                        settings = appLockSettings,
-                        biometricAvailable = com.kelsuita.starswish.data.Biometrics.isAvailable(context),
-                        onEnabledChange = { enabled, pinVerified ->
-                            mutate {
-                                check(
-                                    store.setAppLockEnabled(
-                                        enabled = enabled,
-                                        bootCount = bootCount(),
-                                        markPinVerified = pinVerified,
-                                    ),
-                                ) { tr("app_lock.save_failed") }
-                            }
-                        },
-                        onAutoLockChange = { seconds -> mutate { store.setAppLockAutoLockSeconds(seconds) } },
-                        onLockOnScreenOffChange = { lock -> mutate { store.setAppLockLockOnScreenOff(lock) } },
-                        onPersistUnlockedChange = { persist ->
-                            mutate {
-                                store.setAppLockPersistUnlocked(persist)
-                                if (persist && store.appLockSettings().enabled) store.markAppLockUnlocked(bootCount())
-                            }
-                        },
-                        onLockAfterRebootChange = { lock -> mutate { store.setAppLockLockAfterReboot(lock) } },
-                        onBiometricEnabledChange = { enabled -> mutate { store.setAppLockBiometricEnabled(enabled) } },
-                        onBiometricRequireConfirmationChange = { require ->
-                            mutate { store.setAppLockBiometricRequireConfirmation(require) }
-                        },
-                        onBiometricTimeoutChange = { seconds -> mutate { store.setAppLockBiometricTimeoutSeconds(seconds) } },
-                        onAutoUnlockBiometricChange = { enabled ->
-                            mutate { store.setAppLockAutoUnlockBiometric(enabled) }
-                        },
-                        onSavePin = { pin, enableLock ->
-                            val currentBootCount = bootCount()
-                            val saved = runCatching {
-                                withContext(Dispatchers.Default) {
-                                    val digest = store.computeAppLockPinDigest(pin)
-                                    withContext(Dispatchers.IO) {
-                                        store.saveAppLockPinDigest(
-                                            digest = digest,
-                                            length = pin.length,
-                                            enableLock = enableLock,
-                                            bootCount = currentBootCount,
-                                        )
-                                    }
-                                }
-                            }.getOrElse { error ->
-                                if (error is CancellationException) throw error
-                                false
-                            }
-                            if (saved) refresh()
-                            saved
-                        },
-                        onCheckPin = { pin -> store.checkAppLockPin(pin) },
-                        onLockNow = onLockNow,
-                        allowScreenshots = appLockSettings.allowScreenshots,
-                        onAllowScreenshotsChange = { allow -> mutate { store.setAppLockAllowScreenshots(allow) } },
-                        onNotice = ::notifyShort,
-                        onOpenBackup = { navigate(5) },
-                    )
-                }
-                12 -> NavigationSettingsPage(
-                    appearance = appearance,
-                    navItems = navItems,
-                    navBadges = navBadges,
-                    navSelectedColor = navSelectedColor,
-                    pageBackground = pageBackground,
-                    blurActive = blurActive,
-                    dark = dark,
-                    liquidBarBlurRadius = liquidBarBlurRadius,
-                    onPreviewInteractingChange = { navBarInteracting = it },
-                    onUpdateAppearance = { transform ->
-                        mutate { store.saveAppearance(store.appearance().transform()) }
-                    },
-                )
-                11 -> FontSettingsPage(
-                    appearance = appearance,
-                    onUpdateAppearance = { transform ->
-                        mutate { store.saveAppearance(store.appearance().transform()) }
-                    },
-                    onNotice = ::notifyShort,
-                )
-                5 -> BackupPage(
-                    busy = backupBusy,
-                    onExport = {
-                        if (!backupBusy) {
-                            exportPasswordError = ""
-                            exportOptionsVisible = true
-                        }
-                    },
-                    onImport = {
-                        importLauncher.launch(
-                            arrayOf(BackupArchive.MIME_TYPE, "application/json", "application/octet-stream", "text/*"),
-                        )
-                    },
-                )
-                19 -> WebDavBackupPage(
-                    store = store,
-                    onRestoreBackup = { payload, file ->
-                        cloudSource = QuickSync.CloudSource(store.backupEndpoint(), file)
-                        pendingImport = payload
-                        importVisible = true
-                    },
-                    onNotice = ::notifyShort,
-                    onSettingsChanged = { backupSyncTick++ },
-                )
-                22 -> BackupSyncPage(
-                    webDavMode = webDavMode,
-                    webDavConnected = webDavConnected,
-                    webDavBackupConfigured = store.webDavBackupConfigured(),
-                    webDavBackupLastAt = store.webDavBackupLastAt(),
-                    localBackupConfigured = store.localBackupTreeUri().isNotBlank(),
-                    localBackupLastAt = store.localBackupLastAt(),
-                    onWebDavModeChange = { value -> mutate { store.setWebDavBalanceEnabled(value) } },
-                    onConfigureWebDav = { webDav.beginWebDavRead() },
-                    onOpenWebDavBackup = { navigate(19) },
-                    onOpenLocalBackup = { navigate(23) },
-                )
-                23 -> LocalBackupPage(
-                    store = store,
-                    onImportPayload = { payload ->
-                        cloudSource = null
-                        pendingImport = payload
-                        importVisible = true
-                    },
-                    onNotice = ::notifyShort,
-                    onSettingsChanged = { backupSyncTick++ },
-                )
-                16 -> AboutPage(
-                    versionName = versionName,
-                    updateState = updateState,
-                    updateDownload = updateDownload,
-                    onCheckUpdate = {
-                        // A found release or a download in progress reopens the dialog as it was;
-                        // only an idle card goes back to the network.
-                        if (updateDownload !is AppUpdates.Download.Idle || updateState is AppUpdates.State.Available) {
-                            AppUpdates.reopenDialog()
-                        } else {
-                            AppUpdates.checkManually(
-                                currentVersionName = versionName,
-                                currentVersionCode = BuildConfig.VERSION_CODE.toLong(),
-                                onUpToDate = { notifyShort(tr("about.update_latest")) },
-                                onFailed = { notifyShort(tr("about.update_failed")) },
-                            )
-                        }
-                    },
-                    scrollState = pageScrollState,
-                    viewportHeight = viewportHeight,
-                    titleBackdrop = aboutBackdrop,
-                    onHeaderHeightChange = { aboutHeaderHeight = it },
-                    onIconClick = {
-                        aboutIconTaps++
-                        if (aboutIconTaps >= 10 && !store.developerModeEnabled()) {
-                            aboutIconTaps = 0
-                            if (mutate { store.setDeveloperMode(true) }) notify(tr("webdav.developer_enabled"))
-                        }
-                    },
-                    onLanguageChange = { value ->
-                        mutate {
-                            store.saveLanguage(value)
-                            Languages.set(AppLanguage.entries[value])
-                        }
-                    },
-                    onOpenCredits = { navigate(14) },
-                )
-                14 -> CreditsPage()
-                8 -> DeveloperOptionsPage(
-                    developerMode = developerMode,
-                    liquidBarBlurEnabled = useLiquidBar && !wideLayout && blurActive,
-                    liquidBarBlurRadius = liquidBarBlurRadius,
-                    onDeveloperModeChange = { value ->
-                        if (!value) {
-                            liquidBarBlurRadius = com.kelsuita.starswish.data.LIQUID_BAR_BLUR_DEFAULT_PX
-                        }
-                        mutate {
-                            store.setDeveloperMode(value)
-                            if (!value) store.resetDeveloperOptions()
-                        }
-                    },
-                    onLiquidBarBlurRadiusChange = { liquidBarBlurRadius = it },
-                    onLiquidBarBlurRadiusChangeFinished = { store.setLiquidBarBlurRadius(liquidBarBlurRadius) },
-                )
+                else -> settingsDetailContent(
+                    displayedPage,
+                    pageScrollState,
+                    viewportHeight,
+                    aboutBackdrop,
+                ) { aboutHeaderHeight = it }
             }
             }
             Spacer(Modifier.height(8.dp))
@@ -2391,6 +2502,7 @@ internal fun SavingsApp(
                     .align(Alignment.TopCenter)
                     .padding(top = pagePadding.calculateTopPadding(), start = sideStart, end = sideEnd),
             )
+        }
         }
         }
         }

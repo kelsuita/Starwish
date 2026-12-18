@@ -60,4 +60,34 @@ class SettingsSearchTest {
             )
         }
     }
+
+    @Test
+    fun `tablet settings route helpers map roots and tertiary stacks correctly`() {
+        val secondaryRoots = listOf(4, 13, 5, 22, 17, 21, 16, 8)
+        for (root in secondaryRoots) {
+            assertTrue("Expected $root to be a settings route", isSettingsRoute(root))
+            assertEquals(root, settingsRootFor(root))
+            assertEquals(listOf(root), settingsStackForTarget(root))
+        }
+
+        val tertiaryToParent = mapOf(
+            11 to 4,
+            12 to 4,
+            15 to 13,
+            19 to 22,
+            23 to 22,
+            14 to 16,
+        )
+        for ((tertiary, parent) in tertiaryToParent) {
+            assertTrue("Expected $tertiary to be a settings route", isSettingsRoute(tertiary))
+            assertEquals(parent, settingsRootFor(tertiary))
+            assertEquals(listOf(parent, tertiary), settingsStackForTarget(tertiary))
+        }
+
+        for (nonSettings in listOf(0, 1, 2, 3, 6, 7, 9, 10, 18, 20)) {
+            assertFalse("Expected $nonSettings not to be a settings detail route", isSettingsRoute(nonSettings))
+            assertEquals(4, settingsRootFor(nonSettings))
+            assertEquals(listOf(4), settingsStackForTarget(nonSettings))
+        }
+    }
 }
