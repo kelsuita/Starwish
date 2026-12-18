@@ -122,6 +122,8 @@ internal fun ColumnScope.AppLockSettingsPage(
     onSavePin: suspend (pin: String, enableLock: Boolean) -> Boolean,
     onCheckPin: (String) -> Boolean,
     onLockNow: () -> Unit,
+    allowScreenshots: Boolean,
+    onAllowScreenshotsChange: (Boolean) -> Unit,
     onNotice: (String) -> Unit,
     onOpenBackup: () -> Unit,
 ) {
@@ -238,6 +240,17 @@ internal fun ColumnScope.AppLockSettingsPage(
                 title = autoLockLabel(settings.autoLockSeconds),
                 summary = tr("app_lock.auto_summary"),
                 onClick = { autoLockVisible = true },
+            )
+        }
+    }
+
+    CardSection(title = tr("app_lock.section_privacy")) {
+        Card(Modifier.fillMaxWidth(), cornerRadius = AppCardRadius) {
+            SwitchPreference(
+                title = tr("app_lock.allow_screenshots"),
+                summary = tr("app_lock.allow_screenshots_summary"),
+                checked = allowScreenshots,
+                onCheckedChange = onAllowScreenshotsChange,
             )
         }
     }

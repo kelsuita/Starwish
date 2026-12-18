@@ -1428,8 +1428,8 @@ internal fun SavingsApp(
                         aboutGradientGone -> MiuixTheme.colorScheme.surface
                         else -> Color.Transparent
                     },
-                    title = when (displayedPage) { 0 -> tr("app.name"); 1 -> tr("account.title"); 2 -> tr("stats.title"); 3 -> tr("settings.title"); 4 -> tr("theme.title"); 5 -> tr("settings.import_export"); 19 -> tr("backup.webdav_title"); 6 -> tr("sort.goals_title"); 7 -> tr("sort.accounts_title"); 8 -> tr("settings.developer_options"); 9 -> tr("vault.title"); 10 -> tr("vault.sort_title"); 11 -> tr("theme.font"); 12 -> tr("settings.navigation"); 13 -> tr("settings.quote"); 14 -> tr("about.credits"); 15 -> tr("settings.favorite_quotes"); 17 -> tr("notify.title"); 18 -> goals.firstOrNull { it.id == detailGoalId }?.title ?: tr("goal.detail_title"); 20 -> accounts.firstOrNull { it.id == detailAccountId }?.name ?: tr("account.detail_title"); 21 -> tr("app_lock.title"); 22 -> tr("settings.backup_sync"); 23 -> tr("backup.local_title"); else -> tr("about.title") },
-                    subtitle = if (displayedPage == 3) versionName else "",
+                    title = when (displayedPage) { 0 -> tr("app.name"); 1 -> tr("account.title"); 2 -> tr("stats.title"); 3 -> tr("settings.title"); 4 -> tr("theme.title"); 5 -> tr("settings.import_export"); 19 -> tr("backup.webdav_title"); 6 -> tr("sort.goals_title"); 7 -> tr("sort.accounts_title"); 8 -> tr("settings.developer_options"); 9 -> tr("vault.title"); 10 -> tr("vault.sort_title"); 11 -> tr("theme.font"); 12 -> tr("settings.navigation"); 13 -> tr("settings.quote"); 14 -> tr("about.credits"); 15 -> tr("settings.favorite_quotes"); 17 -> tr("notify.title"); 18 -> goals.firstOrNull { it.id == detailGoalId }?.title ?: tr("goal.detail_title"); 20 -> accounts.firstOrNull { it.id == detailAccountId }?.name ?: tr("account.detail_title"); 21 -> tr("settings.security_privacy"); 22 -> tr("settings.backup_sync"); 23 -> tr("backup.local_title"); else -> tr("about.title") },
+                    subtitle = "",
                     // Miuix's AdaptiveTopAppBar collapses on narrow windows; About is the one
                     // page that always keeps its compact bar because its own hero header is large.
                     expandable = displayedPage != 16 && !wideLayout,
@@ -1869,6 +1869,7 @@ internal fun SavingsApp(
                     onPersist = { ids -> saveManualSort(accountSort, SortList.ACCOUNTS, ids) },
                 )
                 3 -> SettingsPage(
+                    versionName = versionName,
                     quoteEnabled = quoteEnabled,
                     quoteText = hitokoto,
                     quoteLoading = quoteLoading,
@@ -1884,19 +1885,12 @@ internal fun SavingsApp(
                     notificationsEnabled = notificationSettings.goalMilestones || notificationSettings.monthlyReminder,
                     appLockEnabled = appLockSettings.enabled,
                     appLockSummary = appLockEntrySummary,
-                    allowScreenshots = appLockSettings.allowScreenshots,
                     onRefreshQuote = { scope.launch { loadQuote() } },
                     onQuoteLongClick = {
                             quoteActionTarget = it
                             quoteActionVisible = true
                         },
                     developerMode = developerMode,
-                    onLanguageChange = { value ->
-                        mutate {
-                            store.saveLanguage(value)
-                            Languages.set(AppLanguage.entries[value])
-                        }
-                    },
                     onOpenQuote = { navigate(13) },
                     onOpenTheme = { navigate(4) },
                     onOpenBackup = { navigate(5) },
@@ -1905,7 +1899,6 @@ internal fun SavingsApp(
                     onOpenAbout = { navigate(16) },
                     onOpenDeveloperOptions = { navigate(8) },
                     onOpenAppLock = { navigate(21) },
-                    onAllowScreenshotsChange = { allow -> mutate { store.setAppLockAllowScreenshots(allow) } },
                 )
                 13 -> QuoteSettingsPage(
                     quoteEnabled = quoteEnabled,
@@ -2146,6 +2139,8 @@ internal fun SavingsApp(
                         },
                         onCheckPin = { pin -> store.checkAppLockPin(pin) },
                         onLockNow = onLockNow,
+                        allowScreenshots = appLockSettings.allowScreenshots,
+                        onAllowScreenshotsChange = { allow -> mutate { store.setAppLockAllowScreenshots(allow) } },
                         onNotice = ::notifyShort,
                         onOpenBackup = { navigate(5) },
                     )
@@ -2244,6 +2239,12 @@ internal fun SavingsApp(
                         if (aboutIconTaps >= 10 && !store.developerModeEnabled()) {
                             aboutIconTaps = 0
                             if (mutate { store.setDeveloperMode(true) }) notify(tr("webdav.developer_enabled"))
+                        }
+                    },
+                    onLanguageChange = { value ->
+                        mutate {
+                            store.saveLanguage(value)
+                            Languages.set(AppLanguage.entries[value])
                         }
                     },
                     onOpenCredits = { navigate(14) },

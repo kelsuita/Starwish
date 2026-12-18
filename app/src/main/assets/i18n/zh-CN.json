@@ -936,5 +936,10 @@
   "app_lock.biometric_password_failed": "生物识别不可用，请使用密码",
   "app_lock.disabled_no_password": "应用锁已关闭：尚未设置密码",
   "app_lock.biometric_verify_title": "验证生物识别",
-  "app_lock.biometric_verify_failed": "生物识别未通过"
+  "app_lock.biometric_verify_failed": "生物识别未通过",
+  "settings.security_privacy": "安全与隐私",
+  "app_lock.section_privacy": "隐私",
+  "settings.search_placeholder": "搜索设置项",
+  "settings.search_empty_title": "未找到相关设置",
+  "settings.search_empty_body": "换个关键词试试"
 }

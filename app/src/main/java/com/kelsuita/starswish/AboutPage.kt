@@ -21,9 +21,12 @@ import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
+import com.kelsuita.starswish.data.AppLanguage
 import com.kelsuita.starswish.data.AppUpdates
+import com.kelsuita.starswish.data.Languages
 import com.kelsuita.starswish.data.tr
 import com.kelsuita.starswish.ui.IconTile
+import com.kelsuita.starswish.ui.LocalModalBackdrop
 import com.kelsuita.starswish.ui.StatusPill
 import top.yukonga.miuix.kmp.basic.BasicComponent
 import top.yukonga.miuix.kmp.basic.CircularProgressIndicator
@@ -36,6 +39,7 @@ import top.yukonga.miuix.kmp.blur.BlurDefaults
 import top.yukonga.miuix.kmp.blur.textureBlur
 import top.yukonga.miuix.kmp.glass.GlassCard
 import top.yukonga.miuix.kmp.glass.GlassCardDefaults
+import top.yukonga.miuix.kmp.glass.GlassDropdownPreference
 import top.yukonga.miuix.kmp.preference.ArrowPreference
 import top.yukonga.miuix.kmp.theme.MiuixTheme
 import top.yukonga.miuix.kmp.utils.PressFeedbackType
@@ -62,8 +66,10 @@ internal fun AboutPage(
     titleBackdrop: Backdrop?,
     onHeaderHeightChange: (Int) -> Unit,
     onIconClick: () -> Unit,
+    onLanguageChange: (Int) -> Unit,
     onOpenCredits: () -> Unit,
 ) {
+    val modalBackdrop = LocalModalBackdrop.current
     val uriHandler = LocalUriHandler.current
     val density = LocalDensity.current
     val scheme = MiuixTheme.colorScheme
@@ -202,6 +208,27 @@ internal fun AboutPage(
                     UpdateCheckCardRow(
                         state = updateState,
                         download = updateDownload,
+                    )
+                }
+                GlassCard(
+                    modifier = Modifier.fillMaxWidth().padding(horizontal = 12.dp),
+                    colors = GlassCardDefaults.colors(color = glassFill),
+                ) {
+                    GlassDropdownPreference(
+                        backdrop = modalBackdrop,
+                        title = tr("settings.language"),
+                        summary = if (Languages.choice == AppLanguage.FollowSystem) {
+                            tr("settings.follow_system_language", Languages.current.nativeName)
+                        } else {
+                            tr("settings.choose_language")
+                        },
+                        items = AppLanguage.selectable.map {
+                            if (it == AppLanguage.FollowSystem) tr("settings.follow_system") else it.nativeName
+                        },
+                        selectedIndex = AppLanguage.selectable.indexOf(Languages.choice).coerceAtLeast(0),
+                        onSelectedIndexChange = { index ->
+                            AppLanguage.selectable.getOrNull(index)?.let { onLanguageChange(it.ordinal) }
+                        },
                     )
                 }
                 GlassCard(

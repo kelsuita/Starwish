@@ -62,16 +62,25 @@ import com.kelsuita.starswish.data.QuoteStyle
 import com.kelsuita.starswish.data.SavingGoal
 import com.kelsuita.starswish.data.SentenceQuote
 import com.kelsuita.starswish.data.tr
+import com.kelsuita.starswish.ui.AboutEntryIcon
 import com.kelsuita.starswish.ui.AppCardRadius
+import com.kelsuita.starswish.ui.BackupSyncEntryIcon
 import com.kelsuita.starswish.ui.CardSection
 import com.kelsuita.starswish.ui.ChoiceDropdownPreference
+import com.kelsuita.starswish.ui.DeveloperEntryIcon
 import com.kelsuita.starswish.ui.DropdownChoice
 import com.kelsuita.starswish.ui.FontPreference
 import com.kelsuita.starswish.ui.FontPreviewCard
 import com.kelsuita.starswish.ui.GlassMenuChoice
 import com.kelsuita.starswish.ui.GroupedChoiceDropdownPreference
+import com.kelsuita.starswish.ui.ImportExportEntryIcon
 import com.kelsuita.starswish.ui.fontChoiceName
 import com.kelsuita.starswish.ui.LocalModalBackdrop
+import com.kelsuita.starswish.ui.NotificationsEntryIcon
+import com.kelsuita.starswish.ui.QuoteEntryIcon
+import com.kelsuita.starswish.ui.SecurityPrivacyEntryIcon
+import com.kelsuita.starswish.ui.SettingsEntryRow
+import com.kelsuita.starswish.ui.ThemeEntryIcon
 import com.kelsuita.starswish.ui.ThemeModePicker
 import com.kelsuita.starswish.ui.iconClose
 import com.kelsuita.starswish.ui.iconOk
@@ -107,6 +116,7 @@ private val Spec2025SupportedPaletteStyles = setOf(
 
 @Composable
 internal fun SettingsPage(
+    versionName: String,
     quoteEnabled: Boolean,
     quoteText: String?,
     quoteLoading: Boolean,
@@ -122,11 +132,10 @@ internal fun SettingsPage(
     notificationsEnabled: Boolean,
     appLockEnabled: Boolean,
     appLockSummary: String?,
-    allowScreenshots: Boolean,
     onRefreshQuote: () -> Unit,
     onQuoteLongClick: ((SentenceQuote) -> Unit)?,
     developerMode: Boolean,
-    onLanguageChange: (Int) -> Unit,
+    selectedRoute: Int? = null,
     onOpenQuote: () -> Unit,
     onOpenTheme: () -> Unit,
     onOpenBackup: () -> Unit,
@@ -135,9 +144,7 @@ internal fun SettingsPage(
     onOpenAbout: () -> Unit,
     onOpenDeveloperOptions: () -> Unit,
     onOpenAppLock: () -> Unit,
-    onAllowScreenshotsChange: (Boolean) -> Unit,
 ) {
-    val modalBackdrop = LocalModalBackdrop.current
     AnimatedVisibility(
         visible = quoteEnabled && quotePlacement.showOnSettingsTop,
         enter = fadeIn() + expandVertically(expandFrom = Alignment.Top),
@@ -160,97 +167,71 @@ internal fun SettingsPage(
             } else null,
         )
     }
-    CardSection(title = tr("settings.language")) {
-        Card(Modifier.fillMaxWidth(), cornerRadius = AppCardRadius) {
-            GlassDropdownPreference(backdrop = modalBackdrop, title = tr("settings.language"),
-                summary = if (Languages.choice == AppLanguage.FollowSystem)
-                    tr("settings.follow_system_language", Languages.current.nativeName)
-                else tr("settings.choose_language"),
-                items = AppLanguage.selectable.map {
-                    if (it == AppLanguage.FollowSystem) tr("settings.follow_system") else it.nativeName
-                },
-                selectedIndex = AppLanguage.selectable.indexOf(Languages.choice).coerceAtLeast(0),
-                onSelectedIndexChange = { index ->
-                    AppLanguage.selectable.getOrNull(index)?.let { onLanguageChange(it.ordinal) }
-                })
-        }
+    Card(Modifier.fillMaxWidth(), cornerRadius = AppCardRadius) {
+        SettingsEntryRow(
+            title = tr("theme.title"),
+            icon = { ThemeEntryIcon() },
+            selected = selectedRoute == 4 || selectedRoute == 11 || selectedRoute == 12,
+            onClick = onOpenTheme,
+        )
+        SettingsEntryRow(
+            title = tr("settings.quote"),
+            icon = { QuoteEntryIcon() },
+            endText = if (quoteEnabled) tr("settings.quote_state_on") else tr("settings.quote_state_off"),
+            selected = selectedRoute == 13 || selectedRoute == 15,
+            onClick = onOpenQuote,
+        )
     }
-    CardSection(title = tr("settings.appearance")) {
-        Card(Modifier.fillMaxWidth(), cornerRadius = AppCardRadius) {
-            ArrowPreference(title = tr("theme.title"), summary = tr("settings.theme_summary"), onClick = onOpenTheme)
-            ArrowPreference(
-                title = tr("settings.quote"),
-                summary = tr("settings.quote_summary"),
-                endActions = {
-                    Text(
-                        text = if (quoteEnabled) tr("settings.quote_state_on") else tr("settings.quote_state_off"),
-                        fontSize = MiuixTheme.textStyles.body2.fontSize,
-                        color = MiuixTheme.colorScheme.onSurfaceVariantActions,
-                    )
-                },
-                onClick = onOpenQuote,
-            )
-        }
+    Card(Modifier.fillMaxWidth(), cornerRadius = AppCardRadius) {
+        SettingsEntryRow(
+            title = tr("settings.import_export"),
+            icon = { ImportExportEntryIcon() },
+            selected = selectedRoute == 5,
+            onClick = onOpenBackup,
+        )
+        SettingsEntryRow(
+            title = tr("settings.backup_sync"),
+            icon = { BackupSyncEntryIcon() },
+            selected = selectedRoute == 22 || selectedRoute == 19 || selectedRoute == 23,
+            onClick = onOpenBackupSync,
+        )
     }
-    CardSection(title = tr("settings.backup")) {
-        Card(Modifier.fillMaxWidth(), cornerRadius = AppCardRadius) {
-            ArrowPreference(
-                title = tr("settings.import_export"),
-                summary = tr("settings.import_export_summary"),
-                onClick = onOpenBackup,
-            )
-            ArrowPreference(
-                title = tr("settings.backup_sync"),
-                summary = tr("settings.backup_sync_summary"),
-                onClick = onOpenBackupSync,
-            )
-        }
+    Card(Modifier.fillMaxWidth(), cornerRadius = AppCardRadius) {
+        SettingsEntryRow(
+            title = tr("notify.title"),
+            icon = { NotificationsEntryIcon() },
+            endText = if (notificationsEnabled) tr("settings.quote_state_on") else tr("settings.quote_state_off"),
+            selected = selectedRoute == 17,
+            onClick = onOpenNotifications,
+        )
+        SettingsEntryRow(
+            title = tr("settings.security_privacy"),
+            icon = { SecurityPrivacyEntryIcon() },
+            summary = appLockSummary,
+            endText = if (appLockEnabled) tr("settings.quote_state_on") else tr("settings.quote_state_off"),
+            selected = selectedRoute == 21,
+            onClick = onOpenAppLock,
+        )
     }
-    CardSection(title = tr("settings.notifications")) {
-        Card(Modifier.fillMaxWidth(), cornerRadius = AppCardRadius) {
-            ArrowPreference(
-                title = tr("notify.title"),
-                summary = tr("notify.summary"),
-                endActions = {
-                    Text(
-                        text = if (notificationsEnabled) tr("settings.quote_state_on") else tr("settings.quote_state_off"),
-                        fontSize = MiuixTheme.textStyles.body2.fontSize,
-                        color = MiuixTheme.colorScheme.onSurfaceVariantActions,
-                    )
-                },
-                onClick = onOpenNotifications,
+    Card(Modifier.fillMaxWidth(), cornerRadius = AppCardRadius) {
+        SettingsEntryRow(
+            title = tr("about.title"),
+            icon = { AboutEntryIcon() },
+            endText = versionName.takeIf { it.isNotBlank() },
+            selected = selectedRoute == 16 || selectedRoute == 14,
+            onClick = onOpenAbout,
+        )
+        AnimatedVisibility(
+            visible = developerMode,
+            enter = fadeIn() + expandVertically(expandFrom = Alignment.Top),
+            exit = fadeOut() + shrinkVertically(shrinkTowards = Alignment.Top),
+        ) {
+            SettingsEntryRow(
+                title = tr("settings.developer_options"),
+                icon = { DeveloperEntryIcon() },
+                selected = selectedRoute == 8,
+                onClick = onOpenDeveloperOptions,
             )
-        }
-    }
-    CardSection(title = tr("settings.security")) {
-        Card(Modifier.fillMaxWidth(), cornerRadius = AppCardRadius) {
-            ArrowPreference(
-                title = tr("app_lock.title"),
-                summary = appLockSummary ?: tr("app_lock.summary"),
-                endActions = {
-                    Text(
-                        text = if (appLockEnabled) tr("settings.quote_state_on") else tr("settings.quote_state_off"),
-                        fontSize = MiuixTheme.textStyles.body2.fontSize,
-                        color = MiuixTheme.colorScheme.onSurfaceVariantActions,
-                    )
-                },
-                onClick = onOpenAppLock,
-            )
-            SwitchPreference(
-                title = tr("app_lock.allow_screenshots"),
-                summary = tr("app_lock.allow_screenshots_summary"),
-                checked = allowScreenshots,
-                onCheckedChange = onAllowScreenshotsChange,
-            )
-        }
-    }
-    CardSection(title = tr("settings.app")) {
-        Card(Modifier.fillMaxWidth(), cornerRadius = AppCardRadius) {
-            ArrowPreference(title = tr("about.title"), summary = tr("about.summary"), onClick = onOpenAbout)
-            if (developerMode) {
-                ArrowPreference(title = tr("settings.developer_options"),
-                    summary = tr("settings.developer_options_summary"), onClick = onOpenDeveloperOptions)
-            }
         }
     }
 }

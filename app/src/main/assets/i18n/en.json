@@ -936,5 +936,10 @@
   "app_lock.biometric_password_failed": "Biometric unlock unavailable; use your password",
   "app_lock.disabled_no_password": "App lock turned off: no password is set",
   "app_lock.biometric_verify_title": "Verify biometrics",
-  "app_lock.biometric_verify_failed": "Biometric verification failed"
+  "app_lock.biometric_verify_failed": "Biometric verification failed",
+  "settings.security_privacy": "Security & privacy",
+  "app_lock.section_privacy": "Privacy",
+  "settings.search_placeholder": "Search settings",
+  "settings.search_empty_title": "No matching settings",
+  "settings.search_empty_body": "Try another keyword"
 }
