@@ -34,7 +34,7 @@ background sync, no transaction history is read, and nothing is confirmed on you
 
 ## Download
 
-Current release: [Starwish Sunday_hotfix 2.7.7.5](https://github.com/kelsuita/Starwish/releases/tag/v2.7.7.5)
+Current release: [Starwish Aglaea 3.0.0](https://github.com/kelsuita/Starwish/releases/tag/v3.0.0)
 
 - `app-universal-release.apk`: universal package, choose this if you are unsure about the ABI
 - `app-armeabi-v7a-release.apk`: 32-bit ARM devices

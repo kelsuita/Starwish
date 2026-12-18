@@ -20,7 +20,7 @@
 
 ## 下載
 
-目前發布版本：[星願 Sunday_hotfix 2.7.7.5](https://github.com/kelsuita/Starwish/releases/tag/v2.7.7.5)
+目前發布版本：[星願 Aglaea 3.0.0](https://github.com/kelsuita/Starwish/releases/tag/v3.0.0)
 
 - `app-universal-release.apk`：通用架構包，不確定裝置架構時選擇此包
 - `app-armeabi-v7a-release.apk`：32 位元 ARM 裝置
