@@ -50,30 +50,43 @@ internal fun decideQuickSync(
     localChangedAt: Long,
     lastBackupAt: Long,
     knownRemoteName: String?,
-    toleranceMs: Long = CLOCK_TOLERANCE_MS,
 ): QuickSyncDecision {
     if (remote.isEmpty()) return QuickSyncDecision.UploadLocal
     val known = remote.firstOrNull { it.name == knownRemoteName }
     val others = remote.filter { it.name != known?.name }
-    // Names only break ties for a stable prompt. A known file sorting first does not
-    // rule out a concurrent writer with a tied or unavailable Last-Modified.
     val order = compareBy<WebDavBackup> { it.modified }.thenBy { it.name }
     val latest = others.maxWithOrNull(order)
     val undated = others.filter { it.modified <= 0 }.maxWithOrNull(order)
     if (known != null) {
-        if (latest != null && (known.modified <= 0 || latest.modified >= known.modified)) {
-            return QuickSyncDecision.UseCloud(latest)
-        }
         if (undated != null) return QuickSyncDecision.UseCloud(undated)
+        if (latest != null && (known.modified <= 0 || latest.modified > known.modified)) {
+            return if (latest.modified > 0 && localChangedAt > latest.modified) {
+                QuickSyncDecision.UploadLocal
+            } else {
+                QuickSyncDecision.UseCloud(latest)
+            }
+        }
         return if (localChangedAt > lastBackupAt) QuickSyncDecision.UploadLocal
         else QuickSyncDecision.UpToDate
     }
+    if (undated != null) return QuickSyncDecision.UseCloud(undated)
     val candidate = requireNotNull(latest)
-    if (!knownRemoteName.isNullOrBlank()) return QuickSyncDecision.UseCloud(candidate)
-    if (candidate.modified > 0 && localChangedAt - candidate.modified > toleranceMs) {
-        return undated?.let { QuickSyncDecision.UseCloud(it) } ?: QuickSyncDecision.UploadLocal
+    if (candidate.modified > 0 && localChangedAt > candidate.modified) {
+        return QuickSyncDecision.UploadLocal
     }
     return QuickSyncDecision.UseCloud(candidate)
+}
+
+internal fun claimPendingIfPresent(store: SavingsStore, remote: List<WebDavBackup>) {
+    val pending = store.quickSyncPending() ?: return
+    val match = remote.firstOrNull { it.name == pending.name } ?: return
+    if (pending.size <= 0L || match.length <= 0L || match.length == pending.size) {
+        store.recordSync(
+            name = pending.name,
+            revision = pending.revision,
+            at = match.modified.takeIf { it > 0L } ?: System.currentTimeMillis(),
+        )
+    }
 }
 
 internal sealed interface QuickSyncOutcome {
@@ -99,6 +112,7 @@ internal object QuickSync {
 
     // Null pauses both automatic paths. An empty listing after a sync may be stale.
     fun decision(store: SavingsStore, remote: List<WebDavBackup>): QuickSyncDecision? {
+        claimPendingIfPresent(store, remote)
         val known = store.quickSyncKnownRemoteName()
         if (remote.isEmpty() && known.isNotBlank()) return null
         val decision = decideQuickSync(remote, store.lastLocalChangeAt(), store.syncedChangeAt(), known)

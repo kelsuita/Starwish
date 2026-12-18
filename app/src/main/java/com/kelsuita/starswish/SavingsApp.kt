@@ -693,6 +693,7 @@ internal fun SavingsApp(
     }
     val syncHome = backStack.lastOrNull() == AppRoute(0) && selectedTab == 0 &&
         pagerState.settledPage == 0 && !appLocked && openTabRequested == null && openGoalRequested == null
+    val latestSyncHome by rememberUpdatedState(syncHome)
     LaunchedEffect(lifecycle, syncHome) {
         if (!syncHome) {
             quickSyncConflictVisible = false
@@ -701,23 +702,27 @@ internal fun SavingsApp(
         lifecycle.repeatOnLifecycle(androidx.lifecycle.Lifecycle.State.RESUMED) {
             if (!quickSyncConflictVisible && !backupBusy && !passwordPromptVisible && !importVisible &&
                 store.quickSyncEnabled() && store.webDavBackupConfigured()) {
-                try {
-                    when (val outcome = QuickSync.check(context, store)) {
-                        is QuickSyncOutcome.CloudConflict -> {
-                            if (backupBusy || passwordPromptVisible || importVisible || !store.quickSyncEnabled() ||
-                                QuickSync.isDeferred(store, outcome.backup)) return@repeatOnLifecycle
-                            conflictReason = outcome.reason
-                            quickSyncConflict = outcome.backup
-                            quickSyncConflictVisible = true
+                scope.launch {
+                    try {
+                        when (val outcome = QuickSync.check(context, store)) {
+                            is QuickSyncOutcome.CloudConflict -> {
+                                if (!latestSyncHome || backupBusy || passwordPromptVisible || importVisible ||
+                                    !store.quickSyncEnabled() || QuickSync.isDeferred(store, outcome.backup)) {
+                                    return@launch
+                                }
+                                conflictReason = outcome.reason
+                                quickSyncConflict = outcome.backup
+                                quickSyncConflictVisible = true
+                            }
+                            is QuickSyncOutcome.AutoBackedUp -> refresh()
+                            else -> Unit
                         }
-                        is QuickSyncOutcome.AutoBackedUp -> refresh()
-                        else -> Unit
+                    } catch (error: CancellationException) {
+                        throw error
+                    } catch (error: Exception) {
+                        val (key, arg) = backupFailure(error)
+                        store.setWebDavBackupFailure(key, arg)
                     }
-                } catch (error: CancellationException) {
-                    throw error
-                } catch (error: Exception) {
-                    val (key, arg) = backupFailure(error)
-                    store.setWebDavBackupFailure(key, arg)
                 }
             }
         }

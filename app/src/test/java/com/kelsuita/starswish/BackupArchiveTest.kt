@@ -283,8 +283,27 @@ class BackupArchiveTest {
     @Test fun quickSyncFindsCloudConflictEvenWhenKnownFileSortsFirst() {
         val known = WebDavBackup("z-known", 1_000_000L, 1, "/known")
         val tied = WebDavBackup("a-other", 1_000_000L, 1, "/other")
-        assertEquals(QuickSyncDecision.UseCloud(tied), decideQuickSync(listOf(known, tied), 1_000_000L, 1_000_000L, known.name))
-        assertEquals(CloudConflictReason.DIVERGED, cloudConflictReason(tied, listOf(known, tied), known.name, 1_000_000L, 1_000_000L))
+        assertEquals(QuickSyncDecision.UpToDate, decideQuickSync(listOf(known, tied), 1_000_000L, 1_000_000L, known.name))
+        val newer = WebDavBackup("a-other", 1_000_001L, 1, "/other")
+        assertEquals(QuickSyncDecision.UseCloud(newer), decideQuickSync(listOf(known, newer), 1_000_000L, 1_000_000L, known.name))
+        assertEquals(CloudConflictReason.DIVERGED, cloudConflictReason(newer, listOf(known, newer), known.name, 1_000_000L, 1_000_000L))
+    }
+
+    @Test fun quickSyncIgnoresDivergenceWhenLocalChangeIsNewerThanCloud() {
+        val known = WebDavBackup("known", 1_000_000L, 1, "/known")
+        val other = WebDavBackup("other", 1_010_000L, 1, "/other")
+        assertEquals(
+            QuickSyncDecision.UploadLocal,
+            decideQuickSync(listOf(known, other), localChangedAt = 1_010_500L, lastBackupAt = 1_000_000L, knownRemoteName = known.name),
+        )
+        assertEquals(
+            QuickSyncDecision.UploadLocal,
+            decideQuickSync(listOf(other), localChangedAt = 1_010_200L, lastBackupAt = 1_000_000L, knownRemoteName = "missing"),
+        )
+        assertEquals(
+            QuickSyncDecision.UploadLocal,
+            decideQuickSync(listOf(other), localChangedAt = 1_011_000L, lastBackupAt = 0L, knownRemoteName = ""),
+        )
     }
 
     @Test fun quickSyncDoesNotCallMissingOrStaleTimesNewer() {

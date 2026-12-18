@@ -56,8 +56,17 @@ internal class WebDavBackupService(private val store: SavingsStore) {
         val size = archive.length()
         val name = WebDavBackupRemote.fileName(now)
         try {
-            client.upload(WebDavBackupRemote.FOLDER, name, archive)
-            store.recordSync(name, revision)
+            store.recordPendingSync(name, revision, size)
+            try {
+                client.upload(WebDavBackupRemote.FOLDER, name, archive)
+            } catch (error: SyncError) {
+                // Definitive HTTP/config rejection before remote commit; clear pending metadata.
+                store.clearPendingSync()
+                throw error
+            }
+            withContext(kotlinx.coroutines.NonCancellable) {
+                store.recordSync(name, revision)
+            }
         } finally {
             archive.delete()
         }

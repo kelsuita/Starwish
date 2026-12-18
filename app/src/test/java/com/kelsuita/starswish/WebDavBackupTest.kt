@@ -21,11 +21,20 @@ class WebDavBackupTest {
     }
 
     @Test fun unknownTimeAndDivergentCloudRequireConfirmation() {
-        for (time in listOf(0L, 200L)) {
-            val file = WebDavBackup("b", time, 1, "b")
-            assertEquals(com.kelsuita.starswish.sync.QuickSyncDecision.UseCloud(file),
-                decideQuickSync(listOf(file), 20000, 100, "a"))
-        }
+        val undated = WebDavBackup("b", 0L, 1, "b")
+        assertEquals(
+            com.kelsuita.starswish.sync.QuickSyncDecision.UseCloud(undated),
+            decideQuickSync(listOf(undated), 20000, 100, "a"),
+        )
+        val dated = WebDavBackup("b", 200L, 1, "b")
+        assertEquals(
+            com.kelsuita.starswish.sync.QuickSyncDecision.UseCloud(dated),
+            decideQuickSync(listOf(dated), 150, 100, "a"),
+        )
+        assertEquals(
+            com.kelsuita.starswish.sync.QuickSyncDecision.UploadLocal,
+            decideQuickSync(listOf(dated), 20000, 100, "a"),
+        )
     }
 
     @Test fun cloudConflictReasonDistinguishesNewerDivergedAndUnknown() {

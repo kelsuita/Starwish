@@ -18,6 +18,8 @@ internal enum class SortList(val key: String) {
     GOALS("goal_sort"), VAULT("vault_sort"), ACCOUNTS("account_sort"),
 }
 
+internal data class PendingSync(val name: String, val revision: Long, val size: Long)
+
 data class WebDavBackupFailure(val key: String, val arg: String?)
 
 /** One private preference file. Writes update memory immediately and flush to disk asynchronously. */
@@ -122,7 +124,10 @@ class SavingsStore(context: Context) {
         if (endpointChanged) {
             // A different server/account has its own backup history; never compare against the
             // previous endpoint's last upload or filename.
-            editor.remove("quick_sync_remote_name").remove("quick_sync_revision").remove("webdav_backup_last_at")
+            editor.remove("quick_sync_remote_name").remove("quick_sync_revision")
+                .remove("webdav_backup_last_at")
+                .remove("quick_sync_pending_name").remove("quick_sync_pending_revision")
+                .remove("quick_sync_pending_size")
         }
         editor.apply()
     }
@@ -146,6 +151,24 @@ class SavingsStore(context: Context) {
         prefs.edit().putBoolean("quick_sync_enabled", enabled).apply()
     }
     fun quickSyncKnownRemoteName(): String = prefs.getString("quick_sync_remote_name", "").orEmpty()
+    internal fun quickSyncPending(): PendingSync? {
+        val name = prefs.getString("quick_sync_pending_name", "").orEmpty()
+        if (name.isBlank()) return null
+        return PendingSync(
+            name = name,
+            revision = prefs.getLong("quick_sync_pending_revision", 0L),
+            size = prefs.getLong("quick_sync_pending_size", 0L),
+        )
+    }
+    fun recordPendingSync(name: String, revision: Long, size: Long) {
+        prefs.edit().putString("quick_sync_pending_name", name)
+            .putLong("quick_sync_pending_revision", revision)
+            .putLong("quick_sync_pending_size", size).apply()
+    }
+    fun clearPendingSync() {
+        prefs.edit().remove("quick_sync_pending_name").remove("quick_sync_pending_revision")
+            .remove("quick_sync_pending_size").apply()
+    }
     fun lastLocalChangeAt(): Long = prefs.getLong(LocalDataClock.KEY_LAST_CHANGE, 0L)
     fun webDavBackupLastAt(): Long = prefs.getLong("webdav_backup_last_at", 0L)
     fun syncedChangeAt(): Long = prefs.getLong("quick_sync_revision", webDavBackupLastAt())
@@ -153,8 +176,10 @@ class SavingsStore(context: Context) {
 
     fun recordSync(name: String, revision: Long, at: Long = System.currentTimeMillis()) {
         prefs.edit().putLong("webdav_backup_last_at", at).putString("quick_sync_remote_name", name)
-            .putLong("quick_sync_revision", revision).remove("webdav_backup_error_key")
-            .remove("webdav_backup_error_arg").apply()
+            .putLong("quick_sync_revision", revision)
+            .remove("quick_sync_pending_name").remove("quick_sync_pending_revision")
+            .remove("quick_sync_pending_size")
+            .remove("webdav_backup_error_key").remove("webdav_backup_error_arg").apply()
     }
     fun webDavBackupLastFailure(): WebDavBackupFailure? {
         val key = prefs.getString("webdav_backup_error_key", "").orEmpty()
@@ -992,7 +1017,10 @@ class SavingsStore(context: Context) {
         // PIN and device lock policy belong exclusively to the current installation.
         cloud?.let {
             if (webDavBackupUrl() != it.url || webDavBackupAccount() != it.account) {
-                editor.remove("quick_sync_remote_name").remove("quick_sync_revision").remove("webdav_backup_last_at")
+                editor.remove("quick_sync_remote_name").remove("quick_sync_revision")
+                    .remove("webdav_backup_last_at")
+                    .remove("quick_sync_pending_name").remove("quick_sync_pending_revision")
+                    .remove("quick_sync_pending_size")
             }
             editor.putString("webdav_backup_url", it.url).putString("webdav_backup_account", it.account)
                 .putString("webdav_backup_password", it.password).putString("webdav_backup_secret", it.secret.orEmpty())
