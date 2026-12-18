@@ -9,8 +9,6 @@ import androidx.activity.ComponentActivity
 import androidx.activity.compose.rememberLauncherForActivityResult
 import androidx.activity.result.contract.ActivityResultContracts
 
-import androidx.compose.animation.core.animateFloatAsState
-import androidx.compose.animation.core.tween
 import androidx.compose.foundation.gestures.Orientation
 import androidx.compose.foundation.pager.HorizontalPager
 import androidx.compose.foundation.pager.PagerDefaults
@@ -30,8 +28,6 @@ import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.RectangleShape
-import androidx.compose.ui.graphics.graphicsLayer
-import androidx.compose.ui.input.pointer.pointerInput
 import com.kyant.backdrop.backdrops.layerBackdrop as liquidLayerBackdrop
 import com.kyant.backdrop.backdrops.rememberLayerBackdrop as rememberLiquidLayerBackdrop
 import top.yukonga.miuix.kmp.blur.BlendColorEntry
@@ -56,9 +52,7 @@ import androidx.compose.ui.draw.clipToBounds
 import androidx.compose.ui.platform.LocalConfiguration
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.platform.LocalDensity
-import androidx.compose.ui.platform.LocalFocusManager
 import androidx.compose.ui.platform.LocalLayoutDirection
-import androidx.compose.ui.platform.LocalSoftwareKeyboardController
 import androidx.compose.ui.semantics.contentDescription
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.Dp
@@ -2117,26 +2111,7 @@ internal fun SavingsApp(
                     }
                 })
         }, containerColor = pageBackground) { pagePadding ->
-        val searchActiveOnSettings = displayedPage == 3 && settingsSearchState.expanded
-        val searchContentAlpha by animateFloatAsState(
-            targetValue = if (searchActiveOnSettings) 0f else 1f,
-            animationSpec = tween(durationMillis = 180),
-            label = "settingsSearchContentAlpha",
-        )
         if (displayedPage == 3) {
-            LaunchedEffect(settingsSearchState.expanded) {
-                if (settingsSearchState.expanded) {
-                    contentScrollBehavior.state.heightOffset = contentScrollBehavior.state.heightOffsetLimit
-                } else {
-                    settingsSearchState.query = ""
-                }
-            }
-            val searchMaterialThresholdPx = with(density) { 10.dp.roundToPx() }
-            LaunchedEffect(pageScrollState, searchMaterialThresholdPx) {
-                snapshotFlow {
-                    pageScrollState.value > searchMaterialThresholdPx || topBarScrollState.overscrollOffset < -1f
-                }.collect { settingsSearchState.listScrolled = it }
-            }
             InterceptBack(enabled = selectedTab == 3 && backStack.size == 1 && settingsSearchState.expanded) {
                 settingsSearchState.query = ""
                 settingsSearchState.expanded = false
@@ -2332,15 +2307,10 @@ internal fun SavingsApp(
             }
         } else {
             Column(pageModifier
-                .then(if (displayedPage == 3) Modifier.graphicsLayer { alpha = searchContentAlpha } else Modifier)
                 .verticalScroll(pageScrollState, enabled = !navBarInteracting, overscrollEffect = null)
                 .padding(scrollTrackPadding),
                 verticalArrangement = Arrangement.spacedBy(12.dp)) {
-            if (displayedPage == 3) {
-                Spacer(Modifier.height(SettingsSearchBarBlockHeight))
-            } else {
-                Spacer(Modifier.height(2.dp))
-            }
+            Spacer(Modifier.height(2.dp))
             CompositionLocalProvider(
                 LocalSettingsScrollState provides pageScrollState,
                 LocalSettingsViewportTop provides viewportTop,
@@ -2365,7 +2335,19 @@ internal fun SavingsApp(
                     row = { id -> accountsById[id]?.let { SortRow(it.name, it.balance, it.currency) } },
                     onPersist = { ids -> saveManualSort(accountSort, SortList.ACCOUNTS, ids) },
                 )
-                3 -> settingsDirectoryContent(null)
+                3 -> {
+                    SettingsSearchBar(
+                        state = settingsSearchState,
+                        scope = settingsSearchScope,
+                        onEntryClick = { entry ->
+                            PreferenceFlash.trigger(entry.flashKey)
+                            navigate(entry.targetPage)
+                        },
+                    )
+                    if (!settingsSearchState.expanded) {
+                        settingsDirectoryContent(null)
+                    }
+                }
                 18 -> {
                     val goal = goals.firstOrNull { it.id == detailGoalId }
                     if (goal == null) {
@@ -2454,54 +2436,6 @@ internal fun SavingsApp(
             modifier = Modifier.align(Alignment.CenterEnd).fillMaxHeight(),
             trackPadding = scrollTrackPadding,
         )
-        }
-        if (displayedPage == 3) {
-            val focusManager = LocalFocusManager.current
-            val keyboardController = LocalSoftwareKeyboardController.current
-            val searchResults = if (settingsSearchState.expanded) {
-                searchSettings(settingsSearchState.query, settingsSearchIndex(settingsSearchScope))
-            } else {
-                emptyList()
-            }
-            if (settingsSearchState.expanded) {
-                Box(
-                    modifier = Modifier
-                        .fillMaxSize()
-                        .pointerInput(Unit) {
-                            awaitPointerEventScope {
-                                while (true) {
-                                    awaitPointerEvent().changes.forEach { it.consume() }
-                                }
-                            }
-                        },
-                )
-            }
-            SettingsSearchOverlay(
-                visible = settingsSearchState.expanded,
-                groups = searchResults,
-                query = settingsSearchState.query,
-                contentPadding = PaddingValues(
-                    start = sideStart,
-                    end = sideEnd,
-                    top = pagePadding.calculateTopPadding() + SettingsSearchBarBlockHeight + 4.dp,
-                    bottom = maxOf(padding.calculateBottomPadding(), pagePadding.calculateBottomPadding()) + 16.dp,
-                ),
-                onEntryClick = { entry ->
-                    focusManager.clearFocus()
-                    keyboardController?.hide()
-                    PreferenceFlash.trigger(entry.flashKey)
-                    navigate(entry.targetPage)
-                },
-            )
-            SettingsSearchHeader(
-                state = settingsSearchState,
-                backdrop = backdrop,
-                blurActive = blurActive,
-                isDark = dark,
-                modifier = Modifier
-                    .align(Alignment.TopCenter)
-                    .padding(top = pagePadding.calculateTopPadding(), start = sideStart, end = sideEnd),
-            )
         }
         }
         }

@@ -1,30 +1,16 @@
 package com.kelsuita.starswish
 
-import androidx.compose.animation.AnimatedVisibility
-import androidx.compose.animation.core.tween
-import androidx.compose.animation.expandHorizontally
-import androidx.compose.animation.fadeIn
-import androidx.compose.animation.fadeOut
-import androidx.compose.animation.shrinkHorizontally
 import androidx.compose.foundation.background
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
-import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
-import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
-import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
-import androidx.compose.foundation.lazy.LazyColumn
-import androidx.compose.foundation.shape.RoundedCornerShape
-import androidx.compose.foundation.text.BasicTextField
-import androidx.compose.foundation.text.KeyboardActions
-import androidx.compose.foundation.text.KeyboardOptions
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
@@ -34,21 +20,15 @@ import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
-import androidx.compose.ui.draw.clip
-import androidx.compose.ui.focus.FocusRequester
-import androidx.compose.ui.focus.focusRequester
-import androidx.compose.ui.focus.onFocusChanged
-import androidx.compose.ui.graphics.SolidColor
 import androidx.compose.ui.platform.LocalFocusManager
 import androidx.compose.ui.platform.LocalSoftwareKeyboardController
 import androidx.compose.ui.text.AnnotatedString
 import androidx.compose.ui.text.SpanStyle
 import androidx.compose.ui.text.buildAnnotatedString
 import androidx.compose.ui.text.font.FontWeight
-import androidx.compose.ui.text.input.ImeAction
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.text.withStyle
-import androidx.compose.ui.unit.Dp
+import androidx.compose.ui.unit.DpSize
 import androidx.compose.ui.unit.dp
 import com.kelsuita.starswish.data.tr
 import com.kelsuita.starswish.ui.AboutEntryIcon
@@ -66,22 +46,16 @@ import com.kelsuita.starswish.ui.statusChipBackground
 import com.kelsuita.starswish.ui.statusChipContent
 import top.yukonga.miuix.kmp.basic.Card
 import top.yukonga.miuix.kmp.basic.Icon
+import top.yukonga.miuix.kmp.basic.InputField
+import top.yukonga.miuix.kmp.basic.SearchBar
 import top.yukonga.miuix.kmp.basic.SearchClearButton
 import top.yukonga.miuix.kmp.basic.Text
-import top.yukonga.miuix.kmp.basic.TextButton
-import top.yukonga.miuix.kmp.blur.Backdrop
-import top.yukonga.miuix.kmp.glass.glassPanel
-import top.yukonga.miuix.kmp.material.GlassDefaults
-import top.yukonga.miuix.kmp.material.GlassShape
 import top.yukonga.miuix.kmp.squircle.squircleSurface
 import top.yukonga.miuix.kmp.theme.MiuixTheme
-
-internal val SettingsSearchBarBlockHeight = 58.dp
 
 internal class SettingsSearchState {
     var query by mutableStateOf("")
     var expanded by mutableStateOf(false)
-    var listScrolled by mutableStateOf(false)
 
     companion object {
         val Saver = listSaver<SettingsSearchState, Any>(
@@ -344,169 +318,93 @@ internal fun searchSettings(
 }
 
 /**
- * Floating search capsule mounted OUTSIDE the page `layerBackdrop` so glass sampling blurs
- * scrolled cards underneath without sampling itself.
+ * Inline Miuix 0.9.5 search bar that lives inside the Settings list and scrolls with it.
  */
 @Composable
-internal fun SettingsSearchHeader(
+internal fun SettingsSearchBar(
     state: SettingsSearchState,
-    backdrop: Backdrop?,
-    blurActive: Boolean,
-    isDark: Boolean,
+    scope: SettingsSearchScope,
+    onEntryClick: (SettingsSearchEntry) -> Unit,
     modifier: Modifier = Modifier,
 ) {
     val focusManager = LocalFocusManager.current
     val keyboardController = LocalSoftwareKeyboardController.current
-    val focusRequester = remember { FocusRequester() }
-    val capsuleBg = MiuixTheme.colorScheme.surfaceContainerHigh
-    val capsuleShape = remember { RoundedCornerShape(22.dp) }
-    val glassShape = remember { GlassShape(22.dp) }
-    val useGlass = blurActive && backdrop != null && state.listScrolled
-    val glassStyle = GlassDefaults.style(!isDark)
-    val capsuleModifier = if (useGlass) {
-        Modifier.glassPanel(
-            backdrop = backdrop,
-            shape = glassShape,
-            style = glassStyle,
-            fallback = Modifier.background(capsuleBg, capsuleShape),
-        )
+    val groups = if (state.expanded) {
+        searchSettings(state.query, settingsSearchIndex(scope))
     } else {
-        Modifier
-            .clip(capsuleShape)
-            .background(capsuleBg)
+        emptyList()
     }
 
-    Row(
-        modifier = modifier
-            .fillMaxWidth()
-            .height(SettingsSearchBarBlockHeight)
-            .padding(vertical = 7.dp),
-        verticalAlignment = Alignment.CenterVertically,
-        horizontalArrangement = Arrangement.spacedBy(8.dp),
-    ) {
-        Box(
-            modifier = Modifier
-                .weight(1f)
-                .height(44.dp)
-                .then(capsuleModifier)
-                .clickable(
-                    interactionSource = null,
-                    indication = null,
-                    onClick = {
-                        state.expanded = true
-                        focusRequester.requestFocus()
-                    },
-                )
-                .padding(horizontal = 14.dp),
-            contentAlignment = Alignment.CenterStart,
-        ) {
-            Row(
-                modifier = Modifier.fillMaxWidth(),
-                verticalAlignment = Alignment.CenterVertically,
-                horizontalArrangement = Arrangement.spacedBy(8.dp),
-            ) {
-                Icon(
-                    imageVector = iconSearch,
-                    contentDescription = null,
-                    modifier = Modifier.size(18.dp),
-                    tint = MiuixTheme.colorScheme.onSurfaceVariantSummary,
-                )
-                Box(modifier = Modifier.weight(1f), contentAlignment = Alignment.CenterStart) {
-                    if (state.query.isEmpty()) {
-                        Text(
-                            text = tr("settings.search_placeholder"),
-                            style = MiuixTheme.textStyles.body1,
-                            color = MiuixTheme.colorScheme.onSurfaceVariantSummary,
-                            maxLines = 1,
-                            overflow = TextOverflow.Ellipsis,
+    SearchBar(
+        modifier = modifier.fillMaxWidth(),
+        insideMargin = DpSize.Zero,
+        expanded = state.expanded,
+        onExpandedChange = { next ->
+            state.expanded = next
+            if (!next) state.query = ""
+        },
+        outsideEndAction = {
+            Text(
+                text = tr("common.cancel"),
+                fontWeight = FontWeight.Bold,
+                color = MiuixTheme.colorScheme.primary,
+                modifier = Modifier
+                    .padding(start = 12.dp)
+                    .clickable(
+                        interactionSource = null,
+                        indication = null,
+                        onClick = {
+                            state.query = ""
+                            state.expanded = false
+                            focusManager.clearFocus()
+                            keyboardController?.hide()
+                        },
+                    ),
+            )
+        },
+        inputField = {
+            InputField(
+                query = state.query,
+                onQueryChange = {
+                    state.query = it
+                    if (!state.expanded) state.expanded = true
+                },
+                onSearch = { keyboardController?.hide() },
+                expanded = state.expanded,
+                onExpandedChange = { next ->
+                    state.expanded = next
+                    if (!next) state.query = ""
+                },
+                label = tr("settings.search_placeholder"),
+                leadingIcon = {
+                    Icon(
+                        imageVector = iconSearch,
+                        contentDescription = null,
+                        modifier = Modifier
+                            .padding(start = 12.dp, end = 8.dp)
+                            .size(18.dp),
+                        tint = MiuixTheme.colorScheme.onSurfaceVariantSummary,
+                    )
+                },
+                trailingIcon = {
+                    if (state.query.isNotEmpty()) {
+                        SearchClearButton(
+                            onClick = { state.query = "" },
+                            contentDescription = tr("common.clear"),
+                            modifier = Modifier.padding(end = 4.dp),
                         )
                     }
-                    BasicTextField(
-                        value = state.query,
-                        onValueChange = {
-                            state.query = it
-                            if (!state.expanded) state.expanded = true
-                        },
-                        modifier = Modifier
-                            .fillMaxWidth()
-                            .focusRequester(focusRequester)
-                            .onFocusChanged { focus ->
-                                if (focus.isFocused) state.expanded = true
-                            },
-                        singleLine = true,
-                        textStyle = MiuixTheme.textStyles.body1.copy(
-                            color = MiuixTheme.colorScheme.onSurface,
-                        ),
-                        cursorBrush = SolidColor(MiuixTheme.colorScheme.primary),
-                        keyboardOptions = KeyboardOptions(imeAction = ImeAction.Search),
-                        keyboardActions = KeyboardActions(onSearch = { keyboardController?.hide() }),
-                    )
-                }
-                if (state.query.isNotEmpty()) {
-                    SearchClearButton(
-                        onClick = { state.query = "" },
-                        contentDescription = tr("common.clear"),
-                    )
-                }
-            }
-        }
-        AnimatedVisibility(
-            visible = state.expanded,
-            enter = fadeIn() + expandHorizontally(expandFrom = Alignment.End),
-            exit = fadeOut() + shrinkHorizontally(shrinkTowards = Alignment.End),
-        ) {
-            TextButton(
-                text = tr("common.cancel"),
-                onClick = {
-                    state.query = ""
-                    state.expanded = false
-                    focusManager.clearFocus()
-                    keyboardController?.hide()
                 },
             )
-        }
-    }
-}
-
-@Composable
-internal fun SettingsSearchOverlay(
-    visible: Boolean,
-    groups: List<Pair<SettingsSearchGroup, List<SettingsSearchEntry>>>,
-    query: String,
-    contentPadding: PaddingValues,
-    onEntryClick: (SettingsSearchEntry) -> Unit,
-    modifier: Modifier = Modifier,
-) {
-    AnimatedVisibility(
-        visible = visible,
-        enter = fadeIn(animationSpec = tween(durationMillis = 150)),
-        exit = fadeOut(animationSpec = tween(durationMillis = 150)),
-        modifier = modifier.fillMaxSize(),
+        },
     ) {
-        SettingsSearchResults(
-            groups = groups,
-            query = query,
-            contentPadding = contentPadding,
-            onEntryClick = onEntryClick,
-        )
-    }
-}
-
-@Composable
-internal fun SettingsSearchResults(
-    groups: List<Pair<SettingsSearchGroup, List<SettingsSearchEntry>>>,
-    query: String,
-    contentPadding: PaddingValues,
-    onEntryClick: (SettingsSearchEntry) -> Unit,
-    modifier: Modifier = Modifier,
-) {
-    LazyColumn(
-        modifier = modifier.fillMaxSize(),
-        contentPadding = contentPadding,
-        verticalArrangement = Arrangement.spacedBy(12.dp),
-    ) {
-        if (query.isNotBlank() && groups.isEmpty()) {
-            item(key = "settings_search_empty") {
+        Column(
+            modifier = Modifier
+                .fillMaxWidth()
+                .padding(top = 12.dp),
+            verticalArrangement = Arrangement.spacedBy(12.dp),
+        ) {
+            if (state.query.isNotBlank() && groups.isEmpty()) {
                 Panel {
                     Column(
                         modifier = Modifier.fillMaxWidth().padding(vertical = 18.dp),
@@ -539,17 +437,19 @@ internal fun SettingsSearchResults(
                     }
                 }
             }
-        }
-        groups.forEach { (group, entries) ->
-            item(key = "search_${group.name}") {
+            groups.forEach { (_, entries) ->
                 Card(Modifier.fillMaxWidth(), cornerRadius = AppCardRadius) {
                     Column(Modifier.fillMaxWidth()) {
                         entries.forEachIndexed { index, entry ->
                             SettingsSearchResultRow(
                                 entry = entry,
-                                query = query,
+                                query = state.query,
                                 showIcon = index == 0,
-                                onClick = { onEntryClick(entry) },
+                                onClick = {
+                                    focusManager.clearFocus()
+                                    keyboardController?.hide()
+                                    onEntryClick(entry)
+                                },
                             )
                         }
                     }

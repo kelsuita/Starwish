@@ -4,7 +4,6 @@ package com.kelsuita.starswish
 
 import androidx.compose.animation.AnimatedContent
 import androidx.compose.animation.SizeTransform
-import androidx.compose.animation.core.animateFloatAsState
 import androidx.compose.animation.core.tween
 import androidx.compose.animation.fadeIn
 import androidx.compose.animation.fadeOut
@@ -42,27 +41,21 @@ import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.CompositionLocalProvider
-import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.derivedStateOf
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableFloatStateOf
 import androidx.compose.runtime.mutableIntStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
-import androidx.compose.runtime.snapshotFlow
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clipToBounds
 import androidx.compose.ui.graphics.Color
-import androidx.compose.ui.graphics.graphicsLayer
 import androidx.compose.ui.input.nestedscroll.nestedScroll
-import androidx.compose.ui.input.pointer.pointerInput
 import androidx.compose.ui.layout.onGloballyPositioned
 import androidx.compose.ui.layout.positionInWindow
 import androidx.compose.ui.platform.LocalDensity
-import androidx.compose.ui.platform.LocalFocusManager
 import androidx.compose.ui.platform.LocalLayoutDirection
-import androidx.compose.ui.platform.LocalSoftwareKeyboardController
 import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
 import com.kelsuita.starswish.data.tr
@@ -253,9 +246,6 @@ private fun TabletSettingsLeftPane(
     directoryContent: @Composable ColumnScope.(selectedRoute: Int?) -> Unit,
 ) {
     val layoutDirection = LocalLayoutDirection.current
-    val density = LocalDensity.current
-    val focusManager = LocalFocusManager.current
-    val keyboardController = LocalSoftwareKeyboardController.current
 
     val leftBackdrop = if (blurActive) rememberLayerBackdrop(backgroundColor = pageBackground) else null
     val leftScrollBehavior = MiuixScrollBehavior()
@@ -266,25 +256,6 @@ private fun TabletSettingsLeftPane(
         derivedStateOf {
             leftScrollState.canScrollBackward || leftTopBarState.overscrollOffset < -1f
         }
-    }
-    val searchContentAlpha by animateFloatAsState(
-        targetValue = if (settingsSearchState.expanded) 0f else 1f,
-        animationSpec = tween(durationMillis = 180),
-        label = "tabletSettingsSearchContentAlpha",
-    )
-
-    LaunchedEffect(settingsSearchState.expanded) {
-        if (settingsSearchState.expanded) {
-            leftScrollBehavior.state.heightOffset = leftScrollBehavior.state.heightOffsetLimit
-        } else {
-            settingsSearchState.query = ""
-        }
-    }
-    val searchMaterialThresholdPx = with(density) { 10.dp.roundToPx() }
-    LaunchedEffect(leftScrollState, searchMaterialThresholdPx) {
-        snapshotFlow {
-            leftScrollState.value > searchMaterialThresholdPx || leftTopBarState.overscrollOffset < -1f
-        }.collect { settingsSearchState.listScrolled = it }
     }
 
     val leftSidePadding = 20.dp
@@ -349,13 +320,19 @@ private fun TabletSettingsLeftPane(
                             .scrollEndHaptic()
                             .overScrollVertical(onOffsetChanged = onOverscrollChanged)
                             .nestedScroll(leftScrollBehavior.nestedScrollConnection)
-                            .graphicsLayer { alpha = searchContentAlpha }
                             .verticalScroll(leftScrollState, enabled = !navBarInteracting, overscrollEffect = null)
                             .padding(contentPadding),
                         verticalArrangement = Arrangement.spacedBy(12.dp),
                     ) {
-                        Spacer(Modifier.height(SettingsSearchBarBlockHeight))
-                        directoryContent(selectedRoot)
+                        Spacer(Modifier.height(2.dp))
+                        SettingsSearchBar(
+                            state = settingsSearchState,
+                            scope = settingsSearchScope,
+                            onEntryClick = onSelectSearchEntry,
+                        )
+                        if (!settingsSearchState.expanded) {
+                            directoryContent(selectedRoot)
+                        }
                         Spacer(Modifier.height(8.dp))
                     }
                     VerticalScrollBar(
@@ -364,54 +341,6 @@ private fun TabletSettingsLeftPane(
                         trackPadding = contentPadding,
                     )
                 }
-
-                val searchResults = if (settingsSearchState.expanded) {
-                    searchSettings(settingsSearchState.query, settingsSearchIndex(settingsSearchScope))
-                } else {
-                    emptyList()
-                }
-                if (settingsSearchState.expanded) {
-                    Box(
-                        modifier = Modifier
-                            .fillMaxSize()
-                            .pointerInput(Unit) {
-                                awaitPointerEventScope {
-                                    while (true) {
-                                        awaitPointerEvent().changes.forEach { it.consume() }
-                                    }
-                                }
-                            },
-                    )
-                }
-                SettingsSearchOverlay(
-                    visible = settingsSearchState.expanded,
-                    groups = searchResults,
-                    query = settingsSearchState.query,
-                    contentPadding = PaddingValues(
-                        start = sideStart,
-                        end = sideEnd,
-                        top = leftPadding.calculateTopPadding() + SettingsSearchBarBlockHeight + 4.dp,
-                        bottom = maxOf(outerPadding.calculateBottomPadding(), leftPadding.calculateBottomPadding()) + 16.dp,
-                    ),
-                    onEntryClick = { entry ->
-                        focusManager.clearFocus()
-                        keyboardController?.hide()
-                        onSelectSearchEntry(entry)
-                    },
-                )
-                SettingsSearchHeader(
-                    state = settingsSearchState,
-                    backdrop = leftBackdrop,
-                    blurActive = blurActive,
-                    isDark = dark,
-                    modifier = Modifier
-                        .align(Alignment.TopCenter)
-                        .padding(
-                            top = leftPadding.calculateTopPadding(),
-                            start = sideStart,
-                            end = sideEnd,
-                        ),
-                )
             }
         }
     }
