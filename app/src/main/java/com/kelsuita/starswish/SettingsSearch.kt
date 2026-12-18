@@ -1,26 +1,34 @@
 package com.kelsuita.starswish
 
-import androidx.compose.foundation.background
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
+import androidx.compose.foundation.layout.WindowInsets
+import androidx.compose.foundation.layout.asPaddingValues
+import androidx.compose.foundation.layout.calculateEndPadding
+import androidx.compose.foundation.layout.calculateStartPadding
+import androidx.compose.foundation.layout.displayCutout
+import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
+import androidx.compose.foundation.layout.navigationBars
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
+import androidx.compose.foundation.layout.statusBars
 import androidx.compose.foundation.layout.width
+import androidx.compose.foundation.layout.widthIn
+import androidx.compose.foundation.lazy.LazyColumn
+import androidx.compose.foundation.lazy.rememberLazyListState
 import androidx.compose.runtime.Composable
-import androidx.compose.runtime.getValue
-import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.remember
-import androidx.compose.runtime.saveable.listSaver
-import androidx.compose.runtime.saveable.rememberSaveable
-import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.platform.LocalFocusManager
+import androidx.compose.ui.platform.LocalLayoutDirection
 import androidx.compose.ui.platform.LocalSoftwareKeyboardController
 import androidx.compose.ui.text.AnnotatedString
 import androidx.compose.ui.text.SpanStyle
@@ -28,8 +36,8 @@ import androidx.compose.ui.text.buildAnnotatedString
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.text.withStyle
-import androidx.compose.ui.unit.DpSize
 import androidx.compose.ui.unit.dp
+import com.kelsuita.starswish.data.Languages
 import com.kelsuita.starswish.data.tr
 import com.kelsuita.starswish.ui.AboutEntryIcon
 import com.kelsuita.starswish.ui.AppCardRadius
@@ -41,38 +49,17 @@ import com.kelsuita.starswish.ui.Panel
 import com.kelsuita.starswish.ui.QuoteEntryIcon
 import com.kelsuita.starswish.ui.SecurityPrivacyEntryIcon
 import com.kelsuita.starswish.ui.ThemeEntryIcon
+import com.kelsuita.starswish.ui.iconClose
 import com.kelsuita.starswish.ui.iconSearch
 import com.kelsuita.starswish.ui.statusChipBackground
 import com.kelsuita.starswish.ui.statusChipContent
 import top.yukonga.miuix.kmp.basic.Card
 import top.yukonga.miuix.kmp.basic.Icon
-import top.yukonga.miuix.kmp.basic.InputField
-import top.yukonga.miuix.kmp.basic.SearchBar
-import top.yukonga.miuix.kmp.basic.SearchClearButton
 import top.yukonga.miuix.kmp.basic.Text
+import top.yukonga.miuix.kmp.glass.GlassSearchOverlay
+import top.yukonga.miuix.kmp.glass.GlassSearchOverlayDefaults
 import top.yukonga.miuix.kmp.squircle.squircleSurface
 import top.yukonga.miuix.kmp.theme.MiuixTheme
-
-internal class SettingsSearchState {
-    var query by mutableStateOf("")
-    var expanded by mutableStateOf(false)
-
-    companion object {
-        val Saver = listSaver<SettingsSearchState, Any>(
-            save = { listOf(it.query, it.expanded) },
-            restore = {
-                SettingsSearchState().apply {
-                    query = it[0] as String
-                    expanded = it[1] as Boolean
-                }
-            },
-        )
-    }
-}
-
-@Composable
-internal fun rememberSettingsSearchState(): SettingsSearchState =
-    rememberSaveable(saver = SettingsSearchState.Saver) { SettingsSearchState() }
 
 internal enum class SettingsSearchGroup(val labelKey: String) {
     Theme("theme.title"),
@@ -318,143 +305,143 @@ internal fun searchSettings(
 }
 
 /**
- * Inline Miuix 0.9.5 search bar that lives inside the Settings list and scrolls with it.
+ * Full-screen Miuix 0.9.5 `GlassSearchOverlay` matching the Icons demo search experience,
+ * triggered from the Settings TopAppBar search action button.
  */
 @Composable
-internal fun SettingsSearchBar(
-    state: SettingsSearchState,
+internal fun SettingsSearchOverlay(
+    expanded: Boolean,
+    onDismissRequest: () -> Unit,
     scope: SettingsSearchScope,
+    blurEnabled: Boolean,
+    wideLayout: Boolean,
     onEntryClick: (SettingsSearchEntry) -> Unit,
     modifier: Modifier = Modifier,
 ) {
     val focusManager = LocalFocusManager.current
     val keyboardController = LocalSoftwareKeyboardController.current
-    val groups = if (state.expanded) {
-        searchSettings(state.query, settingsSearchIndex(scope))
-    } else {
-        emptyList()
+    val layoutDirection = LocalLayoutDirection.current
+    val listState = rememberLazyListState()
+    val index = remember(scope, Languages.current) { settingsSearchIndex(scope) }
+
+    LaunchedEffect(expanded) {
+        if (expanded) listState.scrollToItem(0)
     }
 
-    SearchBar(
-        modifier = modifier.fillMaxWidth(),
-        insideMargin = DpSize.Zero,
-        expanded = state.expanded,
-        onExpandedChange = { next ->
-            state.expanded = next
-            if (!next) state.query = ""
+    val statusTop = WindowInsets.statusBars.asPaddingValues().calculateTopPadding()
+    val navBottom = WindowInsets.navigationBars.asPaddingValues().calculateBottomPadding()
+    val cutout = WindowInsets.displayCutout.asPaddingValues()
+    val baseSide = if (wideLayout) 32.dp else 12.dp
+    val sideStart = maxOf(baseSide, cutout.calculateStartPadding(layoutDirection))
+    val sideEnd = maxOf(baseSide, cutout.calculateEndPadding(layoutDirection))
+    val headerReserve = statusTop +
+        GlassSearchOverlayDefaults.BarHeight +
+        GlassSearchOverlayDefaults.VerticalPadding * 2 +
+        8.dp
+
+    GlassSearchOverlay(
+        expanded = expanded,
+        onDismissRequest = onDismissRequest,
+        modifier = modifier,
+        label = tr("settings.search_placeholder"),
+        scrollOffset = {
+            if (listState.firstVisibleItemIndex > 0) 100f
+            else listState.firstVisibleItemScrollOffset.toFloat()
         },
-        outsideEndAction = {
-            Text(
-                text = tr("common.cancel"),
-                fontWeight = FontWeight.Bold,
-                color = MiuixTheme.colorScheme.primary,
-                modifier = Modifier
-                    .padding(start = 12.dp)
-                    .clickable(
-                        interactionSource = null,
-                        indication = null,
-                        onClick = {
-                            state.query = ""
-                            state.expanded = false
-                            focusManager.clearFocus()
-                            keyboardController?.hide()
-                        },
-                    ),
-            )
-        },
-        inputField = {
-            InputField(
-                query = state.query,
-                onQueryChange = {
-                    state.query = it
-                    if (!state.expanded) state.expanded = true
-                },
-                onSearch = { keyboardController?.hide() },
-                expanded = state.expanded,
-                onExpandedChange = { next ->
-                    state.expanded = next
-                    if (!next) state.query = ""
-                },
-                label = tr("settings.search_placeholder"),
-                leadingIcon = {
-                    Icon(
-                        imageVector = iconSearch,
-                        contentDescription = null,
-                        modifier = Modifier
-                            .padding(start = 12.dp, end = 8.dp)
-                            .size(18.dp),
-                        tint = MiuixTheme.colorScheme.onSurfaceVariantSummary,
-                    )
-                },
-                trailingIcon = {
-                    if (state.query.isNotEmpty()) {
-                        SearchClearButton(
-                            onClick = { state.query = "" },
-                            contentDescription = tr("common.clear"),
-                            modifier = Modifier.padding(end = 4.dp),
-                        )
-                    }
-                },
-            )
-        },
-    ) {
-        Column(
-            modifier = Modifier
-                .fillMaxWidth()
-                .padding(top = 12.dp),
+        blurEnabled = blurEnabled,
+        searchIcon = iconSearch,
+        closeIcon = iconClose,
+    ) { query ->
+        LaunchedEffect(query) {
+            listState.scrollToItem(0)
+        }
+        val groups = remember(query, index) { searchSettings(query, index) }
+        LazyColumn(
+            state = listState,
+            modifier = Modifier.fillMaxSize(),
+            contentPadding = PaddingValues(
+                start = sideStart,
+                end = sideEnd,
+                top = headerReserve,
+                bottom = navBottom + 16.dp,
+            ),
             verticalArrangement = Arrangement.spacedBy(12.dp),
         ) {
-            if (state.query.isNotBlank() && groups.isEmpty()) {
-                Panel {
-                    Column(
-                        modifier = Modifier.fillMaxWidth().padding(vertical = 18.dp),
-                        horizontalAlignment = Alignment.CenterHorizontally,
-                        verticalArrangement = Arrangement.spacedBy(10.dp),
-                    ) {
-                        Box(
-                            modifier = Modifier
-                                .size(44.dp)
-                                .squircleSurface(color = statusChipBackground(), cornerRadius = 15.dp),
-                            contentAlignment = Alignment.Center,
-                        ) {
-                            Icon(
-                                imageVector = iconSearch,
-                                contentDescription = null,
-                                modifier = Modifier.size(22.dp),
-                                tint = statusChipContent(),
-                            )
-                        }
-                        Text(
-                            text = tr("settings.search_empty_title"),
-                            style = MiuixTheme.textStyles.title4,
-                            fontWeight = FontWeight.SemiBold,
-                        )
-                        Text(
-                            text = tr("settings.search_empty_body"),
-                            style = MiuixTheme.textStyles.body2,
-                            color = MiuixTheme.colorScheme.onSurfaceVariantSummary,
-                        )
-                    }
-                }
-            }
-            groups.forEach { (_, entries) ->
-                Card(Modifier.fillMaxWidth(), cornerRadius = AppCardRadius) {
-                    Column(Modifier.fillMaxWidth()) {
-                        entries.forEachIndexed { index, entry ->
-                            SettingsSearchResultRow(
-                                entry = entry,
-                                query = state.query,
-                                showIcon = index == 0,
-                                onClick = {
-                                    focusManager.clearFocus()
-                                    keyboardController?.hide()
-                                    onEntryClick(entry)
-                                },
-                            )
+            if (query.isNotBlank() && groups.isEmpty()) {
+                item(key = "settings_search_empty") {
+                    SearchResultWidthSlot(wideLayout = wideLayout) {
+                        Panel {
+                            Column(
+                                modifier = Modifier.fillMaxWidth().padding(vertical = 18.dp),
+                                horizontalAlignment = Alignment.CenterHorizontally,
+                                verticalArrangement = Arrangement.spacedBy(10.dp),
+                            ) {
+                                Box(
+                                    modifier = Modifier
+                                        .size(44.dp)
+                                        .squircleSurface(color = statusChipBackground(), cornerRadius = 15.dp),
+                                    contentAlignment = Alignment.Center,
+                                ) {
+                                    Icon(
+                                        imageVector = iconSearch,
+                                        contentDescription = null,
+                                        modifier = Modifier.size(22.dp),
+                                        tint = statusChipContent(),
+                                    )
+                                }
+                                Text(
+                                    text = tr("settings.search_empty_title"),
+                                    style = MiuixTheme.textStyles.title4,
+                                    fontWeight = FontWeight.SemiBold,
+                                )
+                                Text(
+                                    text = tr("settings.search_empty_body"),
+                                    style = MiuixTheme.textStyles.body2,
+                                    color = MiuixTheme.colorScheme.onSurfaceVariantSummary,
+                                )
+                            }
                         }
                     }
                 }
             }
+            groups.forEach { (group, entries) ->
+                item(key = "search_${group.name}") {
+                    SearchResultWidthSlot(wideLayout = wideLayout) {
+                        Card(Modifier.fillMaxWidth(), cornerRadius = AppCardRadius) {
+                            Column(Modifier.fillMaxWidth()) {
+                                entries.forEachIndexed { entryIndex, entry ->
+                                    SettingsSearchResultRow(
+                                        entry = entry,
+                                        query = query,
+                                        showIcon = entryIndex == 0,
+                                        onClick = {
+                                            focusManager.clearFocus()
+                                            keyboardController?.hide()
+                                            onEntryClick(entry)
+                                        },
+                                    )
+                                }
+                            }
+                        }
+                    }
+                }
+            }
+        }
+    }
+}
+
+@Composable
+private fun SearchResultWidthSlot(
+    wideLayout: Boolean,
+    content: @Composable () -> Unit,
+) {
+    Box(Modifier.fillMaxWidth(), contentAlignment = Alignment.TopCenter) {
+        Box(
+            Modifier
+                .then(if (wideLayout) Modifier.widthIn(max = 880.dp) else Modifier)
+                .fillMaxWidth(),
+        ) {
+            content()
         }
     }
 }

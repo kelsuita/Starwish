@@ -18,6 +18,7 @@ import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.ColumnScope
 import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.layout.Row
+import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
@@ -146,42 +147,47 @@ internal fun SettingsPage(
     onOpenDeveloperOptions: () -> Unit,
     onOpenAppLock: () -> Unit,
 ) {
-    AnimatedVisibility(
-        visible = quoteEnabled && quotePlacement.showOnSettingsTop,
-        enter = fadeIn() + expandVertically(expandFrom = Alignment.Top),
-        exit = fadeOut() + shrinkVertically(shrinkTowards = Alignment.Top),
-    ) {
-        QuoteCard(
-            quote = quoteText,
-            loading = quoteLoading,
-            error = quoteError,
-            onRefresh = onRefreshQuote,
-            interactive = quoteInteraction.tapToRefresh,
-            bold = quoteBold,
-            style = quoteStyle,
-            author = quoteAuthor,
-            source = quoteSource,
-            translation = quoteTranslation,
-            blurEnabled = blurEnabled,
-            onLongClick = if (quoteText != null && !quoteLoading && !quoteError && onQuoteLongClick != null) {
-                { onQuoteLongClick(SentenceQuote(quoteText, quoteAuthor, quoteSource, quoteTranslation)) }
-            } else null,
-        )
-    }
-    Card(Modifier.fillMaxWidth(), cornerRadius = AppCardRadius) {
-        SettingsEntryRow(
-            title = tr("theme.title"),
-            icon = { ThemeEntryIcon() },
-            selected = selectedRoute == 4 || selectedRoute == 11 || selectedRoute == 12,
-            onClick = onOpenTheme,
-        )
-        SettingsEntryRow(
-            title = tr("settings.quote"),
-            icon = { QuoteEntryIcon() },
-            endText = if (quoteEnabled) tr("settings.quote_state_on") else tr("settings.quote_state_off"),
-            selected = selectedRoute == 13 || selectedRoute == 15,
-            onClick = onOpenQuote,
-        )
+    Column(Modifier.fillMaxWidth()) {
+        AnimatedVisibility(
+            visible = quoteEnabled && quotePlacement.showOnSettingsTop,
+            enter = fadeIn() + expandVertically(expandFrom = Alignment.Top),
+            exit = fadeOut() + shrinkVertically(shrinkTowards = Alignment.Top),
+        ) {
+            Column(Modifier.fillMaxWidth()) {
+                QuoteCard(
+                    quote = quoteText,
+                    loading = quoteLoading,
+                    error = quoteError,
+                    onRefresh = onRefreshQuote,
+                    interactive = quoteInteraction.tapToRefresh,
+                    bold = quoteBold,
+                    style = quoteStyle,
+                    author = quoteAuthor,
+                    source = quoteSource,
+                    translation = quoteTranslation,
+                    blurEnabled = blurEnabled,
+                    onLongClick = if (quoteText != null && !quoteLoading && !quoteError && onQuoteLongClick != null) {
+                        { onQuoteLongClick(SentenceQuote(quoteText, quoteAuthor, quoteSource, quoteTranslation)) }
+                    } else null,
+                )
+                Spacer(Modifier.height(12.dp))
+            }
+        }
+        Card(Modifier.fillMaxWidth(), cornerRadius = AppCardRadius) {
+            SettingsEntryRow(
+                title = tr("theme.title"),
+                icon = { ThemeEntryIcon() },
+                selected = selectedRoute == 4 || selectedRoute == 11 || selectedRoute == 12,
+                onClick = onOpenTheme,
+            )
+            SettingsEntryRow(
+                title = tr("settings.quote"),
+                icon = { QuoteEntryIcon() },
+                endText = if (quoteEnabled) tr("settings.quote_state_on") else tr("settings.quote_state_off"),
+                selected = selectedRoute == 13 || selectedRoute == 15,
+                onClick = onOpenQuote,
+            )
+        }
     }
     Card(Modifier.fillMaxWidth(), cornerRadius = AppCardRadius) {
         SettingsEntryRow(

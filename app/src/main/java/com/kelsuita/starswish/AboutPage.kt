@@ -200,39 +200,41 @@ internal fun AboutPage(
                 // The whole card is the button, with the demo's Sink press animation and its
                 // press highlight; the row inside only draws.
                 GlassCard(
-                    modifier = Modifier.fillMaxWidth().padding(horizontal = 12.dp)
-                        .preferenceFlashTarget(tr("about.check_update")),
+                    modifier = Modifier.fillMaxWidth().padding(horizontal = 12.dp),
                     colors = GlassCardDefaults.colors(color = glassFill),
                     pressFeedbackType = PressFeedbackType.Sink,
                     showIndication = true,
                     onClick = onCheckUpdate,
                 ) {
-                    UpdateCheckCardRow(
-                        state = updateState,
-                        download = updateDownload,
-                    )
+                    Box(Modifier.fillMaxWidth().preferenceFlashTarget(tr("about.check_update"))) {
+                        UpdateCheckCardRow(
+                            state = updateState,
+                            download = updateDownload,
+                        )
+                    }
                 }
                 GlassCard(
-                    modifier = Modifier.fillMaxWidth().padding(horizontal = 12.dp)
-                        .preferenceFlashTarget(tr("settings.language")),
+                    modifier = Modifier.fillMaxWidth().padding(horizontal = 12.dp),
                     colors = GlassCardDefaults.colors(color = glassFill),
                 ) {
-                    GlassDropdownPreference(
-                        backdrop = modalBackdrop,
-                        title = tr("settings.language"),
-                        summary = if (Languages.choice == AppLanguage.FollowSystem) {
-                            tr("settings.follow_system_language", Languages.current.nativeName)
-                        } else {
-                            tr("settings.choose_language")
-                        },
-                        items = AppLanguage.selectable.map {
-                            if (it == AppLanguage.FollowSystem) tr("settings.follow_system") else it.nativeName
-                        },
-                        selectedIndex = AppLanguage.selectable.indexOf(Languages.choice).coerceAtLeast(0),
-                        onSelectedIndexChange = { index ->
-                            AppLanguage.selectable.getOrNull(index)?.let { onLanguageChange(it.ordinal) }
-                        },
-                    )
+                    Box(Modifier.fillMaxWidth().preferenceFlashTarget(tr("settings.language"))) {
+                        GlassDropdownPreference(
+                            backdrop = modalBackdrop,
+                            title = tr("settings.language"),
+                            summary = if (Languages.choice == AppLanguage.FollowSystem) {
+                                tr("settings.follow_system_language", Languages.current.nativeName)
+                            } else {
+                                tr("settings.choose_language")
+                            },
+                            items = AppLanguage.selectable.map {
+                                if (it == AppLanguage.FollowSystem) tr("settings.follow_system") else it.nativeName
+                            },
+                            selectedIndex = AppLanguage.selectable.indexOf(Languages.choice).coerceAtLeast(0),
+                            onSelectedIndexChange = { index ->
+                                AppLanguage.selectable.getOrNull(index)?.let { onLanguageChange(it.ordinal) }
+                            },
+                        )
+                    }
                 }
                 GlassCard(
                     modifier = Modifier.fillMaxWidth().padding(horizontal = 12.dp),

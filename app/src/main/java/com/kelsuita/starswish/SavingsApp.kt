@@ -86,6 +86,7 @@ import com.kelsuita.starswish.ui.AboutBackground
 import com.kelsuita.starswish.ui.AppCardRadius
 import com.kelsuita.starswish.ui.iconBack
 import com.kelsuita.starswish.ui.iconRefresh
+import com.kelsuita.starswish.ui.iconSearch
 import com.kelsuita.starswish.ui.LocalModalBackdrop
 import com.kelsuita.starswish.ui.LocalSettingsScrollState
 import com.kelsuita.starswish.ui.LocalSettingsViewportHeight
@@ -178,8 +179,9 @@ internal fun SavingsApp(
             "currency.cached" else "currency.rates", com.kelsuita.starswish.ui.timeLabel(it.updatedAt * 1000))
     }
     val backStack = rememberNavBackStack<AppRoute>(AppRoute(0))
-    val settingsSearchState = rememberSettingsSearchState()
+    var settingsSearchExpanded by rememberSaveable { mutableStateOf(false) }
     var settingsPaneStack by rememberSaveable { mutableStateOf(listOf(4)) }
+    var settingsPaneUserSelected by rememberSaveable { mutableStateOf(false) }
     val pagerState = rememberPagerState(pageCount = { 4 })
     val pagerFlingBehavior = PagerDefaults.flingBehavior(pagerState, snapAnimationSpec = PagerNavigationSpringSpec)
     val scope = rememberCoroutineScope()
@@ -243,11 +245,12 @@ internal fun SavingsApp(
             val topPage = (backStack.lastOrNull() as? AppRoute)?.page
             if (topPage != null && isSettingsRoute(topPage)) {
                 settingsPaneStack = settingsStackForTarget(topPage)
+                settingsPaneUserSelected = true
                 while (backStack.size > 1) backStack.removeLastOrNull()
                 selectedTab = 3
                 pagerState.scrollToPage(3)
             }
-        } else if (selectedTab == 3 && backStack.size == 1 && settingsPaneStack.isNotEmpty()) {
+        } else if (selectedTab == 3 && backStack.size == 1 && settingsPaneUserSelected && settingsPaneStack.isNotEmpty()) {
             settingsPaneStack.forEach { targetPage ->
                 if (backStack.none { (it as? AppRoute)?.page == targetPage }) {
                     backStack.add(AppRoute(targetPage))
@@ -332,6 +335,7 @@ internal fun SavingsApp(
     fun navigate(page: Int) {
         if (wideLayout && isSettingsRoute(page)) {
             while (backStack.size > 1) backStack.removeLastOrNull()
+            settingsPaneUserSelected = true
             val root = settingsRootFor(page)
             settingsPaneStack = when {
                 page == root -> listOf(root)
@@ -1242,7 +1246,8 @@ internal fun SavingsApp(
     val pageBackground = if (dark && appearance.pureBlackBackground) Color.Black else MiuixTheme.colorScheme.surface
     val backDialogsOpen = goalEditor || accountEditor || disclosure ||
         deletingGoalVisible || deletingAccountVisible || importVisible || bannerDecimalsSheet ||
-        archivingVisible || removingVisible || restoringMissingVisible || accountDeleteStep2
+        archivingVisible || removingVisible || restoringMissingVisible || accountDeleteStep2 ||
+        settingsSearchExpanded
     val moreMenuState = remember { MoreMenuState() }
     RootBackCoordinator(
         activity = context as? ComponentActivity,
@@ -1279,6 +1284,26 @@ internal fun SavingsApp(
         else -> 3
     } else selectedTab
     val blurActive = appearance.blurEnabled && android.os.Build.VERSION.SDK_INT >= 33 && isRuntimeShaderSupported()
+    val settingsSearchScope = SettingsSearchScope(
+        monetEnabled = appearance.monetEnabled,
+        monetAvailable = monetSeed != null,
+        effectiveKeyColor = appearance.withMonet(appearance.monetEnabled, monetSeed != null).keyColorIndex,
+        sdkInt = android.os.Build.VERSION.SDK_INT,
+        floatingNavBar = appearance.floatingNavBar,
+        predictiveBackEnabled = appearance.predictiveBackEnabled,
+        hasBannerGoals = goals.any { !it.archived } || appearance.bannerAllGoals,
+        fontSelected = appearance.fontChoice != AppFonts.FOLLOW_SYSTEM,
+        quoteEnabled = quoteEnabled,
+        showHitokotoTypes = quoteServices.normalized().let { it.all || it.isSelected(QuoteService.HITOKOTO) },
+        showQuoteLanguage = quoteServices.normalized().let { it.all || it.isSelected(QuoteService.BEHIND_THE_QUOTES) },
+        webDavReadMode = webDavMode,
+        monthlyReminder = notificationSettings.monthlyReminder,
+        appLockEnabled = appLockSettings.enabled,
+        persistUnlocked = appLockSettings.persistUnlocked,
+        biometricEnabled = appLockSettings.biometricEnabled,
+        developerMode = developerMode,
+        liquidBarBlurAvailable = useLiquidBar && !wideLayout && blurActive,
+    )
     val modalBackdrop = if (blurActive) rememberLayerBackdrop() else null
     // The pane leaves empty space behind the expanded rail. Record the page color there too.
     val railBackdrop = if (blurActive && useGlassRail) rememberLayerBackdrop(backgroundColor = pageBackground) else null
@@ -1419,26 +1444,6 @@ internal fun SavingsApp(
           // Each page's TopAppBar owns the status-bar inset. Do not offset the pager.
           contentWindowInsets = WindowInsets(0, 0, 0, 0),
         ) { padding ->
-            val settingsSearchScope = SettingsSearchScope(
-                monetEnabled = appearance.monetEnabled,
-                monetAvailable = monetSeed != null,
-                effectiveKeyColor = appearance.withMonet(appearance.monetEnabled, monetSeed != null).keyColorIndex,
-                sdkInt = android.os.Build.VERSION.SDK_INT,
-                floatingNavBar = appearance.floatingNavBar,
-                predictiveBackEnabled = appearance.predictiveBackEnabled,
-                hasBannerGoals = goals.any { !it.archived } || appearance.bannerAllGoals,
-                fontSelected = appearance.fontChoice != AppFonts.FOLLOW_SYSTEM,
-                quoteEnabled = quoteEnabled,
-                showHitokotoTypes = quoteServices.normalized().let { it.all || it.isSelected(QuoteService.HITOKOTO) },
-                showQuoteLanguage = quoteServices.normalized().let { it.all || it.isSelected(QuoteService.BEHIND_THE_QUOTES) },
-                webDavReadMode = webDavMode,
-                monthlyReminder = notificationSettings.monthlyReminder,
-                appLockEnabled = appLockSettings.enabled,
-                persistUnlocked = appLockSettings.persistUnlocked,
-                biometricEnabled = appLockSettings.biometricEnabled,
-                developerMode = developerMode,
-                liquidBarBlurAvailable = useLiquidBar && !wideLayout && blurActive,
-            )
             val settingsDirectoryContent: @Composable ColumnScope.(Int?) -> Unit = { selectedRoute ->
                 SettingsPage(
                     versionName = versionName,
@@ -1454,7 +1459,9 @@ internal fun SavingsApp(
                     quoteSource = quoteSource,
                     quoteTranslation = quoteTranslation,
                     blurEnabled = appearance.blurEnabled,
-                    notificationsEnabled = notificationSettings.goalMilestones || notificationSettings.monthlyReminder,
+                    notificationsEnabled = notificationSettings.goalMilestones ||
+                        notificationSettings.monthlyReminder ||
+                        notificationSettings.updateNotifications,
                     appLockEnabled = appLockSettings.enabled,
                     appLockSummary = appLockEntrySummary,
                     selectedRoute = selectedRoute,
@@ -1789,6 +1796,9 @@ internal fun SavingsApp(
                         onDeveloperModeChange = { value ->
                             if (!value) {
                                 liquidBarBlurRadius = com.kelsuita.starswish.data.LIQUID_BAR_BLUR_DEFAULT_PX
+                                if (wideLayout && 8 in settingsPaneStack) {
+                                    settingsPaneStack = listOf(4)
+                                }
                             }
                             mutate {
                                 store.setDeveloperMode(value)
@@ -1804,8 +1814,6 @@ internal fun SavingsApp(
         if (wideLayout && displayedPage == 3) {
             TabletSettingsScreen(
                 paneStack = settingsPaneStack,
-                settingsSearchState = settingsSearchState,
-                settingsSearchScope = settingsSearchScope,
                 outerPadding = padding,
                 railInset = railInset,
                 contentPaneWidth = contentPaneWidth,
@@ -1822,7 +1830,6 @@ internal fun SavingsApp(
                 dark = dark,
                 navBarInteracting = navBarInteracting,
                 paneBackEnabled = selectedTab == 3 && backStack.size == 1 && settingsPaneStack.size > 1,
-                searchBackEnabled = selectedTab == 3 && backStack.size == 1 && settingsSearchState.expanded,
                 hasFavoriteQuotes = favorites.isNotEmpty(),
                 quoteLoading = quoteLoading,
                 onRefreshQuote = { scope.launch { loadQuote() } },
@@ -1830,16 +1837,7 @@ internal fun SavingsApp(
                 onPopRight = {
                     if (settingsPaneStack.size > 1) settingsPaneStack = settingsPaneStack.dropLast(1)
                 },
-                onCollapseSearch = {
-                    settingsSearchState.query = ""
-                    settingsSearchState.expanded = false
-                },
-                onSelectSearchEntry = { entry ->
-                    settingsSearchState.query = ""
-                    settingsSearchState.expanded = false
-                    PreferenceFlash.trigger(entry.flashKey)
-                    settingsPaneStack = settingsStackForTarget(entry.targetPage)
-                },
+                onOpenSearch = { settingsSearchExpanded = true },
                 directoryContent = settingsDirectoryContent,
                 favoritesGridContent = settingsFavoritesGridContent,
                 detailContent = settingsDetailContent,
@@ -2092,6 +2090,15 @@ internal fun SavingsApp(
                             )
                         }
                     }
+                    if (displayedPage == 3) {
+                        val searchDescription = tr("settings.search_placeholder")
+                        val searchContent: @Composable () -> Unit = {
+                            Icon(iconSearch, contentDescription = searchDescription, modifier = Modifier.size(28.dp))
+                        }
+                        val openSearch: () -> Unit = { settingsSearchExpanded = true }
+                        if (blurActive) GlassIconButton(onClick = openSearch, content = searchContent)
+                        else IconButton(onClick = openSearch, content = searchContent)
+                    }
                 },
                 navigationIcon = {
                     if (displayedPage >= 4) {
@@ -2111,12 +2118,6 @@ internal fun SavingsApp(
                     }
                 })
         }, containerColor = pageBackground) { pagePadding ->
-        if (displayedPage == 3) {
-            InterceptBack(enabled = selectedTab == 3 && backStack.size == 1 && settingsSearchState.expanded) {
-                settingsSearchState.query = ""
-                settingsSearchState.expanded = false
-            }
-        }
         // The wide layout pins content to an 880dp column, so it cannot use the page scaffold's
         // insets, yet a landscape camera cutout still occupies one edge. Take the largest of the
         // base margin, the scaffold inset and the cutout: the cutout is then applied exactly once
@@ -2335,19 +2336,7 @@ internal fun SavingsApp(
                     row = { id -> accountsById[id]?.let { SortRow(it.name, it.balance, it.currency) } },
                     onPersist = { ids -> saveManualSort(accountSort, SortList.ACCOUNTS, ids) },
                 )
-                3 -> {
-                    SettingsSearchBar(
-                        state = settingsSearchState,
-                        scope = settingsSearchScope,
-                        onEntryClick = { entry ->
-                            PreferenceFlash.trigger(entry.flashKey)
-                            navigate(entry.targetPage)
-                        },
-                    )
-                    if (!settingsSearchState.expanded) {
-                        settingsDirectoryContent(null)
-                    }
-                }
+                3 -> settingsDirectoryContent(null)
                 18 -> {
                     val goal = goals.firstOrNull { it.id == detailGoalId }
                     if (goal == null) {
@@ -2548,6 +2537,27 @@ internal fun SavingsApp(
     }
     }
     this@menuLayer.MoreMenuHost(moreMenuState, modalBackdrop)
+    val searchOverlayExpanded = settingsSearchExpanded && backStack.size == 1 && selectedTab == 3
+    InterceptBack(enabled = searchOverlayExpanded) {
+        settingsSearchExpanded = false
+    }
+    SettingsSearchOverlay(
+        expanded = searchOverlayExpanded,
+        onDismissRequest = { settingsSearchExpanded = false },
+        scope = settingsSearchScope,
+        blurEnabled = blurActive,
+        wideLayout = wideLayout,
+        onEntryClick = { entry ->
+            settingsSearchExpanded = false
+            PreferenceFlash.trigger(entry.flashKey)
+            if (wideLayout) {
+                settingsPaneStack = listOf(entry.targetPage)
+                settingsPaneUserSelected = true
+            } else {
+                navigate(entry.targetPage)
+            }
+        },
+    )
     BackupOptionsSheet(
         visible = exportOptionsVisible,
         initial = store.backupOptions(),

@@ -67,6 +67,7 @@ import com.kelsuita.starswish.ui.MoreMenu
 import com.kelsuita.starswish.ui.fullWidthItem
 import com.kelsuita.starswish.ui.iconBack
 import com.kelsuita.starswish.ui.iconRefresh
+import com.kelsuita.starswish.ui.iconSearch
 import top.yukonga.miuix.kmp.basic.DropdownEntry
 import top.yukonga.miuix.kmp.basic.DropdownItem
 import top.yukonga.miuix.kmp.basic.Icon
@@ -132,8 +133,6 @@ internal fun settingsPageTitle(page: Int): String = when (page) {
 @Composable
 internal fun TabletSettingsScreen(
     paneStack: List<Int>,
-    settingsSearchState: SettingsSearchState,
-    settingsSearchScope: SettingsSearchScope,
     outerPadding: PaddingValues,
     railInset: Dp,
     contentPaneWidth: Dp,
@@ -150,14 +149,12 @@ internal fun TabletSettingsScreen(
     dark: Boolean,
     navBarInteracting: Boolean,
     paneBackEnabled: Boolean,
-    searchBackEnabled: Boolean,
     hasFavoriteQuotes: Boolean,
     quoteLoading: Boolean,
     onRefreshQuote: () -> Unit,
     onClearFavorites: () -> Unit,
     onPopRight: () -> Unit,
-    onCollapseSearch: () -> Unit,
-    onSelectSearchEntry: (SettingsSearchEntry) -> Unit,
+    onOpenSearch: () -> Unit,
     directoryContent: @Composable ColumnScope.(selectedRoute: Int?) -> Unit,
     favoritesGridContent: LazyGridScope.() -> Unit,
     detailContent: @Composable ColumnScope.(
@@ -169,19 +166,17 @@ internal fun TabletSettingsScreen(
     ) -> Unit,
     modifier: Modifier = Modifier,
 ) {
-    // Register pane back before search back so BackInterceptor's LIFO stack closes active search first.
     InterceptBack(enabled = paneBackEnabled, onBack = onPopRight)
-    InterceptBack(enabled = searchBackEnabled, onBack = onCollapseSearch)
 
-    val leftPaneWidth = (contentPaneWidth * 0.36f).coerceIn(260.dp, 360.dp)
+    val leftPaneWidth = (contentPaneWidth * 0.36f)
+        .coerceIn(216.dp, 360.dp)
+        .coerceAtMost((contentPaneWidth - 320.dp).coerceAtLeast(216.dp))
     val selectedRoot = settingsRootFor(paneStack.firstOrNull() ?: 4)
 
     Row(modifier = modifier.fillMaxSize().background(pageBackground)) {
         TabletSettingsLeftPane(
             selectedRoot = selectedRoot,
             leftPaneWidth = leftPaneWidth,
-            settingsSearchState = settingsSearchState,
-            settingsSearchScope = settingsSearchScope,
             outerPadding = outerPadding,
             railInset = railInset,
             cutoutStart = cutoutStart,
@@ -192,9 +187,8 @@ internal fun TabletSettingsScreen(
             glassRailCollapsedStart = glassRailCollapsedStart,
             pageBackground = pageBackground,
             blurActive = blurActive,
-            dark = dark,
             navBarInteracting = navBarInteracting,
-            onSelectSearchEntry = onSelectSearchEntry,
+            onOpenSearch = onOpenSearch,
             directoryContent = directoryContent,
         )
         Box(
@@ -228,8 +222,6 @@ internal fun TabletSettingsScreen(
 private fun TabletSettingsLeftPane(
     selectedRoot: Int,
     leftPaneWidth: Dp,
-    settingsSearchState: SettingsSearchState,
-    settingsSearchScope: SettingsSearchScope,
     outerPadding: PaddingValues,
     railInset: Dp,
     cutoutStart: Dp,
@@ -240,9 +232,8 @@ private fun TabletSettingsLeftPane(
     glassRailCollapsedStart: Dp,
     pageBackground: Color,
     blurActive: Boolean,
-    dark: Boolean,
     navBarInteracting: Boolean,
-    onSelectSearchEntry: (SettingsSearchEntry) -> Unit,
+    onOpenSearch: () -> Unit,
     directoryContent: @Composable ColumnScope.(selectedRoute: Int?) -> Unit,
 ) {
     val layoutDirection = LocalLayoutDirection.current
@@ -263,7 +254,7 @@ private fun TabletSettingsLeftPane(
 
     Box(
         modifier = Modifier
-            .width(railInset + leftPaneWidth)
+            .width(railInset + cutoutStart + leftPaneWidth)
             .fillMaxHeight()
             .clipToBounds()
             .consumeWindowInsets(WindowInsets.displayCutout.only(WindowInsetsSides.End)),
@@ -287,7 +278,14 @@ private fun TabletSettingsLeftPane(
                     } else Dp.Unspecified,
                     contentModifier = Modifier.padding(start = railInset + leftTitleExtra),
                     navigationIcon = {},
-                    actions = {},
+                    actions = {
+                        val searchDescription = tr("settings.search_placeholder")
+                        val searchContent: @Composable () -> Unit = {
+                            Icon(iconSearch, contentDescription = searchDescription, modifier = Modifier.size(28.dp))
+                        }
+                        if (blurActive) GlassIconButton(onClick = onOpenSearch, content = searchContent)
+                        else IconButton(onClick = onOpenSearch, content = searchContent)
+                    },
                     bottomContent = {},
                 )
             },
@@ -325,14 +323,7 @@ private fun TabletSettingsLeftPane(
                         verticalArrangement = Arrangement.spacedBy(12.dp),
                     ) {
                         Spacer(Modifier.height(2.dp))
-                        SettingsSearchBar(
-                            state = settingsSearchState,
-                            scope = settingsSearchScope,
-                            onEntryClick = onSelectSearchEntry,
-                        )
-                        if (!settingsSearchState.expanded) {
-                            directoryContent(selectedRoot)
-                        }
+                        directoryContent(selectedRoot)
                         Spacer(Modifier.height(8.dp))
                     }
                     VerticalScrollBar(
@@ -381,6 +372,7 @@ private fun TabletSettingsRightPane(
             .consumeWindowInsets(WindowInsets.displayCutout.only(WindowInsetsSides.Start)),
     ) {
         val rightPaneWidth = maxWidth
+        val rightScrollStates = remember { mutableMapOf<Int, ScrollState>() }
         AnimatedContent(
             targetState = paneStack,
             transitionSpec = {
@@ -402,7 +394,7 @@ private fun TabletSettingsRightPane(
             val rightScrollBehavior = MiuixScrollBehavior()
             val rightTopBarState = rightScrollBehavior.state
             val rightGridState = if (rightPage == 15) rememberLazyGridState() else null
-            val rightScrollState = rememberScrollState()
+            val rightScrollState = remember(rightPage) { rightScrollStates.getOrPut(rightPage) { ScrollState(0) } }
             val hasTopBarMenu = rightPage == 15 && hasFavoriteQuotes
             val rightUnderTopBar by remember(rightGridState, rightScrollState, rightTopBarState, hasTopBarMenu) {
                 derivedStateOf {
