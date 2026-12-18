@@ -5,12 +5,15 @@ import androidx.compose.animation.expandVertically
 import androidx.compose.animation.fadeIn
 import androidx.compose.animation.fadeOut
 import androidx.compose.animation.shrinkVertically
+import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.ColumnScope
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.runtime.Composable
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import com.kelsuita.starswish.data.tr
+import com.kelsuita.starswish.sync.LedgerReaderApp
+import com.kelsuita.starswish.sync.LedgerReaderRegistry
 import com.kelsuita.starswish.ui.AppCardRadius
 import com.kelsuita.starswish.ui.CardSection
 import com.kelsuita.starswish.ui.LocalModalBackdrop
@@ -21,46 +24,71 @@ import top.yukonga.miuix.kmp.glass.GlassDropdownPreference
 
 @Composable
 internal fun ColumnScope.BackupSyncPage(
+    readerApp: LedgerReaderApp,
     webDavMode: Boolean,
     webDavConnected: Boolean,
     webDavBackupConfigured: Boolean,
     webDavBackupLastAt: Long,
     localBackupConfigured: Boolean,
     localBackupLastAt: Long,
+    onReaderAppChange: (LedgerReaderApp) -> Unit,
     onWebDavModeChange: (Boolean) -> Unit,
     onConfigureWebDav: () -> Unit,
     onOpenWebDavBackup: () -> Unit,
     onOpenLocalBackup: () -> Unit,
 ) {
     val modalBackdrop = LocalModalBackdrop.current
+    val readerChoices = LedgerReaderRegistry.selectableApps
     CardSection(title = tr("settings.account_read_mode")) {
         Card(Modifier.fillMaxWidth(), cornerRadius = AppCardRadius) {
-            // Balance reading keeps its own WebDAV credentials (webdav_*), independent of the
-            // backup WebDAV (webdav_backup_*) below.
             GlassDropdownPreference(
-                onSelectedIndexChange = { index -> onWebDavModeChange(index == 1) },
-                items = listOf(tr("settings.read_mode_accessibility"), tr("settings.read_mode_webdav")),
-                selectedIndex = if (webDavMode) 1 else 0,
-                title = tr("settings.account_read_mode"),
-                summary = when {
-                    !webDavMode -> tr("settings.account_read_mode_summary")
-                    webDavConnected -> tr("settings.account_read_mode_connected")
-                    else -> tr("settings.account_read_mode_not_connected")
+                onSelectedIndexChange = { index ->
+                    readerChoices.getOrNull(index)?.let(onReaderAppChange)
+                },
+                items = readerChoices.map { tr(it.labelKey) },
+                selectedIndex = readerChoices.indexOf(readerApp).coerceAtLeast(0),
+                title = tr("settings.read_app"),
+                summary = when (readerApp) {
+                    LedgerReaderApp.NONE -> tr("settings.read_app_none_summary")
+                    LedgerReaderApp.XIAOXING -> tr("settings.read_app_xiaoxing_summary")
                 },
                 backdrop = modalBackdrop,
-                modifier = Modifier.fillMaxWidth().preferenceFlashTarget(tr("settings.account_read_mode")),
+                modifier = Modifier.fillMaxWidth().preferenceFlashTarget(tr("settings.read_app")),
             )
             AnimatedVisibility(
-                visible = webDavMode,
+                visible = readerApp == LedgerReaderApp.XIAOXING,
                 enter = fadeIn() + expandVertically(expandFrom = Alignment.Top),
                 exit = fadeOut() + shrinkVertically(shrinkTowards = Alignment.Top),
             ) {
-                ArrowPreference(
-                    title = tr("settings.webdav_read_config"),
-                    modifier = Modifier.preferenceFlashTarget(tr("settings.webdav_read_config")),
-                    summary = tr("settings.webdav_read_config_summary"),
-                    onClick = onConfigureWebDav,
-                )
+                Column(Modifier.fillMaxWidth()) {
+                    // Balance reading keeps its own WebDAV credentials (webdav_*), independent of
+                    // the backup WebDAV (webdav_backup_*) below.
+                    GlassDropdownPreference(
+                        onSelectedIndexChange = { index -> onWebDavModeChange(index == 1) },
+                        items = listOf(tr("settings.read_mode_accessibility"), tr("settings.read_mode_webdav")),
+                        selectedIndex = if (webDavMode) 1 else 0,
+                        title = tr("settings.account_read_mode"),
+                        summary = when {
+                            !webDavMode -> tr("settings.account_read_mode_summary")
+                            webDavConnected -> tr("settings.account_read_mode_connected")
+                            else -> tr("settings.account_read_mode_not_connected")
+                        },
+                        backdrop = modalBackdrop,
+                        modifier = Modifier.fillMaxWidth().preferenceFlashTarget(tr("settings.account_read_mode")),
+                    )
+                    AnimatedVisibility(
+                        visible = webDavMode,
+                        enter = fadeIn() + expandVertically(expandFrom = Alignment.Top),
+                        exit = fadeOut() + shrinkVertically(shrinkTowards = Alignment.Top),
+                    ) {
+                        ArrowPreference(
+                            title = tr("settings.webdav_read_config"),
+                            modifier = Modifier.preferenceFlashTarget(tr("settings.webdav_read_config")),
+                            summary = tr("settings.webdav_read_config_summary"),
+                            onClick = onConfigureWebDav,
+                        )
+                    }
+                }
             }
         }
     }

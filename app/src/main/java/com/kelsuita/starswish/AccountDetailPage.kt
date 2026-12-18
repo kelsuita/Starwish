@@ -63,7 +63,7 @@ internal fun ColumnScope.AccountDetailPage(
     accounts: List<BankAccount>,
     rates: ExchangeRates,
     decimals: Int,
-    onReadBalance: () -> Unit,
+    onReadBalance: (() -> Unit)?,
     onSaveNote: (String) -> Unit,
     onSaveCardImage: (String) -> Unit,
     onRemoveCardImage: () -> Unit,
@@ -149,7 +149,7 @@ internal fun ColumnScope.AccountDetailPage(
 @Composable
 private fun DetailAccountCard(
     account: BankAccount,
-    onReadBalance: () -> Unit,
+    onReadBalance: (() -> Unit)?,
     onEditNote: () -> Unit,
     onEditCardImage: () -> Unit,
 ) {
@@ -198,12 +198,14 @@ private fun DetailAccountCard(
         }
         // Same full-width primary action as 更新余额 on a wish card, plus quieter note and card-image
         // actions stacked under it: the memo and the card face are the fields this page edits in place.
-        TextButton(
-            text = tr("accessibility.read_balance"),
-            onClick = onReadBalance,
-            modifier = Modifier.fillMaxWidth(),
-            colors = primaryTextButtonColors(),
-        )
+        if (onReadBalance != null) {
+            TextButton(
+                text = tr("accessibility.read_balance"),
+                onClick = onReadBalance,
+                modifier = Modifier.fillMaxWidth(),
+                colors = primaryTextButtonColors(),
+            )
+        }
         TextButton(
             text = tr("common.edit_note"),
             onClick = onEditNote,

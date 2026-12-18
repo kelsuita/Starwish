@@ -4,7 +4,9 @@ import android.content.Context
 import android.content.SharedPreferences
 import android.os.Build
 import android.os.SystemClock
+import com.kelsuita.starswish.sync.LedgerReaderApp
 import com.kelsuita.starswish.sync.WebDavImportPlan
+import com.kelsuita.starswish.sync.resolveInitialLedgerReaderApp
 import org.json.JSONArray
 import org.json.JSONObject
 
@@ -78,6 +80,19 @@ class SavingsStore(context: Context) {
             .remove("ios_bar_blur_radius")
             .apply()
     }
+    fun ledgerReaderApp(accessibilityEnabled: Boolean = false): LedgerReaderApp =
+        resolveInitialLedgerReaderApp(
+            storedId = if (prefs.contains("ledger_reader_app")) prefs.getString("ledger_reader_app", null) else null,
+            webDavBalanceEnabled = webDavBalanceEnabled(),
+            hasWebDavReadCredentials = webDavUrl().isNotBlank() || webDavAccount().isNotBlank() ||
+                encryptedWebDavPassword().isNotBlank(),
+            accessibilityEnabled = accessibilityEnabled,
+        )
+
+    fun setLedgerReaderApp(app: LedgerReaderApp) {
+        prefs.edit().putString("ledger_reader_app", app.id).apply()
+    }
+
     fun webDavBalanceEnabled(): Boolean = prefs.getBoolean("webdav_balance_enabled", false)
     fun setWebDavBalanceEnabled(enabled: Boolean) {
         prefs.edit().putBoolean("webdav_balance_enabled", enabled).apply()
@@ -890,6 +905,7 @@ class SavingsStore(context: Context) {
             quoteLanguage = quoteLanguage(),
             quoteSentenceTypes = quoteSentenceTypes(),
             quoteEnabled = quoteEnabled(), developerMode = developerModeEnabled(),
+            ledgerReaderApp = ledgerReaderApp().id,
             webDavBalanceEnabled = webDavBalanceEnabled(), liquidBarBlurRadius = liquidBarBlurRadius(),
             favorites = favoriteQuotes(), notifyGoalMilestones = notifications.goalMilestones,
             notifyMonthlyReminder = notifications.monthlyReminder,
@@ -949,6 +965,12 @@ class SavingsStore(context: Context) {
             .remove("capture").remove("candidate")
         // WebDAV credentials and connection state stay on this device.
         backup.developerMode?.let { editor.putBoolean("developer_mode", it) }
+        val importedReaderApp = backup.ledgerReaderApp
+        if (importedReaderApp != null) {
+            editor.putString("ledger_reader_app", LedgerReaderApp.fromId(importedReaderApp).id)
+        } else if (backup.webDavBalanceEnabled == true || read != null) {
+            editor.putString("ledger_reader_app", LedgerReaderApp.XIAOXING.id)
+        }
         backup.webDavBalanceEnabled?.let { editor.putBoolean("webdav_balance_enabled", it) }
         if (backup.developerMode ?: developerModeEnabled()) {
             backup.liquidBarBlurRadius?.let { editor.putInt("liquid_bar_blur_radius", it) }

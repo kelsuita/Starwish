@@ -81,7 +81,7 @@ internal fun ColumnScope.GoalDetailPage(
     accounts: List<BankAccount>,
     rates: ExchangeRates,
     decimals: Int,
-    onUpdateBalance: () -> Unit,
+    onUpdateBalance: (() -> Unit)?,
     onArchive: () -> Unit,
     onRestore: () -> Unit,
     onSaveNote: (String) -> Unit,

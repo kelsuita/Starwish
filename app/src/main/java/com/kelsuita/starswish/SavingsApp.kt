@@ -112,6 +112,7 @@ import com.kelsuita.starswish.ui.iconSettings
 import com.kelsuita.starswish.ui.iconStats
 import com.kelsuita.starswish.data.*
 import com.kelsuita.starswish.data.fetchQuote
+import com.kelsuita.starswish.sync.LedgerReaderApp
 import com.kelsuita.starswish.sync.LocalBackupService
 import com.kelsuita.starswish.sync.QuickSync
 import com.kelsuita.starswish.sync.QuickSyncOutcome
@@ -657,14 +658,16 @@ internal fun SavingsApp(
         }
     }
     val developerMode = remember(revision) { store.developerModeEnabled() }
+    val enabled = remember(revision) { readerEnabled() }
+    val ledgerReaderApp = remember(revision, enabled) { store.ledgerReaderApp(accessibilityEnabled = enabled) }
+    val readerActive = ledgerReaderApp.isEnabled
     val webDavMode = remember(revision) { store.webDavBalanceEnabled() }
     val webDavConnected = remember(revision) { store.webDavConnected() }
-    val webDavActive = webDavMode
+    val webDavActive = readerActive && webDavMode
     val editingGoal = goals.firstOrNull { it.id == editingGoalId }
     val editingAccount = accounts.firstOrNull { it.id == editingAccountId }
     val candidate = remember(revision) { store.candidate() }
     val request = remember(revision) { store.request() }
-    val enabled = remember(revision) { readerEnabled() }
     // Drop a pending read when its two-minute window closes; otherwise the "waiting to read"
     // panel would stay on screen until the next unrelated recomposition.
     LaunchedEffect(request?.expiresAt) {
@@ -1220,6 +1223,7 @@ internal fun SavingsApp(
      * page uses, without leaving the page: the WebDAV backup when it is on, the reader otherwise.
      */
     fun updateGoalBalances(goal: SavingGoal) {
+        if (!readerActive) return
         val linked = store.accounts().filter { it.id in goal.accountIds }
         val ids = linked.filter { webDavActive || it.currency == CNY }.map { it.id }
         // Never let a leftover accessibility queue from an earlier read bleed into this one.
@@ -1296,6 +1300,7 @@ internal fun SavingsApp(
         quoteEnabled = quoteEnabled,
         showHitokotoTypes = quoteServices.normalized().let { it.all || it.isSelected(QuoteService.HITOKOTO) },
         showQuoteLanguage = quoteServices.normalized().let { it.all || it.isSelected(QuoteService.BEHIND_THE_QUOTES) },
+        readerAppEnabled = readerActive,
         webDavReadMode = webDavMode,
         monthlyReminder = notificationSettings.monthlyReminder,
         appLockEnabled = appLockSettings.enabled,
@@ -1732,12 +1737,23 @@ internal fun SavingsApp(
                         onSettingsChanged = { backupSyncTick++ },
                     )
                     22 -> BackupSyncPage(
+                        readerApp = ledgerReaderApp,
                         webDavMode = webDavMode,
                         webDavConnected = webDavConnected,
                         webDavBackupConfigured = store.webDavBackupConfigured(),
                         webDavBackupLastAt = store.webDavBackupLastAt(),
                         localBackupConfigured = store.localBackupTreeUri().isNotBlank(),
                         localBackupLastAt = store.localBackupLastAt(),
+                        onReaderAppChange = { app ->
+                            if (!app.isEnabled) cancelCaptureQueue()
+                            mutate {
+                                store.setLedgerReaderApp(app)
+                                if (!app.isEnabled) {
+                                    store.clearCandidate()
+                                    store.cancelCapture()
+                                }
+                            }
+                        },
                         onWebDavModeChange = { value -> mutate { store.setWebDavBalanceEnabled(value) } },
                         onConfigureWebDav = { webDav.beginWebDavRead() },
                         onOpenWebDavBackup = { navigate(19) },
@@ -2163,8 +2179,8 @@ internal fun SavingsApp(
         // the home page and the accounts page instead of living only where the read used to start.
         // The lazy lists need to know beforehand whether the panel draws anything: an empty item
         // would still take its arrangement spacing.
-        val captureStatusShown = candidate != null ||
-            (!webDavActive && request != null && request.expiresAt > System.currentTimeMillis())
+        val captureStatusShown = readerActive && (candidate != null ||
+            (!webDavActive && request != null && request.expiresAt > System.currentTimeMillis()))
         val captureStatus: @Composable () -> Unit = {
             BalanceCaptureStatus(
                 candidate = candidate, accounts = accounts,
@@ -2258,7 +2274,7 @@ internal fun SavingsApp(
                         onOpenGoal = { detailGoalId = it.id; navigate(18) },
                         onEdit = { editingGoalId = it.id; goalEditor = true },
                         onDelete = { deletingGoal = it; deletingGoalVisible = true },
-                        onSync = ::updateGoalBalances,
+                        onSync = if (readerActive) ::updateGoalBalances else null,
                         onArchive = { archivingGoal = it; archivingVisible = true },
                     )
                     9 -> vaultPageItems(
@@ -2274,26 +2290,34 @@ internal fun SavingsApp(
                     else -> accountPageItems(
                         accounts, appearance.collapseCardActions,
                         captureStatusShown, captureStatus,
-                        readerEnabled = enabled,
-                        webDavActive = webDavActive,
-                        webDavConnected = webDavConnected,
-                        webDavBusy = webDav.busy,
-                        onReadBalance = { account ->
-                            if (webDavActive) {
-                                if (webDavConnected) webDav.readWebDav(listOf(account.id))
-                                else webDav.beginWebDavRead(listOf(account.id))
-                            } else capture(account)
-                        },
-                        onReaderSettings = {
-                            if (enabled) {
-                                openReaderSettings()
-                                notify(tr("accessibility.disable_in_settings"))
-                            } else disclosure = true
-                        },
-                        onConnectWebDav = { webDav.beginWebDavRead() },
-                        // A reread refreshes the accounts already on the phone and asks for
-                        // confirmation; picking accounts (including new ones) stays with 通过 WebDAV 读取.
-                        onRereadWebDav = { webDav.readWebDav(chooseAccounts = false) },
+                        readerCard = if (ledgerReaderApp == LedgerReaderApp.XIAOXING) {
+                            {
+                                XiaoxingReaderCard(
+                                    readerEnabled = enabled,
+                                    webDavActive = webDavActive,
+                                    webDavConnected = webDavConnected,
+                                    webDavBusy = webDav.busy,
+                                    onReaderSettings = {
+                                        if (enabled) {
+                                            openReaderSettings()
+                                            notify(tr("accessibility.disable_in_settings"))
+                                        } else disclosure = true
+                                    },
+                                    onConnectWebDav = { webDav.beginWebDavRead() },
+                                    // A reread refreshes the accounts already on the phone and asks for
+                                    // confirmation; picking accounts (including new ones) stays with 通过 WebDAV 读取.
+                                    onRereadWebDav = { webDav.readWebDav(chooseAccounts = false) },
+                                )
+                            }
+                        } else null,
+                        onReadBalance = if (readerActive) {
+                            { account ->
+                                if (webDavActive) {
+                                    if (webDavConnected) webDav.readWebDav(listOf(account.id))
+                                    else webDav.beginWebDavRead(listOf(account.id))
+                                } else capture(account)
+                            }
+                        } else null,
                         onOpenSort = { navigate(7) },
                         onAdd = { editingAccountId = null; accountEditor = true },
                         onOpen = { detailAccountId = it.id; navigate(20) },
@@ -2347,7 +2371,7 @@ internal fun SavingsApp(
                             accounts = accounts,
                             rates = rates,
                             decimals = appearance.bannerDecimals,
-                            onUpdateBalance = { updateGoalBalances(goal) },
+                            onUpdateBalance = if (readerActive) ({ updateGoalBalances(goal) }) else null,
                             onArchive = {
                                 archivingGoal = goal
                                 archivingVisible = true
@@ -2377,12 +2401,14 @@ internal fun SavingsApp(
                             accounts = accounts,
                             rates = rates,
                             decimals = appearance.bannerDecimals,
-                            onReadBalance = {
-                                if (webDavActive) {
-                                    if (webDavConnected) webDav.readWebDav(listOf(account.id))
-                                    else webDav.beginWebDavRead(listOf(account.id))
-                                } else capture(account)
-                            },
+                            onReadBalance = if (readerActive) {
+                                {
+                                    if (webDavActive) {
+                                        if (webDavConnected) webDav.readWebDav(listOf(account.id))
+                                        else webDav.beginWebDavRead(listOf(account.id))
+                                    } else capture(account)
+                                }
+                            } else null,
                             onSaveNote = { note ->
                                 mutate { store.saveAccount(account.copy(note = note)) }
                             },

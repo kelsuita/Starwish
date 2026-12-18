@@ -149,7 +149,11 @@ object BackupArchive {
     /** The caller must delete the completed file after transport. */
     fun createFile(context: Context, store: SavingsStore, options: BackupOptions, password: String?): File {
         val original = store.exportBackup()
-        val backup = if (options.accountReadConfig) original else original.copy(webDavBalanceEnabled = null)
+        val backup = if (options.accountReadConfig) {
+            original
+        } else {
+            original.copy(ledgerReaderApp = null, webDavBalanceEnabled = null)
+        }
         val assets = linkedMapOf<String, File>()
         val encrypted = !password.isNullOrEmpty()
         var extras = BackupExtras()

@@ -40,14 +40,8 @@ internal fun LazyGridScope.accountPageItems(
     collapseCardActions: Boolean,
     captureStatusShown: Boolean,
     captureStatus: @Composable () -> Unit,
-    readerEnabled: Boolean,
-    webDavActive: Boolean,
-    webDavConnected: Boolean,
-    webDavBusy: Boolean,
-    onReadBalance: (BankAccount) -> Unit,
-    onReaderSettings: () -> Unit,
-    onConnectWebDav: () -> Unit,
-    onRereadWebDav: () -> Unit,
+    readerCard: (@Composable () -> Unit)?,
+    onReadBalance: ((BankAccount) -> Unit)?,
     onOpenSort: () -> Unit,
     onAdd: () -> Unit,
     onOpen: (BankAccount) -> Unit,
@@ -58,9 +52,9 @@ internal fun LazyGridScope.accountPageItems(
     onSelectTag: (String?) -> Unit,
 ) {
     val accountCard: @Composable (BankAccount) -> Unit = { account ->
-        // 读取小星余额 / 编辑 / 删除 live here in both layouts; the corner menu only
+        // 读取余额 / 编辑 / 删除 live here in both layouts; the corner menu only
         // decides whether they are rendered inline or folded away.
-        val readBalance = { onReadBalance(account) }
+        val readBalance = onReadBalance?.let { callback -> { callback(account) } }
         Panel(
             topPadding = 12.dp,
             onClick = { onOpen(account) },
@@ -69,13 +63,16 @@ internal fun LazyGridScope.accountPageItems(
                 startAction = { AccountIconTile(account) },
                 endActions = if (collapseCardActions) {
                     {
+                        val menuItems = buildList {
+                            if (readBalance != null) {
+                                add(DropdownItem(tr("accessibility.read_balance"), onClick = readBalance))
+                            }
+                            add(DropdownItem(tr("common.edit"), onClick = { onEdit(account) }))
+                            add(DropdownItem(tr("common.delete"), onClick = { onDelete(account) }))
+                        }
                         MoreMenu(
                             description = tr("account.menu"),
-                            entries = listOf(DropdownEntry(listOf(
-                                DropdownItem(tr("accessibility.read_balance"), onClick = readBalance),
-                                DropdownItem(tr("common.edit"), onClick = { onEdit(account) }),
-                                DropdownItem(tr("common.delete"), onClick = { onDelete(account) }),
-                            ))),
+                            entries = listOf(DropdownEntry(menuItems)),
                         )
                     }
                 } else null,
@@ -93,8 +90,10 @@ internal fun LazyGridScope.accountPageItems(
             if (!collapseCardActions) {
                 // The read action names the source page, so it is longer than the other
                 // two in every language: give it a full row and share the second row.
-                TextButton(text = tr("accessibility.read_balance"), onClick = readBalance,
-                    modifier = Modifier.fillMaxWidth(), colors = primaryTextButtonColors())
+                if (readBalance != null) {
+                    TextButton(text = tr("accessibility.read_balance"), onClick = readBalance,
+                        modifier = Modifier.fillMaxWidth(), colors = primaryTextButtonColors())
+                }
                 Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(12.dp)) {
                     TextButton(text = tr("common.edit"), onClick = { onEdit(account) },
                         modifier = Modifier.weight(1f))
@@ -109,48 +108,9 @@ internal fun LazyGridScope.accountPageItems(
             StandaloneCardItem { captureStatus() }
         }
     }
-    fullWidthItem(key = "accounts_xiaoxing") {
-        StandaloneCardItem {
-            Panel(topPadding = 12.dp) {
-                BasicComponent(
-                    startAction = { XiaoxingIconTile() },
-                    endActions = {
-                        StatusPill(when {
-                            webDavActive -> if (webDavConnected) tr("account.webdav_connected")
-                                else tr("account.webdav_not_connected")
-                            readerEnabled -> tr("accessibility.granted")
-                            else -> tr("accessibility.not_granted")
-                        })
-                    },
-                    insideMargin = PaddingValues(0.dp),
-                ) {
-                    Text(tr("app.xiaoxing"), style = MiuixTheme.textStyles.title4, fontWeight = FontWeight.Bold)
-                    Text(when {
-                        webDavActive -> tr("account.webdav_read_summary")
-                        readerEnabled -> tr("accessibility.read_enabled")
-                        else -> tr("accessibility.enable_read_summary")
-                    }, style = MiuixTheme.textStyles.footnote2,
-                        color = MiuixTheme.colorScheme.onSurfaceVariantSummary)
-                }
-                if (!webDavActive) {
-                    Note(tr("accessibility.no_public_api_note"))
-                    Button(onClick = onReaderSettings, modifier = Modifier.fillMaxWidth(),
-                        colors = if (readerEnabled) primaryButtonColors()
-                        else ButtonDefaults.buttonColors()) {
-                        Text(if (readerEnabled) tr("accessibility.disable_service") else tr("accessibility.set_up_permission"))
-                    }
-                } else {
-                    Button(onClick = onConnectWebDav, modifier = Modifier.fillMaxWidth(),
-                        colors = primaryButtonColors(), enabled = !webDavBusy) {
-                        Text(tr("webdav.button"))
-                    }
-                    if (webDavConnected) {
-                        Button(onClick = onRereadWebDav, modifier = Modifier.fillMaxWidth(), enabled = !webDavBusy) {
-                            Text(tr("webdav.reread"))
-                        }
-                    }
-                }
-            }
+    if (readerCard != null) {
+        fullWidthItem(key = "accounts_reader") {
+            StandaloneCardItem { readerCard() }
         }
     }
     val accountHeader: @Composable () -> Unit = {
@@ -201,5 +161,68 @@ internal fun LazyGridScope.accountPageItems(
         // The grid and the single-column list share this branch: each card is one
         // lazy item, so deleting it animates in place in either layout.
         items(shownAccounts, key = { it.id }) { account -> SectionCardItem { accountCard(account) } }
+    }
+}
+
+@Composable
+internal fun XiaoxingReaderCard(
+    readerEnabled: Boolean,
+    webDavActive: Boolean,
+    webDavConnected: Boolean,
+    webDavBusy: Boolean,
+    onReaderSettings: () -> Unit,
+    onConnectWebDav: () -> Unit,
+    onRereadWebDav: () -> Unit,
+) {
+    Panel(topPadding = 12.dp) {
+        BasicComponent(
+            startAction = { XiaoxingIconTile() },
+            endActions = {
+                StatusPill(
+                    when {
+                        webDavActive -> if (webDavConnected) tr("account.webdav_connected")
+                        else tr("account.webdav_not_connected")
+                        readerEnabled -> tr("accessibility.granted")
+                        else -> tr("accessibility.not_granted")
+                    },
+                )
+            },
+            insideMargin = PaddingValues(0.dp),
+        ) {
+            Text(tr("app.xiaoxing"), style = MiuixTheme.textStyles.title4, fontWeight = FontWeight.Bold)
+            Text(
+                when {
+                    webDavActive -> tr("account.webdav_read_summary")
+                    readerEnabled -> tr("accessibility.read_enabled")
+                    else -> tr("accessibility.enable_read_summary")
+                },
+                style = MiuixTheme.textStyles.footnote2,
+                color = MiuixTheme.colorScheme.onSurfaceVariantSummary,
+            )
+        }
+        if (!webDavActive) {
+            Note(tr("accessibility.no_public_api_note"))
+            Button(
+                onClick = onReaderSettings,
+                modifier = Modifier.fillMaxWidth(),
+                colors = if (readerEnabled) primaryButtonColors() else ButtonDefaults.buttonColors(),
+            ) {
+                Text(if (readerEnabled) tr("accessibility.disable_service") else tr("accessibility.set_up_permission"))
+            }
+        } else {
+            Button(
+                onClick = onConnectWebDav,
+                modifier = Modifier.fillMaxWidth(),
+                colors = primaryButtonColors(),
+                enabled = !webDavBusy,
+            ) {
+                Text(tr("webdav.button"))
+            }
+            if (webDavConnected) {
+                Button(onClick = onRereadWebDav, modifier = Modifier.fillMaxWidth(), enabled = !webDavBusy) {
+                    Text(tr("webdav.reread"))
+                }
+            }
+        }
     }
 }

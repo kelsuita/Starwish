@@ -474,7 +474,7 @@ private const val KnownCreationTime = 946_684_800_000L
 /** No target and no account means there is no balance story to tell on the banner or the card. */
 internal fun SavingGoal.hidesUnfundedSummary(): Boolean = target <= 0L && accountIds.isEmpty()
 
-@Composable fun GoalCard(goal: SavingGoal, accounts: List<BankAccount>, onEdit: () -> Unit, onDelete: () -> Unit, onSync: () -> Unit, onArchive: () -> Unit, collapseActions: Boolean, decimals: Int, rates: ExchangeRates = ExchangeRates(), onOpen: (() -> Unit)? = null, editLabel: String = tr("common.edit")) {
+@Composable fun GoalCard(goal: SavingGoal, accounts: List<BankAccount>, onEdit: () -> Unit, onDelete: () -> Unit, onSync: (() -> Unit)?, onArchive: () -> Unit, collapseActions: Boolean, decimals: Int, rates: ExchangeRates = ExchangeRates(), onOpen: (() -> Unit)? = null, editLabel: String = tr("common.edit")) {
     val archived = goal.archived
     GoalCardFrame(
         goal = goal,
@@ -490,7 +490,7 @@ internal fun SavingGoal.hidesUnfundedSummary(): Boolean = target <= 0L && accoun
                 // meaningful action should not sit under the routine ones.
                 val actions = buildList {
                     if (!archived && completed) add(DropdownItem(tr("goal.bittersweet"), onClick = onArchive))
-                    if (!archived && !hideUnfunded) add(DropdownItem(tr("account.update_balance"), onClick = onSync,
+                    if (!archived && !hideUnfunded && onSync != null) add(DropdownItem(tr("account.update_balance"), onClick = onSync,
                         enabled = goal.accountIds.isNotEmpty()))
                     add(DropdownItem(editLabel, onClick = onEdit))
                     add(DropdownItem(tr("common.delete"), onClick = onDelete))
@@ -514,14 +514,14 @@ internal fun SavingGoal.hidesUnfundedSummary(): Boolean = target <= 0L && accoun
                 when {
                     archived -> Unit
                     completed -> Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(12.dp)) {
-                        if (!hideUnfunded) {
+                        if (!hideUnfunded && onSync != null) {
                             TextButton(text = tr("account.update_balance"), onClick = onSync, modifier = Modifier.weight(1f),
                                 colors = primaryTextButtonColors())
                         }
                         TextButton(text = tr("goal.bittersweet"), onClick = onArchive, modifier = Modifier.weight(1f),
                             colors = primaryTextButtonColors())
                     }
-                    else -> if (!hideUnfunded) TextButton(text = tr("account.update_balance"), onClick = onSync,
+                    else -> if (!hideUnfunded && onSync != null) TextButton(text = tr("account.update_balance"), onClick = onSync,
                         modifier = Modifier.fillMaxWidth(), colors = primaryTextButtonColors(),
                         enabled = goal.accountIds.isNotEmpty())
                 }
@@ -544,7 +544,7 @@ internal fun SavingGoal.hidesUnfundedSummary(): Boolean = target <= 0L && accoun
     accounts: List<BankAccount>,
     rates: ExchangeRates,
     decimals: Int,
-    onUpdateBalance: () -> Unit,
+    onUpdateBalance: (() -> Unit)?,
     onArchive: () -> Unit,
     onRestore: () -> Unit,
     onEditNote: () -> Unit,
@@ -581,7 +581,7 @@ internal fun SavingGoal.hidesUnfundedSummary(): Boolean = target <= 0L && accoun
                     colors = primaryTextButtonColors(),
                 )
                 completed -> Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(12.dp)) {
-                    if (!hideUnfunded) {
+                    if (!hideUnfunded && onUpdateBalance != null) {
                         TextButton(
                             text = tr("account.update_balance"),
                             onClick = onUpdateBalance,
@@ -596,7 +596,7 @@ internal fun SavingGoal.hidesUnfundedSummary(): Boolean = target <= 0L && accoun
                         colors = primaryTextButtonColors(),
                     )
                 }
-                else -> if (!hideUnfunded) TextButton(
+                else -> if (!hideUnfunded && onUpdateBalance != null) TextButton(
                     text = tr("account.update_balance"),
                     onClick = onUpdateBalance,
                     modifier = Modifier.fillMaxWidth(),

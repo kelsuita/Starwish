@@ -942,5 +942,9 @@
   "settings.search_placeholder": "Search settings",
   "settings.search_empty_title": "No matching settings",
   "settings.search_empty_body": "Try another keyword",
-  "common.clear": "Clear"
+  "common.clear": "Clear",
+  "settings.read_app": "Reader app",
+  "settings.read_app_none": "None",
+  "settings.read_app_none_summary": "Manage account balances manually without external apps",
+  "settings.read_app_xiaoxing_summary": "Read account balances from Xiaoxing Ledger"
 }

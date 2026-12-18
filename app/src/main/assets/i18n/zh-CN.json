@@ -942,5 +942,9 @@
   "settings.search_placeholder": "搜索设置项",
   "settings.search_empty_title": "未找到相关设置",
   "settings.search_empty_body": "换个关键词试试",
-  "common.clear": "清除"
+  "common.clear": "清除",
+  "settings.read_app": "读取应用",
+  "settings.read_app_none": "无",
+  "settings.read_app_none_summary": "纯手动维护账户余额，不读取外部记账应用",
+  "settings.read_app_xiaoxing_summary": "从小星记账读取账户余额"
 }

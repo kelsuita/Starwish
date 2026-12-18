@@ -3,7 +3,6 @@ package com.kelsuita.starswish
 import com.kelsuita.starswish.data.withMonet
 import android.annotation.SuppressLint
 import android.content.BroadcastReceiver
-import android.content.ComponentName
 import android.content.Context
 import android.content.Intent
 import android.content.IntentFilter
@@ -51,7 +50,7 @@ import com.kelsuita.starswish.data.FontDownloads
 import com.kelsuita.starswish.data.Languages
 import com.kelsuita.starswish.data.SavingsStore
 import com.kelsuita.starswish.sync.WebDavBackupScheduler
-import com.kelsuita.starswish.sync.XiaoxingAccessibilityService
+import com.kelsuita.starswish.sync.XiaoxingLedgerReaderModule
 import com.kelsuita.starswish.ui.LocalBannerFont
 import com.kelsuita.starswish.ui.LocalBaseTextStyles
 import com.kelsuita.starswish.ui.LocalCmfPalette
@@ -439,18 +438,9 @@ class MainActivity : ComponentActivity() {
     private fun currentBootCount(): Int =
         runCatching { Settings.Global.getInt(contentResolver, Settings.Global.BOOT_COUNT, -1) }.getOrDefault(-1)
 
-    private fun isReaderEnabled(): Boolean {
-        val enabled = Settings.Secure.getString(contentResolver, Settings.Secure.ENABLED_ACCESSIBILITY_SERVICES).orEmpty()
-        val component = ComponentName(this, XiaoxingAccessibilityService::class.java)
-        return enabled.split(':').any { ComponentName.unflattenFromString(it) == component }
-    }
+    private fun isReaderEnabled(): Boolean = XiaoxingLedgerReaderModule.isAccessibilityEnabled(this)
     private fun openReaderSettings() { startActivity(Intent(Settings.ACTION_ACCESSIBILITY_SETTINGS)) }
-    private fun openXiaoxing(): Boolean {
-        val intent = packageManager.getLaunchIntentForPackage(XiaoxingAccessibilityService.XIAOXING_PACKAGE)
-        return if (intent != null) {
-            runCatching { startActivity(intent); true }.getOrDefault(false)
-        } else false
-    }
+    private fun openXiaoxing(): Boolean = XiaoxingLedgerReaderModule.launchTargetApp(this)
     companion object {
         const val ACTION_CONFIRM_BALANCE = "com.kelsuita.starswish.action.CONFIRM_BALANCE"
         const val ACTION_OPEN_GOAL = "com.kelsuita.starswish.action.OPEN_GOAL"

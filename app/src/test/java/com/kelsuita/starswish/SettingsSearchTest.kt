@@ -48,9 +48,23 @@ class SettingsSearchTest {
     }
 
     @Test
+    fun `search respects reader app enabled flag for account reading mode`() {
+        val zh = pack("zh-CN")
+        val noneIndex = settingsSearchIndex(SettingsSearchScope(readerAppEnabled = false, webDavReadMode = true), label = zh)
+        val readAppHits = searchSettings("读取应用", noneIndex).flatMap { it.second }
+        assertTrue(readAppHits.any { it.targetPage == 22 && it.title == zh("settings.read_app") })
+        assertTrue(searchSettings("账户读取方式", noneIndex).isEmpty())
+        assertTrue(searchSettings("配置读取用的 WebDAV", noneIndex).isEmpty())
+
+        val xiaoxingIndex = settingsSearchIndex(SettingsSearchScope(readerAppEnabled = true, webDavReadMode = true), label = zh)
+        assertTrue(searchSettings("账户读取方式", xiaoxingIndex).flatMap { it.second }.any { it.targetPage == 22 })
+        assertTrue(searchSettings("配置读取用的 WebDAV", xiaoxingIndex).flatMap { it.second }.any { it.targetPage == 22 })
+    }
+
+    @Test
     fun `search prioritizes title hits over summary hits and formats breadcrumbs`() {
         val en = pack("en")
-        val index = settingsSearchIndex(SettingsSearchScope(webDavReadMode = true), label = en)
+        val index = settingsSearchIndex(SettingsSearchScope(readerAppEnabled = true, webDavReadMode = true), label = en)
         val groups = searchSettings("WebDAV", index)
         assertFalse(groups.isEmpty())
         val syncEntries = groups.first { it.first == SettingsSearchGroup.BackupSync }.second

@@ -78,7 +78,7 @@ internal fun LazyGridScope.homePageItems(
     onOpenGoal: (SavingGoal) -> Unit,
     onEdit: (SavingGoal) -> Unit,
     onDelete: (SavingGoal) -> Unit,
-    onSync: (SavingGoal) -> Unit,
+    onSync: ((SavingGoal) -> Unit)?,
     onArchive: (SavingGoal) -> Unit,
 ) {
     // 珍藏馆 keeps the finished wishes out of the active list (and the banner).
@@ -93,7 +93,7 @@ internal fun LazyGridScope.homePageItems(
             onOpen = { onOpenGoal(goal) },
             onEdit = { onEdit(goal) },
             onDelete = { onDelete(goal) },
-            onSync = { onSync(goal) },
+            onSync = onSync?.let { sync -> { sync(goal) } },
             onArchive = { onArchive(goal) },
             collapseActions = appearance.collapseCardActions,
             decimals = appearance.bannerDecimals)

@@ -95,6 +95,7 @@ internal data class SettingsSearchScope(
     val quoteEnabled: Boolean = true,
     val showHitokotoTypes: Boolean = true,
     val showQuoteLanguage: Boolean = true,
+    val readerAppEnabled: Boolean = false,
     val webDavReadMode: Boolean = false,
     val monthlyReminder: Boolean = false,
     val appLockEnabled: Boolean = false,
@@ -208,9 +209,12 @@ internal fun settingsSearchIndex(
 
     // Backup & sync (route 22, sub-routes 19 & 23)
     val sync = SettingsSearchGroup.BackupSync
-    entry(sync, label("settings.account_read_mode"), 22, summary = label("settings.account_read_mode_summary"))
-    if (scope.webDavReadMode) {
-        entry(sync, label("settings.webdav_read_config"), 22, summary = label("settings.webdav_read_config_summary"))
+    entry(sync, label("settings.read_app"), 22, summary = label("settings.read_app_xiaoxing_summary"))
+    if (scope.readerAppEnabled) {
+        entry(sync, label("settings.account_read_mode"), 22, summary = label("settings.account_read_mode_summary"))
+        if (scope.webDavReadMode) {
+            entry(sync, label("settings.webdav_read_config"), 22, summary = label("settings.webdav_read_config_summary"))
+        }
     }
     val webDavSection = label("backup.webdav_title")
     entry(sync, label("backup.webdav_title"), 19)
