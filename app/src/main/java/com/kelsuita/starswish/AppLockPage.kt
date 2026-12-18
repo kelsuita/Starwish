@@ -240,35 +240,23 @@ internal fun ColumnScope.AppLockSettingsPage(
         }
     }
 
-    CardSection(title = tr("app_lock.section_auto")) {
-        Card(Modifier.fillMaxWidth(), cornerRadius = AppCardRadius) {
-            ArrowPreference(
-                title = autoLockLabel(settings.autoLockSeconds),
-                modifier = Modifier.preferenceFlashTarget(tr("app_lock.section_auto")),
-                summary = tr("app_lock.auto_summary"),
-                onClick = { autoLockVisible = true },
-            )
-        }
-    }
-
-    CardSection(title = tr("app_lock.section_privacy")) {
-        Card(Modifier.fillMaxWidth(), cornerRadius = AppCardRadius) {
-            SwitchPreference(
-                title = tr("app_lock.allow_screenshots"),
-                modifier = Modifier.preferenceFlashTarget(tr("app_lock.allow_screenshots")),
-                summary = tr("app_lock.allow_screenshots_summary"),
-                checked = allowScreenshots,
-                onCheckedChange = onAllowScreenshotsChange,
-            )
-        }
-    }
-
     AnimatedVisibility(
         visible = settings.enabled,
         enter = fadeIn() + expandVertically(expandFrom = Alignment.Top),
         exit = fadeOut() + shrinkVertically(shrinkTowards = Alignment.Top),
     ) {
         Column(verticalArrangement = Arrangement.spacedBy(12.dp)) {
+            CardSection(title = tr("app_lock.section_auto")) {
+                Card(Modifier.fillMaxWidth(), cornerRadius = AppCardRadius) {
+                    ArrowPreference(
+                        title = autoLockLabel(settings.autoLockSeconds),
+                        modifier = Modifier.preferenceFlashTarget(tr("app_lock.section_auto")),
+                        summary = tr("app_lock.auto_summary"),
+                        onClick = { autoLockVisible = true },
+                    )
+                }
+            }
+
             CardSection(title = tr("app_lock.section_biometric")) {
                 Card(Modifier.fillMaxWidth(), cornerRadius = AppCardRadius) {
                     SwitchPreference(
@@ -333,6 +321,18 @@ internal fun ColumnScope.AppLockSettingsPage(
                     )
                 }
             }
+        }
+    }
+
+    CardSection(title = tr("app_lock.section_privacy")) {
+        Card(Modifier.fillMaxWidth(), cornerRadius = AppCardRadius) {
+            SwitchPreference(
+                title = tr("app_lock.allow_screenshots"),
+                modifier = Modifier.preferenceFlashTarget(tr("app_lock.allow_screenshots")),
+                summary = tr("app_lock.allow_screenshots_summary"),
+                checked = allowScreenshots,
+                onCheckedChange = onAllowScreenshotsChange,
+            )
         }
     }
 

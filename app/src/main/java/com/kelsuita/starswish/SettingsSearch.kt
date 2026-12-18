@@ -264,8 +264,8 @@ internal fun settingsSearchIndex(
         if (scope.persistUnlocked) {
             entry(security, label("app_lock.lock_after_reboot"), 21, summary = label("app_lock.lock_after_reboot_summary"))
         }
+        entry(security, label("app_lock.section_auto"), 21, summary = label("app_lock.auto_summary"))
     }
-    entry(security, label("app_lock.section_auto"), 21, summary = label("app_lock.auto_summary"))
     entry(security, label("app_lock.allow_screenshots"), 21, summary = label("app_lock.allow_screenshots_summary"), section = label("app_lock.section_privacy"))
     if (scope.appLockEnabled) {
         val bioSection = label("app_lock.section_biometric")

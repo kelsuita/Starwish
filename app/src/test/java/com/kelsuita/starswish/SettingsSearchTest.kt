@@ -31,6 +31,7 @@ class SettingsSearchTest {
         )
         assertTrue(searchSettings("开发者", closed).isEmpty())
         assertTrue(searchSettings("生物识别", closed).isEmpty())
+        assertTrue(searchSettings("自动锁定", closed).isEmpty())
         // Relocated items remain searchable under their new destinations.
         val languageHits = searchSettings("语言", closed).flatMap { it.second }
         assertTrue(languageHits.any { it.targetPage == 16 && it.title == zh("settings.language") })
@@ -43,6 +44,7 @@ class SettingsSearchTest {
         )
         assertTrue(searchSettings("开发者", opened).flatMap { it.second }.any { it.targetPage == 8 })
         assertTrue(searchSettings("生物识别", opened).flatMap { it.second }.any { it.targetPage == 21 })
+        assertTrue(searchSettings("自动锁定", opened).flatMap { it.second }.any { it.targetPage == 21 })
     }
 
     @Test
