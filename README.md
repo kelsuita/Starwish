@@ -286,9 +286,13 @@ calculation mode does.
 
 ## License
 
-This project is released under the [MIT License](LICENSE), which allows use, modification and
-redistribution, including commercial use; the copyright notice and license text must be retained
-when redistributing. The software is provided as is, without any warranty.
+This project is released under the [MIT + NO CLAUDE License (MITNC-1.0)](LICENSE), which is the
+MIT License with an exclusion for Anthropic, PBC and its affiliates (Section 2). Use, modification
+and redistribution are permitted for non-excluded parties, including commercial use; the copyright
+notice, permission notice and Section 2 must be retained when redistributing. The software is
+provided as is, without any warranty. The license text is based on
+<https://github.com/the-shop/mitnc>.
 
-Third-party dependencies keep their own licenses.
+Third-party dependencies and bundled third-party files keep their own licenses (for example,
+Apache-2.0 components retain their notices).
 
