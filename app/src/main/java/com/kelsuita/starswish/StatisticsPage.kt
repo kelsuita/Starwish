@@ -199,8 +199,7 @@ private fun StatsAccountCard(accounts: List<StatsAccountDelta>, onOpenAccount: (
     Card(Modifier.fillMaxWidth().animateContentSize(), cornerRadius = AppCardRadius) {
         Crossfade(targetState = accounts, animationSpec = tween(260), label = "stats-account-rows") { rows ->
             Column {
-                rows.forEachIndexed { index, account ->
-                    if (index > 0) HorizontalDivider(Modifier.padding(horizontal = 16.dp), color = MiuixTheme.colorScheme.dividerLine)
+                rows.forEach { account ->
                     AccountRow(account) { onOpenAccount(account.id) }
                 }
             }
@@ -230,8 +229,7 @@ private fun StatsGoalCard(goals: List<StatsGoalDelta>, bannerDecimals: Int, onOp
     Card(Modifier.fillMaxWidth().animateContentSize(), cornerRadius = AppCardRadius) {
         Crossfade(targetState = goals, animationSpec = tween(260), label = "stats-goal-rows") { rows ->
             Column {
-                rows.forEachIndexed { index, goal ->
-                    if (index > 0) HorizontalDivider(Modifier.padding(horizontal = 16.dp), color = MiuixTheme.colorScheme.dividerLine)
+                rows.forEach { goal ->
                     GoalRow(goal, bannerDecimals) { onOpenGoal(goal.id) }
                 }
             }

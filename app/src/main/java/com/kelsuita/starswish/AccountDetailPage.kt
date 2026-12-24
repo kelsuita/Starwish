@@ -101,8 +101,7 @@ internal fun ColumnScope.AccountDetailPage(
             Panel { Note(tr("account.detail_no_goals")) }
         } else {
             Card(Modifier.fillMaxWidth(), cornerRadius = AppCardRadius) {
-                linked.forEachIndexed { index, goal ->
-                    if (index > 0) HorizontalDivider(Modifier.padding(horizontal = 16.dp), color = MiuixTheme.colorScheme.dividerLine)
+                linked.forEach { goal ->
                     val archived = goal.archived
                     val saved = if (archived && goal.target > 0L) goal.target
                     else goal.convertedSaved(accounts, rates)

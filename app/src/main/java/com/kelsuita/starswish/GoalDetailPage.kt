@@ -155,8 +155,7 @@ internal fun ColumnScope.GoalDetailPage(
             Panel { Note(tr("goal.no_linked_accounts")) }
         } else {
             Card(Modifier.fillMaxWidth(), cornerRadius = AppCardRadius) {
-                linked.forEachIndexed { index, account ->
-                    if (index > 0) HorizontalDivider(Modifier.padding(horizontal = 16.dp), color = MiuixTheme.colorScheme.dividerLine)
+                linked.forEach { account ->
                     ArrowPreference(
                         title = account.name,
                         summary = account.note.takeIf { it.isNotBlank() } ?: tr(account.source),
