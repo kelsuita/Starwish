@@ -75,11 +75,12 @@ import top.yukonga.miuix.kmp.utils.springAnimateToPage
 import top.yukonga.miuix.kmp.utils.overScrollVertical
 import top.yukonga.miuix.kmp.utils.scrollEndHaptic
 import top.yukonga.miuix.kmp.interfaces.ExperimentalScrollBarApi
+import top.yukonga.miuix.kmp.nav.core.NavCornerClipMode
 import top.yukonga.miuix.kmp.nav.core.NavDisplay
 import top.yukonga.miuix.kmp.nav.core.NavDisplayEffects
 import top.yukonga.miuix.kmp.nav.core.NavKey
 import top.yukonga.miuix.kmp.nav.core.rememberNavBackStack
-import top.yukonga.miuix.kmp.nav.core.rememberNavSystemCornerRadius
+import com.kelsuita.starswish.ui.rememberSystemScreenCornerRadius
 import top.yukonga.miuix.kmp.nav.transition.NavSwipeDirection
 import top.yukonga.miuix.kmp.nav.transition.NavTransitions
 import com.kelsuita.starswish.ui.AboutBackground
@@ -1267,10 +1268,11 @@ internal fun SavingsApp(
     // Miuix owns the cross-cutting effect layer: the device screen corner clips the sliding page on
     // a phone, while a wide-shell pane is not a screen edge and keeps square corners. The backdrop
     // fills whatever the scaled-down layers reveal so it reads as the page background.
-    val navCornerRadius = rememberNavSystemCornerRadius()
+    val navCornerRadius = rememberSystemScreenCornerRadius()
     val navEffects = remember(wideLayout, navCornerRadius, pageBackground) {
         NavDisplayEffects(
             cornerClipRadius = if (wideLayout) 0.dp else navCornerRadius,
+            cornerClipMode = NavCornerClipMode.All,
             backdropColor = pageBackground,
         )
     }
