@@ -466,8 +466,7 @@ internal fun FontPreference(
         magnetThreshold = 0.01f,
         hapticEffect = SliderDefaults.SliderHapticEffect.Step,
     )
-    GlassDialog(
-        backdrop = backdrop,
+    AppDialog(
         show = weightEnabled && weightDialog,
         title = tr("theme.font_weight"),
         summary = tr(
@@ -479,8 +478,30 @@ internal fun FontPreference(
             sliderRange.last,
             1,
         ),
-        onDismissRequest = { weightDialog = false },
+        onDismiss = { weightDialog = false },
         onDismissFinished = { weightHoldDown = false },
+        actions = {
+            Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(12.dp)) {
+                DialogAction(
+                    text = tr("common.cancel"),
+                    onClick = { weightDialog = false },
+                    modifier = Modifier.weight(1f),
+                )
+                DialogAction(
+                    text = tr("common.confirm"),
+                    onClick = {
+                        val weight = AppFonts.normalizeWeight(
+                            weightInput.text.toString().toIntOrNull() ?: AppFonts.DEFAULT_WEIGHT,
+                        ).coerceIn(sliderRange)
+                        weightDraft = weight.toFloat()
+                        if (weight != appearance.fontWeight) onUpdateAppearance { copy(fontWeight = weight) }
+                        weightDialog = false
+                    },
+                    modifier = Modifier.weight(1f),
+                    role = GlassDialogButtonRole.Primary,
+                )
+            }
+        },
     ) {
         GlassTextField(
             state = weightInput,
@@ -488,32 +509,11 @@ internal fun FontPreference(
                 val text = asCharSequence()
                 if (text.length > 3 || !text.all { it.isDigit() }) revertAllChanges()
             },
-            modifier = Modifier.fillMaxWidth().padding(bottom = 16.dp),
+            modifier = Modifier.fillMaxWidth(),
             label = tr("theme.font_weight"),
             lineLimits = TextFieldLineLimits.SingleLine,
             keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Number),
         )
-        Row(horizontalArrangement = Arrangement.SpaceBetween) {
-            TextButton(
-                text = tr("common.cancel"),
-                onClick = { weightDialog = false },
-                modifier = Modifier.weight(1f),
-            )
-            Spacer(Modifier.width(20.dp))
-            TextButton(
-                text = tr("common.confirm"),
-                onClick = {
-                    val weight = AppFonts.normalizeWeight(
-                        weightInput.text.toString().toIntOrNull() ?: AppFonts.DEFAULT_WEIGHT,
-                    ).coerceIn(sliderRange)
-                    weightDraft = weight.toFloat()
-                    if (weight != appearance.fontWeight) onUpdateAppearance { copy(fontWeight = weight) }
-                    weightDialog = false
-                },
-                modifier = Modifier.weight(1f),
-                colors = ButtonDefaults.textButtonColorsPrimary(),
-            )
-        }
     }
     if (mounted.value && anchorBounds != Rect.Zero) {
         PopupLayout(

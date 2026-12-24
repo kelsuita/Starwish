@@ -11,6 +11,10 @@ import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.padding
 import com.kelsuita.starswish.ui.AppCardRadius
+import com.kelsuita.starswish.ui.AppDialog
+import com.kelsuita.starswish.ui.DialogAction
+import com.kelsuita.starswish.ui.preferenceFlashTarget
+import top.yukonga.miuix.kmp.glass.GlassDialogButtonRole
 import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.text.KeyboardOptions
 import androidx.compose.runtime.Composable
@@ -33,9 +37,6 @@ import top.yukonga.miuix.kmp.glass.GlassTextField
 import top.yukonga.miuix.kmp.preference.ArrowPreference
 import top.yukonga.miuix.kmp.preference.SliderPreference
 import top.yukonga.miuix.kmp.theme.MiuixTheme
-import top.yukonga.miuix.kmp.glass.GlassDialog
-import com.kelsuita.starswish.ui.LocalModalBackdrop
-import com.kelsuita.starswish.ui.preferenceFlashTarget
 
 @Composable
 internal fun LiquidBarBlurPreference(
@@ -84,13 +85,31 @@ internal fun LiquidBarBlurPreference(
             )
         }
     }
-    GlassDialog(
-        backdrop = LocalModalBackdrop.current,
+    AppDialog(
         show = enabled && showDialog,
         title = tr("settings.liquid_bar_blur_adjust"),
         summary = tr("settings.liquid_bar_blur_input_hint"),
-        onDismissRequest = { showDialog = false },
+        onDismiss = { showDialog = false },
         onDismissFinished = { holdDown = false },
+        actions = {
+            Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(12.dp)) {
+                DialogAction(
+                    text = tr("common.cancel"),
+                    onClick = { showDialog = false },
+                    modifier = Modifier.weight(1f),
+                )
+                DialogAction(
+                    text = tr("common.confirm"),
+                    onClick = {
+                        onRadiusChange(input.text.toString().toIntOrNull() ?: LIQUID_BAR_BLUR_DEFAULT_PX)
+                        onRadiusChangeFinished()
+                        showDialog = false
+                    },
+                    modifier = Modifier.weight(1f),
+                    role = GlassDialogButtonRole.Primary,
+                )
+            }
+        },
     ) {
         GlassTextField(
             state = input,
@@ -102,27 +121,9 @@ internal fun LiquidBarBlurPreference(
                 }
                 if (normalized != asCharSequence().toString()) replace(0, length, normalized)
             },
-            modifier = Modifier.fillMaxWidth().padding(bottom = 16.dp),
+            modifier = Modifier.fillMaxWidth(),
             lineLimits = TextFieldLineLimits.SingleLine,
             keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Number),
         )
-        Row(horizontalArrangement = Arrangement.SpaceBetween) {
-            TextButton(
-                text = tr("common.cancel"),
-                onClick = { showDialog = false },
-                modifier = Modifier.weight(1f),
-            )
-            Spacer(Modifier.width(20.dp))
-            TextButton(
-                text = tr("common.confirm"),
-                onClick = {
-                    onRadiusChange(input.text.toString().toIntOrNull() ?: LIQUID_BAR_BLUR_DEFAULT_PX)
-                    onRadiusChangeFinished()
-                    showDialog = false
-                },
-                modifier = Modifier.weight(1f),
-                colors = ButtonDefaults.textButtonColorsPrimary(),
-            )
-        }
     }
 }

@@ -27,8 +27,10 @@ import com.kelsuita.starswish.data.UI_SCALE_MAX
 import com.kelsuita.starswish.data.UI_SCALE_MIN
 import com.kelsuita.starswish.data.normalizeUiScale
 import com.kelsuita.starswish.data.tr
-import com.kelsuita.starswish.ui.LocalModalBackdrop
+import com.kelsuita.starswish.ui.AppDialog
+import com.kelsuita.starswish.ui.DialogAction
 import com.kelsuita.starswish.ui.preferenceFlashTarget
+import top.yukonga.miuix.kmp.glass.GlassDialogButtonRole
 import kotlin.math.roundToInt
 import top.yukonga.miuix.kmp.basic.ButtonDefaults
 import top.yukonga.miuix.kmp.basic.Slider
@@ -97,8 +99,7 @@ internal fun PageScalePreference(
         },
         holdDownState = holdDown,
     )
-    GlassDialog(
-        backdrop = LocalModalBackdrop.current,
+    AppDialog(
         show = showDialog,
         title = tr("settings.page_scale"),
         summary = tr(
@@ -107,38 +108,39 @@ internal fun PageScalePreference(
             (UI_SCALE_MIN * 100f).roundToInt(),
             (UI_SCALE_MAX * 100f).roundToInt(),
         ),
-        onDismissRequest = { showDialog = false },
+        onDismiss = { showDialog = false },
         onDismissFinished = { holdDown = false },
+        actions = {
+            Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(12.dp)) {
+                DialogAction(
+                    text = tr("common.cancel"),
+                    onClick = { showDialog = false },
+                    modifier = Modifier.weight(1f),
+                )
+                DialogAction(
+                    text = tr("common.confirm"),
+                    onClick = {
+                        commit(
+                            input.text.toString().toFloatOrNull()
+                                ?: (UI_SCALE_DEFAULT * 100f).roundToInt().toFloat(),
+                        )
+                        showDialog = false
+                    },
+                    modifier = Modifier.weight(1f),
+                    role = GlassDialogButtonRole.Primary,
+                )
+            }
+        },
     ) {
         GlassTextField(
             state = input,
             inputTransformation = InputTransformation {
                 if (!asCharSequence().all { it.isDigit() }) revertAllChanges()
             },
-            modifier = Modifier.fillMaxWidth().padding(bottom = 16.dp),
+            modifier = Modifier.fillMaxWidth(),
             label = tr("settings.page_scale_percent"),
             lineLimits = TextFieldLineLimits.SingleLine,
             keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Number),
         )
-        Row(horizontalArrangement = Arrangement.SpaceBetween) {
-            TextButton(
-                text = tr("common.cancel"),
-                onClick = { showDialog = false },
-                modifier = Modifier.weight(1f),
-            )
-            Spacer(Modifier.width(20.dp))
-            TextButton(
-                text = tr("common.confirm"),
-                onClick = {
-                    commit(
-                        input.text.toString().toFloatOrNull()
-                            ?: (UI_SCALE_DEFAULT * 100f).roundToInt().toFloat(),
-                    )
-                    showDialog = false
-                },
-                modifier = Modifier.weight(1f),
-                colors = ButtonDefaults.textButtonColorsPrimary(),
-            )
-        }
     }
 }

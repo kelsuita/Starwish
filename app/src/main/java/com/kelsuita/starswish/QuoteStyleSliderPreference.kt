@@ -20,8 +20,10 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.text.input.KeyboardType
 import androidx.compose.ui.unit.dp
 import com.kelsuita.starswish.data.tr
-import com.kelsuita.starswish.ui.LocalModalBackdrop
+import com.kelsuita.starswish.ui.AppDialog
+import com.kelsuita.starswish.ui.DialogAction
 import com.kelsuita.starswish.ui.preferenceFlashTarget
+import top.yukonga.miuix.kmp.glass.GlassDialogButtonRole
 import java.util.Locale
 import kotlin.math.roundToInt
 import top.yukonga.miuix.kmp.basic.ButtonDefaults
@@ -80,13 +82,30 @@ internal fun QuoteStyleSliderPreference(
         },
         holdDownState = holdDown,
     )
-    GlassDialog(
-        backdrop = LocalModalBackdrop.current,
+    AppDialog(
         show = showDialog,
         title = title,
         summary = rangeHint,
-        onDismissRequest = { showDialog = false },
+        onDismiss = { showDialog = false },
         onDismissFinished = { holdDown = false },
+        actions = {
+            Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(12.dp)) {
+                DialogAction(
+                    text = tr("common.cancel"),
+                    onClick = { showDialog = false },
+                    modifier = Modifier.weight(1f),
+                )
+                DialogAction(
+                    text = tr("common.confirm"),
+                    onClick = {
+                        commit(input.text.toString().toFloatOrNull())
+                        showDialog = false
+                    },
+                    modifier = Modifier.weight(1f),
+                    role = GlassDialogButtonRole.Primary,
+                )
+            }
+        },
     ) {
         GlassTextField(
             state = input,
@@ -94,7 +113,7 @@ internal fun QuoteStyleSliderPreference(
                 val text = asCharSequence().toString()
                 if (text.length > 6 || !NumberInputPattern.matches(text)) revertAllChanges()
             },
-            modifier = Modifier.fillMaxWidth().padding(bottom = 16.dp),
+            modifier = Modifier.fillMaxWidth(),
             label = title,
             lineLimits = TextFieldLineLimits.SingleLine,
             keyboardOptions = KeyboardOptions(
@@ -105,23 +124,6 @@ internal fun QuoteStyleSliderPreference(
                 },
             ),
         )
-        Row(horizontalArrangement = Arrangement.SpaceBetween) {
-            TextButton(
-                text = tr("common.cancel"),
-                onClick = { showDialog = false },
-                modifier = Modifier.weight(1f),
-            )
-            Spacer(Modifier.width(20.dp))
-            TextButton(
-                text = tr("common.confirm"),
-                onClick = {
-                    commit(input.text.toString().toFloatOrNull())
-                    showDialog = false
-                },
-                modifier = Modifier.weight(1f),
-                colors = ButtonDefaults.textButtonColorsPrimary(),
-            )
-        }
     }
 }
 

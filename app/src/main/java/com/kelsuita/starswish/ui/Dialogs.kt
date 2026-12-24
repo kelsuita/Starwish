@@ -318,6 +318,7 @@ fun NoteDialog(
     title: String,
     onDismiss: () -> Unit,
     onDismissFinished: () -> Unit,
+    summary: String? = null,
     contentSpacing: Dp = 16.dp,
     actionSpacing: Dp = 16.dp,
     actions: (@Composable () -> Unit)? = null,
@@ -328,6 +329,7 @@ fun NoteDialog(
         backdrop = backdrop,
         show = show,
         title = title,
+        summary = summary,
         onDismissRequest = onDismiss,
         onDismissFinished = onDismissFinished,
     ) {
