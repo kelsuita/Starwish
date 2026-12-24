@@ -80,6 +80,7 @@ import top.yukonga.miuix.kmp.nav.core.NavDisplay
 import top.yukonga.miuix.kmp.nav.core.NavDisplayEffects
 import top.yukonga.miuix.kmp.nav.core.NavKey
 import top.yukonga.miuix.kmp.nav.core.rememberNavBackStack
+import com.kelsuita.starswish.ui.rememberStableScrollBarAdapter
 import com.kelsuita.starswish.ui.rememberSystemScreenCornerRadius
 import top.yukonga.miuix.kmp.nav.transition.NavSwipeDirection
 import top.yukonga.miuix.kmp.nav.transition.NavTransitions
@@ -2204,7 +2205,12 @@ internal fun SavingsApp(
         val scrollTrackPadding = PaddingValues(start = sideStart, end = sideEnd,
             top = pagePadding.calculateTopPadding(),
             bottom = maxOf(padding.calculateBottomPadding(), pagePadding.calculateBottomPadding()))
-        val scrollAdapter = if (listState != null) rememberScrollBarAdapter(listState)
+        val gridColumns = when (displayedPage) {
+            0, 9 -> if (goalGrid) 2 else 1
+            2, 15 -> 1
+            else -> if (accountGrid) 2 else 1
+        }
+        val scrollAdapter = if (listState != null) rememberStableScrollBarAdapter(listState, gridColumns)
             else rememberScrollBarAdapter(pageScrollState)
         // The three card pages can hold 100 wishes or 50 accounts, so they build only the rows that
         // fit on screen. The other pages are short forms, and the sort pages keep the shared
@@ -2213,11 +2219,6 @@ internal fun SavingsApp(
             // The card pages are a grid with a variable column count instead of a list:
             // one column in portrait, two on wide windows. Each card stays one grid item,
             // so its delete animation also works in the two-column layout.
-            val gridColumns = when (displayedPage) {
-                0, 9 -> if (goalGrid) 2 else 1
-                2, 15 -> 1
-                else -> if (accountGrid) 2 else 1
-            }
             LazyVerticalGrid(columns = GridCells.Fixed(gridColumns), modifier = pageModifier, state = listState,
                 contentPadding = scrollTrackPadding,
                 overscrollEffect = null,
@@ -2452,6 +2453,7 @@ internal fun SavingsApp(
             adapter = scrollAdapter,
             modifier = Modifier.align(Alignment.CenterEnd).fillMaxHeight(),
             trackPadding = scrollTrackPadding,
+            topAppBarScrollBehavior = contentScrollBehavior,
         )
         }
         }

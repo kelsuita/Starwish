@@ -68,6 +68,7 @@ import com.kelsuita.starswish.ui.fullWidthItem
 import com.kelsuita.starswish.ui.iconBack
 import com.kelsuita.starswish.ui.iconRefresh
 import com.kelsuita.starswish.ui.iconSearch
+import com.kelsuita.starswish.ui.rememberStableScrollBarAdapter
 import top.yukonga.miuix.kmp.basic.DropdownEntry
 import top.yukonga.miuix.kmp.basic.DropdownItem
 import top.yukonga.miuix.kmp.basic.Icon
@@ -330,6 +331,7 @@ private fun TabletSettingsLeftPane(
                         adapter = leftScrollAdapter,
                         modifier = Modifier.align(Alignment.CenterEnd).fillMaxHeight(),
                         trackPadding = contentPadding,
+                        topAppBarScrollBehavior = leftScrollBehavior,
                     )
                 }
             }
@@ -501,7 +503,8 @@ private fun TabletSettingsRightPane(
                     top = rightPadding.calculateTopPadding(),
                     bottom = maxOf(outerPadding.calculateBottomPadding(), rightPadding.calculateBottomPadding()),
                 )
-                val scrollAdapter = if (rightGridState != null) rememberScrollBarAdapter(rightGridState)
+                val rightGridColumns = if (rightPaneWidth >= 600.dp) 2 else 1
+                val scrollAdapter = if (rightGridState != null) rememberStableScrollBarAdapter(rightGridState, rightGridColumns)
                 else rememberScrollBarAdapter(rightScrollState)
 
                 Box(
@@ -542,7 +545,7 @@ private fun TabletSettingsRightPane(
 
                         if (rightGridState != null) {
                             LazyVerticalGrid(
-                                columns = GridCells.Fixed(if (rightPaneWidth >= 600.dp) 2 else 1),
+                                columns = GridCells.Fixed(rightGridColumns),
                                 state = rightGridState,
                                 modifier = scrollModifier,
                                 userScrollEnabled = !navBarInteracting,
@@ -582,6 +585,7 @@ private fun TabletSettingsRightPane(
                             adapter = scrollAdapter,
                             modifier = Modifier.align(Alignment.CenterEnd).fillMaxHeight(),
                             trackPadding = scrollTrackPadding,
+                            topAppBarScrollBehavior = rightScrollBehavior,
                         )
                     }
                 }
