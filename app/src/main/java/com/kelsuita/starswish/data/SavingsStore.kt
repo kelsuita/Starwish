@@ -1094,7 +1094,7 @@ class SavingsStore(context: Context) {
             o.optJSONObject("deletedLinkedAccounts")?.let { names ->
                 names.keys().asSequence().associateWith { names.getString(it) }
             }.orEmpty(), currency, o.optString("note", ""),
-            trendFrom(o), tagsFrom(o))
+            trendFrom(o), tagsFrom(o), o.optBoolean("excludeFromTotal", false))
     }
     fun saveAccount(account: BankAccount) = synchronized(StoreLock) {
         require(account.currency in SavingsCurrencies)
@@ -1458,7 +1458,7 @@ class SavingsStore(context: Context) {
             put(JSONObject().put("accountId", link.accountId).put("mode", link.mode.name)
                 .put("baseline", link.baseline).put("baselineAt", link.baselineAt))
         } })
-        .put("tags", JSONArray(goal.tags))
+        .put("tags", JSONArray(goal.tags)).put("excludeFromTotal", goal.excludeFromTotal)
 
     private fun linksFrom(o: JSONObject, accountIds: Set<String>): List<GoalAccountLink> {
         val array = o.optJSONArray("links") ?: return emptyList()
