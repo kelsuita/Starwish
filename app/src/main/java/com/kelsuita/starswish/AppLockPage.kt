@@ -3,7 +3,9 @@ package com.kelsuita.starswish
 import android.app.Activity
 import android.content.Context
 import android.content.ContextWrapper
-import androidx.activity.compose.BackHandler
+import androidx.navigationevent.NavigationEventInfo
+import androidx.navigationevent.compose.NavigationBackHandler
+import androidx.navigationevent.compose.rememberNavigationEventState
 import androidx.compose.animation.AnimatedVisibility
 import androidx.compose.animation.core.Animatable
 import androidx.compose.animation.core.keyframes
@@ -958,7 +960,12 @@ internal fun AppLockGate(
 
     // Back leaves the app instead of revealing anything behind the lock screen. Once the unlock
     // succeeded the gate only plays its fade-out, so back must fall through to the app again.
-    BackHandler(enabled = interactive) { onExit() }
+    val lockBackState = rememberNavigationEventState(NavigationEventInfo.None)
+    NavigationBackHandler(
+        state = lockBackState,
+        isBackEnabled = interactive,
+        onBackCompleted = onExit,
+    )
 
     LaunchedEffect(shakeTick) {
         if (shakeTick == 0) return@LaunchedEffect
