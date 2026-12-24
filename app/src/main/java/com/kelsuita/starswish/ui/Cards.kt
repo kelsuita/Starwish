@@ -303,28 +303,38 @@ internal fun LazyGridScope.fullWidthItem(
 @Composable fun Overview(goals: List<SavingGoal>, accounts: List<BankAccount>, appearance: Appearance,
     deviceAccountName: String?, onOpenVault: () -> Unit, rates: ExchangeRates, rateStatus: String?,
     interactive: Boolean = true) {
-    // "Add everything up" replaces the featured wish with the merged progress of every wish.
-    // It needs at least one wish, otherwise the empty-state banner stays as it is.
+    // "Add everything up" replaces the featured wish with the merged progress of included wishes.
+    // It needs at least one targeted wish, otherwise the empty-state banner stays as it is.
+    val includedGoals = remember(goals) { goals.filter { !it.excludeFromTotal && it.target > 0L } }
     val aggregate = appearance.bannerAllGoals && goals.any { it.target > 0L }
+    val allExcluded = aggregate && includedGoals.isEmpty()
     val featured = if (aggregate) null
         else goals.firstOrNull { it.id == appearance.featuredGoalId } ?: goals.firstOrNull()
-    val aggregated = remember(aggregate, goals, accounts, rates) {
-        if (aggregate) BannerAggregate.convertedResult(goals, accounts, rates) else null
+    val aggregated = remember(aggregate, allExcluded, includedGoals, accounts, rates) {
+        if (aggregate && !allExcluded) BannerAggregate.convertedResult(includedGoals, accounts, rates) else null
     }
-    val saved = if (aggregate) aggregated?.saved else featured?.let { it.convertedSaved(accounts, rates) }
-    val target = if (aggregate) aggregated?.target else featured?.target
+    val saved = when {
+        allExcluded -> 0L
+        aggregate -> aggregated?.saved
+        else -> featured?.let { it.convertedSaved(accounts, rates) }
+    }
+    val target = when {
+        allExcluded -> null
+        aggregate -> aggregated?.target
+        else -> featured?.target
+    }
     val displayCurrency = if (aggregate) CNY else featured?.currency ?: CNY
     val currency = displayCurrency
     val known = saved != null
     val rawProgress = if (saved != null && target != null && target > 0L)
         (saved.toDouble() / target).toFloat().coerceIn(0f, 1f) else 0f
-    val completed = (target != null && target <= 0L) ||
-        (saved != null && target != null && target > 0L && saved >= target)
+    val completed = !allExcluded && ((target != null && target <= 0L) ||
+        (saved != null && target != null && target > 0L && saved >= target))
     // A wish with neither a target nor an account has nothing to say about money. Hide the
     // amount line and its account hint instead of showing 0.00 next to "no linked account".
-    val hideFeaturedAmount = !aggregate && featured?.hidesUnfundedSummary() == true
-    val needsRates = if (aggregate) goals.any { it.currency != CNY } || accounts.any { account ->
-        account.currency != CNY && goals.any { account.id in it.accountIds }
+    val hideFeaturedAmount = allExcluded || (!aggregate && featured?.hidesUnfundedSummary() == true)
+    val needsRates = if (aggregate) includedGoals.any { it.currency != CNY } || accounts.any { account ->
+        account.currency != CNY && includedGoals.any { account.id in it.accountIds }
     } else featured != null && accounts.any { it.id in featured.accountIds && it.currency != currency }
     // The animation state is only read inside the two leaves that show it, so the banner body
     // (card surface, blur, tilt feedback) does not recompose on every frame of the tween.
@@ -366,8 +376,12 @@ internal fun LazyGridScope.fullWidthItem(
         appearance.bannerDecimals, needsRates, rateStatus,
         // A wish with no linked account has nothing to measure; keep the old banner's hint instead
         // of dropping the amount line silently. A wish without a target or account shows neither.
-        emptyHint = if (!aggregate && !hideFeaturedAmount && featured != null && featured.accountIds.isEmpty())
-            if (featured.target > 0L) tr("account.add_before_goal") else tr("goal.no_accounts") else null,
+        emptyHint = when {
+            allExcluded -> tr("goal.all_excluded_from_total")
+            !aggregate && !hideFeaturedAmount && featured != null && featured.accountIds.isEmpty() ->
+                if (featured.target > 0L) tr("account.add_before_goal") else tr("goal.no_accounts")
+            else -> null
+        },
         hideAmount = hideFeaturedAmount,
         if (interactive) onOpenVault else null)
 }
@@ -483,6 +497,10 @@ internal fun SavingGoal.hidesUnfundedSummary(): Boolean = target <= 0L && accoun
         decimals = decimals,
         onOpen = onOpen,
         headerActions = { completed, saved, hideUnfunded ->
+            if (goal.excludeFromTotal && !archived) {
+                StatusPill(tr("goal.excluded_from_total_badge"))
+                if (collapseActions || !hideUnfunded) Spacer(Modifier.width(6.dp))
+            }
             if (collapseActions) {
                 // Collapsed cards hand the corner to the menu and drop the chip entirely, 已达成
                 // included: the vault is what marks a finished wish there.
@@ -557,6 +575,10 @@ internal fun SavingGoal.hidesUnfundedSummary(): Boolean = target <= 0L && accoun
         decimals = decimals,
         onOpen = null,
         headerActions = { completed, saved, hideUnfunded ->
+            if (goal.excludeFromTotal && !archived) {
+                StatusPill(tr("goal.excluded_from_total_badge"))
+                if (!hideUnfunded) Spacer(Modifier.width(6.dp))
+            }
             if (!hideUnfunded) {
                 StatusPill(when {
                     completed || archived -> tr("goal.completed")

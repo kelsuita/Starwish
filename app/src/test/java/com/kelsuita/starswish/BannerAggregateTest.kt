@@ -137,4 +137,38 @@ class BannerAggregateTest {
         assertEquals(100_00L, first.convertedSaved(listOf(usd, cny), rates))
         assertEquals(1450_00L, second.convertedSaved(listOf(usd, cny), rates))
     }
+
+    @Test fun wishesMarkedExcludeFromTotalAreOmittedFromCombinedBanner() {
+        val included = SavingGoal("inc", "旅行", 100_000, setOf("a"))
+        val excluded = SavingGoal("exc", "零花", 200_000, setOf("b"), excludeFromTotal = true)
+        assertEquals(100_000L, BannerAggregate.target(listOf(included, excluded)))
+        val result = BannerAggregate.result(listOf(included, excluded), listOf(a, b))
+        assertEquals(100_000L, result.target)
+        assertEquals(100_000L, result.saved)
+        assertEquals(1f, result.progress, 0f)
+    }
+
+    @Test fun allExcludedWishesYieldZeroAggregateTotal() {
+        val excluded = SavingGoal("exc", "零花", 200_000, setOf("a"), excludeFromTotal = true)
+        assertEquals(0L, BannerAggregate.target(listOf(excluded)))
+        val result = BannerAggregate.result(listOf(excluded), listOf(a))
+        assertEquals(0L, result.target)
+        assertEquals(0L, result.saved)
+        assertEquals(0f, result.progress, 0f)
+    }
+
+    @Test fun backupJsonRoundTripsExcludeFromTotalAndDefaultsLegacyFalse() {
+        val backup = BackupData(
+            exportedAt = 1L,
+            accounts = listOf(a),
+            goals = listOf(SavingGoal("exc", "零花", 100_000, setOf("a"), excludeFromTotal = true)),
+            appearance = Appearance(),
+        )
+        val restored = BackupData.fromJson(backup.toJson())
+        assertTrue(restored.goals.single().excludeFromTotal)
+
+        val legacyJson = """{"format":"starswish-backup","version":1,"exportedAt":1,"accounts":[],"goals":[{"id":"g1","title":"旧心愿","target":1000,"accountIds":[]}],"appearance":{}}"""
+        val legacy = BackupData.fromJson(legacyJson)
+        assertFalse(legacy.goals.single().excludeFromTotal)
+    }
 }

@@ -119,6 +119,8 @@ data class SavingGoal(
      * existed; [GoalTags.normalize] keeps storage canonical.
      */
     val tags: List<String> = emptyList(),
+    /** When true, this wish is omitted from the home banner's "All wishes" aggregate total. */
+    val excludeFromTotal: Boolean = false,
 ) {
     /** Growth snapshots stay in the linked account's native minor units. */
     fun convertedSaved(accounts: List<BankAccount>, rates: ExchangeRates): Long? {

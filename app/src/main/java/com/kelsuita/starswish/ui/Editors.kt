@@ -208,6 +208,7 @@ import top.yukonga.miuix.kmp.theme.ThemePaletteStyle
     val noteState = key(existing?.id) { rememberTextFieldState(existing?.note.orEmpty()) }
     var selected by rememberSaveable(existing?.id) { mutableStateOf(existing?.accountIds?.toList() ?: emptyList<String>()) }
     var growth by rememberSaveable(existing?.id) { mutableStateOf(existing?.mode == GoalMode.GROWTH) }
+    var excludeFromTotal by rememberSaveable(existing?.id) { mutableStateOf(existing?.excludeFromTotal ?: false) }
     // Tags are edited as a local list and only reach storage with the rest of the form.
     var tags by rememberSaveable(existing?.id) { mutableStateOf(existing?.tags.orEmpty()) }
     val tagState = key(existing?.id) { rememberTextFieldState("") }
@@ -265,7 +266,7 @@ import top.yukonga.miuix.kmp.theme.ThemePaletteStyle
                             archivedAt = existing?.archivedAt ?: 0L,
                             deletedLinkedAccounts = existing?.deletedLinkedAccounts.orEmpty(), currency = currency,
                             note = noteState.text.toString().trim(), archivedTrend = existing?.archivedTrend.orEmpty(),
-                            tags = tags))
+                            tags = tags, excludeFromTotal = excludeFromTotal))
                     }
                 }, modifier = Modifier.weight(1f),
                     role = GlassDialogButtonRole.Primary)
@@ -337,6 +338,14 @@ import top.yukonga.miuix.kmp.theme.ThemePaletteStyle
                     onClick = { growth = true },
                 )
             }
+        }
+        GlassCard(Modifier.fillMaxWidth()) {
+            SwitchPreference(
+                title = tr("goal.exclude_from_total"),
+                summary = tr("goal.exclude_from_total_summary"),
+                checked = excludeFromTotal,
+                onCheckedChange = { excludeFromTotal = it },
+            )
         }
     }
 }
