@@ -666,7 +666,11 @@ private fun GoalCardFrame(
         // same 56dp row, 8dp icon gap and centred title block as the accounts list.
         BasicComponent(
             startAction = { IconTile("star") },
-            endActions = { headerActions(completed, saved, hideUnfunded) },
+            endActions = {
+                Row(verticalAlignment = Alignment.CenterVertically) {
+                    headerActions(completed, saved, hideUnfunded)
+                }
+            },
             insideMargin = PaddingValues(0.dp),
         ) {
             Text(goal.title, style = MiuixTheme.textStyles.title4, fontWeight = FontWeight.Bold, maxLines = 1,
