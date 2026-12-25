@@ -286,11 +286,13 @@ calculation mode does.
 
 ## License
 
-This project is released under the [MIT + NO CLAUDE License (MITNC-1.0)](LICENSE), which is the
-MIT License with an exclusion for Anthropic, PBC and its affiliates (Section 2). Use, modification
-and redistribution are permitted for non-excluded parties, including commercial use; the copyright
-notice, permission notice and Section 2 must be retained when redistributing. The software is
-provided as is, without any warranty. The license text is based on
+This project is released under the [MIT + No Capture License (MITNC-1.1)](LICENSE), which grants
+MIT-style rights to use, copy, modify, merge, publish, distribute, sublicense and sell the work,
+except to Excluded Parties (Section 2): AI labs that train on public knowledge and then
+asymmetrically restrict public research or VIP-gate frontier models. Non-excluded parties may use,
+modify and redistribute the work, including commercially; the copyright notice, the full license
+text (including Section 2) and the SPDX identifier must be retained when redistributing. The
+software is provided as is, without any warranty. The license text is based on
 <https://github.com/the-shop/mitnc>.
 
 Third-party dependencies and bundled third-party files keep their own licenses (for example,
