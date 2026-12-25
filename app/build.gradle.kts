@@ -195,7 +195,7 @@ dependencies {
     implementation("org.jetbrains.kotlinx:kotlinx-serialization-json:1.13.0")
     implementation("net.lingala.zip4j:zip4j:2.12.0")
     implementation("com.squareup.okhttp3:okhttp:5.5.1")
-    implementation("androidx.activity:activity-compose:1.13.0")
+    implementation("androidx.activity:activity-compose:1.13.1")
     implementation("androidx.work:work-runtime-ktx:2.12.0")
     // KernelSU-style runtime switch for ApplicationInfo.enableOnBackInvokedCallback.
     implementation("org.lsposed.hiddenapibypass:hiddenapibypass:6.2")
