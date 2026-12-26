@@ -14,7 +14,8 @@ enum class LedgerReaderApp(
     val labelKey: String,
 ) {
     NONE("none", "settings.read_app_none"),
-    XIAOXING("xiaoxing", "app.xiaoxing");
+    XIAOXING("xiaoxing", "app.xiaoxing"),
+    STARROAD("starroad", "app.starroad");
 
     val isEnabled: Boolean get() = this != NONE
 
@@ -32,6 +33,8 @@ interface LedgerReaderModule {
     val app: LedgerReaderApp
     val supportsAccessibility: Boolean
     val supportsWebDav: Boolean
+    val supportsContentProvider: Boolean get() = false
+    val readBalanceLabelKey: String get() = "accessibility.read_balance"
     val packageName: String
 
     fun isAccessibilityEnabled(context: Context): Boolean
@@ -75,12 +78,35 @@ object XiaoxingLedgerReaderModule : LedgerReaderModule {
     }
 }
 
+object StarroadLedgerReaderModule : LedgerReaderModule {
+    override val app: LedgerReaderApp = LedgerReaderApp.STARROAD
+    override val supportsAccessibility: Boolean = false
+    override val supportsWebDav: Boolean = false
+    override val supportsContentProvider: Boolean = true
+    override val readBalanceLabelKey: String = "starroad.read_balance"
+    override val packageName: String = StarroadBalanceReader.PACKAGE_NAME
+
+    override fun isAccessibilityEnabled(context: Context): Boolean = false
+
+    override fun launchTargetApp(context: Context): Boolean {
+        val intent = context.packageManager.getLaunchIntentForPackage(packageName) ?: return false
+        return runCatching {
+            if (context !is android.app.Activity) {
+                intent.addFlags(Intent.FLAG_ACTIVITY_NEW_TASK)
+            }
+            context.startActivity(intent)
+            true
+        }.getOrDefault(false)
+    }
+}
+
 object LedgerReaderRegistry {
     val selectableApps: List<LedgerReaderApp> = LedgerReaderApp.entries
 
     fun moduleFor(app: LedgerReaderApp): LedgerReaderModule = when (app) {
         LedgerReaderApp.NONE -> NoLedgerReaderModule
         LedgerReaderApp.XIAOXING -> XiaoxingLedgerReaderModule
+        LedgerReaderApp.STARROAD -> StarroadLedgerReaderModule
     }
 }
 

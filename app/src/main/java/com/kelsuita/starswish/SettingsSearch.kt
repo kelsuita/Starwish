@@ -97,6 +97,7 @@ internal data class SettingsSearchScope(
     val showQuoteLanguage: Boolean = true,
     val readerAppEnabled: Boolean = false,
     val webDavReadMode: Boolean = false,
+    val starroadReaderMode: Boolean = false,
     val monthlyReminder: Boolean = false,
     val appLockEnabled: Boolean = false,
     val persistUnlocked: Boolean = false,
@@ -211,9 +212,18 @@ internal fun settingsSearchIndex(
     val sync = SettingsSearchGroup.BackupSync
     entry(sync, label("settings.read_app"), 22, summary = label("settings.read_app_xiaoxing_summary"))
     if (scope.readerAppEnabled) {
-        entry(sync, label("settings.account_read_mode"), 22, summary = label("settings.account_read_mode_summary"))
+        entry(
+            sync,
+            label("settings.account_read_mode"),
+            22,
+            summary = if (scope.starroadReaderMode) label("settings.account_read_mode_starroad_summary")
+            else label("settings.account_read_mode_summary"),
+        )
         if (scope.webDavReadMode) {
             entry(sync, label("settings.webdav_read_config"), 22, summary = label("settings.webdav_read_config_summary"))
+        }
+        if (scope.starroadReaderMode) {
+            entry(sync, label("settings.starroad_auto_sync"), 22, summary = label("settings.starroad_auto_sync_summary"))
         }
     }
     val webDavSection = label("backup.webdav_title")

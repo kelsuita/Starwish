@@ -21,6 +21,8 @@ internal data class WebDavPickerAccount(
     val note: String?,
     val creates: Boolean = false,
     val currency: String? = CNY,
+    val isInclude: Boolean = true,
+    val isHidden: Boolean = false,
 )
 
 /** One local account whose balance will be replaced. */
@@ -37,6 +39,7 @@ internal data class WebDavImportPlan(
     fun updatedAccounts(
         accounts: List<BankAccount>,
         now: Long,
+        sourceKey: String = "account.source_webdav",
         newId: () -> String = { UUID.randomUUID().toString() },
     ): List<BankAccount> {
         val byId = changes.associateBy { it.accountId }
@@ -64,9 +67,9 @@ internal data class WebDavImportPlan(
         return accounts.map { account ->
             val change = byId[account.id]
             if (change == null) account else account.copy(balance = change.after, updatedAt = now,
-                source = "account.source_webdav")
+                source = sourceKey)
         } + additions.map { addition ->
-            BankAccount(newId(), addition.name, addition.cents, now, "account.source_webdav", now, addition.currency)
+            BankAccount(newId(), addition.name, addition.cents, now, sourceKey, now, addition.currency)
         }
     }
 }
@@ -90,7 +93,10 @@ internal object WebDavAccountSelection {
         // Locale-aware so Chinese account names sort the way the system lists them.
         val byName = java.text.Collator.getInstance()
         return balances.filter { !it.deleted }
-            .sortedWith(Comparator { left, right -> byName.compare(left.name, right.name) })
+            .sortedWith(
+                compareBy<SnapshotAccountBalance> { it.isHidden }
+                    .thenComparator { left, right -> byName.compare(left.name, right.name) },
+            )
             .map { account ->
                 val local = localsByName[account.name].orEmpty()
                 val note = when {
@@ -101,7 +107,16 @@ internal object WebDavAccountSelection {
                     account.cents !in -Money.MAX_CENTS..Money.MAX_CENTS -> "webdav.picker_balance"
                     else -> null
                 }
-                WebDavPickerAccount(account.id, account.name, account.cents, note, local.isEmpty() && note == null, account.currency)
+                WebDavPickerAccount(
+                    id = account.id,
+                    name = account.name,
+                    cents = account.cents,
+                    note = note,
+                    creates = local.isEmpty() && note == null,
+                    currency = account.currency,
+                    isInclude = account.isInclude,
+                    isHidden = account.isHidden,
+                )
             }
     }
 

@@ -22,6 +22,7 @@ import top.yukonga.miuix.kmp.theme.MiuixTheme
 import com.kelsuita.starswish.ui.EmptyCard
 import com.kelsuita.starswish.ui.AccountIconTile
 import com.kelsuita.starswish.ui.IconTile
+import com.kelsuita.starswish.ui.StarroadIconTile
 import com.kelsuita.starswish.ui.XiaoxingIconTile
 import com.kelsuita.starswish.ui.Note
 import com.kelsuita.starswish.ui.Panel
@@ -42,6 +43,7 @@ internal fun LazyGridScope.accountPageItems(
     captureStatus: @Composable () -> Unit,
     readerCard: (@Composable () -> Unit)?,
     onReadBalance: ((BankAccount) -> Unit)?,
+    readBalanceLabel: String = tr("accessibility.read_balance"),
     onOpenSort: () -> Unit,
     onAdd: () -> Unit,
     onOpen: (BankAccount) -> Unit,
@@ -65,7 +67,7 @@ internal fun LazyGridScope.accountPageItems(
                     {
                         val menuItems = buildList {
                             if (readBalance != null) {
-                                add(DropdownItem(tr("accessibility.read_balance"), onClick = readBalance))
+                                add(DropdownItem(readBalanceLabel, onClick = readBalance))
                             }
                             add(DropdownItem(tr("common.edit"), onClick = { onEdit(account) }))
                             add(DropdownItem(tr("common.delete"), onClick = { onDelete(account) }))
@@ -91,7 +93,7 @@ internal fun LazyGridScope.accountPageItems(
                 // The read action names the source page, so it is longer than the other
                 // two in every language: give it a full row and share the second row.
                 if (readBalance != null) {
-                    TextButton(text = tr("accessibility.read_balance"), onClick = readBalance,
+                    TextButton(text = readBalanceLabel, onClick = readBalance,
                         modifier = Modifier.fillMaxWidth(), colors = primaryTextButtonColors())
                 }
                 Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(12.dp)) {
@@ -222,6 +224,52 @@ internal fun XiaoxingReaderCard(
                 Button(onClick = onRereadWebDav, modifier = Modifier.fillMaxWidth(), enabled = !webDavBusy) {
                     Text(tr("webdav.reread"))
                 }
+            }
+        }
+    }
+}
+
+@Composable
+internal fun StarroadReaderCard(
+    installed: Boolean,
+    busy: Boolean,
+    hasLocalAccounts: Boolean,
+    onImportAccounts: () -> Unit,
+    onRefreshMatched: () -> Unit,
+) {
+    Panel(topPadding = 12.dp) {
+        BasicComponent(
+            startAction = { StarroadIconTile() },
+            endActions = {
+                StatusPill(
+                    if (installed) tr("starroad.status_ready") else tr("starroad.status_not_installed"),
+                )
+            },
+            insideMargin = PaddingValues(0.dp),
+        ) {
+            Text(tr("app.starroad"), style = MiuixTheme.textStyles.title4, fontWeight = FontWeight.Bold)
+            Text(
+                if (installed) tr("starroad.card_summary") else tr("starroad.card_not_installed_summary"),
+                style = MiuixTheme.textStyles.footnote2,
+                color = MiuixTheme.colorScheme.onSurfaceVariantSummary,
+            )
+        }
+        Note(tr("starroad.card_note"))
+        Button(
+            onClick = onImportAccounts,
+            modifier = Modifier.fillMaxWidth(),
+            colors = primaryButtonColors(),
+            enabled = !busy,
+        ) {
+            Text(tr("starroad.import_button"))
+        }
+        if (hasLocalAccounts) {
+            Button(
+                onClick = onRefreshMatched,
+                modifier = Modifier.fillMaxWidth(),
+                enabled = !busy,
+            ) {
+                Text(tr("starroad.refresh_button"))
             }
         }
     }

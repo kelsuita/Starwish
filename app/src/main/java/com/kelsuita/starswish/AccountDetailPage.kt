@@ -64,6 +64,7 @@ internal fun ColumnScope.AccountDetailPage(
     rates: ExchangeRates,
     decimals: Int,
     onReadBalance: (() -> Unit)?,
+    readBalanceLabel: String = tr("accessibility.read_balance"),
     onSaveNote: (String) -> Unit,
     onSaveCardImage: (String) -> Unit,
     onRemoveCardImage: () -> Unit,
@@ -76,6 +77,7 @@ internal fun ColumnScope.AccountDetailPage(
     DetailAccountCard(
         account = account,
         onReadBalance = onReadBalance,
+        readBalanceLabel = readBalanceLabel,
         onEditNote = { noteDialog = true },
         onEditCardImage = { cardSheet = true },
     )
@@ -149,6 +151,7 @@ internal fun ColumnScope.AccountDetailPage(
 private fun DetailAccountCard(
     account: BankAccount,
     onReadBalance: (() -> Unit)?,
+    readBalanceLabel: String,
     onEditNote: () -> Unit,
     onEditCardImage: () -> Unit,
 ) {
@@ -199,7 +202,7 @@ private fun DetailAccountCard(
         // actions stacked under it: the memo and the card face are the fields this page edits in place.
         if (onReadBalance != null) {
             TextButton(
-                text = tr("accessibility.read_balance"),
+                text = readBalanceLabel,
                 onClick = onReadBalance,
                 modifier = Modifier.fillMaxWidth(),
                 colors = primaryTextButtonColors(),

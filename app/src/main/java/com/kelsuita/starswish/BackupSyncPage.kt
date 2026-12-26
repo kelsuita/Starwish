@@ -20,6 +20,7 @@ import com.kelsuita.starswish.ui.LocalModalBackdrop
 import com.kelsuita.starswish.ui.preferenceFlashTarget
 import top.yukonga.miuix.kmp.basic.Card
 import top.yukonga.miuix.kmp.preference.ArrowPreference
+import top.yukonga.miuix.kmp.preference.SwitchPreference
 import top.yukonga.miuix.kmp.glass.GlassDropdownPreference
 
 @Composable
@@ -27,6 +28,7 @@ internal fun ColumnScope.BackupSyncPage(
     readerApp: LedgerReaderApp,
     webDavMode: Boolean,
     webDavConnected: Boolean,
+    starroadAutoSync: Boolean,
     webDavBackupConfigured: Boolean,
     webDavBackupLastAt: Long,
     localBackupConfigured: Boolean,
@@ -34,6 +36,7 @@ internal fun ColumnScope.BackupSyncPage(
     onReaderAppChange: (LedgerReaderApp) -> Unit,
     onWebDavModeChange: (Boolean) -> Unit,
     onConfigureWebDav: () -> Unit,
+    onStarroadAutoSyncChange: (Boolean) -> Unit,
     onOpenWebDavBackup: () -> Unit,
     onOpenLocalBackup: () -> Unit,
 ) {
@@ -51,6 +54,7 @@ internal fun ColumnScope.BackupSyncPage(
                 summary = when (readerApp) {
                     LedgerReaderApp.NONE -> tr("settings.read_app_none_summary")
                     LedgerReaderApp.XIAOXING -> tr("settings.read_app_xiaoxing_summary")
+                    LedgerReaderApp.STARROAD -> tr("settings.read_app_starroad_summary")
                 },
                 backdrop = modalBackdrop,
                 modifier = Modifier.fillMaxWidth().preferenceFlashTarget(tr("settings.read_app")),
@@ -88,6 +92,30 @@ internal fun ColumnScope.BackupSyncPage(
                             onClick = onConfigureWebDav,
                         )
                     }
+                }
+            }
+            AnimatedVisibility(
+                visible = readerApp == LedgerReaderApp.STARROAD,
+                enter = fadeIn() + expandVertically(expandFrom = Alignment.Top),
+                exit = fadeOut() + shrinkVertically(shrinkTowards = Alignment.Top),
+            ) {
+                Column(Modifier.fillMaxWidth()) {
+                    GlassDropdownPreference(
+                        onSelectedIndexChange = { },
+                        items = listOf(tr("settings.read_mode_starroad_provider")),
+                        selectedIndex = 0,
+                        title = tr("settings.account_read_mode"),
+                        summary = tr("settings.account_read_mode_starroad_summary"),
+                        backdrop = modalBackdrop,
+                        modifier = Modifier.fillMaxWidth().preferenceFlashTarget(tr("settings.account_read_mode")),
+                    )
+                    SwitchPreference(
+                        title = tr("settings.starroad_auto_sync"),
+                        summary = tr("settings.starroad_auto_sync_summary"),
+                        checked = starroadAutoSync,
+                        onCheckedChange = onStarroadAutoSyncChange,
+                        modifier = Modifier.preferenceFlashTarget(tr("settings.starroad_auto_sync")),
+                    )
                 }
             }
         }

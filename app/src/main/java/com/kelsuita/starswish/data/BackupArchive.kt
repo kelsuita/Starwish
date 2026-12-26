@@ -152,7 +152,7 @@ object BackupArchive {
         val backup = if (options.accountReadConfig) {
             original
         } else {
-            original.copy(ledgerReaderApp = null, webDavBalanceEnabled = null)
+            original.copy(ledgerReaderApp = null, webDavBalanceEnabled = null, starroadAutoSync = null)
         }
         val assets = linkedMapOf<String, File>()
         val encrypted = !password.isNullOrEmpty()

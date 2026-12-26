@@ -453,11 +453,13 @@ internal class WebDavSync(
                         val amount = option.currency?.let { Money.display(option.cents, it) }
                         CheckboxPreference(
                             title = option.name,
-                            summary = when {
-                                note != null -> listOfNotNull(amount, tr(note)).joinToString(" · ")
-                                option.creates -> "$amount · ${tr("webdav.picker_create")}"
-                                else -> amount.orEmpty()
-                            },
+                            summary = formatAccountPickerSummary(
+                                amount = amount,
+                                isHidden = option.isHidden,
+                                isInclude = option.isInclude,
+                                creates = option.creates,
+                                noteKey = note,
+                            ),
                             checked = option.id in webDavPickerSelection,
                             enabled = note == null,
                             onCheckedChange = { checked ->

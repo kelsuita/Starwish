@@ -5,6 +5,7 @@ import com.kelsuita.starswish.data.BackupData
 import com.kelsuita.starswish.sync.LedgerReaderApp
 import com.kelsuita.starswish.sync.LedgerReaderRegistry
 import com.kelsuita.starswish.sync.NoLedgerReaderModule
+import com.kelsuita.starswish.sync.StarroadLedgerReaderModule
 import com.kelsuita.starswish.sync.XiaoxingLedgerReaderModule
 import com.kelsuita.starswish.sync.resolveInitialLedgerReaderApp
 import org.junit.Assert.assertEquals
@@ -75,19 +76,32 @@ class LedgerReaderModuleTest {
 
     @Test
     fun `registry exposes selectable apps and capabilities per module`() {
-        assertEquals(listOf(LedgerReaderApp.NONE, LedgerReaderApp.XIAOXING), LedgerReaderRegistry.selectableApps)
+        assertEquals(
+            listOf(LedgerReaderApp.NONE, LedgerReaderApp.XIAOXING, LedgerReaderApp.STARROAD),
+            LedgerReaderRegistry.selectableApps,
+        )
 
         val noneModule = LedgerReaderRegistry.moduleFor(LedgerReaderApp.NONE)
         assertSame(NoLedgerReaderModule, noneModule)
         assertFalse(noneModule.app.isEnabled)
         assertFalse(noneModule.supportsAccessibility)
         assertFalse(noneModule.supportsWebDav)
+        assertFalse(noneModule.supportsContentProvider)
 
         val xiaoxingModule = LedgerReaderRegistry.moduleFor(LedgerReaderApp.XIAOXING)
         assertSame(XiaoxingLedgerReaderModule, xiaoxingModule)
         assertTrue(xiaoxingModule.app.isEnabled)
         assertTrue(xiaoxingModule.supportsAccessibility)
         assertTrue(xiaoxingModule.supportsWebDav)
+        assertFalse(xiaoxingModule.supportsContentProvider)
+
+        val starroadModule = LedgerReaderRegistry.moduleFor(LedgerReaderApp.STARROAD)
+        assertSame(StarroadLedgerReaderModule, starroadModule)
+        assertTrue(starroadModule.app.isEnabled)
+        assertFalse(starroadModule.supportsAccessibility)
+        assertFalse(starroadModule.supportsWebDav)
+        assertTrue(starroadModule.supportsContentProvider)
+        assertEquals("starroad.read_balance", starroadModule.readBalanceLabelKey)
     }
 
     @Test

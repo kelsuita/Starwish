@@ -43,6 +43,7 @@ data class BackupData(
     val developerMode: Boolean? = null,
     val ledgerReaderApp: String? = null,
     val webDavBalanceEnabled: Boolean? = null,
+    val starroadAutoSync: Boolean? = null,
     /** Blur radius of the liquid glass bar; the JSON key keeps its original spelling so older
      *  backups keep restoring. */
     @SerialName("iosBarBlurRadius")

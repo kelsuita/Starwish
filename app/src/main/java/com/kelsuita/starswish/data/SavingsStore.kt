@@ -93,6 +93,11 @@ class SavingsStore(context: Context) {
         prefs.edit().putString("ledger_reader_app", app.id).apply()
     }
 
+    fun starroadAutoSync(): Boolean = prefs.getBoolean("starroad_auto_sync", false)
+    fun setStarroadAutoSync(enabled: Boolean) {
+        prefs.edit().putBoolean("starroad_auto_sync", enabled).apply()
+    }
+
     fun webDavBalanceEnabled(): Boolean = prefs.getBoolean("webdav_balance_enabled", false)
     fun setWebDavBalanceEnabled(enabled: Boolean) {
         prefs.edit().putBoolean("webdav_balance_enabled", enabled).apply()
@@ -906,7 +911,9 @@ class SavingsStore(context: Context) {
             quoteSentenceTypes = quoteSentenceTypes(),
             quoteEnabled = quoteEnabled(), developerMode = developerModeEnabled(),
             ledgerReaderApp = ledgerReaderApp().id,
-            webDavBalanceEnabled = webDavBalanceEnabled(), liquidBarBlurRadius = liquidBarBlurRadius(),
+            webDavBalanceEnabled = webDavBalanceEnabled(),
+            starroadAutoSync = starroadAutoSync(),
+            liquidBarBlurRadius = liquidBarBlurRadius(),
             favorites = favoriteQuotes(), notifyGoalMilestones = notifications.goalMilestones,
             notifyMonthlyReminder = notifications.monthlyReminder,
             notifyMonthlyDay = notifications.monthlyDay,
@@ -971,6 +978,7 @@ class SavingsStore(context: Context) {
         } else if (backup.webDavBalanceEnabled == true || read != null) {
             editor.putString("ledger_reader_app", LedgerReaderApp.XIAOXING.id)
         }
+        backup.starroadAutoSync?.let { editor.putBoolean("starroad_auto_sync", it) }
         backup.webDavBalanceEnabled?.let { editor.putBoolean("webdav_balance_enabled", it) }
         if (backup.developerMode ?: developerModeEnabled()) {
             backup.liquidBarBlurRadius?.let { editor.putInt("liquid_bar_blur_radius", it) }
@@ -1111,10 +1119,20 @@ class SavingsStore(context: Context) {
         writeAccounts(existing.map { if (it.id == account.id) normalized.copy(createdAt = it.createdAt) else it }
             .let { if (existing.any { it.id == account.id }) it else it + normalized.copy(createdAt = System.currentTimeMillis()) })
     }
-    internal fun applyWebDavPlan(plan: WebDavImportPlan, updatedAt: Long) = synchronized(StoreLock) {
-        val updated = plan.updatedAccounts(accounts(), updatedAt)
+    internal fun applyWebDavPlan(plan: WebDavImportPlan, updatedAt: Long) =
+        applyBalanceImportPlan(plan, updatedAt, sourceKey = "account.source_webdav", markWebDavConnected = true)
+
+    internal fun applyBalanceImportPlan(
+        plan: WebDavImportPlan,
+        updatedAt: Long,
+        sourceKey: String,
+        markWebDavConnected: Boolean = false,
+    ) = synchronized(StoreLock) {
+        val updated = plan.updatedAccounts(accounts(), updatedAt, sourceKey = sourceKey)
         writeAccounts(updated)
-        prefs.edit().putBoolean("webdav_connected", true).apply()
+        if (markWebDavConnected) {
+            prefs.edit().putBoolean("webdav_connected", true).apply()
+        }
     }
     /**
      * Moves a wish into the vault and freezes its saved-amount curve before any account can be

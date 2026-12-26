@@ -863,6 +863,8 @@ internal fun MetricTile(
     }
 }
 
+@Composable fun StarroadIconTile() = IconTile("link")
+
 @Composable fun EmptyCard(kind: String, title: String, body: String, action: String, onClick: () -> Unit) {
     Panel {
         Column(Modifier.fillMaxWidth().padding(vertical = 14.dp), horizontalAlignment = Alignment.CenterHorizontally,

@@ -59,6 +59,15 @@ class SettingsSearchTest {
         val xiaoxingIndex = settingsSearchIndex(SettingsSearchScope(readerAppEnabled = true, webDavReadMode = true), label = zh)
         assertTrue(searchSettings("账户读取方式", xiaoxingIndex).flatMap { it.second }.any { it.targetPage == 22 })
         assertTrue(searchSettings("配置读取用的 WebDAV", xiaoxingIndex).flatMap { it.second }.any { it.targetPage == 22 })
+        assertTrue(searchSettings("自动同步星程", xiaoxingIndex).isEmpty())
+
+        val starroadIndex = settingsSearchIndex(
+            SettingsSearchScope(readerAppEnabled = true, webDavReadMode = false, starroadReaderMode = true),
+            label = zh,
+        )
+        assertTrue(searchSettings("账户读取方式", starroadIndex).flatMap { it.second }.any { it.targetPage == 22 })
+        assertTrue(searchSettings("自动同步星程", starroadIndex).flatMap { it.second }.any { it.targetPage == 22 })
+        assertTrue(searchSettings("配置读取用的 WebDAV", starroadIndex).isEmpty())
     }
 
     @Test

@@ -17,6 +17,8 @@ internal data class SnapshotAccountBalance(
     val currency: String?,
     val cents: Long,
     val deleted: Boolean,
+    val isInclude: Boolean = true,
+    val isHidden: Boolean = false,
 )
 
 internal object SnapshotBalanceReader {
@@ -126,7 +128,9 @@ internal object SnapshotBalanceReader {
             val id = (row["id"] as Number).toLong()
             val name = (row["name"] as? String)?.takeIf(String::isNotBlank)
                 ?: error("账户名称缺失")
-            SnapshotAccountBalance(id, name, currencyById[id], centsById.getValue(id), false)
+            val isInclude = (row["isRecordNetAssets"] as? Boolean) ?: true
+            val isHidden = (row["isHide"] as? Boolean) ?: false
+            SnapshotAccountBalance(id, name, currencyById[id], centsById.getValue(id), false, isInclude, isHidden)
         }
     }
 

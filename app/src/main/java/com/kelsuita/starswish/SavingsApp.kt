@@ -115,9 +115,11 @@ import com.kelsuita.starswish.ui.iconStats
 import com.kelsuita.starswish.data.*
 import com.kelsuita.starswish.data.fetchQuote
 import com.kelsuita.starswish.sync.LedgerReaderApp
+import com.kelsuita.starswish.sync.LedgerReaderRegistry
 import com.kelsuita.starswish.sync.LocalBackupService
 import com.kelsuita.starswish.sync.QuickSync
 import com.kelsuita.starswish.sync.QuickSyncOutcome
+import com.kelsuita.starswish.sync.StarroadBalanceReader
 import com.kelsuita.starswish.sync.CloudConflictReason
 import com.kelsuita.starswish.sync.WebDavBackup
 import com.kelsuita.starswish.sync.WebDavBackupScheduler
@@ -662,10 +664,24 @@ internal fun SavingsApp(
     val developerMode = remember(revision) { store.developerModeEnabled() }
     val enabled = remember(revision) { readerEnabled() }
     val ledgerReaderApp = remember(revision, enabled) { store.ledgerReaderApp(accessibilityEnabled = enabled) }
+    val readerModule = remember(ledgerReaderApp) { LedgerReaderRegistry.moduleFor(ledgerReaderApp) }
     val readerActive = ledgerReaderApp.isEnabled
     val webDavMode = remember(revision) { store.webDavBalanceEnabled() }
     val webDavConnected = remember(revision) { store.webDavConnected() }
-    val webDavActive = readerActive && webDavMode
+    val webDavActive = ledgerReaderApp == LedgerReaderApp.XIAOXING && webDavMode
+    val starroadActive = ledgerReaderApp == LedgerReaderApp.STARROAD
+    val starroadAutoSync = remember(revision) { store.starroadAutoSync() }
+    var starroadInstalled by remember { mutableStateOf(false) }
+    LaunchedEffect(lifecycle, starroadActive, revision) {
+        if (!starroadActive) {
+            starroadInstalled = false
+            return@LaunchedEffect
+        }
+        lifecycle.repeatOnLifecycle(androidx.lifecycle.Lifecycle.State.RESUMED) {
+            starroadInstalled = StarroadBalanceReader.isInstalled(context)
+        }
+    }
+    val readBalanceLabel = tr(readerModule.readBalanceLabelKey)
     val editingGoal = goals.firstOrNull { it.id == editingGoalId }
     val editingAccount = accounts.firstOrNull { it.id == editingAccountId }
     val candidate = remember(revision) { store.candidate() }
@@ -861,6 +877,9 @@ internal fun SavingsApp(
         }
     }
     val webDav = rememberWebDavSync(store, scope, refresh, ::notify, ::mutate) {
+        GoalMilestones.notifyBackground(context, store.goals(), store.accounts(), rates)
+    }
+    val starroad = rememberStarroadSync(store, scope, ::notify, ::mutate) {
         GoalMilestones.notifyBackground(context, store.goals(), store.accounts(), rates)
     }
     fun invalidateSortUndo() {
@@ -1220,14 +1239,21 @@ internal fun SavingsApp(
         captureTotal = 0
     }
     webDav.VaultRefresh(webDavActive, archivingGoal != null)
+    starroad.VaultRefresh(starroadActive, archivingGoal != null)
+    LaunchedEffect(lifecycle, starroadActive, starroadAutoSync, appLocked) {
+        if (!starroadActive || !starroadAutoSync || appLocked) return@LaunchedEffect
+        lifecycle.repeatOnLifecycle(androidx.lifecycle.Lifecycle.State.RESUMED) {
+            starroad.autoSyncForeground()
+        }
+    }
     /**
      * Refreshes the balances of the accounts linked to [goal] from the same source the account
-     * page uses, without leaving the page: the WebDAV backup when it is on, the reader otherwise.
+     * page uses, without leaving the page: Starroad direct provider, Xiaoxing WebDAV, or accessibility.
      */
     fun updateGoalBalances(goal: SavingGoal) {
         if (!readerActive) return
         val linked = store.accounts().filter { it.id in goal.accountIds }
-        val ids = linked.filter { webDavActive || it.currency == CNY }.map { it.id }
+        val ids = linked.filter { webDavActive || starroadActive || it.currency == CNY }.map { it.id }
         // Never let a leftover accessibility queue from an earlier read bleed into this one.
         captureQueue = emptyList()
         captureTotal = 0
@@ -1236,14 +1262,17 @@ internal fun SavingsApp(
             return
         }
         if (ids.size != linked.size) notify(tr("currency.manual_only"))
-        if (webDavActive) {
-            if (webDavConnected) {
-                webDav.readWebDav(ids)
-            } else webDav.beginWebDavRead(ids)
-        } else {
-            captureTotal = ids.size
-            captureQueue = ids
-            startNextCapture()
+        when {
+            starroadActive -> starroad.readAccounts(ids)
+            webDavActive -> {
+                if (webDavConnected) webDav.readWebDav(ids)
+                else webDav.beginWebDavRead(ids)
+            }
+            else -> {
+                captureTotal = ids.size
+                captureQueue = ids
+                startNextCapture()
+            }
         }
     }
     val accent = MiuixTheme.colorScheme.primary
@@ -1304,7 +1333,8 @@ internal fun SavingsApp(
         showHitokotoTypes = quoteServices.normalized().let { it.all || it.isSelected(QuoteService.HITOKOTO) },
         showQuoteLanguage = quoteServices.normalized().let { it.all || it.isSelected(QuoteService.BEHIND_THE_QUOTES) },
         readerAppEnabled = readerActive,
-        webDavReadMode = webDavMode,
+        webDavReadMode = webDavActive,
+        starroadReaderMode = starroadActive,
         monthlyReminder = notificationSettings.monthlyReminder,
         appLockEnabled = appLockSettings.enabled,
         persistUnlocked = appLockSettings.persistUnlocked,
@@ -1743,15 +1773,17 @@ internal fun SavingsApp(
                         readerApp = ledgerReaderApp,
                         webDavMode = webDavMode,
                         webDavConnected = webDavConnected,
+                        starroadAutoSync = starroadAutoSync,
                         webDavBackupConfigured = store.webDavBackupConfigured(),
                         webDavBackupLastAt = store.webDavBackupLastAt(),
                         localBackupConfigured = store.localBackupTreeUri().isNotBlank(),
                         localBackupLastAt = store.localBackupLastAt(),
                         onReaderAppChange = { app ->
-                            if (!app.isEnabled) cancelCaptureQueue()
+                            if (app != LedgerReaderApp.XIAOXING) cancelCaptureQueue()
+                            if (app != LedgerReaderApp.STARROAD) starroad.cancelActiveRead()
                             mutate {
                                 store.setLedgerReaderApp(app)
-                                if (!app.isEnabled) {
+                                if (app != LedgerReaderApp.XIAOXING) {
                                     store.clearCandidate()
                                     store.cancelCapture()
                                 }
@@ -1759,6 +1791,7 @@ internal fun SavingsApp(
                         },
                         onWebDavModeChange = { value -> mutate { store.setWebDavBalanceEnabled(value) } },
                         onConfigureWebDav = { webDav.beginWebDavRead() },
+                        onStarroadAutoSyncChange = { value -> mutate { store.setStarroadAutoSync(value) } },
                         onOpenWebDavBackup = { navigate(19) },
                         onOpenLocalBackup = { navigate(23) },
                     )
@@ -2182,7 +2215,7 @@ internal fun SavingsApp(
         // the home page and the accounts page instead of living only where the read used to start.
         // The lazy lists need to know beforehand whether the panel draws anything: an empty item
         // would still take its arrangement spacing.
-        val captureStatusShown = readerActive && (candidate != null ||
+        val captureStatusShown = ledgerReaderApp == LedgerReaderApp.XIAOXING && (candidate != null ||
             (!webDavActive && request != null && request.expiresAt > System.currentTimeMillis()))
         val captureStatus: @Composable () -> Unit = {
             BalanceCaptureStatus(
@@ -2265,8 +2298,12 @@ internal fun SavingsApp(
                         captureStatus = captureStatus,
                         // Same entry as the accounts page's 重新读取 WebDAV 数据 button: it only needs
                         // WebDAV to be enabled, not an already confirmed connection.
-                        onRefresh = if (webDavActive) ({ webDav.readWebDav(chooseAccounts = false) }) else null,
-                        refreshBusy = webDav.busy,
+                        onRefresh = when {
+                            starroadActive -> ({ starroad.readAccounts() })
+                            webDavActive -> ({ webDav.readWebDav(chooseAccounts = false) })
+                            else -> null
+                        },
+                        refreshBusy = webDav.busy || starroad.busy,
                         rates = rates,
                         rateStatus = rateStatus,
                         onOpenVault = { navigate(9) }, onOpenSort = { navigate(6) },
@@ -2293,34 +2330,53 @@ internal fun SavingsApp(
                     else -> accountPageItems(
                         accounts, appearance.collapseCardActions,
                         captureStatusShown, captureStatus,
-                        readerCard = if (ledgerReaderApp == LedgerReaderApp.XIAOXING) {
-                            {
-                                XiaoxingReaderCard(
-                                    readerEnabled = enabled,
-                                    webDavActive = webDavActive,
-                                    webDavConnected = webDavConnected,
-                                    webDavBusy = webDav.busy,
-                                    onReaderSettings = {
-                                        if (enabled) {
-                                            openReaderSettings()
-                                            notify(tr("accessibility.disable_in_settings"))
-                                        } else disclosure = true
-                                    },
-                                    onConnectWebDav = { webDav.beginWebDavRead() },
-                                    // A reread refreshes the accounts already on the phone and asks for
-                                    // confirmation; picking accounts (including new ones) stays with 通过 WebDAV 读取.
-                                    onRereadWebDav = { webDav.readWebDav(chooseAccounts = false) },
-                                )
+                        readerCard = when (ledgerReaderApp) {
+                            LedgerReaderApp.XIAOXING -> {
+                                {
+                                    XiaoxingReaderCard(
+                                        readerEnabled = enabled,
+                                        webDavActive = webDavActive,
+                                        webDavConnected = webDavConnected,
+                                        webDavBusy = webDav.busy,
+                                        onReaderSettings = {
+                                            if (enabled) {
+                                                openReaderSettings()
+                                                notify(tr("accessibility.disable_in_settings"))
+                                            } else disclosure = true
+                                        },
+                                        onConnectWebDav = { webDav.beginWebDavRead() },
+                                        // A reread refreshes the accounts already on the phone and asks for
+                                        // confirmation; picking accounts (including new ones) stays with 通过 WebDAV 读取.
+                                        onRereadWebDav = { webDav.readWebDav(chooseAccounts = false) },
+                                    )
+                                }
                             }
-                        } else null,
+                            LedgerReaderApp.STARROAD -> {
+                                {
+                                    StarroadReaderCard(
+                                        installed = starroadInstalled,
+                                        busy = starroad.busy,
+                                        hasLocalAccounts = accounts.isNotEmpty(),
+                                        onImportAccounts = { starroad.openPicker() },
+                                        onRefreshMatched = { starroad.readAccounts() },
+                                    )
+                                }
+                            }
+                            LedgerReaderApp.NONE -> null
+                        },
                         onReadBalance = if (readerActive) {
                             { account ->
-                                if (webDavActive) {
-                                    if (webDavConnected) webDav.readWebDav(listOf(account.id))
-                                    else webDav.beginWebDavRead(listOf(account.id))
-                                } else capture(account)
+                                when {
+                                    starroadActive -> starroad.readAccounts(listOf(account.id))
+                                    webDavActive -> {
+                                        if (webDavConnected) webDav.readWebDav(listOf(account.id))
+                                        else webDav.beginWebDavRead(listOf(account.id))
+                                    }
+                                    else -> capture(account)
+                                }
                             }
                         } else null,
+                        readBalanceLabel = readBalanceLabel,
                         onOpenSort = { navigate(7) },
                         onAdd = { editingAccountId = null; accountEditor = true },
                         onOpen = { detailAccountId = it.id; navigate(20) },
@@ -2406,12 +2462,17 @@ internal fun SavingsApp(
                             decimals = appearance.bannerDecimals,
                             onReadBalance = if (readerActive) {
                                 {
-                                    if (webDavActive) {
-                                        if (webDavConnected) webDav.readWebDav(listOf(account.id))
-                                        else webDav.beginWebDavRead(listOf(account.id))
-                                    } else capture(account)
+                                    when {
+                                        starroadActive -> starroad.readAccounts(listOf(account.id))
+                                        webDavActive -> {
+                                            if (webDavConnected) webDav.readWebDav(listOf(account.id))
+                                            else webDav.beginWebDavRead(listOf(account.id))
+                                        }
+                                        else -> capture(account)
+                                    }
                                 }
                             } else null,
+                            readBalanceLabel = readBalanceLabel,
                             onSaveNote = { note ->
                                 mutate { store.saveAccount(account.copy(note = note)) }
                             },
@@ -2488,6 +2549,7 @@ internal fun SavingsApp(
             }
         }
         webDav.Sheets(modalBackdrop, accounts.size)
+        starroad.Sheets(modalBackdrop, accounts.size)
         QuoteActionSheet(
             show = quoteActionVisible,
             quote = quoteActionTarget,
@@ -2887,7 +2949,7 @@ internal fun SavingsApp(
                 // muted note so the two do not compete.
                 Text(tr("goal.bittersweet_congrats"), style = MiuixTheme.textStyles.title3,
                     fontWeight = FontWeight.Bold)
-                Note(if (webDavActive) tr("goal.bittersweet_webdav") else tr("goal.bittersweet_local"))
+                Note(if (webDavActive || starroadActive) tr("goal.bittersweet_webdav") else tr("goal.bittersweet_local"))
                 Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(12.dp)) {
                     DialogAction(text = tr("common.cancel"), onClick = { archivingVisible = false },
                         modifier = Modifier.weight(1f))
@@ -2895,6 +2957,7 @@ internal fun SavingsApp(
                         if (mutate { store.archiveGoal(goal, rates) }) {
                             archivingVisible = false
                             if (webDavActive) webDav.requestVaultRefresh()
+                            else if (starroadActive) starroad.requestVaultRefresh()
                         }
                     }, modifier = Modifier.weight(1f), role = GlassDialogButtonRole.Primary)
                 }
