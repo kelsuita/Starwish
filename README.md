@@ -286,14 +286,15 @@ calculation mode does.
 
 ## License
 
-This project is released under the [MIT + No Capture License (MITNC-1.1)](LICENSE), which grants
-MIT-style rights to use, copy, modify, merge, publish, distribute, sublicense and sell the work,
-except to Excluded Parties (Section 2): AI labs that train on public knowledge and then
-asymmetrically restrict public research or VIP-gate frontier models. Non-excluded parties may use,
-modify and redistribute the work, including commercially; the copyright notice, the full license
-text (including Section 2) and the SPDX identifier must be retained when redistributing. The
-software is provided as is, without any warranty. The license text is based on
-<https://github.com/the-shop/mitnc>.
+This project is released under the [Apache License 2.0](LICENSE).
+
+Copyright 2026 Kelsuita.
+
+You may use, modify and distribute this project, including commercially, under the terms of the
+license. Redistributions must keep the copyright and attribution notices, include a copy of the
+license and state significant changes. The license also includes an express grant of patent rights
+and does not grant trademark rights. The software is provided as is, without any warranty. See
+<https://www.apache.org/licenses/LICENSE-2.0> for details.
 
 Third-party dependencies and bundled third-party files keep their own licenses (for example,
 Apache-2.0 components retain their notices).
