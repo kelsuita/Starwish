@@ -1,9 +1,17 @@
 package com.kelsuita.starswish
 
+import androidx.compose.foundation.Image
+import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.layout.fillMaxWidth
+import androidx.compose.foundation.layout.size
+import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.runtime.Composable
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.draw.clip
+import androidx.compose.ui.layout.ContentScale
 import androidx.compose.ui.platform.LocalUriHandler
+import androidx.compose.ui.res.painterResource
+import androidx.compose.ui.unit.dp
 import com.kelsuita.starswish.data.tr
 import com.kelsuita.starswish.ui.AppCardRadius
 import com.kelsuita.starswish.ui.CardSection
@@ -17,6 +25,48 @@ import top.yukonga.miuix.kmp.theme.MiuixTheme
  * interface libraries, storage and network libraries, the downloaded font, then the external
  * sentence and data services.
  */
+@Composable
+internal fun ContributorsPage() {
+    val uriHandler = LocalUriHandler.current
+    Card(
+        modifier = Modifier.fillMaxWidth(),
+        cornerRadius = AppCardRadius,
+        insideMargin = PaddingValues(16.dp),
+    ) {
+        Text(
+            text = tr("about.contributors_desc"),
+            style = MiuixTheme.textStyles.body2,
+            color = MiuixTheme.colorScheme.onSurfaceVariantSummary,
+        )
+    }
+    CardSection(title = tr("about.contributors_list_title")) {
+        Card(Modifier.fillMaxWidth(), cornerRadius = AppCardRadius) {
+            ArrowPreference(
+                title = "jyfyge",
+                summary = tr("about.contributor_jyfyge_summary"),
+                startAction = {
+                    Image(
+                        painter = painterResource(R.drawable.avatar_jyfyge),
+                        contentDescription = "jyfyge",
+                        contentScale = ContentScale.Crop,
+                        modifier = Modifier
+                            .size(48.dp)
+                            .clip(CircleShape),
+                    )
+                },
+                endActions = {
+                    Text(
+                        text = tr("about.platform_coolapk"),
+                        style = MiuixTheme.textStyles.body2,
+                        color = MiuixTheme.colorScheme.onSurfaceVariantActions,
+                    )
+                },
+                onClick = { uriHandler.openUri("https://www.coolapk.com/u/3222917") },
+            )
+        }
+    }
+}
+
 @Composable
 internal fun CreditsPage() {
     CardSection(title = tr("about.credits_group_ui")) {

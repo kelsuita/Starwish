@@ -4,14 +4,17 @@ import androidx.compose.foundation.Image
 import androidx.compose.foundation.ScrollState
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.*
+import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.runtime.*
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.draw.clip
 import androidx.compose.ui.graphics.BlendMode
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.graphicsLayer
 import androidx.compose.ui.graphics.luminance
+import androidx.compose.ui.layout.ContentScale
 import androidx.compose.ui.layout.onSizeChanged
 import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.platform.LocalUriHandler
@@ -68,6 +71,7 @@ internal fun AboutPage(
     onHeaderHeightChange: (Int) -> Unit,
     onIconClick: () -> Unit,
     onLanguageChange: (Int) -> Unit,
+    onOpenContributors: () -> Unit,
     onOpenCredits: () -> Unit,
 ) {
     val modalBackdrop = LocalModalBackdrop.current
@@ -235,6 +239,31 @@ internal fun AboutPage(
                             },
                         )
                     }
+                }
+                GlassCard(
+                    modifier = Modifier.fillMaxWidth().padding(horizontal = 12.dp),
+                    colors = GlassCardDefaults.colors(color = glassFill),
+                ) {
+                    ArrowPreference(
+                        title = "Kelsuita",
+                        summary = "@kelsuita",
+                        startAction = {
+                            Image(
+                                painter = painterResource(R.drawable.avatar_kelsuita),
+                                contentDescription = "Kelsuita",
+                                contentScale = ContentScale.Crop,
+                                modifier = Modifier
+                                    .size(60.dp)
+                                    .clip(CircleShape),
+                            )
+                        },
+                        onClick = { uriHandler.openUri("https://github.com/kelsuita") },
+                    )
+                    ArrowPreference(
+                        title = tr("about.contributors"),
+                        modifier = Modifier.preferenceFlashTarget(tr("about.contributors")),
+                        onClick = onOpenContributors,
+                    )
                 }
                 GlassCard(
                     modifier = Modifier.fillMaxWidth().padding(horizontal = 12.dp),

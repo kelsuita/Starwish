@@ -288,6 +288,7 @@ internal fun settingsSearchIndex(
     entry(about, label("about.github_link"), 16)
     entry(about, label("about.gitee_link"), 16)
     entry(about, label("about.donate"), 16)
+    entry(about, label("about.contributors"), 24)
     entry(about, label("about.credits"), 14, summary = label("about.credits_summary"))
 
     // Developer options (route 8)

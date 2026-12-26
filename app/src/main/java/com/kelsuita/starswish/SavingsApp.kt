@@ -1838,8 +1838,10 @@ internal fun SavingsApp(
                                 Languages.set(AppLanguage.entries[value])
                             }
                         },
+                        onOpenContributors = { navigate(24) },
                         onOpenCredits = { navigate(14) },
                     )
+                    24 -> ContributorsPage()
                     14 -> CreditsPage()
                     8 -> DeveloperOptionsPage(
                         developerMode = developerMode,
@@ -1956,7 +1958,7 @@ internal fun SavingsApp(
                         aboutGradientGone -> MiuixTheme.colorScheme.surface
                         else -> Color.Transparent
                     },
-                    title = when (displayedPage) { 0 -> tr("app.name"); 1 -> tr("account.title"); 2 -> tr("stats.title"); 3 -> tr("settings.title"); 4 -> tr("theme.title"); 5 -> tr("settings.import_export"); 19 -> tr("backup.webdav_title"); 6 -> tr("sort.goals_title"); 7 -> tr("sort.accounts_title"); 8 -> tr("settings.developer_options"); 9 -> tr("vault.title"); 10 -> tr("vault.sort_title"); 11 -> tr("theme.font"); 12 -> tr("settings.navigation"); 13 -> tr("settings.quote"); 14 -> tr("about.credits"); 15 -> tr("settings.favorite_quotes"); 17 -> tr("notify.title"); 18 -> goals.firstOrNull { it.id == detailGoalId }?.title ?: tr("goal.detail_title"); 20 -> accounts.firstOrNull { it.id == detailAccountId }?.name ?: tr("account.detail_title"); 21 -> tr("settings.security_privacy"); 22 -> tr("settings.backup_sync"); 23 -> tr("backup.local_title"); else -> tr("about.title") },
+                    title = when (displayedPage) { 0 -> tr("app.name"); 1 -> tr("account.title"); 2 -> tr("stats.title"); 3 -> tr("settings.title"); 4 -> tr("theme.title"); 5 -> tr("settings.import_export"); 19 -> tr("backup.webdav_title"); 6 -> tr("sort.goals_title"); 7 -> tr("sort.accounts_title"); 8 -> tr("settings.developer_options"); 9 -> tr("vault.title"); 10 -> tr("vault.sort_title"); 11 -> tr("theme.font"); 12 -> tr("settings.navigation"); 13 -> tr("settings.quote"); 14 -> tr("about.credits"); 24 -> tr("about.contributors"); 15 -> tr("settings.favorite_quotes"); 17 -> tr("notify.title"); 18 -> goals.firstOrNull { it.id == detailGoalId }?.title ?: tr("goal.detail_title"); 20 -> accounts.firstOrNull { it.id == detailAccountId }?.name ?: tr("account.detail_title"); 21 -> tr("settings.security_privacy"); 22 -> tr("settings.backup_sync"); 23 -> tr("backup.local_title"); else -> tr("about.title") },
                     subtitle = "",
                     // Miuix's AdaptiveTopAppBar collapses on narrow windows; About is the one
                     // page that always keeps its compact bar because its own hero header is large.
@@ -2158,7 +2160,7 @@ internal fun SavingsApp(
                             else if (displayedPage == 10) tr("vault.back")
                             else if (displayedPage == 7 || displayedPage == 20) tr("common.back_to_accounts")
                             else if (displayedPage == 11 || displayedPage == 12) tr("common.back_to_theme")
-                            else if (displayedPage == 14) tr("common.back_to_about")
+                            else if (displayedPage == 14 || displayedPage == 24) tr("common.back_to_about")
                             else if (displayedPage == 15) tr("common.back_to_quote")
                             else if (displayedPage == 19 || displayedPage == 23) tr("common.back_to_backup_sync")
                             else tr("common.back_to_settings")

@@ -98,6 +98,7 @@ private val SETTINGS_PARENT_ROOT = mapOf(
     19 to 22,
     23 to 22,
     14 to 16,
+    24 to 16,
 )
 
 internal fun isSettingsRoute(page: Int): Boolean =
@@ -121,6 +122,7 @@ internal fun settingsPageTitle(page: Int): String = when (page) {
     12 -> tr("settings.navigation")
     13 -> tr("settings.quote")
     14 -> tr("about.credits")
+    24 -> tr("about.contributors")
     15 -> tr("settings.favorite_quotes")
     16 -> tr("about.title")
     17 -> tr("notify.title")
