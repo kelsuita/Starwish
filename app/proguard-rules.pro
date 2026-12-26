@@ -9,3 +9,7 @@
 -keepclasseswithmembers class com.kelsuita.starswish.data.** {
     kotlinx.serialization.KSerializer serializer(...);
 }
+
+# R8 inlining/optimizing MiuixTheme in release leaves the page background black on light theme
+# (Miuix 0.9.5-rc06); keep the theme entry point unoptimized.
+-keep class top.yukonga.miuix.kmp.theme.MiuixThemeKt { *; }
